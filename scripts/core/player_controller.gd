@@ -12,12 +12,22 @@
 ## already in progress finishes (the mover ignores locks). Held steps chain without a pause: on
 ## `step_finished` the controller emits `Events.player_moved(cell)` and, if a direction is still
 ## held and input is unlocked, starts the next step in the same frame.
-## Interact and observe are not handled here yet (T11, T12).
+##
+## Interact (foundation T11, D-025): an `interact` key EVENT (not polled, echoes ignored) in
+## `_unhandled_input` calls try_interact(): with input unlocked and the mover idle, the target is
+## the cell in front (cell + facing), looked up with Interactable.find_at() in the player's own
+## world (its world_map ancestor, else SceneRouter.get_world()). If something is there,
+## `Events.interaction_requested(target)` fires and the event is marked handled. The UI facade
+## reads its keys in `_input`, which runs before any `_unhandled_input`, and consumes them, so
+## the press that closes a dialogue never reaches this controller (no re-trigger), and the
+## press that opens one has already passed the facade. Facing nothing does nothing.
+## Observe is not handled here yet.
 extends Node2D
 
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const DirectionInput := preload("res://scripts/core/direction_input.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const Interactable := preload("res://scripts/core/interactable.gd")
 
 ## Action name per direction, polled in this order (it breaks ties for keys pressed in the same frame).
 const MOVE_ACTIONS: Dictionary[StringName, Vector2i] = {
@@ -70,6 +80,27 @@ func try_move(held: Vector2i) -> bool:
 	if not should_step(held, GameState.is_input_locked(), mover.is_moving()):
 		return false
 	return mover.try_step(held)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"interact", false) and try_interact() != null:
+		get_viewport().set_input_as_handled()
+
+
+## The player's interact decision: with input unlocked and the mover idle and on a grid, finds
+## what is on the faced cell and emits Events.interaction_requested for it. Returns the target,
+## or null (nothing there, locked, moving: no emission). Tests call this directly.
+func try_interact() -> Node:
+	var mover: GridMover = get_mover()
+	if GameState.is_input_locked() or mover.is_moving() or mover.get_grid() == null:
+		return null
+	var world: Node = Interactable.world_of(self)
+	if world == null:
+		world = SceneRouter.get_world()
+	var target: Node = Interactable.find_at(world, mover.cell + mover.facing)
+	if target != null:
+		Events.interaction_requested.emit(target)
+	return target
 
 
 ## Re-syncs `directions` with the current state of the move_* actions.

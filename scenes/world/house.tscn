@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world_map.gd" id="1_world_map"]
+[ext_resource type="Script" path="res://scripts/core/interactable.gd" id="2_interactable"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_world_map")
@@ -11,3 +12,10 @@ map_path = "res://data/maps/house.json"
 
 [node name="Actors" type="Node2D" parent="."]
 y_sort_enabled = true
+
+[node name="FoodBowl" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "house.food_bowl"
+speaker = "Food bowl"
+lines = PackedStringArray("It's the puppy's food bowl. It's empty right now.", "(Placeholder text. The dialogue lane replaces it.)")
+marker = "object:food_bowl"
