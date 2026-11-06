@@ -14,8 +14,8 @@ Common context for every task:
 ## Task list
 - [x] T1 — Project config + stub autoloads + folder skeleton (4f6400d)
 - [x] T2 — Headless test runner + config test (959e414)
-- [>] T3 — PuppyState + provisional balance data
-- [ ] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
+- [x] T3 — PuppyState + provisional balance data (2fdcf04)
+- [>] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
 - [ ] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
 - [ ] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
 - [ ] T7 — GridMover + player controller
@@ -68,7 +68,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a stat changes, PuppyState SHALL emit `stat_changed(stat, old, new)`.
   - `to_dict()` / `from_dict()` SHALL round-trip all fields.
 - **Tests:** deltas, clamping at both bounds, unknown key ignored, signal emitted with old/new, round-trip.
-- **Status:** todo
+- **Status:** done (2fdcf04). `from_dict` is an instance method and doesn't emit `stat_changed`. Reference by preload path (D-017).
 
 ### T4 — Events bus + GameState
 - **Goal:** Cross-lane signals and the single session-state owner.
