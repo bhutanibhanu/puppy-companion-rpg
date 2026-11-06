@@ -19,8 +19,8 @@ Common context for every task:
 - [x] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader (904258c)
 - [x] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers) (3dba4df)
 - [x] T7 — GridMover + player controller (431e794)
-- [>] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
-- [ ] T9 — SceneRouter + doors + spawn points + camera follow
+- [x] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps) (6d88173)
+- [>] T9 — SceneRouter + doors + spawn points + camera follow
 - [ ] T10 — Placeholder puppy trail-follower
 - [ ] T11 — Interactable + minimal UI facade and dialogue box
 - [ ] T12 — Main boot scene + debug quick-start + F3 overlay
@@ -134,7 +134,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - *(spec v2, optional, low priority)* The neighborhood layout SHOULD leave room for a park bench, a park entrance, a porch with plants, and a walking-path loop. No waypoint markers yet.
   - WHEN each scene runs, WorldGrid solidity SHALL match the map (walls block, floor/sidewalk don't).
 - **Tests:** ascii_map legend → tile/solid mapping, marker extraction, map rectangularity check for both maps.
-- **Status:** todo
+- **Status:** done (6d88173). Runtime-built TileSet, no .tres (D-022). Maps in `data/maps/*.json` with named markers (`spawn:*`, `door:*`, `object:*`, `area:encounter`). Scenes expose `get_grid()`, `get_marker_cell(s)()`, `get_map_rect()`, `get_map_pixel_rect()`, and an `Actors` node.
 
 ### T9 — SceneRouter + doors + spawn points + camera
 - **Goal:** Modular scene transitions that later areas plug into.
@@ -146,7 +146,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Unknown scene_id or spawn_id SHALL `push_error` and leave the current scene in place.
   - The camera SHALL follow the player, clamp to the map rect, and center maps smaller than the viewport.
 - **Tests:** registry lookup, unknown-id error path, spawn resolution from map markers.
-- **Status:** todo
+- **Status:** in progress. From T8: spawn markers carry no facing, so put it in `data/scenes.json`. The house (224×160 px) is smaller than the viewport and must be centered. The neighborhood (640×384) scrolls.
 
 ### T10 — Placeholder puppy trail-follower
 - **Goal:** A puppy that follows reliably now. The puppy lane replaces the brain later. *(spec v2)* Trail-follow is generic leader/follower logic. Player → puppy is one instance, and the same logic will drive NPC dogs on leash (Emma → Cooper).
@@ -160,7 +160,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `placeholder_puppy` SHALL wire trail-follow with the player as the leader.
   - Visual: 16×16 rectangle colored by the selected fur color from ContentDB.
 - **Tests (leader/follower terms):** trail target selection, never-into-leader rule, leash snap, spawn-adjacent placement with blocked neighbors, *(spec v2)* and a non-player leader (a bare GridMover driven by `try_step`) followed correctly.
-- **Status:** todo
+- **Status:** todo. From T8: each spawn is directly next to its door (neighborhood: door is up; house: door is below), so spawn-adjacent placement must skip door cells or prefer the cell behind the leader.
 
 ### T11 — Interactable + minimal UI facade and dialogue box
 - **Goal:** E-interaction and a dialogue box behind a stable UI API the dialogue lane upgrades.
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. It SHALL keep the existing **Sync docs** and **Git and GitHub** sections unchanged in meaning. README SHALL give run instructions, keeping its existing docs index and clone-setup sections.
   - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
-- **Status:** todo
+- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table.
 
 ## Spec v2 amendments (2026-11-05)
 
