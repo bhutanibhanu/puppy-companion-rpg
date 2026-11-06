@@ -24,8 +24,8 @@ Common context for every task:
 - [x] T10 — Placeholder puppy trail-follower (039141a)
 - [x] T11 — Interactable + minimal UI facade and dialogue box (a68d187)
 - [x] T12 — Main boot scene + debug quick-start + F3 overlay (cfba638)
-- [>] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004
-- [ ] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README
+- [x] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004 (6c660ef)
+- [>] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -202,7 +202,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The MVP plan SHALL list lane milestones in order with dependencies, consistent with the DEV_STATUS milestone table.
   - *(spec v2)* The MVP plan SHALL add spec 03 §13 milestones in order: (1) NPC routines with one NPC, (2) persistent NPC memory + conditional repeat dialogue, (3) Emma + Cooper integration (repeat encounter acknowledges the first), (4) Mrs. Wilson pedestrian (Alex if time), (5) background residents.
 - **Tests:** none (docs). Reviewed in the diff.
-- **Status:** todo
+- **Status:** done (6c660ef). technical-design, visual-direction, mvp-plan, ADR 0000–0004. DECISIONS drift fixed, D-027 added. npc lane split: spec 03 M1–M2 before encounter-emma-cooper, M3–M5 after (D-016).
 
 ### T14 — Workflow docs
 - **Goal:** Everything a lane chat needs to start on day one.
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. It SHALL keep the existing **Sync docs** and **Git and GitHub** sections unchanged in meaning. README SHALL give run instructions, keeping its existing docs index and clone-setup sections.
   - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
-- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`. From T10: contract summary must add TrailFollow (bind/unbind/reset/place_near_leader/leash_max/excluded_cells), `GridMover.swap_partner`, `WorldGrid.swap_occupants`, SceneRouter persistent actors, and the `follow` section of puppy.json (puppy lane). From T11: contract summary must add the Interactable API + `find_at`, the UI facade API + `play_dialogue`/`set_dialogue_handler`, and lock reasons `dialogue`/`choice`. Input model: UI reads keys in `_input` and consumes them, gameplay uses `_unhandled_input`. Graybox interactables are nodes in world .tscn files. From T12: document the test pattern: any test that loads a world with Interactables must inject a fresh UI (and router), or the UI-idle test fails. The opening lane replaces `main.gd`'s `_ready()`.
+- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`. From T10: contract summary must add TrailFollow (bind/unbind/reset/place_near_leader/leash_max/excluded_cells), `GridMover.swap_partner`, `WorldGrid.swap_occupants`, SceneRouter persistent actors, and the `follow` section of puppy.json (puppy lane). From T11: contract summary must add the Interactable API + `find_at`, the UI facade API + `play_dialogue`/`set_dialogue_handler`, and lock reasons `dialogue`/`choice`. Input model: UI reads keys in `_input` and consumes them, gameplay uses `_unhandled_input`. Graybox interactables are nodes in world .tscn files. From T12: document the test pattern: any test that loads a world with Interactables must inject a fresh UI (and router), or the UI-idle test fails. The opening lane replaces `main.gd`'s `_ready()`. From T13: use the mvp-plan slugs (npc-m1..npc-m5) and the npc split. technical-design §3 has the current API list and proposed owners: main.gd _ready → opening, placeholder_tileset → world (art replaces), data/player → opening, breeds data owner to decide. Carry into lanes/prompts: the D-027 loader/test-isolation convention, camera zoom → refresh(), UI keys in _input vs gameplay in _unhandled_input, lock reasons dialogue/choice/scene_transition, fur palette change = contract change (OQ-D12), real art imported via the editor (OQ-D6). README: link technical-design, visual-direction, mvp-plan, adr/. Controls: Q and Space are mapped but unused.
 
 ## Spec v2 amendments (2026-11-05)
 
