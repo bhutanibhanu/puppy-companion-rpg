@@ -188,6 +188,26 @@ func move_occupant(actor: Object, to: Vector2i) -> bool:
 	return true
 
 
+## Exchanges the cells of two registered actors in one operation, so at no point do both hold
+## the same cell or does either cell stand empty (foundation T10, D-024: a leader passing its own
+## follower). Returns false (and changes nothing) if either actor isn't registered or they are
+## the same actor. Both cells were held by these two actors, so neither can be solid or out of
+## bounds. Nobody else is displaced: the caller decides whether a swap is allowed (GridMover only
+## swaps with its `swap_partner`).
+func swap_occupants(a: Object, b: Object) -> bool:
+	var id_a: int = _id_of(a)
+	var id_b: int = _id_of(b)
+	if id_a == 0 or id_b == 0 or id_a == id_b or not _cell_by_id.has(id_a) or not _cell_by_id.has(id_b):
+		return false
+	var cell_a: Vector2i = _cell_by_id[id_a]
+	var cell_b: Vector2i = _cell_by_id[id_b]
+	_cell_by_id[id_a] = cell_b
+	_cell_by_id[id_b] = cell_a
+	_id_by_cell[cell_a] = id_b
+	_id_by_cell[cell_b] = id_a
+	return true
+
+
 ## The actor on `cell`, or null if the cell is free (or its occupant was freed).
 func get_occupant(cell: Vector2i) -> Object:
 	var id: int = _occupant_id(cell)

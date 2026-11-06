@@ -533,3 +533,73 @@ func test_real_autoload_is_idle_until_go_to() -> void:
 	assert_eq(SceneRouter.get_child_count(), 0, "no world host, fade overlay or camera yet")
 	assert_eq(SceneRouter.get("_player"), null, "no player yet")
 	assert_eq(SceneRouter.fade_time, 0.25, "default fade time")
+
+
+# --- Persistent actors (T10, D-024) ---
+
+## A bare actor (Node2D + GridMover), not in the tree and not on a grid.
+func _bare_actor(actor_name: String) -> Node2D:
+	var actor := Node2D.new()
+	actor.name = actor_name
+	var mover: GridMover = GridMover.new()
+	mover.name = "GridMover"
+	actor.add_child(mover)
+	return actor
+
+
+func test_persistent_actors_travel_with_the_player_unplaced() -> void:
+	var router: SceneRouterScript = _router()
+	var actor: Node2D = _bare_actor("Companion")
+	router.add_persistent_actor(actor)
+	router.add_persistent_actor(actor)
+	router.add_persistent_actor(router.get_player())  # refused with a warning: the player travels anyway
+	assert_eq(router.get_persistent_actors(), [actor] as Array[Node], "registered once, player refused")
+	var seen: Array = []
+	var on_changed := func(_id: String) -> void:
+		var world: Node = router.get_world()
+		seen.append({"in_actors": actor.get_parent() == world.get_node("Actors"),
+				"grid": (actor.get_node("GridMover") as GridMover).get_grid(),
+				"player_placed": _mover(router).get_grid() == world.call("get_grid")})
+	Events.scene_changed.connect(on_changed)
+	assert_true(await _go(router, "house", "start"), "first go_to")
+	var house: Node = router.get_world()
+	assert_eq(actor.get_parent(), house.get_node("Actors"), "joined the first world")
+	var mover: GridMover = actor.get_node("GridMover") as GridMover
+	assert_true(mover.setup(house.call("get_grid"), Vector2i(2, 2)), "its owner places it")
+	var house_grid: WorldGrid = house.call("get_grid")
+
+	assert_true(await _go(router, "neighborhood", "from_house"))
+	Events.scene_changed.disconnect(on_changed)
+	var world: Node = router.get_world()
+	assert_true(is_instance_valid(actor), "survived the swap")
+	assert_eq(actor.get_parent(), world.get_node("Actors"), "moved to the new Actors")
+	var actors: Array[Node] = world.get_node("Actors").get_children()
+	assert_true(actors.find(actor) > actors.find(router.get_player()), "after the player")
+	assert_false(house_grid.has_actor(actor), "released the old grid")
+	assert_eq(mover.get_grid(), null, "not placed by the router")
+	assert_eq(seen.size(), 2)
+	for s: Dictionary in seen:
+		assert_true(s["in_actors"], "in the new Actors when scene_changed fires")
+		assert_eq(s["grid"], null, "unplaced when scene_changed fires")
+		assert_true(s["player_placed"], "the player is already placed")
+	await _tree().process_frame
+	assert_false(is_instance_valid(house), "old world freed")
+	assert_true(is_instance_valid(actor), "the actor was not freed with it")
+
+	# Removed: it stays behind and is freed with its world.
+	router.remove_persistent_actor(actor)
+	assert_eq(router.get_persistent_actors(), [] as Array[Node])
+	assert_true(await _go(router, "house", "from_outside"))
+	await _tree().process_frame
+	assert_false(is_instance_valid(actor), "left behind and freed with the old world")
+	await _cleanup(router)
+
+
+func test_freed_persistent_actor_is_dropped() -> void:
+	var router: SceneRouterScript = _router()
+	var actor: Node2D = _bare_actor("Gone")
+	router.add_persistent_actor(actor)
+	actor.free()
+	assert_eq(router.get_persistent_actors(), [] as Array[Node], "freed actors are not listed")
+	assert_true(await _go(router, "house", "start"), "a freed actor doesn't break the swap")
+	await _cleanup(router)

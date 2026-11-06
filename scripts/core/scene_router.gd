@@ -16,10 +16,11 @@
 ##     changes (no fade, no lock). Re-entry while a transition runs: warning, returns false.
 ##  2. push_input_lock("scene_transition") and fade the overlay to black over `fade_time`.
 ##     First call (no current world): no fade-out, the overlay snaps to black.
-##  3. Swap: the player leaves the old world's `Actors` (its GridMover releases the old grid,
-##     D-021), the old world is removed and queue_free'd, the new world is added under the world
-##     parent, doors are created, the player joins the new `Actors` and gets
-##     `setup(new_grid, spawn_cell, facing)`, and the camera snaps to the new map.
+##  3. Swap: the player and the persistent actors leave the old world (their GridMovers release
+##     the old grid, D-021), the old world is removed and queue_free'd, the new world is added
+##     under the world parent, doors are created, the player joins the new `Actors` and gets
+##     `setup(new_grid, spawn_cell, facing)`, the persistent actors join the new `Actors`
+##     (unplaced), and the camera snaps to the new map.
 ##  4. Events.scene_changed(scene_id) — after the player is placed and BEFORE the fade-in, so
 ##     listeners (T10's puppy) can place themselves while the screen is still black.
 ##  5. Fade in, pop the lock, return true.
@@ -31,6 +32,13 @@
 ##    (get_player()), or injected with set_player() (tests). It moves between worlds and is never
 ##    freed by a swap. Before its first swap it isn't in the tree; the router frees it if the
 ##    router is deleted first.
+##  - Persistent actors (foundation T10, D-024): nodes registered with add_persistent_actor()
+##    (the player's puppy) travel with the player. On every swap the router takes each one out
+##    of wherever it is (its GridMover releases the old grid) BEFORE the old world is freed, and
+##    adds it to the new world's `Actors` right after the player, in registration order. It does
+##    NOT place them: each one places itself on Events.scene_changed (the player is already
+##    placed then). The router never frees them; their owner does (remove_persistent_actor()
+##    first, or free them while they sit in a world).
 ##  - Camera: one FollowCamera (scripts/core/follow_camera.gd), a child of the player (it follows
 ##    by being its child; see that script for why), retargeted to the map on every swap.
 ##  - Fade: a CanvasLayer (layer FADE_LAYER) + full-rect black ColorRect under the router, so it
@@ -69,6 +77,7 @@ var _camera: FollowCamera = null
 var _fade_layer: CanvasLayer = null
 var _fade_rect: ColorRect = null
 var _transitioning: bool = false
+var _persistent: Array[Node] = []  # see add_persistent_actor()
 
 
 func _notification(what: int) -> void:
@@ -209,6 +218,32 @@ func set_player(player: Node2D) -> void:
 	_player = player
 
 
+## Registers `actor` to travel with the player across swaps (see the header). Registering it
+## again does nothing. It joins the current world's `Actors` on the NEXT swap, not now: a caller
+## that wants it in the current world adds it itself.
+func add_persistent_actor(actor: Node) -> void:
+	if actor == null or actor == _player:
+		push_warning("SceneRouter.add_persistent_actor: needs a node other than the player")
+		return
+	if not actor in _persistent:
+		_persistent.append(actor)
+
+
+## Stops `actor` travelling with the player. It stays where it is (and is freed with its world
+## unless its owner moves it). Unknown actors are ignored.
+func remove_persistent_actor(actor: Node) -> void:
+	_persistent.erase(actor)
+
+
+## The registered persistent actors that are still alive, in registration order.
+func get_persistent_actors() -> Array[Node]:
+	var out: Array[Node] = []
+	for actor: Node in _persistent:
+		if is_instance_valid(actor):
+			out.append(actor)
+	return out
+
+
 ## The world camera (a FollowCamera), created on first call.
 func get_camera() -> FollowCamera:
 	if not is_instance_valid(_camera):
@@ -257,6 +292,10 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> v
 	var player: Node2D = get_player()
 	if player.get_parent() != null:
 		player.get_parent().remove_child(player)  # GridMover releases the old grid (D-021)
+	_persistent = get_persistent_actors()  # drop freed ones
+	for actor: Node in _persistent:
+		if actor.get_parent() != null:
+			actor.get_parent().remove_child(actor)  # out before the old world is freed
 	var old: Node = get_world()
 	if old != null:
 		if old.get_parent() != null:
@@ -269,6 +308,8 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> v
 	world.get_node("Actors").add_child(player)
 	if not player.call("setup", world.call("get_grid"), cell, facing):
 		push_error("SceneRouter: player setup failed at %s in %s" % [cell, scene_id])
+	for actor: Node in _persistent:
+		world.get_node("Actors").add_child(actor)  # placed by itself on scene_changed
 	var camera: FollowCamera = get_camera()
 	camera.follow(player)
 	var world_2d: Node2D = world as Node2D

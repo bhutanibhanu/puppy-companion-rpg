@@ -17,10 +17,18 @@
 ## can ask the grid where an actor is. The grid is injected with `setup()`. Leaving the tree
 ## calls `release()`, which vacates the grid (D-020: actors vacate before they are freed), so a
 ## mover that re-enters the tree needs `setup()` again.
+##
+## Swap (foundation T10, D-024): a mover may name ONE `swap_partner` (a trail follower sets its
+## own mover as its leader's partner). When this mover steps into the cell its partner holds, and
+## the partner is idle on the same grid, the two trade cells in one WorldGrid operation
+## (`swap_occupants`) and both tween at once, so a leader is never trapped by its own follower in
+## a corridor. Every other occupant still blocks (face only, never displaced), the partner never
+## swaps into this mover by itself, and a partner that is mid-step blocks like anyone else.
 ## Reference it as `const GridMover := preload("res://scripts/core/grid_mover.gd")` (D-017).
 extends Node
 
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const Self := preload("res://scripts/core/grid_mover.gd")
 
 ## Outcome of `decide_step()`.
 enum Step {
@@ -44,6 +52,9 @@ signal facing_changed(dir: Vector2i)
 var cell: Vector2i = Vector2i.ZERO
 ## One of WorldGrid.DIRECTIONS_4. Read-only: use setup/place/try_step.
 var facing: Vector2i = Vector2i.DOWN
+## The one mover this mover may trade cells with when it steps into the partner's cell (see the
+## header). null = none (the default). Set by trail_follow.gd for a leader and its follower.
+var swap_partner: Self = null
 
 var _grid: WorldGrid = null
 var _actor: Node2D = null
@@ -102,7 +113,8 @@ func release() -> void:
 
 ## Tries one step in `dir`. Returns true if a step started. Returns false if a step is in
 ## progress (facing unchanged), the target is blocked (facing turns to `dir`, nothing else
-## changes), `dir` isn't a unit direction, or the mover isn't set up (both warn).
+## changes), `dir` isn't a unit direction, or the mover isn't set up (both warn). One exception
+## to "blocked": a target held by an idle `swap_partner` swaps (both step, returns true).
 func try_step(dir: Vector2i) -> bool:
 	if _grid == null:
 		push_warning("GridMover.try_step: no grid; call setup() first")
@@ -114,26 +126,25 @@ func try_step(dir: Vector2i) -> bool:
 	if decision == Step.BUSY:
 		return false
 	_set_facing(dir)
-	if decision == Step.FACE_ONLY:
-		return false
 	var from: Vector2i = cell
 	var target: Vector2i = from + dir
+	if decision == Step.FACE_ONLY:
+		return _try_swap(from, target, dir)
 	if not _grid.move_occupant(_actor, target):  # reserve before the tween (frees `from` now)
 		push_warning("GridMover.try_step: %s is not on the grid" % [_actor])
 		return false
 	cell = target
-	_moving = true
-	step_started.emit(from, target)
-	var target_pos: Vector2 = WorldGrid.cell_to_world(target)
-	if not is_inside_tree():
-		# No tree, no tween: arrive at once.
-		_actor.position = target_pos
-		_finish_step(target)
-		return true
-	_tween = create_tween()
-	_tween.tween_property(_actor, "position", target_pos, maxf(step_time, 0.0))
-	_tween.tween_callback(_finish_step.bind(target))
+	_begin_step(from, target)
 	return true
+
+
+## True if a step from this mover into `target` would swap with `swap_partner`: the partner is
+## valid, idle, on the same grid, and is the occupant of `target`.
+func can_swap_into(target: Vector2i) -> bool:
+	if _grid == null or not is_instance_valid(swap_partner) or swap_partner == self:
+		return false
+	return swap_partner.get_grid() == _grid and not swap_partner.is_moving() \
+			and swap_partner.cell == target and _grid.get_occupant(target) == swap_partner.get_parent()
 
 
 ## Moves the actor to `target` without animating (spawns, leash snaps), optionally turning to
@@ -165,6 +176,37 @@ func get_grid() -> WorldGrid:
 
 func _exit_tree() -> void:
 	release()
+
+
+## The swap path of try_step (facing already turned to `dir`). Both cells change in the grid at
+## once, then both movers start their tweens; the partner's step_started fires first.
+func _try_swap(from: Vector2i, target: Vector2i, dir: Vector2i) -> bool:
+	if not can_swap_into(target):
+		return false
+	var partner: Self = swap_partner
+	if not _grid.swap_occupants(_actor, partner.get_parent()):
+		return false
+	cell = target
+	partner.cell = from
+	partner._set_facing(-dir)
+	partner._begin_step(target, from)
+	_begin_step(from, target)
+	return true
+
+
+## Starts the tween of a step whose target is already reserved and assigned to `cell`.
+func _begin_step(from: Vector2i, target: Vector2i) -> void:
+	_moving = true
+	step_started.emit(from, target)
+	var target_pos: Vector2 = WorldGrid.cell_to_world(target)
+	if not is_inside_tree():
+		# No tree, no tween: arrive at once.
+		_actor.position = target_pos
+		_finish_step(target)
+		return
+	_tween = create_tween()
+	_tween.tween_property(_actor, "position", target_pos, maxf(step_time, 0.0))
+	_tween.tween_callback(_finish_step.bind(target))
 
 
 func _finish_step(target: Vector2i) -> void:

@@ -7,5 +7,9 @@
 		"social_comfort": {"start": 50, "min": 0, "max": 100},
 		"energy": {"start": 100, "min": 0, "max": 100},
 		"stress": {"start": 0, "min": 0, "max": 100}
+	},
+	"follow": {
+		"_note": "PROVISIONAL. leash_max: how many cells (Manhattan) the trail-following puppy may fall behind the player before it snaps next to them (scripts/puppy/trail_follow.gd, DECISIONS D-024). Keep it at 2 or more.",
+		"leash_max": 3
 	}
 }
