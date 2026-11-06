@@ -13,8 +13,8 @@ Common context for every task:
 
 ## Task list
 - [x] T1 — Project config + stub autoloads + folder skeleton (4f6400d)
-- [>] T2 — Headless test runner + config test
-- [ ] T3 — PuppyState + provisional balance data
+- [x] T2 — Headless test runner + config test (959e414)
+- [>] T3 — PuppyState + provisional balance data
 - [ ] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
 - [ ] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
 - [ ] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
@@ -55,7 +55,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The config test SHALL assert every T1 input action, autoload, and viewport/stretch setting.
   - The config test SHALL assert that no autoloads exist beyond the four, so a lane adding one fails the suite. *(spec v2)*
 - **Tests:** `test_project_config.gd`, plus a deliberately failing sample verified manually once (not committed) to prove exit code 1.
-- **Status:** todo
+- **Status:** done (959e414). Runner starts tests on the first frame, so autoloads are ready. Wrap runs in a timeout: a test awaiting forever hangs the runner.
 
 ### T3 — PuppyState + provisional balance data
 - **Goal:** One central, data-driven puppy state model.
