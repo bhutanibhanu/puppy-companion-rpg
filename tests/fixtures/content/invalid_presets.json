@@ -1,0 +1,13 @@
+{
+	"_note": "Test fixture for tests/core/test_content_db.gd: one valid preset and palette color, then one violation per record.",
+	"presets": [
+		{"id": "ok", "label": "OK", "body_type": "male", "skin_color": "#aabbcc", "top_color": "#112233", "bottom_color": "#445566"},
+		{"id": "bad_skin", "label": "Bad skin", "body_type": "male", "skin_color": "#12345", "top_color": "#112233", "bottom_color": "#445566"},
+		{"id": "no_bottom", "label": "No bottom", "body_type": "female", "skin_color": "#aabbcc", "top_color": "#112233"},
+		{"id": "ok", "label": "Duplicate", "body_type": "female", "skin_color": "#aabbcc", "top_color": "#112233", "bottom_color": "#445566"}
+	],
+	"clothing_palette": [
+		{"id": "navy", "label": "Navy", "color": "#112233"},
+		{"id": "blue", "label": "Blue", "color": "blue"}
+	]
+}

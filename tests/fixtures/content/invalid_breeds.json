@@ -1,0 +1,15 @@
+{
+	"_note": "Test fixture for tests/core/test_content_db.gd: one valid breed, then one violation per record.",
+	"breeds": [
+		{"id": "good", "label": "Good", "furs": [
+			{"id": "good_a", "label": "A", "color": "#112233"},
+			{"id": "good_b", "label": "B", "color": "#445566"}
+		]},
+		{"id": "no_label", "furs": [{"id": "no_label_a", "label": "A", "color": "#112233"}]},
+		{"id": "good", "label": "Duplicate", "furs": [{"id": "dup_breed_a", "label": "A", "color": "#112233"}]},
+		{"id": "bad_fur_color", "label": "Bad fur color", "furs": [{"id": "bad_fur_color_a", "label": "A", "color": "orange"}]},
+		{"label": "Nameless", "furs": [{"id": "nameless_a", "label": "A", "color": "#112233"}]},
+		{"id": "dup_fur", "label": "Duplicate fur", "furs": [{"id": "good_a", "label": "A", "color": "#112233"}]},
+		{"id": "extra_key", "label": "Extra key", "speed": 5, "furs": [{"id": "extra_key_a", "label": "A", "color": "#112233"}]}
+	]
+}

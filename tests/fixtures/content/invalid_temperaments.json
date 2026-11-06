@@ -1,0 +1,8 @@
+{
+	"_note": "Test fixture for tests/core/test_content_db.gd: one valid temperament, then one violation per record.",
+	"temperaments": [
+		{"id": "calm", "label": "Calm", "description": "Valid.", "flavor": {"excitement_display": 0.1}},
+		{"id": "no_flavor", "label": "No flavor", "description": "Missing flavor."},
+		{"id": "bad_flavor", "label": "Bad flavor", "description": "Flavor is not an object.", "flavor": "fast"}
+	]
+}

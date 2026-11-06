@@ -1,0 +1,47 @@
+{
+	"_note": "Four base characters (spec 01 §2A). Cosmetic only. Skin and clothing colors are PLACEHOLDER hexes for graybox sprites, not final art. Each preset's default top_color and bottom_color is one of the clothing_palette colors.",
+	"presets": [
+		{
+			"id": "male_light",
+			"label": "Male, light skin tone",
+			"body_type": "male",
+			"skin_color": "#f1c9a5",
+			"top_color": "#3b6ea5",
+			"bottom_color": "#3a3a48"
+		},
+		{
+			"id": "male_dark",
+			"label": "Male, darker skin tone",
+			"body_type": "male",
+			"skin_color": "#8d5a3b",
+			"top_color": "#4f8a4b",
+			"bottom_color": "#5a4636"
+		},
+		{
+			"id": "female_light",
+			"label": "Female, light skin tone",
+			"body_type": "female",
+			"skin_color": "#f1c9a5",
+			"top_color": "#c0504d",
+			"bottom_color": "#3a3a48"
+		},
+		{
+			"id": "female_dark",
+			"label": "Female, darker skin tone",
+			"body_type": "female",
+			"skin_color": "#8d5a3b",
+			"top_color": "#e0b040",
+			"bottom_color": "#3b6ea5"
+		}
+	],
+	"clothing_palette": [
+		{"id": "blue", "label": "Blue", "color": "#3b6ea5"},
+		{"id": "green", "label": "Green", "color": "#4f8a4b"},
+		{"id": "red", "label": "Red", "color": "#c0504d"},
+		{"id": "yellow", "label": "Yellow", "color": "#e0b040"},
+		{"id": "purple", "label": "Purple", "color": "#7a5c9e"},
+		{"id": "white", "label": "White", "color": "#e8e8e8"},
+		{"id": "charcoal", "label": "Charcoal", "color": "#3a3a48"},
+		{"id": "brown", "label": "Brown", "color": "#5a4636"}
+	]
+}
