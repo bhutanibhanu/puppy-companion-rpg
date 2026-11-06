@@ -12,8 +12,8 @@ Common context for every task:
 - Spec v2 (`docs/specs/03-npc-memory-routines.md`) amends T1, T2, T4, T7, T8, T10–T14 additively. See **Spec v2 amendments** at the end. Foundation only reserves contracts for it. Out of scope here: the routine state machine, memory logic, memory-aware dialogue conditions, personality traits, save files, and any actual NPCs.
 
 ## Task list
-- [>] T1 — Project config + stub autoloads + folder skeleton
-- [ ] T2 — Headless test runner + config test
+- [x] T1 — Project config + stub autoloads + folder skeleton (4f6400d)
+- [>] T2 — Headless test runner + config test
 - [ ] T3 — PuppyState + provisional balance data
 - [ ] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
 - [ ] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
@@ -43,7 +43,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Autoloads `Events`, `GameState`, `SceneRouter`, `UI` SHALL be registered in that order.
   - Those four SHALL be the only autoloads. Spec 03 §11's NPC Memory / World State / Interaction / Save "managers" SHALL NOT become autoloads. Their state lives in GameState (T4), and lanes never edit `project.godot`. *(spec v2)*
 - **Tests:** none here. The runner doesn't exist yet. T2 adds a config test that asserts all of the above.
-- **Status:** in progress. Earlier block resolved 2026-11-05: with no main scene, `--quit` errored and hung, so T1 now adds the empty main scene (D-008). Renderer is `gl_compatibility` for web export (D-007). Criteria 2–4 were implemented and verified, still uncommitted.
+- **Status:** done (4f6400d). Earlier block resolved 2026-11-05: with no main scene, `--quit` errored and hung, so T1 now adds the empty main scene (D-008). Renderer is `gl_compatibility` for web export (D-007). Criteria 2–4 were implemented and verified, still uncommitted.
 
 ### T2 — Headless test runner + config test
 - **Goal:** A dependency-free test runner every lane can use.
