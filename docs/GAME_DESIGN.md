@@ -1,0 +1,219 @@
+# Game Design — confirmed gameplay requirements
+
+_Last updated: 2026-11-05 · Sources: specs 01, 02, 03_
+
+This file summarizes **confirmed** gameplay from the design team. The full specs in
+[`docs/specs/`](specs/) are the source of truth. If this file and a spec disagree, the spec
+wins. Each section cites its source (`01 §2C` = `specs/01-technical-handoff.md`, section 2C).
+
+**How this file changes:** only when the design team confirms new gameplay, either as a new
+spec in `docs/specs/` or as an explicit instruction from the project owner. Development never
+changes a confirmed decision here. Deviations go in [`DECISIONS.md`](DECISIONS.md), and
+unresolved points go in [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
+
+---
+
+## 1. Overview (01 §1)
+
+- **Working title:** Puppy Companion RPG (temporary).
+- **Genre:** 2D top-down, grid-based companion RPG: exploration, pet care, dialogue,
+  situational decisions. Overworld feel inspired by classic 2D Pokémon (FireRed/LeafGreen).
+- **Premise:** The player has just adopted a puppy. They arrive home, bond with and care for
+  it, then explore the neighborhood. On walks they meet dog owners and decide whether and
+  how their puppy should interact with other dogs.
+- **Goal of play:** raise a healthy, confident puppy through thoughtful decisions, not by
+  maximizing social encounters. Cozy, charming, accessible, with meaningful consequences.
+- **MVP target:** one complete first day, about 15–20 minutes.
+
+## 2. Player customization (01 §2A)
+
+- Four base characters: male light skin, male darker skin, female light skin, female darker skin.
+- Player naming and basic appearance customization (e.g. clothing colors).
+- Consistent pixel-art style. The system must allow more customization later.
+
+## 3. Puppy selection (01 §2B)
+
+- Three breeds (suggested: Retriever, Corgi, Beagle), two fur colors each, custom name.
+- Breed and fur color are **cosmetic only**. They never determine behavior, intelligence,
+  safety, or personality.
+- Data-driven, so more breeds and colors can be added without logic changes.
+
+## 4. Puppy personality and state (01 §2C, §5)
+
+- Hybrid system: **initial temperament + evolving behavior**.
+- Temperaments: **Curious** (investigates unfamiliar things), **Cautious** (prefers observing
+  and staying near the owner), **Playful** (easily excited by toys and activity). Assigned
+  independently of breed/appearance, and never a direct success/failure modifier (01 §2C, 02 §11).
+- Long-term stats: **Bond** (with player), **Confidence** (unfamiliar situations), **Social
+  Comfort** (around other dogs).
+- Temporary states: **Energy**, **Stress**, **Health** (healthy/injured only, for now).
+- One centralized puppy state model. Starting values, formulas, and progression rates are
+  **not finalized**.
+- Behavior states (lightweight FSM, not complex AI): Following, Idle, Investigating,
+  Observing, Playing, Resting, Seeking safety. The foundation needs only Follow + Idle and
+  one or two simple context reactions. The rest come incrementally.
+- Player decisions must eventually affect future puppy behavior. No complex learning.
+- Personality should show through behavior, not only meters (01 §7F).
+
+## 5. World (01 §2D)
+
+- **Home interior:** warmer and more detailed than outdoors. One main room initially, with
+  furniture, interactive objects, food bowl, toy basket, bed, front door, and small animations.
+- **Neighborhood:** Pokémon-style grid/tile movement. Sidewalks, roads, houses, trees, park,
+  NPCs. Puppy follows the player. Collision and NPC interaction zones. A hand-designed map,
+  not procedural.
+- Modular map/scene architecture so environments can be added later.
+
+## 6. MVP systems (01 §2E)
+
+Player movement and collision · puppy following · puppy idle/behavior states · interactable
+objects · scene transitions · NPC dialogue · branching conversations · puppy stat management ·
+simple feeding and play · persistent state across the first day's playthrough.
+
+**Later, not now:** multi-day progression, complex hunger/hygiene, potty training,
+procedural neighborhoods, more elaborate pet-care simulation. (01 §2E listed NPC
+relationship progression as "later". Spec 03 §5 now asks for a simple per-NPC relationship
+state, with formulas still provisional.)
+
+## 7. Opening sequence (01 §3)
+
+1. Main menu: New Game, Continue (when supported), Settings, Quit.
+2. Character creation: appearance + name.
+3. Puppy selection: breed, fur color, name.
+4. Arrival at home: short intro, then movement control quickly.
+5. First puppy interaction: kneel and offer a hand / call the puppy over / give it space.
+   Temperament gives slightly different reactions.
+6. Home exploration: food bowl, toy basket, bed, other objects. **Feeding is required.** Play
+   and rest are optional.
+7. Prepare for walk: leash near the front door, then transition outdoors.
+8. Neighborhood exploration: walk, puppy follows, NPCs approachable. Three dog-owner
+   encounters will form the main decision gameplay.
+9. Return home: the day ends with the puppy reacting to the day's experiences.
+
+Specific encounters and endings are designed separately.
+
+## 8. Controls (02 §3)
+
+WASD / arrows: grid movement · **E** interact · **Q** observe · **Space** contextual actions
+during a greeting · number keys or arrows + Enter: choose options · **Esc** close menu / pause.
+Consistent across encounters.
+
+## 9. Interaction and dialogue (01 §4)
+
+- An extensible interaction framework, not hardcoded encounters. It must eventually support:
+  approaching NPCs, NPC-initiated interactions, dialogue boxes, multiple options, optional
+  questions before committing, observing dogs and clues, conditions on puppy state,
+  consequences on puppy stats, NPC memory and encounter flags, return to exploration.
+- **Handcrafted, data-driven placeholder dialogue.** No LLM or external AI API. Whether final
+  dialogue will ever use AI is undecided.
+- Presentation is separate from dialogue logic (future encounter views, portraits).
+
+## 10. Dog-owner encounters (spec 02)
+
+- **Core principle (02 §1):** interactive social situations, not quizzes. The player can
+  approach or avoid, talk, ask optional questions, observe both dogs, decide whether to
+  greet, control distance by moving, respond to behavior changes, end at any time, and see
+  consequences on puppy state. Peaceful observation and disengagement are legitimate outcomes.
+- **Location (02 §2):** in the normal overworld, same grid movement. All four characters
+  stay visible. Optional slight camera zoom. Movement pauses during dialogue panels. Bounded
+  area around the NPC. No separate combat or minigame scenes.
+- **State machine (02 §4):** AVAILABLE → CONVERSATION → GREETING → CONTEXT_DECISION →
+  RESOLUTION → COMPLETE. Consequences apply once. **The main encounter cannot be farmed for
+  stat gains.**
+- **Distance zones (02 §5), measured dog-to-dog, initial tuning only:** Observation ~5+
+  tiles, Approach ~3–4, Close ~1–2. The player changes distance but never directly controls
+  either dog's emotions. Prevent accidental close contact from collision or following.
+- **Contextual actions (02 §6):** Continue, Step Back, Ask Owner, End Interaction. Shown only
+  when appropriate. Automatic pauses at key checkpoints, not every step. Never force an
+  uncomfortable greeting.
+- **Observation (02 §7):** Q gives short observations (posture, movement, leash tension,
+  vocalization, avoidance, relaxed/excited/overwhelmed). No hidden aggression numbers or
+  safety labels. No single cue guarantees an outcome. Must match animations. Costs no Energy
+  and adds no Stress.
+- **First encounter, Emma & Cooper (02 §8–9):** Emma is friendly, talkative, somewhat
+  overconfident about Cooper, and cooperative when concerns are raised. Cooper is
+  enthusiastic and sometimes approaches too fast. Authored intro lines, two optional
+  questions, then three choices: decline politely / observe from a distance / gradual
+  greeting. Greeting script: initial approach → Cooper gets excited in the approach zone →
+  decision point → possible recovery → resolution.
+- **Outcomes (02 §10):** POSITIVE_GREETING, CALM_OBSERVATION, SUCCESSFUL_INTERVENTION,
+  OVERWHELMED. Stat effects listed in the spec are "potential" (provisional). No serious
+  injuries in the introductory encounter. **Declined greetings are not failures.**
+- **Puppy state (02 §11):** reactions vary with temperament and stats. Thresholds and stat
+  changes are provisional and kept separate from logic. Prefer deterministic, testable outcomes.
+- **UI (02 §12):** intro speech bubbles, dialogue panels with speaker names, optional
+  questions, contextual action menu, short observations, behavior prompts, puppy reaction
+  placeholders, minimal ending feedback. No intrusive score screens.
+- **Data (02 §13):** data-driven encounter definitions. Emma and Cooper are not hardcoded
+  in the controller.
+- **Testability (02 §14):** all major branches testable without replaying the whole game.
+
+## 11. Neighborhood NPCs: routines, memory, personality (spec 03)
+
+- **Objective (03 §1):** a small, believable neighborhood. NPCs move between set locations,
+  do ambient activities, notice the player and puppy, remember interactions, behave
+  consistently, resume routines after conversations, and occasionally initiate friendly
+  contact. No complex agent AI, full daily schedules, or LLM dialogue.
+- **Cast (03 §2):**
+  - Dog owners: **Emma & Cooper** (friendly, patient; Emma overconfident about Cooper),
+    **Daniel & Bruno** (confident, somewhat assertive, can be defensive, not malicious),
+    **Maya & Luna** (reserved, observant, respects boundaries). These are guidance. Their full
+    encounters are still being developed.
+  - Pedestrians: **Mrs. Wilson** (no dog, may ask to pet the puppy, remembers its name and
+    reactions) and **Alex** (distracted by his phone, may startle the puppy).
+  - Background residents: about 4–6, lightweight, short routes, occasional bubbles. Any
+    interactable resident gets a stable NPC ID and persistent memory.
+- **Personality (03 §3):** internal traits Warmth, Patience, Assertiveness, Attentiveness.
+  They affect **how** NPCs respond, never whether they're trustworthy or dangerous. Never shown
+  to players as numbers. Authored profiles and conditional rules, not probabilistic systems.
+- **Memory (03 §4):** every interactable NPC has persistent individual memory of meaningful
+  events (met, learned names, interaction count, last outcome, event tags, relationship,
+  puppy reaction history, completed flags), not transcripts. Tags are extensible. NPCs
+  remember **how** interactions ended. No unlimited stat gains from repeated conversations.
+- **Relationship vs familiarity (03 §5):** per-NPC relationship (Stranger / Acquaintance /
+  Familiar / Friendly) is separate from the puppy's familiarity with a person or dog.
+  Polite boundary-setting never automatically damages relationships. Formulas are provisional.
+- **Routines (03 §6):** lightweight state machine (IDLE, MOVING_TO_WAYPOINT,
+  AMBIENT_ACTIVITY, NOTICING_PLAYER, INTERACTING, RETURNING_TO_ROUTINE, COOLDOWN), a few
+  waypoints and ambient activities each, event-driven changes, no day calendar. No visible
+  teleporting in front of the player. Uses the existing grid movement and collision. Blocked
+  NPCs pause or retry, never get stuck or push the player.
+- **Conversation flow (03 §7):** notice → optional bubble → player starts the conversation
+  with E → NPC routine and dog pause → memory-aware dialogue → record events → resume or
+  change routine. NPC-initiated attention is non-blocking, with cooldowns. Nonessential
+  encounters can always be ignored or declined.
+- **Memory-aware dialogue (03 §8):** conditions and effects as data, one shared dialogue
+  system, a deterministic variant priority order with fallback lines.
+- **Pedestrians (03 §9):** variety beyond dog greetings. Not every interaction changes stats or
+  is a moral test. Respecting the puppy's discomfort is a valid outcome.
+- **Puppy recognition (03 §10):** reactions may depend on temperament, Stress, Confidence,
+  past outcomes, and familiarity with that individual. Simple animation/positioning/text,
+  no ML.
+- **World phases (03 §12):** FIRST_EXIT, EXPLORING, LATER_WALK, RETURN_HOME. Organizational,
+  not timers. The player can skip encounters and isn't forced to finish them all before
+  going home. Emma's repeat interaction is the validation scenario.
+- **Build order (03 §13, §16):** (1) one NPC routine, (2) persistent memory + conditional
+  repeat dialogue, (3) Emma + Cooper integration, (4) Mrs. Wilson (Alex if time),
+  (5) background residents. Vertical slice first: one NPC that moves, interacts, remembers,
+  and acts differently on a second meeting.
+
+## 12. Design principles (01 §7)
+
+MVP first · modular core systems · no feature creep (no combat, inventory, crafting,
+multiplayer) · lightweight pet care · dog interactions are the central mechanic: evaluate
+situations, don't pick quiz answers, never punish declining unsafe interactions ·
+personality shown through behavior · keep decisions documented.
+
+## 13. Out of scope (01 §7C, 02 §15, 03 §15)
+
+LLM-generated dialogue · combat, aggression meters, timed reaction challenges, complex
+physics · complex medical systems · assuming success requires direct play · complex long-term
+NPC planning · day/night simulation · procedural personalities · social-network simulation ·
+NPC-to-NPC relationships · fully autonomous animal AI · dynamic quest generation.
+
+## 14. Reserved for the design team (01 §8)
+
+Development makes only reversible, documented assumptions on: NPC personalities and dialogue,
+AI-generated conversations, stat progression formulas, injury mechanics, win/loss
+conditions, endings, full encounter mechanics, long-term progression, and care mechanics beyond
+the MVP. See [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
