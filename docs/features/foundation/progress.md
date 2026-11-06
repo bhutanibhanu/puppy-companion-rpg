@@ -23,8 +23,8 @@ Common context for every task:
 - [x] T9 — SceneRouter + doors + spawn points + camera follow (fbc1f3a)
 - [x] T10 — Placeholder puppy trail-follower (039141a)
 - [x] T11 — Interactable + minimal UI facade and dialogue box (a68d187)
-- [>] T12 — Main boot scene + debug quick-start + F3 overlay
-- [ ] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004
+- [x] T12 — Main boot scene + debug quick-start + F3 overlay (cfba638)
+- [>] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004
 - [ ] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -188,7 +188,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The boot smoke command SHALL exit 0 with no `ERROR` lines, and the full test suite SHALL pass.
   - Manual: walk, collide, puppy follows, E on bowl shows dialogue, door → neighborhood → door → house.
 - **Tests:** boot smoke + full suite (manual play check listed in handoff).
-- **Status:** todo. From T9: call `SceneRouter.set_world_parent(node)` before `await SceneRouter.go_to("house", "start")`. Main needs no camera. Overlay can use `SceneRouter.get_errors()` / `get_current_scene_id()`. From T10: instance `placeholder_puppy.tscn`, call `puppy.refresh_color()` after `GameState.new_game`, then `puppy.attach_to_player()` (before or after the first go_to). Overlay: `puppy.get_mover().cell`, `puppy.follow.get_trail()`. Manual checks: 1-cell gap while walking, visible pass-through on swap, door-arrival placement. From T11: no UI setup needed. Overlay: `UI.is_dialogue_open()`, `is_choice_open()`, `get_current_line()`. Put it on a CanvasLayer between 10 and 100 and toggle it in `_unhandled_input`. Manual check: house bowl at (10,1), stand at (10,2) facing up. Sign at (7,7), stand at (7,8) facing up. Check panel readability at 10 px.
+- **Status:** done (cfba638). Boots main → house (Sam/Biscuit from ContentDB). F3 overlay on layer 50. Automated walkthrough in tests/core/test_main_boot.gd. 194 tests. The 8-item manual play checklist goes to the handoff (D-026).
 
 ### T13 — Design docs + ADRs
 - **Goal:** Handoff deliverables 1–3 and 6, plus recorded decisions.
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. It SHALL keep the existing **Sync docs** and **Git and GitHub** sections unchanged in meaning. README SHALL give run instructions, keeping its existing docs index and clone-setup sections.
   - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
-- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`. From T10: contract summary must add TrailFollow (bind/unbind/reset/place_near_leader/leash_max/excluded_cells), `GridMover.swap_partner`, `WorldGrid.swap_occupants`, SceneRouter persistent actors, and the `follow` section of puppy.json (puppy lane). From T11: contract summary must add the Interactable API + `find_at`, the UI facade API + `play_dialogue`/`set_dialogue_handler`, and lock reasons `dialogue`/`choice`. Input model: UI reads keys in `_input` and consumes them, gameplay uses `_unhandled_input`. Graybox interactables are nodes in world .tscn files.
+- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`. From T10: contract summary must add TrailFollow (bind/unbind/reset/place_near_leader/leash_max/excluded_cells), `GridMover.swap_partner`, `WorldGrid.swap_occupants`, SceneRouter persistent actors, and the `follow` section of puppy.json (puppy lane). From T11: contract summary must add the Interactable API + `find_at`, the UI facade API + `play_dialogue`/`set_dialogue_handler`, and lock reasons `dialogue`/`choice`. Input model: UI reads keys in `_input` and consumes them, gameplay uses `_unhandled_input`. Graybox interactables are nodes in world .tscn files. From T12: document the test pattern: any test that loads a world with Interactables must inject a fresh UI (and router), or the UI-idle test fails. The opening lane replaces `main.gd`'s `_ready()`.
 
 ## Spec v2 amendments (2026-11-05)
 
