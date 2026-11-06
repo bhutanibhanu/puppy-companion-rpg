@@ -16,8 +16,8 @@ Common context for every task:
 - [x] T2 — Headless test runner + config test (959e414)
 - [x] T3 — PuppyState + provisional balance data (2fdcf04)
 - [x] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization) (00fffe1)
-- [>] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
-- [ ] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
+- [x] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader (904258c)
+- [>] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
 - [ ] T7 — GridMover + player controller
 - [ ] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
 - [ ] T9 — SceneRouter + doors + spawn points + camera follow
@@ -94,7 +94,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - presets.json SHALL contain 4 presets (masc/fem × light/dark skin, placeholder colors) and a clothing palette list.
   - WHEN ContentDB loads, it SHALL validate unique ids and required fields and `push_error` naming the file and id on violation. `get_breed(id)`, `list_breeds()`, `get_temperament(id)`, `list_presets()` SHALL return the data.
 - **Tests:** counts (3/2/3/4), unique ids, breeds have no behavior keys, missing-field data fixture produces a validation error.
-- **Status:** todo
+- **Status:** done (904258c). Not an autoload: callers hold `ContentDB.load_default()`. Use `get_fur(breed_id, fur_id)` for colors (T10). Errors are in `get_errors()` (D-019).
 
 ### T6 — WorldGrid
 - **Goal:** One authority for cells, solidity, and occupancy.
