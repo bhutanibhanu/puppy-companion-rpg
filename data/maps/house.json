@@ -1,0 +1,28 @@
+{
+	"_note": "Graybox home interior (foundation T8, DECISIONS D-022). PLACEHOLDER layout: one room, 14x10 including walls. Tile ids come from scripts/world/placeholder_tileset.gd. Markers: spawn:start (boot, on the rug), spawn:from_outside (arriving through the front door), door:front, and the four interactable objects (solid 'object' tiles; face them to interact). The leash hangs on the wall beside the door.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"~": {"tile": "rug"},
+		"F": {"tile": "furniture"},
+		"D": {"tile": "door", "marker": "door:front"},
+		"S": {"tile": "rug", "marker": "spawn:start"},
+		"s": {"tile": "floor", "marker": "spawn:from_outside"},
+		"b": {"tile": "object", "marker": "object:food_bowl"},
+		"t": {"tile": "object", "marker": "object:toy_basket"},
+		"B": {"tile": "object", "marker": "object:bed"},
+		"L": {"tile": "object", "marker": "object:leash"}
+	},
+	"rows": [
+		"##############",
+		"#FBF...FFFbFF#",
+		"#...........F#",
+		"#..~~~~~~...F#",
+		"#t.~~~~~~....#",
+		"#..~~S~~~....#",
+		"#..~~~~~~..FF#",
+		"#...........F#",
+		"#F....s.....F#",
+		"######DL######"
+	]
+}

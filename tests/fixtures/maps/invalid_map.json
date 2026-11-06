@@ -1,0 +1,16 @@
+{
+	"_note": "Test fixture for tests/world/test_ascii_map.gd: one problem of each kind. Row 1 is short, row 2 has a char missing from the legend, 'x' names an unknown tile, 'ab' is not one character, 'm' has an empty marker.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor", "marker": "spawn:start"},
+		"x": {"tile": "lava"},
+		"ab": {"tile": "floor"},
+		"m": {"tile": "floor", "marker": ""}
+	},
+	"rows": [
+		"####",
+		"#.#",
+		"#.?#",
+		"####"
+	]
+}

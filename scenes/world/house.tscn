@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world_map.gd" id="1_world_map"]
+
+[node name="House" type="Node2D"]
+script = ExtResource("1_world_map")
+scene_id = "house"
+map_path = "res://data/maps/house.json"
+
+[node name="Tiles" type="TileMapLayer" parent="."]
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
