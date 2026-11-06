@@ -18,8 +18,8 @@ Common context for every task:
 - [x] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization) (00fffe1)
 - [x] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader (904258c)
 - [x] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers) (3dba4df)
-- [>] T7 — GridMover + player controller
-- [ ] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
+- [x] T7 — GridMover + player controller (431e794)
+- [>] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
 - [ ] T9 — SceneRouter + doors + spawn points + camera follow
 - [ ] T10 — Placeholder puppy trail-follower
 - [ ] T11 — Interactable + minimal UI facade and dialogue box
@@ -121,7 +121,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `GameState.is_input_locked()` is true, `player_controller` SHALL not start new steps. An in-progress step finishes.
   - The placeholder visual SHALL be a 16×32 colored rectangle with a facing indicator, feet anchored on the cell.
 - **Tests:** step decision (free → move, blocked → face only, locked → player doesn't step), axis resolution, occupancy reserved before tween, *(spec v2)* a code-driven `try_step` succeeds while GameState input is locked, and `try_step` into a blocked cell returns false and only changes facing.
-- **Status:** todo
+- **Status:** done (431e794). API: `setup(grid, cell, facing)`, `try_step`, `place` (no player_moved), `step_finished`. Input is polled each frame. A locked player doesn't turn. Manual check pending: feel of held-key walking (T12) (D-021).
 
 ### T8 — Placeholder tiles + graybox maps
 - **Goal:** Two walkable graybox environments, no art required.
