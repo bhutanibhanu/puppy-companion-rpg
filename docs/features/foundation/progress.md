@@ -15,8 +15,8 @@ Common context for every task:
 - [x] T1 — Project config + stub autoloads + folder skeleton (4f6400d)
 - [x] T2 — Headless test runner + config test (959e414)
 - [x] T3 — PuppyState + provisional balance data (2fdcf04)
-- [>] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
-- [ ] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
+- [x] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization) (00fffe1)
+- [>] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader
 - [ ] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
 - [ ] T7 — GridMover + player controller
 - [ ] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
@@ -82,7 +82,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `set_flag/get_flag(default)` and `record_encounter(id, outcome)` SHALL work. Recording an already-completed encounter SHALL return false and change nothing (anti-farming hook for spec 02).
   - `to_dict()`/`from_dict()` SHALL round-trip player, puppy, flags, encounters, npcs, world_phase. `new_game(profile, puppy)` SHALL reset state, including `npcs = {}` and `world_phase = "FIRST_EXIT"`.
 - **Tests:** lock stack semantics, flag defaults, encounter double-record refused, round-trip, stat forwarding to Events, *(spec v2)* round-trip of `npcs` (with a sample nested record) and `world_phase`, and `new_game` resetting both.
-- **Status:** todo
+- **Status:** done (00fffe1). Locks are a set of per-caller reasons (D-018). `new_game()` clears all locks. `get_input_lock_reasons()` is for the F3 overlay.
 
 ### T5 — Content data + ContentDB loader
 - **Goal:** Data-driven Task E content, so adding a breed or preset needs no code change.
