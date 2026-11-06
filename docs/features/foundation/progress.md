@@ -21,8 +21,8 @@ Common context for every task:
 - [x] T7 — GridMover + player controller (431e794)
 - [x] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps) (6d88173)
 - [x] T9 — SceneRouter + doors + spawn points + camera follow (fbc1f3a)
-- [>] T10 — Placeholder puppy trail-follower
-- [ ] T11 — Interactable + minimal UI facade and dialogue box
+- [x] T10 — Placeholder puppy trail-follower (039141a)
+- [>] T11 — Interactable + minimal UI facade and dialogue box
 - [ ] T12 — Main boot scene + debug quick-start + F3 overlay
 - [ ] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004
 - [ ] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README
@@ -160,7 +160,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `placeholder_puppy` SHALL wire trail-follow with the player as the leader.
   - Visual: 16×16 rectangle colored by the selected fur color from ContentDB.
 - **Tests (leader/follower terms):** trail target selection, never-into-leader rule, leash snap, spawn-adjacent placement with blocked neighbors, *(spec v2)* and a non-player leader (a bare GridMover driven by `try_step`) followed correctly.
-- **Status:** todo. From T8: each spawn is directly next to its door (neighborhood: door is up; house: door is below), so spawn-adjacent placement must skip door cells or prefer the cell behind the leader. From T9: listen to `Events.scene_changed`. Use `SceneRouter.get_world()` (Actors, get_grid()) and `SceneRouter.get_player().get_mover()` as leader. The player persists and its mover is re-setup each swap. Skip cells of nodes in group `doors`.
+- **Status:** done (039141a). Generic trail_follow. Manhattan leash, provisional `follow.leash_max` = 3 (must be at least 2). Placement order: behind, then sides, then front, skipping doors. The leader swaps with its own follower. `SceneRouter.add_persistent_actor` (D-024).
 
 ### T11 — Interactable + minimal UI facade and dialogue box
 - **Goal:** E-interaction and a dialogue box behind a stable UI API the dialogue lane upgrades.
@@ -176,7 +176,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - *(spec v2)* `UI.bubble` SHALL track `node` as it moves, so it stays anchored above the node each frame, and SHALL be non-blocking: no input lock pushed. It SHALL hide early if the node is freed. NPC-initiated greetings use bubbles.
   - One Interactable SHALL exist in each graybox scene (house: food bowl placeholder lines; outside: a sign).
 - **Tests:** facade line-queue/advance logic, choice index mapping, lock pushed and popped around a dialogue, *(spec v2)* moving-owner Interactable resolving its new cell after the owner steps, and bubble pushing no input lock.
-- **Status:** todo. From T9: interact doors are `door.gd` nodes in group `doors` (`cells`, `is_interact_trigger()`). On E while facing a door cell, emit `Events.interaction_requested(door)`. Step doors ignore it.
+- **Status:** todo. From T9: interact doors are `door.gd` nodes in group `doors` (`cells`, `is_interact_trigger()`). On E while facing a door cell, emit `Events.interaction_requested(door)`. Step doors ignore it. From T10: walking into the puppy swaps places. Facing the puppy and pressing E targets its cell.
 
 ### T12 — Main boot scene + debug quick-start + F3 overlay
 - **Goal:** Run the project and you're playing in the house.
@@ -188,7 +188,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The boot smoke command SHALL exit 0 with no `ERROR` lines, and the full test suite SHALL pass.
   - Manual: walk, collide, puppy follows, E on bowl shows dialogue, door → neighborhood → door → house.
 - **Tests:** boot smoke + full suite (manual play check listed in handoff).
-- **Status:** todo. From T9: call `SceneRouter.set_world_parent(node)` before `await SceneRouter.go_to("house", "start")`. Main needs no camera. Overlay can use `SceneRouter.get_errors()` / `get_current_scene_id()`.
+- **Status:** todo. From T9: call `SceneRouter.set_world_parent(node)` before `await SceneRouter.go_to("house", "start")`. Main needs no camera. Overlay can use `SceneRouter.get_errors()` / `get_current_scene_id()`. From T10: instance `placeholder_puppy.tscn`, call `puppy.refresh_color()` after `GameState.new_game`, then `puppy.attach_to_player()` (before or after the first go_to). Overlay: `puppy.get_mover().cell`, `puppy.follow.get_trail()`. Manual checks: 1-cell gap while walking, visible pass-through on swap, door-arrival placement.
 
 ### T13 — Design docs + ADRs
 - **Goal:** Handoff deliverables 1–3 and 6, plus recorded decisions.
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. It SHALL keep the existing **Sync docs** and **Git and GitHub** sections unchanged in meaning. README SHALL give run instructions, keeping its existing docs index and clone-setup sections.
   - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
-- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`.
+- **Status:** todo. From T8: add `data/maps/` (world lane) to the ownership table. From T9: `data/scenes.json` belongs to the world lane. Document that changing camera zoom requires `refresh()`. From T10: contract summary must add TrailFollow (bind/unbind/reset/place_near_leader/leash_max/excluded_cells), `GridMover.swap_partner`, `WorldGrid.swap_occupants`, SceneRouter persistent actors, and the `follow` section of puppy.json (puppy lane).
 
 ## Spec v2 amendments (2026-11-05)
 
