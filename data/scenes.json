@@ -1,0 +1,24 @@
+{
+	"_note": "World scene registry (foundation T9, DECISIONS D-023), read by scripts/core/scene_router.gd. scene_id -> {path, spawns, doors}. Spawn CELLS come from the map markers `spawn:<id>` in each scene's data/maps/*.json; this file only adds the facing (up/down/left/right) the player has on arrival. Doors: `marker` names a `door:<id>` map marker (its cells are the door), `to_scene`/`to_spawn` is where it leads, `trigger` is `step` (walk onto it) or `interact` (face it and press E; T11 emits Events.interaction_requested for it). Spawns sit next to (never on) door cells, so arriving never re-triggers a door. A new area = a new scene + map + an entry here, no code.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {"facing": "down"},
+				"from_outside": {"facing": "up"}
+			},
+			"doors": [
+				{"marker": "door:front", "to_scene": "neighborhood", "to_spawn": "from_house", "trigger": "step"}
+			]
+		},
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {
+				"from_house": {"facing": "down"}
+			},
+			"doors": [
+				{"marker": "door:player_house", "to_scene": "house", "to_spawn": "from_outside", "trigger": "step"}
+			]
+		}
+	}
+}

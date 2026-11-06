@@ -1,2 +1,457 @@
-## SceneRouter autoload. Stub registered by T1; filled in by T9 (scene transitions, doors, spawn points).
+## SceneRouter autoload: world scene transitions, spawn points, doors and the world camera
+## (foundation T9, DECISIONS D-023). One of the four autoloads (D-004).
+##
+## Registry: data/scenes.json maps scene_id -> {path, spawns: {spawn_id: {facing}}, doors: [...]}.
+## Spawn cells come from the world's map markers `spawn:<spawn_id>`; the registry only adds the
+## arrival facing. Loaded lazily on first use (or explicitly with load_registry()) and validated:
+## scene paths exist, every spawn has its marker in the scene's map, facings are up/down/left/
+## right, every door marker exists, every door target scene and spawn is registered, triggers are
+## known. Each problem is push_error'ed and kept in get_errors(). Invalid entries stay in the
+## registry, and go_to() re-checks what it needs, so a bad entry fails at use, never half-swaps.
+##
+## go_to(scene_id, spawn_id) (a coroutine returning bool):
+##  1. Validates FIRST: registered scene, registered spawn, scene loads with a world_map root and
+##     an `Actors` node, the spawn marker resolves. The new world is instantiated (not in the tree)
+##     to resolve the spawn. Any failure: push_error + get_errors(), returns false, nothing
+##     changes (no fade, no lock). Re-entry while a transition runs: warning, returns false.
+##  2. push_input_lock("scene_transition") and fade the overlay to black over `fade_time`.
+##     First call (no current world): no fade-out, the overlay snaps to black.
+##  3. Swap: the player leaves the old world's `Actors` (its GridMover releases the old grid,
+##     D-021), the old world is removed and queue_free'd, the new world is added under the world
+##     parent, doors are created, the player joins the new `Actors` and gets
+##     `setup(new_grid, spawn_cell, facing)`, and the camera snaps to the new map.
+##  4. Events.scene_changed(scene_id) — after the player is placed and BEFORE the fade-in, so
+##     listeners (T10's puppy) can place themselves while the screen is still black.
+##  5. Fade in, pop the lock, return true.
+##
+## Ownership:
+##  - World parent: set_world_parent(node) (T12's main scene calls it). If none is set when the
+##    first world loads, the router creates a `World` Node2D child of itself and uses that.
+##  - Player: ONE persistent instance of scenes/actors/player/player.tscn, created on first use
+##    (get_player()), or injected with set_player() (tests). It moves between worlds and is never
+##    freed by a swap. Before its first swap it isn't in the tree; the router frees it if the
+##    router is deleted first.
+##  - Camera: one FollowCamera (scripts/core/follow_camera.gd), a child of the player (it follows
+##    by being its child; see that script for why), retargeted to the map on every swap.
+##  - Fade: a CanvasLayer (layer FADE_LAYER) + full-rect black ColorRect under the router, so it
+##    survives swaps. mouse_filter ignore. Created on first go_to.
+## Idle at boot: no registry, world, player, camera or overlay exists until first used.
+## Doors are scripts/world/door.gd nodes under the world; each holds a reference to this router
+## (not the global), so a fresh router instance in tests drives its own doors.
+## Scripts use the autoload `SceneRouter`; tests may `preload(...).new()` a fresh instance.
 extends Node
+
+const AsciiMap := preload("res://scripts/world/ascii_map.gd")
+const Door := preload("res://scripts/world/door.gd")
+const FollowCamera := preload("res://scripts/core/follow_camera.gd")
+
+const DEFAULT_REGISTRY_PATH: String = "res://data/scenes.json"
+const PLAYER_SCENE_PATH: String = "res://scenes/actors/player/player.tscn"
+const LOCK_REASON: String = "scene_transition"
+const SPAWN_PREFIX: String = "spawn:"
+const FACINGS: Dictionary[String, Vector2i] = {
+	"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT,
+}
+## Above the dialogue UI and debug overlay.
+const FADE_LAYER: int = 100
+
+## Seconds for each of the fade-out and the fade-in. Tests use a tiny value.
+var fade_time: float = 0.25
+
+var _registry: Dictionary = {}  # scene_id -> {path, spawns: {id: {facing}}, doors: [...]}
+var _registry_loaded: bool = false
+var _errors: PackedStringArray = []
+var _world_parent: Node = null
+var _world: Node = null
+var _scene_id: String = ""
+var _player: Node2D = null
+var _camera: FollowCamera = null
+var _fade_layer: CanvasLayer = null
+var _fade_rect: ColorRect = null
+var _transitioning: bool = false
+
+
+func _notification(what: int) -> void:
+	# The player (and its camera) only belongs to the tree once a world holds it.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_player) and not _player.is_inside_tree():
+		_player.free()
+
+
+# --- Registry ---
+
+## Loads and validates the registry at `path`, replacing any loaded one. Returns true when it
+## has no problems. Problems are push_error'ed and recorded in get_errors().
+func load_registry(path: String = DEFAULT_REGISTRY_PATH) -> bool:
+	_registry = {}
+	_registry_loaded = true
+	var before: int = _errors.size()
+	if not FileAccess.file_exists(path):
+		_error("registry %s: file not found" % path)
+		return false
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		_error("registry %s: invalid JSON at line %d: %s" % [path, json.get_error_line(), json.get_error_message()])
+		return false
+	var scenes: Variant = json.data.get("scenes") if json.data is Dictionary else null
+	if not scenes is Dictionary:
+		_error("registry %s: missing \"scenes\" object" % path)
+		return false
+	for scene_id: Variant in scenes:
+		if not scene_id is String or (scene_id as String).begins_with("_"):
+			continue
+		var entry: Variant = scenes[scene_id]
+		if not entry is Dictionary:
+			_error("registry %s: scene \"%s\" is not an object" % [path, scene_id])
+			continue
+		_registry[scene_id] = _normalize_entry(path, scene_id, entry)
+	for scene_id: String in _registry:
+		_validate_scene(path, scene_id)
+	return _errors.size() == before
+
+
+## Every problem recorded so far (registry validation and failed go_to calls), in order.
+func get_errors() -> PackedStringArray:
+	return _errors.duplicate()
+
+
+func get_scene_ids() -> PackedStringArray:
+	_ensure_registry()
+	return PackedStringArray(_registry.keys())
+
+
+func has_scene(scene_id: String) -> bool:
+	_ensure_registry()
+	return _registry.has(scene_id)
+
+
+## The scene file for `scene_id`, or "" if it isn't registered.
+func get_scene_path(scene_id: String) -> String:
+	_ensure_registry()
+	return _registry[scene_id]["path"] if _registry.has(scene_id) else ""
+
+
+func get_spawn_ids(scene_id: String) -> PackedStringArray:
+	_ensure_registry()
+	return PackedStringArray(_registry[scene_id]["spawns"].keys()) if _registry.has(scene_id) else PackedStringArray()
+
+
+func has_spawn(scene_id: String, spawn_id: String) -> bool:
+	_ensure_registry()
+	return _registry.has(scene_id) and _registry[scene_id]["spawns"].has(spawn_id)
+
+
+## The arrival facing for a spawn (Vector2i.ZERO if unknown or invalid).
+func get_spawn_facing(scene_id: String, spawn_id: String) -> Vector2i:
+	if not has_spawn(scene_id, spawn_id):
+		return Vector2i.ZERO
+	return FACINGS.get(_registry[scene_id]["spawns"][spawn_id]["facing"], Vector2i.ZERO)
+
+
+## The door entries of a scene ({marker, to_scene, to_spawn, trigger}), copied.
+func get_doors(scene_id: String) -> Array[Dictionary]:
+	_ensure_registry()
+	var out: Array[Dictionary] = []
+	if _registry.has(scene_id):
+		for door: Dictionary in _registry[scene_id]["doors"]:
+			out.append(door.duplicate(true))
+	return out
+
+
+## Resolves a spawn to {cell: Vector2i, facing: Vector2i} from the scene's map markers, without
+## loading the scene into the tree. Returns {} (with push_error + get_errors()) on failure.
+func resolve_spawn(scene_id: String, spawn_id: String) -> Dictionary:
+	var world: Node = _instantiate_world(scene_id, spawn_id)
+	if world == null:
+		return {}
+	var spawn: Dictionary = _spawn_in(world, scene_id, spawn_id)
+	world.free()
+	return spawn
+
+
+# --- Ownership ---
+
+## The node world scenes are added under. Call before the first go_to (T12's main does).
+func set_world_parent(node: Node) -> void:
+	_world_parent = node
+
+
+## The world parent, or null before one is set or created.
+func get_world_parent() -> Node:
+	return _world_parent if is_instance_valid(_world_parent) else null
+
+
+## The current world scene's root (world_map.gd), or null before the first go_to.
+func get_world() -> Node:
+	return _world if is_instance_valid(_world) else null
+
+
+## The current scene id, or "" before the first go_to.
+func get_current_scene_id() -> String:
+	return _scene_id
+
+
+func is_transitioning() -> bool:
+	return _transitioning
+
+
+## The persistent player, created from player.tscn on first call.
+func get_player() -> Node2D:
+	if not is_instance_valid(_player):
+		_player = (load(PLAYER_SCENE_PATH) as PackedScene).instantiate() as Node2D
+	return _player
+
+
+## Injects the player (tests). Only before the first go_to and outside a transition.
+func set_player(player: Node2D) -> void:
+	if _transitioning or get_world() != null:
+		push_warning("SceneRouter.set_player: only before the first go_to")
+		return
+	_player = player
+
+
+## The world camera (a FollowCamera), created on first call.
+func get_camera() -> FollowCamera:
+	if not is_instance_valid(_camera):
+		_camera = FollowCamera.new()
+		_camera.name = "FollowCamera"
+	return _camera
+
+
+# --- Transitions ---
+
+## Fades out, swaps to `scene_id`, puts the player on `spawn_id`, emits Events.scene_changed,
+## fades in. A coroutine: `await SceneRouter.go_to("house", "start")`. Returns false (nothing
+## changes) on an unknown scene or spawn, a scene that can't be loaded, or a transition already
+## running. See the header for the exact order.
+func go_to(scene_id: String, spawn_id: String) -> bool:
+	if _transitioning:
+		push_warning("SceneRouter.go_to(%s, %s): a transition is already running" % [scene_id, spawn_id])
+		return false
+	if not is_inside_tree():
+		_error("go_to(%s, %s): the router is not in the scene tree" % [scene_id, spawn_id])
+		return false
+	var world: Node = _instantiate_world(scene_id, spawn_id)
+	if world == null:
+		return false
+	var spawn: Dictionary = _spawn_in(world, scene_id, spawn_id)
+	if spawn.is_empty():
+		world.free()
+		return false
+
+	_transitioning = true
+	GameState.push_input_lock(LOCK_REASON)
+	_ensure_fade()
+	if get_world() != null:
+		await _fade_to(1.0)
+	else:
+		_fade_rect.color.a = 1.0
+	_swap(world, scene_id, spawn["cell"], spawn["facing"])
+	Events.scene_changed.emit(scene_id)
+	await _fade_to(0.0)
+	GameState.pop_input_lock(LOCK_REASON)
+	_transitioning = false
+	return true
+
+
+func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> void:
+	var player: Node2D = get_player()
+	if player.get_parent() != null:
+		player.get_parent().remove_child(player)  # GridMover releases the old grid (D-021)
+	var old: Node = get_world()
+	if old != null:
+		if old.get_parent() != null:
+			old.get_parent().remove_child(old)  # doors disconnect now
+		old.queue_free()
+	_ensure_world_parent().add_child(world)
+	_world = world
+	_scene_id = scene_id
+	_add_doors(world, scene_id)
+	world.get_node("Actors").add_child(player)
+	if not player.call("setup", world.call("get_grid"), cell, facing):
+		push_error("SceneRouter: player setup failed at %s in %s" % [cell, scene_id])
+	var camera: FollowCamera = get_camera()
+	camera.follow(player)
+	var world_2d: Node2D = world as Node2D
+	camera.set_map_rect(world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2))
+
+
+func _add_doors(world: Node, scene_id: String) -> void:
+	for entry: Dictionary in _registry[scene_id]["doors"]:
+		var cells: Array[Vector2i] = world.call("get_marker_cells", entry["marker"])
+		if cells.is_empty():
+			_error("%s: door marker \"%s\" not in the map, door skipped" % [scene_id, entry["marker"]])
+			continue
+		var door: Door = Door.new()
+		door.name = "Door_" + String(entry["marker"]).validate_node_name()
+		door.marker = entry["marker"]
+		door.cells = cells
+		door.to_scene = entry["to_scene"]
+		door.to_spawn = entry["to_spawn"]
+		door.trigger = entry["trigger"]
+		door.router = self
+		world.add_child(door)
+
+
+func _ensure_world_parent() -> Node:
+	if get_world_parent() == null:
+		var host := Node2D.new()
+		host.name = "World"
+		add_child(host)
+		_world_parent = host
+	return _world_parent
+
+
+func _ensure_fade() -> void:
+	if is_instance_valid(_fade_layer):
+		return
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.name = "Fade"
+	_fade_layer.layer = FADE_LAYER
+	_fade_rect = ColorRect.new()
+	_fade_rect.name = "Overlay"
+	_fade_rect.color = Color(0, 0, 0, 0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade_layer.add_child(_fade_rect)
+	add_child(_fade_layer)
+
+
+## Tweens the overlay alpha to `alpha` over fade_time (at least one frame passes either way).
+func _fade_to(alpha: float) -> void:
+	if fade_time <= 0.0:
+		_fade_rect.color.a = alpha
+		await get_tree().process_frame
+		return
+	var tween: Tween = create_tween()
+	tween.tween_property(_fade_rect, "color:a", alpha, fade_time)
+	await tween.finished
+
+
+## The overlay's current alpha (0 = clear, 1 = black), or 0 before the first transition.
+func get_fade_alpha() -> float:
+	return _fade_rect.color.a if is_instance_valid(_fade_rect) else 0.0
+
+
+# --- Validation helpers ---
+
+## Instantiates the registered scene for `scene_id` (not added to the tree) after checking the
+## spawn is registered. Returns null with an error on any problem.
+func _instantiate_world(scene_id: String, spawn_id: String) -> Node:
+	_ensure_registry()
+	if not _registry.has(scene_id):
+		_error("go_to(%s, %s): unknown scene_id \"%s\"" % [scene_id, spawn_id, scene_id])
+		return null
+	if not has_spawn(scene_id, spawn_id):
+		_error("go_to(%s, %s): unknown spawn_id \"%s\" for scene \"%s\"" % [scene_id, spawn_id, spawn_id, scene_id])
+		return null
+	var world: Node = _load_world(_registry[scene_id]["path"])
+	if world == null:
+		_error("go_to(%s, %s): scene %s is not a loadable world scene" % [scene_id, spawn_id, _registry[scene_id]["path"]])
+	return world
+
+
+## {cell, facing} for a spawn in an instantiated world, or {} with an error.
+func _spawn_in(world: Node, scene_id: String, spawn_id: String) -> Dictionary:
+	var facing: Vector2i = get_spawn_facing(scene_id, spawn_id)
+	var cells: Array[Vector2i] = world.call("get_marker_cells", SPAWN_PREFIX + spawn_id)
+	if cells.is_empty() or facing == Vector2i.ZERO:
+		_error("go_to(%s, %s): spawn has no \"%s%s\" map marker or an invalid facing" % [scene_id, spawn_id, SPAWN_PREFIX, spawn_id])
+		return {}
+	return {"cell": cells[0], "facing": facing}
+
+
+## A world scene instance (world_map.gd root with an Actors node), or null (freed) if not one.
+func _load_world(path: String) -> Node:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return null
+	var world: Node = packed.instantiate()
+	var ok: bool = world is Node2D and world.has_method("get_grid") \
+			and world.has_method("get_marker_cells") and world.has_method("get_map_pixel_rect") \
+			and world.get_node_or_null("Actors") != null
+	if not ok:
+		world.free()
+		return null
+	return world
+
+
+func _ensure_registry() -> void:
+	if not _registry_loaded:
+		load_registry(DEFAULT_REGISTRY_PATH)
+
+
+## Coerces a raw scene entry into {path, spawns, doors}, reporting shape problems.
+func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dictionary:
+	var where: String = "registry %s: scene \"%s\"" % [path, scene_id]
+	var out: Dictionary = {"path": "", "spawns": {}, "doors": []}
+	if entry.get("path") is String:
+		out["path"] = entry["path"]
+	else:
+		_error("%s: \"path\" must be a string" % where)
+	var spawns: Variant = entry.get("spawns", {})
+	if spawns is Dictionary:
+		for spawn_id: Variant in spawns:
+			var spawn: Variant = spawns[spawn_id]
+			var facing: String = String(spawn.get("facing", "")) if spawn is Dictionary else ""
+			out["spawns"][String(spawn_id)] = {"facing": facing}
+	else:
+		_error("%s: \"spawns\" must be an object" % where)
+	var doors: Variant = entry.get("doors", [])
+	if doors is Array:
+		for i: int in (doors as Array).size():
+			var door: Variant = doors[i]
+			if not door is Dictionary:
+				_error("%s: door %d is not an object" % [where, i])
+				continue
+			var normalized: Dictionary = {}
+			for key: String in ["marker", "to_scene", "to_spawn", "trigger"]:
+				normalized[key] = String(door[key]) if door.get(key) is String else ""
+			out["doors"].append(normalized)
+	else:
+		_error("%s: \"doors\" must be an array" % where)
+	return out
+
+
+func _validate_scene(path: String, scene_id: String) -> void:
+	var where: String = "registry %s: scene \"%s\"" % [path, scene_id]
+	var entry: Dictionary = _registry[scene_id]
+	var map: AsciiMap = null
+	var scene_path: String = entry["path"]
+	if not scene_path.is_empty():
+		if not ResourceLoader.exists(scene_path):
+			_error("%s: path %s does not exist" % [where, scene_path])
+		else:
+			var world: Node = _load_world(scene_path)
+			if world == null:
+				_error("%s: %s is not a world scene (world_map.gd root with an Actors node)" % [where, scene_path])
+			else:
+				map = world.call("get_map")
+				world.free()
+	for spawn_id: String in entry["spawns"]:
+		var facing: String = entry["spawns"][spawn_id]["facing"]
+		if not FACINGS.has(facing):
+			_error("%s: spawn \"%s\" facing \"%s\" is not one of %s" % [where, spawn_id, facing, FACINGS.keys()])
+		if map != null and not map.has_marker(SPAWN_PREFIX + spawn_id):
+			_error("%s: spawn \"%s\" has no \"%s%s\" marker in its map" % [where, spawn_id, SPAWN_PREFIX, spawn_id])
+	var doors: Array = entry["doors"]
+	for i: int in doors.size():
+		var door: Dictionary = doors[i]
+		var label: String = "%s: door %d (\"%s\")" % [where, i, door["marker"]]
+		if door["marker"].is_empty():
+			_error("%s: missing \"marker\"" % label)
+		elif map != null and not map.has_marker(door["marker"]):
+			_error("%s: marker not in the map" % label)
+		if not _registry.has(door["to_scene"]):
+			_error("%s: to_scene \"%s\" is not registered" % [label, door["to_scene"]])
+		elif not _registry[door["to_scene"]]["spawns"].has(door["to_spawn"]):
+			_error("%s: to_spawn \"%s\" is not a spawn of \"%s\"" % [label, door["to_spawn"], door["to_scene"]])
+		if not door["trigger"] in Door.TRIGGERS:
+			_error("%s: trigger \"%s\" is not one of %s" % [label, door["trigger"], Door.TRIGGERS])
+
+
+func _error(message: String) -> void:
+	var full: String = "SceneRouter: " + message
+	_errors.append(full)
+	push_error(full)
