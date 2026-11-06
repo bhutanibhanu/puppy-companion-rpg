@@ -7,10 +7,12 @@ Common context for every task:
 - Test command (from T2 on): `godot --headless --path . -s tests/run_tests.gd`, which exits 0 only if all tests pass.
 - Boot smoke (from T12 on): `godot --headless --path . --quit-after 300` exits 0 with no `ERROR` lines.
 - Gameplay logic lives in `RefCounted` classes testable without a scene tree. Nodes stay thin.
-- No real art, no final gameplay numbers. Anything provisional is marked in data files and the decision log.
+- No real art, no final gameplay numbers. Anything provisional is marked in data files and `docs/DECISIONS.md`.
+- Sync docs on `main` (`docs/GAME_DESIGN.md`, `DEV_STATUS.md`, `OPEN_QUESTIONS.md`, `DECISIONS.md`) replace the planned single decision log. Rules are in the repo `CLAUDE.md`. A task that makes a technical decision adds or updates its `DECISIONS.md` entry in the same commit.
+- Spec v2 (`docs/specs/03-npc-memory-routines.md`) amends T1, T2, T4, T7, T8, T10–T14 additively. See **Spec v2 amendments** at the end. Foundation only reserves contracts for it. Out of scope here: the routine state machine, memory logic, memory-aware dialogue conditions, personality traits, save files, and any actual NPCs.
 
 ## Task list
-- [ ] T1 — Project config + stub autoloads + folder skeleton
+- [>] T1 — Project config + stub autoloads + folder skeleton
 - [ ] T2 — Headless test runner + config test
 - [ ] T3 — PuppyState + provisional balance data
 - [ ] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization)
@@ -22,8 +24,8 @@ Common context for every task:
 - [ ] T10 — Placeholder puppy trail-follower
 - [ ] T11 — Interactable + minimal UI facade and dialogue box
 - [ ] T12 — Main boot scene + debug quick-start + F3 overlay
-- [ ] T13 — Technical design, visual direction, MVP plan, decision log, ADRs 0001–0004
-- [ ] T14 — Workflow docs: lanes.md, lane-prompts.md, CLAUDE.md, README
+- [ ] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004
+- [ ] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -32,14 +34,16 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ### T1 — Project config + stub autoloads + folder skeleton
 - **Goal:** A Godot project that opens and runs headless, with every setting and global the lanes need pre-registered so no lane edits `project.godot`.
 - **Depends on:** none
-- **Files (expected):** `project.godot`, `scripts/core/events.gd`, `scripts/core/game_state.gd`, `scripts/core/scene_router.gd`, `scripts/core/ui.gd` (stubs), `icon.svg`, `.gitkeep` in the lane folders (`scenes/{main,world,actors/player,actors/dog,ui,debug}`, `scripts/{core,world,puppy,dialogue,encounter,menus}`, `data/{puppy,player,balance,dialogue,encounters}`, `assets/{tiles,props,characters}`, `tests/`, `tools/`).
+- **Files (expected):** `project.godot`, `scripts/core/events.gd`, `scripts/core/game_state.gd`, `scripts/core/scene_router.gd`, `scripts/core/ui.gd` (stubs), `icon.svg`, `scenes/main/main.tscn` (empty: one `Node` named `Main`), `.gitkeep` in the lane folders (`scenes/{main,world,actors/player,actors/dog,ui,debug}`, `scripts/{core,world,puppy,dialogue,encounter,menus,npc}`, `data/{puppy,player,balance,dialogue,encounters,npcs}`, `assets/{tiles,props,characters}`, `tests/`, `tools/`).
 - **Acceptance:**
   - WHEN `godot --headless --path . --quit` runs, it SHALL exit 0 with no `ERROR` output.
+  - `project.godot` SHALL set `run/main_scene="res://scenes/main/main.tscn"`, pointing at an empty placeholder scene that T12 fills in, so T12 needs no `project.godot` edit (DECISIONS D-008).
   - `project.godot` SHALL set viewport 480×270, window override 1440×810, stretch mode `viewport` with integer scale, default texture filter Nearest, and 2D pixel snapping.
   - The input map SHALL define `move_up/down/left/right` (WASD + arrows), `interact` (E), `observe` (Q), `actions` (Space), `cancel` (Esc), `confirm` (Enter + keypad Enter), `choice_1`..`choice_4` (1–4), `debug_overlay` (F3).
   - Autoloads `Events`, `GameState`, `SceneRouter`, `UI` SHALL be registered in that order.
+  - Those four SHALL be the only autoloads. Spec 03 §11's NPC Memory / World State / Interaction / Save "managers" SHALL NOT become autoloads. Their state lives in GameState (T4), and lanes never edit `project.godot`. *(spec v2)*
 - **Tests:** none here. The runner doesn't exist yet. T2 adds a config test that asserts all of the above.
-- **Status:** todo
+- **Status:** in progress. Earlier block resolved 2026-11-05: with no main scene, `--quit` errored and hung, so T1 now adds the empty main scene (D-008). Renderer is `gl_compatibility` for web export (D-007). Criteria 2–4 were implemented and verified, still uncommitted.
 
 ### T2 — Headless test runner + config test
 - **Goal:** A dependency-free test runner every lane can use.
@@ -49,6 +53,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the test command runs, the runner SHALL discover every `tests/**/test_*.gd`, run each `test_*` method, print pass/fail per test, and exit 0 if all pass or 1 otherwise.
   - WHEN a test assertion fails, the output SHALL name the file, method, and failed expectation.
   - The config test SHALL assert every T1 input action, autoload, and viewport/stretch setting.
+  - The config test SHALL assert that no autoloads exist beyond the four, so a lane adding one fails the suite. *(spec v2)*
 - **Tests:** `test_project_config.gd`, plus a deliberately failing sample verified manually once (not committed) to prove exit code 1.
 - **Status:** todo
 
@@ -70,12 +75,13 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T3
 - **Files (expected):** `scripts/core/events.gd`, `scripts/core/game_state.gd`, `scripts/core/player_profile.gd`, `tests/core/test_game_state.gd`.
 - **Acceptance:**
-  - `Events` SHALL declare `interaction_requested(target)`, `dialogue_started(id)`, `dialogue_ended(id)`, `puppy_stat_changed(stat, old, new)`, `player_moved(cell)`, `observe_requested`, `scene_changed(scene_id)`, `input_lock_changed(locked)`.
+  - `Events` SHALL declare `interaction_requested(target)`, `dialogue_started(id)`, `dialogue_ended(id)`, `puppy_stat_changed(stat, old, new)`, `player_moved(cell)`, `observe_requested`, `scene_changed(scene_id)`, `input_lock_changed(locked)`, and *(spec v2)* `world_phase_changed(phase)`, `npc_event_recorded(npc_id, tag)`.
   - GameState SHALL own `player: PlayerProfile`, `puppy: PuppyState`, `flags: Dictionary`, `encounters: Dictionary` (id → `{outcome, completed}`), and SHALL forward puppy `stat_changed` to `Events.puppy_stat_changed`.
+  - *(spec v2)* GameState SHALL also own two empty slots: `npcs: Dictionary` (npc_id → memory record; the record shape belongs to the npc lane: met, learned names, interaction_count, last_outcome, event tags, relationship, puppy familiarity) and `world_phase: String` (`FIRST_EXIT` / `EXPLORING` / `LATER_WALK` / `RETURN_HOME`, default `FIRST_EXIT`). Foundation adds no memory logic and no setters, and emits neither new signal. The npc lane owns both.
   - WHEN `push_input_lock("dialogue")` is called twice with different reasons and popped once, `is_input_locked()` SHALL stay true. It SHALL become false only after all reasons are popped. `input_lock_changed` SHALL fire only on transitions.
   - `set_flag/get_flag(default)` and `record_encounter(id, outcome)` SHALL work. Recording an already-completed encounter SHALL return false and change nothing (anti-farming hook for spec 02).
-  - `to_dict()`/`from_dict()` SHALL round-trip player, puppy, flags, encounters. `new_game(profile, puppy)` SHALL reset state.
-- **Tests:** lock stack semantics, flag defaults, encounter double-record refused, round-trip, stat forwarding to Events.
+  - `to_dict()`/`from_dict()` SHALL round-trip player, puppy, flags, encounters, npcs, world_phase. `new_game(profile, puppy)` SHALL reset state, including `npcs = {}` and `world_phase = "FIRST_EXIT"`.
+- **Tests:** lock stack semantics, flag defaults, encounter double-record refused, round-trip, stat forwarding to Events, *(spec v2)* round-trip of `npcs` (with a sample nested record) and `world_phase`, and `new_game` resetting both.
 - **Status:** todo
 
 ### T5 — Content data + ContentDB loader
@@ -108,12 +114,13 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T4, T6
 - **Files (expected):** `scripts/core/grid_mover.gd` (component node + pure step-decision logic), `scenes/actors/player/player.tscn`, `scripts/core/player_controller.gd`, `tests/core/test_grid_mover.gd`.
 - **Acceptance:**
+  - *(spec v2)* GridMover SHALL be code-drivable via `try_step(dir: Vector2i) -> bool`. It returns true if a step started, and false if the target is blocked (face only) or a step is already in progress. GridMover SHALL NOT read input or check `GameState.is_input_locked()`. Keyboard reading, axis resolution, and the lock check belong in `player_controller`, so NPC movers are never frozen by player input locks.
   - WHEN a direction is pressed and the target cell is free, the mover SHALL reserve the target cell in WorldGrid, tween to it over `step_time` (default 0.15 s), then emit `step_finished(cell)`. The player SHALL emit `Events.player_moved(cell)`.
-  - WHEN the target is blocked, the mover SHALL only change facing (no movement, no occupancy change).
+  - WHEN the target is blocked, the mover SHALL only change facing (no movement, no occupancy change). It SHALL never push or displace the occupant. This is the NPC "pause/retry, never push the player" behavior in spec 03 §6.
   - WHEN a direction is held, steps SHALL chain continuously. Diagonal input SHALL resolve to one axis (most recently pressed wins).
-  - WHEN `GameState.is_input_locked()` is true, the player SHALL not start new steps. An in-progress step finishes.
+  - WHEN `GameState.is_input_locked()` is true, `player_controller` SHALL not start new steps. An in-progress step finishes.
   - The placeholder visual SHALL be a 16×32 colored rectangle with a facing indicator, feet anchored on the cell.
-- **Tests:** step decision (free → move, blocked → face only, locked → nothing), axis resolution, occupancy reserved before tween.
+- **Tests:** step decision (free → move, blocked → face only, locked → player doesn't step), axis resolution, occupancy reserved before tween, *(spec v2)* a code-driven `try_step` succeeds while GameState input is locked, and `try_step` into a blocked cell returns false and only changes facing.
 - **Status:** todo
 
 ### T8 — Placeholder tiles + graybox maps
@@ -124,6 +131,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The tile generator SHALL produce a 16px-tile PNG with distinct colors for floor, wall, rug, furniture (house) and grass, sidewalk, road, house wall, tree, fence (outside). The tileset SHALL mark wall/furniture/house/tree/fence `solid=true`.
   - `ascii_map.gd` SHALL fill a TileMapLayer from a legend + string grid, and expose marker cells (e.g. `D` door, `P` spawn, `O` object) by char.
   - House: one room of about 14×10 tiles with walls, a door, and marker cells for food bowl, toy basket, bed, leash. Neighborhood: about 40×24 with road, sidewalks, 3 houses (player's has a door), trees, small park area, and an open area marked for encounters.
+  - *(spec v2, optional, low priority)* The neighborhood layout SHOULD leave room for a park bench, a park entrance, a porch with plants, and a walking-path loop. No waypoint markers yet.
   - WHEN each scene runs, WorldGrid solidity SHALL match the map (walls block, floor/sidewalk don't).
 - **Tests:** ascii_map legend → tile/solid mapping, marker extraction, map rectangularity check for both maps.
 - **Status:** todo
@@ -141,15 +149,17 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Status:** todo
 
 ### T10 — Placeholder puppy trail-follower
-- **Goal:** A puppy that follows reliably now. The puppy lane replaces the brain later.
+- **Goal:** A puppy that follows reliably now. The puppy lane replaces the brain later. *(spec v2)* Trail-follow is generic leader/follower logic. Player → puppy is one instance, and the same logic will drive NPC dogs on leash (Emma → Cooper).
 - **Depends on:** T7, T9
 - **Files (expected):** `scripts/puppy/trail_follow.gd` (RefCounted logic), `scripts/puppy/placeholder_puppy.gd`, `scenes/actors/dog/placeholder_puppy.tscn`, `tests/puppy/test_trail_follow.gd`.
 - **Acceptance:**
-  - WHEN the player completes a step, the puppy SHALL step into the cell the player just left (trail). It SHALL never enter the player's current cell and SHALL respect WorldGrid occupancy.
-  - WHEN the puppy is more than `leash_max` cells away (from `data/balance/puppy.json`, provisional), it SHALL snap to the nearest free cell adjacent to the player.
-  - WHEN a scene change completes, the puppy SHALL appear on a free cell adjacent to the player's spawn.
+  - `trail_follow.gd` SHALL follow any leader GridMover's `step_finished`. It SHALL NOT reference the player, PlayerController, or GameState. *(spec v2)*
+  - WHEN the leader completes a step, the follower SHALL step into the cell the leader just left (trail). It SHALL never enter the leader's current cell and SHALL respect WorldGrid occupancy.
+  - WHEN the follower is more than `leash_max` cells from the leader, it SHALL snap to the nearest free cell adjacent to the leader. `leash_max` is per instance, and the puppy's comes from `data/balance/puppy.json` (provisional).
+  - WHEN a scene change completes, the follower SHALL appear on a free cell adjacent to the leader's spawn.
+  - `placeholder_puppy` SHALL wire trail-follow with the player as the leader.
   - Visual: 16×16 rectangle colored by the selected fur color from ContentDB.
-- **Tests:** trail target selection, never-into-player rule, leash snap, spawn-adjacent placement with blocked neighbors.
+- **Tests (leader/follower terms):** trail target selection, never-into-leader rule, leash snap, spawn-adjacent placement with blocked neighbors, *(spec v2)* and a non-player leader (a bare GridMover driven by `try_step`) followed correctly.
 - **Status:** todo
 
 ### T11 — Interactable + minimal UI facade and dialogue box
@@ -158,20 +168,22 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `scripts/core/interactable.gd`, `scripts/core/ui.gd` (facade), `scenes/ui/dialogue_box.tscn` + `scripts/dialogue/dialogue_box.gd`, `tests/core/test_ui_queue.gd`.
 - **Acceptance:**
   - Interactable SHALL register its cell(s) with an `interaction_id`, optional `dialogue_id`, and placeholder `lines`.
+  - *(spec v2)* Interactable SHALL support a moving owner. With an option such as `follow_owner_cell = true`, its cell is the parent actor's current grid cell (from its GridMover / WorldGrid occupancy), not a fixed registered cell. Facing an NPC after it has moved targets the NPC at its new cell.
   - WHEN the player presses `interact` while facing an Interactable's cell and input is unlocked, `Events.interaction_requested(target)` SHALL fire and the target's lines SHALL display.
   - `UI.say(speaker, text)` SHALL show a bottom panel with a speaker name. `interact`/`confirm` SHALL advance. Closing after the last line SHALL emit `dialogue_ended`. Input SHALL be locked from open to close.
   - `await UI.choose(options)` SHALL list options selectable via 1–4 or arrows + Enter and return the chosen index. `cancel` SHALL return -1 when the caller allows it.
   - `UI.bubble(node, text, secs)` and `UI.toast(text, secs)` SHALL show placeholder text and auto-hide.
+  - *(spec v2)* `UI.bubble` SHALL track `node` as it moves, so it stays anchored above the node each frame, and SHALL be non-blocking: no input lock pushed. It SHALL hide early if the node is freed. NPC-initiated greetings use bubbles.
   - One Interactable SHALL exist in each graybox scene (house: food bowl placeholder lines; outside: a sign).
-- **Tests:** facade line-queue/advance logic, choice index mapping, lock pushed and popped around a dialogue.
+- **Tests:** facade line-queue/advance logic, choice index mapping, lock pushed and popped around a dialogue, *(spec v2)* moving-owner Interactable resolving its new cell after the owner steps, and bubble pushing no input lock.
 - **Status:** todo
 
 ### T12 — Main boot scene + debug quick-start + F3 overlay
 - **Goal:** Run the project and you're playing in the house.
 - **Depends on:** T5, T9, T10, T11
-- **Files (expected):** `scenes/main/main.tscn`, `scripts/core/main.gd`, `scripts/core/debug_overlay.gd`, `project.godot` (main scene only).
+- **Files (expected):** `scenes/main/main.tscn` (fills in T1's empty scene), `scripts/core/main.gd`, `scripts/core/debug_overlay.gd`. No `project.godot` edit, because T1 already set the main scene (D-008).
 - **Acceptance:**
-  - WHEN the project runs, main SHALL call `GameState.new_game` with a default profile (preset 0, name "Alex") and default puppy (first breed/fur, temperament curious, name "Biscuit"), then `SceneRouter.go_to("house", "start")`.
+  - WHEN the project runs, main SHALL call `GameState.new_game` with a default profile (preset 0, name "Sam" — not "Alex", which spec v2 uses for a pedestrian NPC) and default puppy (first breed/fur, temperament curious, name "Biscuit"), then `SceneRouter.go_to("house", "start")`.
   - WHEN F3 is pressed, an overlay SHALL toggle showing scene id, player cell, facing, input-lock reasons, and puppy stats.
   - The boot smoke command SHALL exit 0 with no `ERROR` lines, and the full test suite SHALL pass.
   - Manual: walk, collide, puppy follows, E on bowl shows dialogue, door → neighborhood → door → house.
@@ -181,22 +193,52 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ### T13 — Design docs + ADRs
 - **Goal:** Handoff deliverables 1–3 and 6, plus recorded decisions.
 - **Depends on:** T12
-- **Files (expected):** `docs/technical-design.md`, `docs/visual-direction.md`, `docs/mvp-plan.md`, `docs/decision-log.md`, `docs/adr/0001-engine-godot-gdscript.md`, `0002-pure-grid-movement.md`, `0003-json-content-data.md`, `0004-lanes-and-worktrees.md`.
+- **Files (expected):** `docs/technical-design.md`, `docs/visual-direction.md`, `docs/mvp-plan.md`, updates to `docs/DECISIONS.md` / `OPEN_QUESTIONS.md` / `DEV_STATUS.md` (and `GAME_DESIGN.md` only if a citation is wrong; never its gameplay), `docs/adr/0001-engine-godot-gdscript.md`, `0002-pure-grid-movement.md`, `0003-json-content-data.md`, `0004-lanes-and-worktrees.md`.
 - **Acceptance:**
   - Technical design SHALL cover the engine comparison (Godot vs Phaser+TS vs Unity 2D), the module map matching the actual code, scene organization, and data flow.
+  - *(spec v2)* Technical design SHALL map each spec 03 §11 "manager" to where it will live (GameState slots plus npc/dialogue lane modules, with no new autoloads).
   - Visual direction SHALL specify 480×270 base and integer scaling, 16px tiles, 16×32 humans, 16×16 dogs, the sprite-sheet contract (rows down/left/right/up, frame counts), import/filter conventions, camera behavior, dialogue UI style, home-vs-outdoor detail density, and the placeholder strategy.
-  - The decision log SHALL have four sections: Confirmed requirements (cite spec §), Technical decisions, Assumptions (reversible), Open gameplay questions.
-  - The MVP plan SHALL list lane milestones in order with dependencies.
+  - *(sync docs, replaces the planned decision log)* `docs/DECISIONS.md` SHALL cover every technical decision the build made, including every **Spec v2 amendments** entry (already seeded as D-001–D-016 and A-001–A-005; T13 checks them against the code, adds any new ones, and corrects anything that changed). `docs/OPEN_QUESTIONS.md` SHALL include the spec 03 questions (relationship formula, puppy familiarity, dialogue-variant priority, NPC-memory reset/inspect for testing; already seeded as OQ-G7–G9, OQ-D2) and any the build raised. `docs/DEV_STATUS.md` SHALL describe the foundation as built: functionality, architecture matching the code, test commands and counts, and how to run. `docs/decision-log.md` stays a pointer.
+  - The MVP plan SHALL list lane milestones in order with dependencies, consistent with the DEV_STATUS milestone table.
+  - *(spec v2)* The MVP plan SHALL add spec 03 §13 milestones in order: (1) NPC routines with one NPC, (2) persistent NPC memory + conditional repeat dialogue, (3) Emma + Cooper integration (repeat encounter acknowledges the first), (4) Mrs. Wilson pedestrian (Alex if time), (5) background residents.
 - **Tests:** none (docs). Reviewed in the diff.
 - **Status:** todo
 
 ### T14 — Workflow docs
 - **Goal:** Everything a lane chat needs to start on day one.
 - **Depends on:** T13
-- **Files (expected):** `docs/workflow/lanes.md`, `docs/workflow/lane-prompts.md`, `CLAUDE.md`, `README.md`, `docs/lanes/.gitkeep`.
+- **Files (expected):** `docs/workflow/lanes.md`, `docs/workflow/lane-prompts.md`, `CLAUDE.md` (extend the existing file from `main`), `README.md` (extend), `docs/lanes/.gitkeep`.
 - **Acceptance:**
   - lanes.md SHALL contain the ownership table, merge-hygiene rules, contract-change protocol, and the core API summary (Events signals, GameState, PuppyState, WorldGrid, GridMover, Interactable, UI facade, SceneRouter) matching the code.
-  - lane-prompts.md SHALL contain the shared preamble and prompts for world, puppy, dialogue, encounter, opening, art, and integrator, matching the approved plan.
-  - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. README SHALL give run instructions.
+  - *(spec v2)* The ownership table SHALL add an `npc` lane owning `scripts/npc/` and `data/npcs/` (NPC routines, memory, interaction). It depends on `dialogue-m1` and precedes `encounter-emma-cooper`. The contract summary SHALL include `GameState.npcs`, `GameState.world_phase`, `Events.world_phase_changed`, `Events.npc_event_recorded`, `GridMover.try_step`, leader/follower trail-follow, moving-owner Interactable, and tracking `UI.bubble`.
+  - lane-prompts.md SHALL contain the shared preamble and prompts for world, puppy, dialogue, npc *(spec v2)*, encounter, opening, art, and integrator, matching the approved plan. The npc prompt SHALL cite spec 03 and its out-of-scope list (§15).
+  - CLAUDE.md SHALL give the Godot binary path, test and smoke commands, conventions, and pointers to specs and lanes.md. It SHALL keep the existing **Sync docs** and **Git and GitHub** sections unchanged in meaning. README SHALL give run instructions, keeping its existing docs index and clone-setup sections.
+  - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
 - **Status:** todo
+
+## Spec v2 amendments (2026-11-05)
+
+Source: `docs/specs/03-npc-memory-routines.md` (design update v2, approved). All changes are additive, and no task was built when they were made. Each entry is now recorded in `docs/DECISIONS.md` on `main` (D-004, D-012, D-013, D-016). T13 checks them against the code.
+
+| # | Task | Change | Why |
+|---|------|--------|-----|
+| A1 | T1, T2 | No new autoloads for spec 03 §11 managers. The four stay the only autoloads, and the T2 config test enforces it. Add `data/npcs/` and `scripts/npc/`. | Lanes never edit `project.godot`. Manager state lives in GameState. |
+| A2 | T4 | `GameState.npcs: Dictionary` and `GameState.world_phase: String` (default `FIRST_EXIT`). Both round-trip and reset in `new_game`. New signals `Events.world_phase_changed(phase)` and `Events.npc_event_recorded(npc_id, tag)`. Slots and signals only, no logic. | Spec 03 §4, §12. Freezes the contract now. The npc lane owns the record shape. `record_encounter` double-record refusal already covers §4/§14 "no stat farming". |
+| A3 | T7 | `GridMover.try_step(dir) -> bool`. Input reading and the lock check move to `player_controller`. Blocked = face only, never push. | Spec 03 §6. NPCs move by code and must not freeze on player input locks. |
+| A4 | T10 | Trail-follow generalized to leader/follower. | Spec 03 §2/§14: NPC dogs on leash (Emma → Cooper) reuse it. |
+| A5 | T11 | Interactable can derive its cell from a moving owner. `UI.bubble` tracks its node and is non-blocking. | Spec 03 §7: moving NPCs, NPC-initiated non-blocking greetings. |
+| A6 | T12 | Default player name "Sam" instead of "Alex". | Spec 03 §2 adds a pedestrian NPC named Alex. |
+| A7 | T8 | (Optional) leave room for bench, park entrance, porch with plants, path loop. | Spec 03 §2 routine locations. |
+| A8 | T13 | Spec 03 milestones in the MVP plan. Four new open questions in the decision log. Spec 03 managers mapped in the technical design. | Spec 03 §5, §8, §13, §14. |
+| A9 | T14 | New `npc` lane (after `dialogue-m1`, before `encounter-emma-cooper`) with its prompt. Contract summary includes the A2–A5 APIs. | Spec 03 needs an owner for routines, memory, and interaction. |
+
+## Sync-docs amendments (2026-11-05)
+
+| # | Task | Change | Why |
+|---|------|--------|-----|
+| B1 | T1, T12 | T1 adds an empty `scenes/main/main.tscn` + `run/main_scene`. T12 fills the scene and doesn't edit `project.godot`. | Headless `--quit` hangs without a main scene (D-008). |
+| B2 | T13 | Write into the four sync docs instead of a new `decision-log.md` (now a pointer). | Owner's GitHub sync with the design conversation (D-009, D-010). |
+| B3 | T14 | Extend the `CLAUDE.md` and `README.md` already on `main` rather than creating them. Lane preamble carries the sync-doc rules. | They now exist on `main` with project-wide rules. |
+
+Assumption to log: GameState never emits `world_phase_changed` or `npc_event_recorded` in foundation. The npc lane adds the setters that emit them.
