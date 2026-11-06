@@ -5,7 +5,41 @@
 - Specs from the design team: [`docs/specs/`](docs/specs/)
 - Feature work runs through `/pipeline`: `docs/features/<slug>/`
 
-Engine: Godot 4.7.2 (stable). Setup instructions land with the foundation feature.
+Engine: Godot 4.7.2 (stable), GDScript only.
+
+## Run the game
+
+1. Install Godot 4.7.2, for example `brew install --cask godot`. The binary is then
+   `/Applications/Godot.app/Contents/MacOS/Godot`.
+2. From the repo root: `/Applications/Godot.app/Contents/MacOS/Godot --path .`. Or open the
+   folder in the Godot editor and press Play (F5).
+
+No import step is needed: the graybox tiles are built in code. The game boots straight into
+the house (a debug quick-start until the opening menus exist).
+
+**Controls (as built):**
+
+| Key | Action |
+|---|---|
+| WASD / arrow keys | Move (hold to keep walking) |
+| E | Interact, advance dialogue |
+| Enter | Confirm |
+| 1–4 | Pick a choice |
+| Esc | Cancel a cancellable choice |
+| F3 | Toggle the debug overlay |
+| Q, Space | Mapped (observe, actions) but not used yet |
+
+## Tests
+
+Headless runs are wrapped in `perl -e 'alarm 120; exec @ARGV'` because headless Godot runs have
+hung in this environment, and macOS has no `timeout` (exit 142 = timed out).
+
+```sh
+# Full suite (exit 0 = all passed). Add `-- <path-substring>` to run only matching files.
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+# Boot smoke: exit 0 and no ERROR lines
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
+```
 
 ## Project docs (synced via GitHub `main`)
 
@@ -13,6 +47,15 @@ Engine: Godot 4.7.2 (stable). Setup instructions land with the foundation featur
 - [`docs/DEV_STATUS.md`](docs/DEV_STATUS.md): implementation progress, architecture, tests
 - [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md): unresolved design questions
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): technical decisions and rationale
+
+## Technical docs
+
+- [`docs/technical-design.md`](docs/technical-design.md): engine choice, module map, scenes, data flow
+- [`docs/visual-direction.md`](docs/visual-direction.md): resolution, sprite-sheet contract, UI style
+- [`docs/mvp-plan.md`](docs/mvp-plan.md): milestones and their order
+- [`docs/adr/`](docs/adr/): architecture decision records
+- [`docs/workflow/lanes.md`](docs/workflow/lanes.md): lane ownership, merge rules, contracts, core API
+- [`docs/workflow/lane-prompts.md`](docs/workflow/lane-prompts.md): openers for parallel lane chats
 
 ## First-time setup after cloning
 

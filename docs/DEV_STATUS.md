@@ -6,9 +6,9 @@ has only the specs, the sync docs, `CLAUDE.md` and the secret-scan hook, and no 
 
 ## Summary
 
-- **Foundation:** T1–T12 built and committed on `feat/foundation` (one commit per task).
-  T13 (these docs) is in progress, T14 (lane workflow docs) is next. After that comes verify +
-  QA, then `/ship` opens the PR. Nothing below is on `main` until the owner merges.
+- **Foundation:** all 14 tasks are built and committed on `feat/foundation`, one commit per
+  task (code T1–T12, docs T13–T14). It's now in verify + QA. After that, `/ship` opens the PR.
+  Nothing below is on `main` until the owner merges.
 - **Playable build:** the graybox on `feat/foundation`. You boot into the house and can walk
   outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
 - **Tests:** 194 headless tests pass. The boot smoke exits 0 with no `ERROR` lines (run
@@ -21,7 +21,7 @@ early December 2026.
 
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
-| foundation | `feat/foundation` | **built, in verify/QA, not merged** | T1–T12 done, T13 docs, T14 workflow docs next. Spec 03 contract reservations included (D-012). |
+| foundation | `feat/foundation` | **built, in verify/QA, not merged** | T1–T14 done. Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | world-m1, puppy-m1, dialogue-m1 | — | not started | In parallel after foundation merges. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |

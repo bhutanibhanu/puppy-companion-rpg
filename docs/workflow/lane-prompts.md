@@ -1,0 +1,354 @@
+# Lane prompts
+
+_Written by foundation T14, 2026-11-06, from the approved lane plan, updated for what the
+foundation built and for spec 03 (v2)._
+
+Copy-paste openers for lane chats. Start each chat in the main checkout,
+`~/dev/puppy-companion-rpg`, and paste **the shared preamble plus one lane prompt**. Use a
+fresh chat per milestone (`lanes.md` §1). Ownership, contracts and conventions are in
+[`lanes.md`](lanes.md), which every prompt relies on. Milestone order and dependencies:
+[`mvp-plan.md`](../mvp-plan.md) and `lanes.md` §2.
+
+Before opening a lane chat, check that its dependencies are merged to `main`
+([`DEV_STATUS.md`](../DEV_STATUS.md) milestone table) and that no more than three lane chats
+are running.
+
+## Shared preamble (prefix to every lane prompt)
+
+```
+Project: Puppy Companion RPG, Godot 4.7.2, GDScript only. Repo: ~/dev/puppy-companion-rpg
+(main checkout). Run `/pipeline <slug>` from there with the slug below. It creates the
+worktree ../puppy-companion-rpg-<slug> on branch feat/<slug>; work only in that worktree.
+Godot binary: /Applications/Godot.app/Contents/MacOS/Godot
+
+Before anything, read: CLAUDE.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
+docs/DECISIONS.md, docs/OPEN_QUESTIONS.md, docs/technical-design.md (§3 module map), the specs
+named in your lane prompt (always docs/specs/01-technical-handoff.md), and
+docs/lanes/<lane>.md if it exists (notes from earlier milestones in your lane).
+
+Rules:
+- Own only your paths (lanes.md §3). Never edit project.godot or add an autoload.
+  scripts/core/ and the cross-lane seams in lanes.md §4 change only through the
+  contract-change protocol (lanes.md §6): the smallest additive change, with tests, listed
+  under "Contract changes" in docs/lanes/<lane>.md and in the PR description.
+- Conventions (CLAUDE.md, lanes.md §8): no class_name (preload consts), logic in RefCounted
+  classes and thin nodes, deterministic (no RNG in core logic), loaders validate before side
+  effects and report through get_errors(). Tests live in tests/<lane>/test_*.gd, extend
+  tests/test_case.gd, put a frame/time budget on every await, inject a fresh SceneRouter/UI
+  for anything that loads a world with Interactables, and restore GameState.
+- Run the suite before asking to commit, and the boot smoke when scenes or boot change:
+    perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+    perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
+- Sync docs (CLAUDE.md "Sync docs"): add DECISIONS.md rows on your branch in the same task as
+  the decision (status `planned (<slug>)`), add OPEN_QUESTIONS.md entries when a question
+  comes up, and update DEV_STATUS.md before /ship. docs/GAME_DESIGN.md is owned by the design
+  team: never change it. Don't finalize gameplay that spec 01 §8 reserves for the design team.
+  Make a reversible assumption, record it in DECISIONS.md, and put the question in
+  OPEN_QUESTIONS.md.
+- Keep running notes in docs/lanes/<lane>.md: assumptions, contract changes, requests to other
+  lanes (map markers, dialogue ids). They feed DECISIONS.md at merge.
+- Art: placeholders only (the art lane excepted). Anything real must be strictly free (CC0
+  preferred, CC-BY credited) and follow the sprite-sheet contract in docs/visual-direction.md.
+- Nothing is committed without my approval (/build asks per task). Finish with /ship, which
+  opens the PR. I merge it.
+```
+
+## 1. World lane
+
+```
+<preamble>
+Lane: world. Slug: world-m1. Specs: 01 (§2D, §3), 02 (§2, §5), 03 (§2 routine locations).
+Owns: scenes/world/, scripts/world/, data/maps/, data/scenes.json,
+tools/make_placeholder_tiles.gd, assets/tiles/placeholder_tiles.png, tests/world/,
+tests/fixtures/maps/.
+Goal: the first real layouts on the foundation's ASCII-map setup (data/maps/*.json +
+world_map.gd + the runtime tile table in placeholder_tileset.gd, D-022).
+- Home: one room, warmer and denser than outside. Interactable nodes for the food bowl (exists),
+  toy basket, bed and the leash by the front door, on their object:* markers. Each sets
+  dialogue_id = its interaction_id (house.food_bowl, ...) and keeps short placeholder lines.
+  No care logic here: the dialogue lane supplies the dialogue (lanes.md §5).
+- Neighborhood: sidewalks, road, 3–4 houses, trees, a small park, and the open area marked
+  area:encounter (document its cells for the encounter lane). Add spec 03 §2 routine
+  locations as named markers: park bench, park entrance, a porch with plants, a walking-path
+  loop. Name them for the npc and encounter lanes and list them in docs/lanes/world.md.
+- Doors both ways through data/scenes.json and SceneRouter spawns (D-023). A new area = scene +
+  map + registry entry.
+- Camera: a focus/release helper in scripts/world/ for encounters (frame a few points, optional
+  zoom). It drives the core FollowCamera: call refresh() after any zoom change, and follow() the
+  player again on release. Integer zoom only unless OQ-D7 says otherwise.
+- New tile ids go in the TILES table. Regenerate the reference PNG with
+  tools/make_placeholder_tiles.gd (a test fails while it is stale).
+Watch out: tests/core/test_interactable.gd (exactly one graybox Interactable per scene, with
+no dialogue_id, bowl at (10,1)) and tests/core/test_main_boot.gd (hand-written walk
+coordinates) pin the graybox layout. Update them on your branch and list that under
+"Contract changes".
+Done when: both maps validate, every spawn reaches every walkable cell (existing tests in
+tests/world/test_ascii_map.gd), collisions are correct, transitions work both ways, markers
+are named and documented, the camera helper is tested, and the suite and boot smoke pass.
+Depends on: foundation. Relevant: D-020, D-022, D-023, D-025, A-006, OQ-D7, OQ-G12.
+```
+
+## 2. Puppy lane
+
+```
+<preamble>
+Lane: puppy. Slug: puppy-m1. Specs: 01 (§2B, §2C, §5), 02 (§9, §11), 03 (§10, §14).
+Owns: scripts/puppy/, scenes/actors/dog/, data/puppy/ (breeds.json, temperaments.json),
+data/balance/puppy.json (the `follow` section; `stats` numbers only on design-team input),
+tests/puppy/.
+Goal: replace the foundation's placeholder follower with a dog controller + small FSM (Follow,
+Idle, one or two context reactions) driven by GameState.puppy.
+- Follow reuses TrailFollow (scripts/puppy/trail_follow.gd, D-024): trail the leader's
+  previous cells, never more than leash_max (follow.leash_max, provisional), never into the
+  leader's cell. Keep its public API stable: the npc lane binds NPC dogs to their owners with
+  it (lanes.md §4).
+- Idle flavors per temperament from temperaments.json `flavor` (curious wanders 1 tile and
+  sniffs, cautious stays adjacent, playful hops). Temperament changes flavor, never success
+  (01 §2C, 02 §11).
+- Placeholder emotes ("?", "!", "...") above the sprite (UI.bubble or your own node).
+- describe() -> String: a short behavior observation that matches the current state (for the
+  encounter lane's Q observe).
+- Externally drivable: the same controller must run an NPC dog (Cooper) with behaviors driven
+  by code. Expose approach / hold / retreat / react(kind) as hooks, but don't build them out.
+  Anything bigger goes into a later puppy milestone the integrator adds to mvp-plan.md first.
+- Main boots the puppy with attach_to_player(router) and refresh_color(db). Keep those (or
+  update main.gd's call as a listed contract change).
+- breeds.json is yours (D-028). Its keys are validated by ContentDB (core, D-019), so a shape
+  change such as the art lane's per-fur palette ramp (OQ-D12) is a contract change.
+Done when: FSM transitions are unit-tested, the puppy idles when the player stops and follows
+through both maps and doors, no PuppyState contract change without the protocol, and the suite
+and boot smoke pass.
+Depends on: foundation. Relevant: D-012, D-014, D-019, D-024, A-002, A-007, OQ-D9, OQ-D10,
+OQ-D12, OQ-G1, OQ-G8.
+```
+
+## 3. Dialogue lane
+
+```
+<preamble>
+Lane: dialogue. Slug: dialogue-m1. Specs: 01 (§3 steps 4–6, §4), 02 (§3, §12), 03 (§8).
+Owns: scripts/dialogue/, scenes/ui/, data/dialogue/, tests/dialogue/.
+Goal: a data-driven, handcrafted dialogue system. No LLM (OQ-G2).
+- JSON dialogue graphs in data/dialogue/: nodes with speaker, text, choices, conditions on
+  GameState (puppy stats, flags) and effects (PuppyState.apply, GameState.set_flag). Loader
+  follows D-027 (validate first, get_errors()).
+- A DialogueRunner as RefCounted, with no UI dependency, unit-tested.
+- Plug in through the seam: UI.set_dialogue_handler(func(dialogue_id, source) -> bool). Return
+  true when you ran the dialogue. Otherwise the Interactable's placeholder lines play. Present
+  through UI.say / say_lines / choose (choices via 1–4 or arrows + Enter). ui.gd is core: change
+  it only through the protocol.
+- Presentation stays separate (01 §4). You may restyle scenes/ui/dialogue_box.tscn but keep
+  the dialogue_box.gd method set ui.gd calls (show_line, hide_line, show_choices, set_cursor,
+  hide_choices). Readability and font: OQ-D8.
+- Content: placeholder dialogue for the home objects (feeding required and applies provisional
+  effects; play and rest optional), keyed by the world Interactables' ids (house.food_bowl,
+  ...). You never edit world scenes: the world lane sets dialogue_id = interaction_id (lanes.md
+  §5). List any ids you need in docs/lanes/dialogue.md. Also the first puppy interaction (kneel
+  / call / give space, slight temperament variation).
+- Leave room for memory-aware variants (03 §8, the npc lane adds them in npc-m2). The variant
+  priority order is open (OQ-G9): don't hard-code one.
+- NPCs (actors, proximity bubbles) belong to the npc lane, not this one.
+Done when: runner tests cover branching, conditions, effects and flags; a branching sample plays
+from data; the home objects talk through the handler once world-m1's ids are on main; the suite
+and boot smoke pass.
+Depends on: foundation. Relevant: D-003, D-025, D-027, A-005, OQ-D8, OQ-G2, OQ-G9.
+```
+
+## 4. NPC lane
+
+```
+<preamble>
+Lane: npc. Slugs, one chat each, in order: npc-m1, npc-m2, then (after encounter-emma-cooper
+merges) npc-m3, npc-m4, npc-m5. Spec: docs/specs/03-npc-memory-routines.md (all of it), plus
+01 §4 and 02 for Emma & Cooper.
+Owns: scripts/npc/, data/npcs/, scenes/actors/npc/ (new), tests/npc/.
+Out of scope (spec 03 §15), never build: LLM-generated NPC dialogue, complex long-term NPC
+planning, full day/night simulation, procedural personalities, advanced social network
+simulation, NPC-to-NPC relationships, fully autonomous animal AI, dynamic quest generation.
+Build on these foundation contracts (lanes.md §10, D-012), no new autoloads (D-004):
+- GameState.npcs (npc_id -> memory record; you own the record shape: met, learned names,
+  interaction count, last outcome, event tags, relationship, puppy familiarity) and
+  GameState.world_phase (one of GameState.WORLD_PHASES, default FIRST_EXIT). Both serialize
+  through to_dict()/from_dict() and reset in new_game().
+- Events.npc_event_recorded(npc_id, tag) and Events.world_phase_changed(phase) are declared but
+  never emitted (A-001). Your writers emit them. Put them in a RefCounted helper in scripts/npc/.
+  A setter on GameState itself is an additive contract change (lanes.md §6).
+- Movement: each NPC actor has a GridMover driven by try_step(dir). It ignores player input
+  locks, and a blocked step only turns (pause/retry, never push, 03 §6).
+- A dog on a leash: a second actor bound with TrailFollow.bind(owner_mover, dog_mover). The
+  dog controller comes from the puppy lane.
+- Talking: an Interactable child with follow_owner_cell = true, so the player finds a moving NPC
+  at its current cell (03 §7). Dialogue goes through UI.play_dialogue, which calls the dialogue
+  lane's UI.set_dialogue_handler handler; memory-aware variants are data and conditions you
+  coordinate with the dialogue lane (03 §8).
+- NPC-initiated greetings: UI.bubble(node, text) tracks the node and never locks input.
+- Routes and spots: map markers from the world lane (data/maps/, request new ones in
+  docs/lanes/npc.md). NPC definitions are JSON in data/npcs/ (D-003), loaded per D-027.
+Milestones (mvp-plan.md, D-016):
+- npc-m1 (03 §13 M1): one NPC, short waypoint route, idle and walking states, collision
+  handling, pause/resume when approached. Done: walks without teleporting or getting stuck,
+  stops while talking, resumes; routine FSM unit-tested.
+- npc-m2 (M2): stable NPC ids, event recording, world-phase setter, save/load as far as OQ-G6
+  allows (to_dict/from_dict, A-004), conditional repeat dialogue. Done: a second meeting uses a
+  different line, memory survives scene changes and a to_dict()/from_dict() round trip, and a
+  repeatable test method exists for first vs repeat meetings (03 §14, OQ-D2 is yours).
+- npc-m3 (M3, after encounter-emma-cooper): Emma and Cooper move together, the first
+  conversation uses the encounter system, the outcome is recorded, Emma resumes or changes
+  routine, a second interaction references the first (03 §12). Done: the 03 §12 repeat scenario
+  plays end to end for each remembered outcome.
+- npc-m4 (M4): Mrs. Wilson, a pedestrian with no dog, on the shared systems (Alex if time).
+- npc-m5 (M5): about 4–6 lightweight background residents that never block a door, spawn or
+  encounter area.
+Gameplay that is open stays a reversible assumption: relationship formula (OQ-G7), puppy
+familiarity (OQ-G8), dialogue-variant priority (OQ-G9), NPC dialogue and personalities (01 §8).
+Depends on: dialogue-m1 (npc-m1); see the milestone list for the rest. Relevant: D-003, D-004,
+D-012, D-016, D-024, D-025, D-027, A-001, A-004, OQ-G5–G10, OQ-D2.
+```
+
+## 5. Encounter lane
+
+```
+<preamble>
+Lane: encounter. Slug: encounter-emma-cooper. Specs: docs/specs/02-encounter-spec-v1.md (all),
+01 (§3 step 8, §5), 03 (§4, §12, §14 for what npc-m3 builds on top).
+Owns: scripts/encounter/, data/encounters/, scenes/debug/encounter_test.tscn (new),
+tests/encounter/.
+Goal: implement spec 02 fully.
+- A reusable EncounterMachine as RefCounted with explicit states AVAILABLE, CONVERSATION,
+  GREETING, CONTEXT_DECISION, RESOLUTION, COMPLETE, unit-tested.
+- Zones from dog-to-dog grid distance, thresholds in data (A-003). The metric is your call
+  (OQ-D1): WorldGrid.manhattan or WorldGrid.chebyshev. Record it in DECISIONS.md.
+- Observe (Q): emit Events.observe_requested and show the puppy's describe() (puppy lane) as an
+  observation (UI.toast or dialogue). Contextual actions (Space): a menu (UI.choose) showing
+  only valid actions. Handle the observe/actions keys in your own node's _unhandled_input; the
+  UI facade keeps _input.
+- Outcomes POSITIVE_GREETING / CALM_OBSERVATION / SUCCESSFUL_INTERVENTION / OVERWHELMED,
+  applied once through GameState.record_encounter (it refuses a completed id: no farming) and
+  PuppyState.apply with provisional numbers.
+- Emma & Cooper are pure data in data/encounters/emma_cooper.json. Spawn cells come from the
+  world lane's area:encounter and markers, not from nodes in world scenes. Cooper is an NPC dog
+  on a leash (npc lane actors, TrailFollow, the puppy lane's controller).
+- Use your own input-lock reason (e.g. "encounter") and pop exactly what you push (D-018).
+  Camera focus through the world lane's helper. Zoom needs FollowCamera.refresh() (OQ-D7).
+- Deterministic, no randomness. scenes/debug/encounter_test.tscn plus debug keys to start each
+  branch with a chosen puppy temperament and stats, so every branch is testable without
+  replaying the game (02 §14).
+- Boundaries (02 §15): no LLM dialogue, combat, aggression meters, timed reaction challenges
+  or complicated physics.
+Done when: all 12 items of 02 §14 hold, each outcome branch is reachable from the test scene,
+no farming, and the suite and boot smoke pass.
+Depends on: puppy-m1, dialogue-m1, npc-m2. Relevant: D-012, D-014, D-018, D-020, A-003, A-007,
+OQ-D1, OQ-D7, OQ-D10, OQ-G1, OQ-G5.
+```
+
+## 6. Opening lane
+
+```
+<preamble>
+Lane: opening. Slug: opening-flow. Specs: 01 (§2A, §2B, §3 steps 1–7, §6 Task E).
+Owns: scripts/menus/, scenes/menus/ (new), scenes/main/, the _ready() boot body of
+scripts/core/main.gd, data/player/, tests/opening/.
+Goal: replace main.gd's debug quick-start _ready() (D-026) with the opening sequence.
+- Main menu: New Game, Continue (disabled until save/load is in scope, OQ-G6), Settings stub,
+  Quit.
+- Character creation: 4 presets, name, clothing colors (placeholder recolor now; the art lane's
+  palette swap later). Puppy selection: breed, fur color and name (01 §3 step 3), read through
+  ContentDB (breeds.json is the puppy lane's, D-028; ask there for content changes).
+  Temperament is assigned independently of breed and appearance (01 §2C). The spec doesn't say
+  how, so make a reversible assumption and raise it in OPEN_QUESTIONS.md.
+- Write GameState.new_game(profile, puppy), then SceneRouter.go_to into the home arrival, then
+  arrival, the first puppy interaction and home exploration with feeding and leash (01 §3 steps
+  4–7) using the dialogue lane's data.
+- Leaving home: whether feeding and the leash gate the front door is open (OQ-G12). Keep the
+  assumption reversible (A-006).
+- Keep Main thin, and keep its injectable router and the booted signal, or update
+  tests/core/test_main_boot.gd on your branch and list it under "Contract changes". Keep a
+  quick way for tests and debugging to start straight in the house.
+Done when: New Game reaches the neighborhood through the opening steps, choices land in
+GameState.player / GameState.puppy, the menus are tested headless, and the suite and boot
+smoke pass.
+Depends on: world-m1, puppy-m1, dialogue-m1. Relevant: D-008, D-013, D-019, D-026, D-028,
+A-006, OQ-G4, OQ-G6, OQ-G12.
+```
+
+## 7. Art lane
+
+```
+<preamble>
+Lane: art. Slug: art-pass-1. Strictly free assets. Specs: 01 (§1, §2A, §2D, §6 Task C).
+Read docs/visual-direction.md first: it is your contract.
+Owns: assets/ (except the generated placeholder_tiles.png), CREDITS.md (new), the replacement
+for scripts/world/placeholder_tileset.gd, the visual child nodes (Body, FacingIndicator) of
+actor scenes, and the art sections of docs/visual-direction.md.
+Goal: a first free-art pass on the sprite-sheet contract: 16×16 tiles for the home interior
+and the neighborhood, 16×32 bases for the 4 player presets, 16×16 dog base(s), and a UI font
+(OQ-D8).
+- Sheets: one row per facing in the order down, left, right, up. Frame counts are yours to
+  settle (OQ-D11). Drive animation from GridMover's step_started / step_finished /
+  facing_changed.
+- Licenses: verify every one on the source page. CC0 preferred, CC-BY with credit, no NC,
+  "personal use" or unclear licenses. Record source, author and license in CREDITS.md. Leads
+  (re-verify): Kenney Tiny Town, Ninja Adventure, PixelFight 104 Free Dogs (front-facing only,
+  marked "AI assisted"), OpenGameArt CC0 16×16 character bases. No free 4-direction
+  multi-breed dog set has been found: edit or draw one 16×16 base and palette-swap furs and
+  clothing.
+- Fur palette ramps change breeds.json's shape, which ContentDB allow-lists (D-019): a
+  contract change agreed with the puppy lane (OQ-D12, lanes.md §6).
+- Import through the editor. Headless --import hangs here (D-022), so a PNG added on disk can't
+  load from a fresh clone, the boot smoke, or tests until it is imported. Commit each
+  .png.import. Settle OQ-D6 with the integrator before anything tested loads a texture.
+- Drop-in only: swap placeholders without changing scene structure or node names. Maps keep
+  naming tile ids.
+Done when: maps render with real tiles, sprites animate in four directions, credits are
+recorded, and the suite and boot smoke still pass from a fresh clone.
+Depends on: foundation (sourcing). Integration needs world-m1. Relevant: D-006, D-022, OQ-D6,
+OQ-D8, OQ-D11, OQ-D12.
+```
+
+## 8. Integrator (opened only to merge)
+
+```
+Project: Puppy Companion RPG, Godot 4.7.2, GDScript only. Repo: ~/dev/puppy-companion-rpg on
+main. Godot binary: /Applications/Godot.app/Contents/MacOS/Godot
+Read first: CLAUDE.md, docs/workflow/lanes.md, docs/DECISIONS.md, docs/DEV_STATUS.md,
+docs/mvp-plan.md.
+Role: integrator. You merge and keep main healthy. You never build features.
+Branches to process (oldest first): <list of feat/<slug> with open PRs>.
+Before the owner merges each PR:
+- Ownership check: `git diff --stat main...feat/<slug>` touches only that lane's paths plus
+  the contract changes listed in its docs/lanes/<lane>.md and its own sync-doc rows.
+- Check each listed contract change against the other active lane branches. Report conflicts;
+  contracts win; ask me on any real conflict.
+After each merge (I merge on GitHub; `git pull` main first):
+- Run the suite and the boot smoke on main:
+    perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+    perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
+  Both must be green (suite exit 0, smoke exit 0 with zero ERROR lines). If not, stop and tell me.
+- Fold docs/lanes/*.md into the sync docs: assumptions and decisions not yet in DECISIONS.md
+  get rows, questions go to OPEN_QUESTIONS.md. Renumber colliding DECISIONS ids if needed.
+- Flip that milestone's DECISIONS rows from `planned (...)` to `active`.
+- Keep the DEV_STATUS.md milestone table (and "what works") current, plus mvp-plan.md if the
+  order changed.
+- Commit these doc updates on main with my approval and push main (never force-push).
+Offer worktree cleanup (`git worktree remove`, `git branch -d`) and confirm before removing
+anything.
+```
+
+## Changes from the approved plan
+
+The approved lane plan (2026-11-05) predates the foundation build and spec 03. These prompts
+follow the code and `DECISIONS.md` where they differ:
+
+- The planned `docs/decision-log.md` became four sync docs (D-010). Lane notes in
+  `docs/lanes/<lane>.md` feed `DECISIONS.md`, and `GAME_DESIGN.md` is design-team-owned.
+- Lanes run `/pipeline` through `/ship` (a PR), and the owner merges on GitHub (D-009), in
+  place of "stop at `approved`, the integrator merges".
+- New npc lane (D-016, spec 03), split around the encounter. The NPC base scene moved from
+  the dialogue lane to the npc lane.
+- Encounter is its own lane (it was "dialogue → encounter"), and it depends on `puppy-m1` plus
+  `npc-m2` (per `mvp-plan.md`). There is no `puppy-m2`. Externally drivable dog hooks are part of
+  `puppy-m1`.
+- `assets/` belongs to the art lane (as in `mvp-plan.md`). The world lane keeps only the
+  generated `placeholder_tiles.png` and its tool.
+- Commands use the full binary path and the perl alarm wrapper. The world camera already has
+  map limits (D-023), so world-m1 adds only the focus/zoom helper.
