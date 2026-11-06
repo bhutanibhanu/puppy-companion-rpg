@@ -1,0 +1,11 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL placeholder numbers, not gameplay decisions. Final values come from the design team: see docs/OPEN_QUESTIONS.md OQ-G1 and docs/DECISIONS.md A-002.",
+	"stats": {
+		"bond": {"start": 50, "min": 0, "max": 100},
+		"confidence": {"start": 50, "min": 0, "max": 100},
+		"social_comfort": {"start": 50, "min": 0, "max": 100},
+		"energy": {"start": 100, "min": 0, "max": 100},
+		"stress": {"start": 0, "min": 0, "max": 100}
+	}
+}
