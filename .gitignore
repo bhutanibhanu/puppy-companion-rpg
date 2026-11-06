@@ -10,3 +10,28 @@ builds/
 .DS_Store
 *.swp
 .vscode/
+
+# Secrets and credentials (never commit; the .githooks/pre-commit gitleaks scan backs this up)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.mobileprovision
+credentials*.json
+secrets*.json
+# Godot 4 keeps export passwords in .godot/export_credentials.cfg (ignored above via .godot/).
+# export_presets.cfg itself is safe to commit.
+
+# Local agent / tool settings
+.claude/settings.local.json
+
+# More editors / OS / scratch
+.idea/
+Thumbs.db
+*~
+*.log
