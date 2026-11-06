@@ -1,55 +1,173 @@
 # Dev status
 
-_Last updated: 2026-11-05 · Reflects `main` unless a row says otherwise_
+_Last updated: 2026-11-06 · Describes the `foundation` milestone as built on branch
+`feat/foundation`, which is **not merged to `main` yet**. Until the owner merges it, `main`
+has only the specs, the sync docs, `CLAUDE.md` and the secret-scan hook, and no game code._
 
 ## Summary
 
-- **On `main`:** design specs 01–03, the four sync docs, repo rules (`CLAUDE.md`), and the
-  secret-scan hook. **No game code yet.**
-- **In progress:** the `foundation` milestone on branch `feat/foundation`. That's the shared
-  Godot project, core contracts, graybox, and tests every later lane builds on. It isn't
-  merged, so nothing below under "Architecture" is on `main` yet.
-- **Playable build:** none yet. The first one is the foundation graybox (house ↔ neighborhood).
+- **Foundation:** T1–T12 built and committed on `feat/foundation` (one commit per task).
+  T13 (these docs) is in progress, T14 (lane workflow docs) is next. After that comes verify +
+  QA, then `/ship` opens the PR. Nothing below is on `main` until the owner merges.
+- **Playable build:** the graybox on `feat/foundation`. You boot into the house and can walk
+  outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
+- **Tests:** 194 headless tests pass. The boot smoke exits 0 with no `ERROR` lines (run
+  2026-11-06).
 
 ## Milestones
 
+Order and dependencies: [`mvp-plan.md`](mvp-plan.md). MVP target: one first day, 15–20 min,
+early December 2026.
+
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
-| foundation | `feat/foundation` | building, task 1 of 14 | Plan amended for spec 03 contract reservations (DECISIONS D-012). T1 was blocked on headless boot. Resolved by D-008. |
-| world-m1, puppy-m1, dialogue-m1 | — | not started | Start in parallel after foundation merges. |
-| npc (spec 03 milestones 1–2) | — | not started | After dialogue-m1 (D-016). |
-| encounter-emma-cooper | — | not started | After puppy + dialogue + npc. |
-| opening-flow, art-pass-1 | — | not started | |
+| foundation | `feat/foundation` | **built, in verify/QA, not merged** | T1–T12 done, T13 docs, T14 workflow docs next. Spec 03 contract reservations included (D-012). |
+| world-m1, puppy-m1, dialogue-m1 | — | not started | In parallel after foundation merges. |
+| npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
+| encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
+| npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
+| opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
 | day-flow integration → exports → playtest | — | not started | |
 
-## Current functionality
+## What works (on `feat/foundation`)
 
-None playable on `main`.
+- **Boot:** running the project opens `scenes/main/main.tscn`. It starts a new game from
+  content data (player "Sam", first preset. Puppy "Biscuit", Retriever / Golden, curious)
+  and fades into the house at `spawn:start` facing down (D-026).
+- **Movement:** four-direction grid steps (0.15 s tween) with WASD or the arrow keys. A
+  held key walks continuously. With several keys held, the most recent wins (D-021).
+- **Collision:** walls, furniture, trees, fences, house walls, the bench, plants and the
+  bright yellow object tiles block. A blocked step only turns the player. Actors never
+  overlap (D-020).
+- **Puppy:** a 16×16 placeholder in its fur color trail-follows the player and snaps back
+  if more than 3 cells behind (provisional). It travels through doors and appears beside the
+  player, never on a door. Walking back into it swaps places, so it can't trap the player
+  (D-024).
+- **Interaction:** face the food bowl (house) or the sign (neighborhood) and press E. A
+  dialogue panel opens with a speaker name. E or Enter advances. It closes after the last
+  line. Input is locked while it's open, and closing never re-opens it (D-025).
+- **Scene transitions:** stepping on the house's front door fades to the neighborhood at
+  `spawn:from_house` (facing down). The player-house door leads back to `spawn:from_outside`
+  (facing up). Input is locked during the fade (D-023).
+- **Camera:** follows the player with no lag or smoothing. It centers the small house map and
+  clamps to the neighborhood's edges (D-023).
+- **UI facade:** `say`, `say_lines`, `choose` (1–4 or arrows + Enter, optional Esc cancel),
+  non-blocking `bubble` (tracks its node) and `toast`, and a dialogue-lane handler seam
+  (D-025). Only `say_lines` is used by the graybox so far. The rest is covered by tests.
+- **F3 debug overlay:** scene id, player cell and facing, input-lock reasons,
+  dialogue/choice state, puppy identity, stats, health and cell. Works during dialogue (D-026).
+- **Data-driven content:** 3 breeds × 2 furs, 3 temperaments, 4 player presets + 8 clothing
+  colors, provisional puppy balance, 2 ASCII maps, a scene registry. Everything is validated
+  on load (D-003, D-019, D-022, D-023).
+- **Spec 03 reservations:** `GameState.npcs`, `GameState.world_phase` (default `FIRST_EXIT`,
+  serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared, not emitted),
+  code-drivable `GridMover.try_step`, generic leader/follower trail-follow, and Interactables
+  that follow a moving owner (D-012).
 
-## Architecture (planned in foundation, not on `main` yet)
+## Architecture (matches the code)
 
-- **Engine:** Godot 4.7.2, GDScript, GL Compatibility renderer (D-001, D-007).
-- **Autoloads (only these four, D-004):** `Events` (signal bus), `GameState` (player profile,
-  puppy state, flags, encounter records, NPC memory slot, world phase, input-lock stack,
-  serialization), `SceneRouter` (scene registry, fades, spawn points), `UI` (facade:
-  `say`, `choose`, `bubble`, `toast`).
-- **Core logic (`scripts/core/`, headless-testable `RefCounted`):** `PuppyState`,
-  `PlayerProfile`, `ContentDB` (JSON loader + validation), `WorldGrid` (16px cells,
-  solidity, occupancy, distance helpers), `GridMover` (code-drivable steps), trail-follow
-  (leader/follower), `Interactable`.
-- **Content (`data/`):** breeds, fur colors, temperaments, player presets, provisional balance.
-- **Scenes:** `house` and `neighborhood` graybox maps from generated placeholder tiles.
+Full module map, scene tree and data flow: [`technical-design.md`](technical-design.md).
+Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [`adr/`](adr/).
+
+- **Engine:** Godot 4.7.2, GDScript only, GL Compatibility renderer. 480×270 base, integer
+  scaling, 1440×810 window, Nearest filtering, pixel snap (D-001, D-006, D-007).
+- **Autoloads (exactly four, in order, test-enforced, D-004):** `Events` (signal bus),
+  `GameState` (player, puppy, flags, encounters, `npcs`, `world_phase`, input-lock reason
+  set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
+  persistent player + camera, persistent actors, doors), `UI` (dialogue/choice/bubble/toast
+  facade). `SceneRouter` and `UI` are idle until first use.
+- **Core (`scripts/core/`):** RefCounted logic (`PuppyState`, `PlayerProfile`, `ContentDB`,
+  `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,
+  `FollowCamera`, `Interactable`, `main`, `debug_overlay`).
+- **Lane modules:** `scripts/world/` (`world_map`, `ascii_map`, `placeholder_tileset`,
+  `door`), `scripts/puppy/` (`trail_follow`, `placeholder_puppy`), `scripts/dialogue/`
+  (`dialogue_box`, presentation only).
+- **Scene layout:** `Main` → `World` (router's world parent) → world scene (`Tiles`
+  TileMapLayer + y-sorted `Actors` + Interactables + router-created doors). The player (with
+  the camera as its child) and the puppy persist across swaps. Canvas layers: UI 10, debug 50,
+  fade 100.
+- **Movement and collision:** pure grid, no physics. GridMover reserves the target cell in
+  the scene's WorldGrid and then tweens. Blocked = turn only (D-002, ADR-0002).
+- **Data:** JSON in `data/`, loaders that never crash and report through `get_errors()`
+  (D-003, D-027, ADR-0003).
 
 ## Tests
 
-None yet on `main`. Planned (foundation):
-- `godot --headless --path . -s tests/run_tests.gd` (full suite, exits non-zero on failure)
-- `godot --headless --path . --quit-after 300` (boot smoke)
+Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS has no
+`timeout`. Wrap runs with `perl -e 'alarm 120; exec @ARGV' ...` (exit 142 = timed out).
+
+| Command | Expect |
+|---|---|
+| `godot --headless --path . -s tests/run_tests.gd` | **194 passed, 0 failed**, exit 0 (2026-11-06). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
+| `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
+| `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
+
+Test files (12): `tests/core/` (project config, puppy state, game state, content DB, world
+grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy/`
+(trail-follow + placeholder puppy), `tests/world/` (ASCII maps, tiles, world scenes).
+Conventions: see `technical-design.md` §7 and D-027.
 
 ## How to run
 
-Not runnable yet. Instructions arrive with the foundation milestone (README).
+- **Editor:** open the project folder in Godot 4.7.2 and press Play (F5). Or run
+  `godot --path .` from the repo root.
+- **Controls:** WASD / arrows move, E interacts / advances, Enter confirms, 1–4 pick a
+  choice, Esc cancels a cancellable choice, F3 toggles the debug overlay. Q (observe) and
+  Space (actions) are mapped but do nothing yet.
+- **Fresh clone:** no import step is needed for the graybox. Tiles are built in code (D-022).
+  Run `git config core.hooksPath .githooks` once (gitleaks pre-commit, D-011).
 
-## Known placeholders
+### Manual play checklist
 
-All art is placeholder. All balance numbers are provisional (A-002).
+The automated walkthrough (`tests/core/test_main_boot.gd`) covers the flow. Feel and
+rendering need a person. Not yet signed off by the owner.
+
+1. **Boot:** the window opens at 1440×810 and fades in on the house: player on the rug facing
+   down, puppy beside it in golden. No errors in the output.
+2. **Walk:** WASD and arrows each move one cell per press, and holding walks smoothly without
+   stutter or stops between cells. Holding two directions follows the most recent key.
+   Pixels stay crisp (no blur) (OQ-D9).
+3. **Collide:** walls, furniture and yellow object tiles block. Pressing into them only turns
+   the facing indicator.
+4. **Puppy follows:** it walks the player's path, never overlaps the player, catches up when
+   the player stops, and swaps places if the player walks back into it in a narrow spot.
+5. **Dialogue:** face the food bowl (top right of the room) and press E. The panel opens with
+   "Food bowl". E or Enter advances. It closes after the last line and doesn't re-open on the
+   same press. The player can't move while it's open.
+6. **Door out:** step onto the teal door at the bottom wall. Fade to the neighborhood, player
+   just outside the house facing down, puppy beside it (not on the door). The camera
+   scrolls and stops at the map edges. The house map was centered.
+7. **Door back:** E on the sign shows its line. Walk onto the player-house door: back in the
+   house above the door facing up, puppy beside.
+8. **F3:** toggles the overlay. Scene, cell, facing, locks (`dialogue` while a panel is open,
+   `scene_transition` during a fade) and puppy stats update. It also works with a dialogue open.
+9. **Feel and readability** (from T12's checklist, D-026):
+   - While walking, the puppy trails one cell behind. The gap closes when you stop. Walking
+     back into it swaps you visibly, with the two passing through each other for one step
+     (OQ-D9, OQ-D10).
+   - The dialogue panel's 10 px text is readable at 3× scale (OQ-D8). Exact spots: the bowl
+     is at (10,1), so stand at (10,2) facing up. The sign is at (7,7), so stand at (7,8)
+     facing up.
+   - The fade out and back looks right.
+   - The F3 overlay's 8 px text is readable and doesn't cover the dialogue panel. It dims
+     during fades because it sits under the fade layer.
+
+## Known placeholders and limits
+
+- **Art:** none. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
+  are colored rectangles with a facing square. Real PNG art must be imported through the
+  editor, because headless `--import` hangs here (D-022, OQ-D6).
+  The default puppy fur (Retriever Golden `#d9a441`) is almost the house floor color
+  (`#d9a66c`), so the placeholder puppy is hard to see on bare floor (fine on the rug).
+  Placeholder colors only.
+- **Numbers:** all stat start values, bounds, temperament flavor and `leash_max` are
+  provisional (A-002, OQ-G1).
+- **Dialogue:** placeholder lines on two Interactables (food bowl, sign). The toy basket, bed
+  and leash have map markers but no Interactable yet. No dialogue data or branching content.
+- **Not built (lane work):** puppy FSM and reactions, observe (Q) and contextual actions
+  (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character
+  or puppy creation (Main is a debug quick-start), save files (A-004), real maps, art, audio.
+- **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,
+  OQ-G12). The player can swap with its puppy (A-007, OQ-D10).
+- **Environment:** no export templates installed yet (OQ-D3). No CI (OQ-D5).

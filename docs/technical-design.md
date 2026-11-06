@@ -1,0 +1,335 @@
+# Technical design
+
+_Foundation milestone, as built on `feat/foundation` (not merged to `main` yet). Last updated
+2026-11-06._
+
+Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
+(`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`
+(`specs/01-technical-handoff.md` section 6). The ADRs in [`adr/`](adr/) record the four big
+calls. Lane ownership is set in `docs/workflow/lanes.md` (foundation T14). The "proposed
+owner" column below is input to it, and `lanes.md` is authoritative.
+
+## 1. Engine choice (01 §6 Task A)
+
+Chosen: **Godot 4.7.2 stable, GDScript only, GL Compatibility renderer** (D-001, D-007,
+[ADR-0001](adr/0001-engine-godot-gdscript.md)).
+
+| Criterion (01 §6 Task A) | Godot 4 (GDScript) | Phaser 3 + TypeScript | Unity 2D (C#) |
+|---|---|---|---|
+| 2D pixel-art suitability | Integer stretch, Nearest filter and 2D pixel snap are project settings. | Good: `pixelArt: true`, integer zoom by config. | Good, with extra setup: Pixel Perfect Camera, per-texture import settings. |
+| Grid movement + tilemaps | `TileMapLayer` with per-tile custom data (used for `solid`). Grid logic is plain code. | No built-in editor. Maps come from Tiled (JSON). Grid logic is plain code. | Tilemap + Tile Palette. Grid logic is plain code. |
+| Scene management | Scenes are text `.tscn` files and nest. Autoloads cover cross-scene state. | Scene objects in code. No visual composition. | Scenes + prefabs. Scene files are YAML and merge badly. |
+| Dialogue | Control nodes + themes. No built-in dialogue system (none of the three has one). | DOM or canvas text, hand-built. | uGUI/UI Toolkit, hand-built or a store asset. |
+| Animation workflows | AnimationPlayer / AnimatedSprite2D, editable in the editor. | Sprite-sheet animations in code. | Animator state machines (heavy for 4-direction walk cycles). |
+| Iteration speed | Fast startup and no compile step. A headless CLI runs scripts and tests. | Fast (browser reload), but no editor for layout. | Slow domain reloads and compile steps. A large editor. |
+| Student-project complexity | Low. One small binary, one language. | Medium. Bundler, Tiled, and hand-rolled tools. | High for this scope. |
+| Export / distribution | One-click desktop and web exports. **Web requires the Compatibility renderer, and C# projects cannot export to web in Godot 4** (Godot 4.7 docs), so GDScript only. | Web native. Desktop needs a wrapper (Electron/Tauri). | Desktop is good. WebGL builds are large and slow to load. |
+| Maintainability | Text scenes diff well. Small API surface. | Plain TS diffs well. No scene files. | Binary-ish assets, meta files, version churn. |
+
+The handoff prefers Godot (01 §6 Task A), and nothing above is a strong reason to move
+away from it. Rejected options and trade-offs: [ADR-0001](adr/0001-engine-godot-gdscript.md).
+
+**Project settings that matter** (`project.godot`, enforced by `tests/core/test_project_config.gd`):
+viewport 480×270, window override 1440×810, `stretch/mode="viewport"`,
+`stretch/scale_mode="integer"`, `default_texture_filter=0` (Nearest), 2D transform and
+vertex snapping on, `rendering_method` (and `.mobile`) `gl_compatibility`,
+`run/main_scene="res://scenes/main/main.tscn"` (D-006, D-007, D-008). Input actions:
+`move_up/down/left/right` (WASD + arrows), `interact` (E), `observe` (Q), `actions` (Space),
+`cancel` (Esc), `confirm` (Enter, keypad Enter), `choice_1`..`choice_4` (1–4), `debug_overlay` (F3).
+
+## 2. Principles the code follows
+
+- **Exactly four autoloads, in this order:** `Events`, `GameState`, `SceneRouter`, `UI` (D-004).
+  A config test fails if a lane adds one. Lanes never edit `project.godot`.
+- **Pure grid, no physics** (D-002). Actors are `Node2D`s. A `GridMover` component reserves
+  the target cell in the scene's `WorldGrid`, then tweens. Blocked = turn only, never push.
+- **Logic in `RefCounted`, nodes thin** (D-014). Pure static decision functions
+  (`GridMover.decide_step`, `TrailFollow.trail_target`, `FollowCamera.compute_limits`,
+  `DebugOverlay.build_text`, `Main.build_defaults`, `UI.ChoiceState`) are tested without timing.
+- **Deterministic, no RNG** in any script (D-014).
+- **Data in JSON** (D-003). Loaders never crash. They `push_error` and keep messages in
+  `get_errors()` (D-027).
+- **No `class_name`.** Scripts reference each other by `preload` path, and a script refers
+  to its own type with `const Self := preload(...)` (D-017).
+- **Idle until used.** `SceneRouter` and `UI` create nothing at boot. Their nodes appear on
+  first use (D-023, D-025), so tests can drive fresh instances.
+
+## 3. Module map (matches the code)
+
+API lists are brief. Each script's header comment is the full contract. "Lane" = proposed
+owner (see the note at the top).
+
+### 3.1 Autoloads (`scripts/core/`)
+
+| Script | Responsibility | Public API (brief) | Lane |
+|---|---|---|---|
+| `events.gd` (`Events`) | Cross-lane signal bus. Signals only. | `interaction_requested(target)`, `dialogue_started(id)`, `dialogue_ended(id)`, `puppy_stat_changed(stat, old, new)`, `player_moved(cell)`, `observe_requested`, `scene_changed(scene_id)`, `input_lock_changed(locked)`, `world_phase_changed(phase)`, `npc_event_recorded(npc_id, tag)`. The last two are declared, never emitted (A-001). `observe_requested` is declared, not yet emitted. | core |
+| `game_state.gd` (`GameState`) | Single owner of session state, the input lock, and the save shape. | `player`, `puppy` (setter rewires stat forwarding), `flags`, `encounters`, `npcs`, `world_phase`, `WORLD_PHASES`, `new_game(profile, puppy)`, `set_flag/get_flag`, `record_encounter(id, outcome) -> bool` (refuses a completed id), `is_encounter_completed`, `get_encounter`, `push_input_lock(reason)` / `pop_input_lock(reason)` / `is_input_locked()` / `get_input_lock_reasons()` (a set of reasons, D-018), `to_dict()` / `from_dict()`. | core |
+| `scene_router.gd` (`SceneRouter`) | Scene registry, world swaps, fades, spawns, doors, persistent player, camera. | `go_to(scene_id, spawn_id)` (coroutine, returns bool), `load_registry(path)`, `get_errors()`, `has_scene`, `get_scene_ids`, `get_scene_path`, `get_spawn_ids`, `has_spawn`, `get_spawn_facing`, `get_doors`, `resolve_spawn`, `set_world_parent` / `get_world_parent`, `get_world`, `get_current_scene_id`, `is_transitioning`, `get_player` / `set_player`, `add_persistent_actor` / `remove_persistent_actor` / `get_persistent_actors`, `get_camera`, `get_fade_alpha`, `fade_time` (0.25 s), `FADE_LAYER` (100), `LOCK_REASON` (`"scene_transition"`). | core (registry data: world) |
+| `ui.gd` (`UI`) | UI facade: dialogue lines, choices, bubbles, toasts, dialogue-lane seam. Reads its keys in `_input` and consumes them. | `await say(speaker, text, id)`, `await say_lines(speaker, lines, id)`, `advance()`, `await choose(options, allow_cancel) -> int`, `bubble(node, text, secs)`, `toast(text, secs)`, `await play_dialogue(dialogue_id, speaker, lines, fallback_id, source)`, `set_dialogue_handler(callable)` / `clear_dialogue_handler()` / `has_dialogue_handler()`, queries (`is_dialogue_open`, `is_choice_open`, `get_current_line`, `get_dialogue_id`, `get_queue_size`, `get_choice_options`, `get_choice_cursor`, `is_toast_visible`, `get_toast_text`, `get_bubble`, `get_dialogue_box`, `is_built`), inner pure classes `DialogueQueue`, `ChoiceState`. Lock reasons `"dialogue"`, `"choice"`. `UI_LAYER` = 10. | core facade (dialogue lane plugs in) |
+
+### 3.2 Core classes and nodes (`scripts/core/`)
+
+| Script | Kind | Responsibility | Public API (brief) | Lane |
+|---|---|---|---|---|
+| `player_profile.gd` | RefCounted | Cosmetic player profile. | `name`, `preset_id`, `top_color`, `bottom_color` (`#rrggbb`), `to_dict/from_dict`. | core |
+| `puppy_state.gd` | RefCounted | Central puppy state (01 §2C): identity, five float stats, health. | `from_balance(path)`, `apply(deltas) -> {stat: change}`, `set_stat`, `get_stat/get_min/get_max`, signal `stat_changed(stat, old, new)`, `Health {HEALTHY, INJURED}`, `STATS`, `to_dict/from_dict`. | core (numbers: design team, A-002) |
+| `content_db.gd` | RefCounted | Task E content loader + validation (D-019). Callers hold the instance. | `load_default()`, `load_files(...)`, `get_errors()`, `list_breeds`, `get_breed`, `get_fur(breed_id, fur_id)`, `list_temperaments`, `get_temperament`, `list_presets`, `get_preset`, `get_clothing_palette`. | core |
+| `world_grid.gd` | RefCounted | Cells, solidity, occupancy for one world scene (D-020). | `TILE_SIZE` 16, `cell_to_world` (cell center), `world_to_cell`, `neighbors4` (up, down, left, right), `manhattan`, `chebyshev`, `from_cells`, `from_tile_layer`, `in_bounds`, `is_solid`, `is_blocked(cell, ignore_actor)`, `occupy`, `vacate`, `move_occupant`, `swap_occupants`, `get_occupant`, `has_actor`, `get_cell`, `NO_CELL`. | core |
+| `grid_mover.gd` | Node component | Moves its parent `Node2D` one cell at a time. Reads no input and no locks (D-012, D-021). | `setup(grid, cell, facing)`, `try_step(dir) -> bool`, `place(cell, facing)`, `release()`, `is_moving()`, `get_grid()`, `can_swap_into`, static `decide_step` / `is_direction`, signals `step_started(from, to)`, `step_finished(cell)`, `facing_changed(dir)`, `step_time` (0.15 s), `cell`, `facing`, `swap_partner`. | core |
+| `direction_input.gd` | RefCounted | Held-key resolution: most recently pressed held key wins. | `press`, `release`, `set_held`, `clear`, `current()`. | core |
+| `player_controller.gd` | Node2D (player root) | Polls `move_*` every `_process`, honours the lock, chains held steps, handles the `interact` key event. | `setup(grid, cell, facing)`, `get_mover()`, `try_move(held)`, `try_interact() -> Node`, `poll_input()`, static `should_step`, `indicator_center`. Emits `Events.player_moved`, `Events.interaction_requested`. | core |
+| `follow_camera.gd` | Camera2D | World camera, a child of the followed node, clamped by Camera2D limits (D-023). | `follow(target)`, `get_target()`, `set_map_rect(rect)`, `refresh()` (call after changing `zoom`), `get_view_size()`, static `compute_limits`, `compute_position`, `map_rect`. | core (zoom use: world/encounter) |
+| `interactable.gd` | Node | Something to face and press E on. Plays its dialogue through the UI facade (D-025). | Exports `interaction_id`, `dialogue_id`, `speaker`, `lines`, `marker`, `cells`, `follow_owner_cell`. `ui` (injectable), `get_cells()`, `has_cell`, `get_dialogue_key`, `is_busy`, `interact()`, static `world_of(node)`, `find_at(world, cell)`. Group `interactables`. | core |
+| `main.gd` | Node (`Main` root) | Debug quick-start boot (D-026). | `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`, `PLAYER_NAME` "Sam", `PUPPY_NAME` "Biscuit", `TEMPERAMENT_ID` "curious", `START_SCENE` "house", `START_SPAWN` "start". | opening lane replaces `_ready()` |
+| `debug_overlay.gd` | CanvasLayer (layer 50) | F3 overlay: scene, player cell/facing, locks, dialogue/choice state, puppy identity/stats/cell (D-026). | `router`, `puppy`, `ui` (injectable), `toggle()`, `refresh()`, `get_text()`, `snapshot()`, static `build_text(snap)`, `facing_name(dir)`. | core |
+
+### 3.3 Lane modules
+
+| Path | Kind | Responsibility | Public API (brief) | Lane |
+|---|---|---|---|---|
+| `scripts/world/world_map.gd` | Node2D (world root) | Loads its ASCII map, builds the runtime TileSet into `Tiles`, creates the scene's WorldGrid (D-022). | Exports `scene_id`, `map_path`. `get_grid()`, `get_map()`, `get_markers()`, `get_marker_cells(name)`, `get_marker_cell(name)`, `get_map_rect()`, `get_map_pixel_rect()`, `get_tile_layer()`. Works before entering the tree. | world |
+| `scripts/world/ascii_map.gd` | RefCounted | Parses + validates `data/maps/*.json` (legend + rows) and fills a TileMapLayer. | `load_file`, `from_data`, `get_errors`, `is_valid`, `get_size`, `get_rect`, `get_rows`, `has_cell`, `get_char`, `get_tile_id`, `is_solid`, `is_walkable`, `get_legend`, `get_cells_by_char`, `get_marker_cells`, `get_marker_cell`, `has_marker`, `get_markers`, `apply_to(layer)`. | world |
+| `scripts/world/placeholder_tileset.gd` | RefCounted (static) | The one tile table (`TILES`: id, area, color, solid) and the runtime TileSet builder. | `TILES`, `SOURCE_ID` 0, `tile_ids`, `has_tile`, `atlas_coords`, `tile_id_at`, `is_solid`, `color_of`, `make_atlas_image`, `build()`. | world now. Art replaces it. |
+| `scripts/world/door.gd` | Node (group `doors`) | Door cells → `router.go_to(to_scene, to_spawn)`. Created only by SceneRouter from `data/scenes.json` (D-023). | `marker`, `cells`, `to_scene`, `to_spawn`, `trigger` (`step`/`interact`), `router`, `is_interact_trigger`, `has_cell`, `can_fire`, `open`, `TRIGGERS`. | world |
+| `scripts/puppy/trail_follow.gd` | RefCounted | Generic leader/follower trail-follow with leash snap and swap (D-024). Knows nothing of the player. | `bind(leader, follower)`, `unbind`, `is_bound`, `get_leader`, `get_follower`, `get_trail`, `reset`, `leader_anchor`, `is_follower_placed`, `update`, `place_near_leader`, `leash_max`, `excluded_cells`. Static `record_step`, `clean_trail`, `trail_target`, `is_trail_lost`, `needs_snap`, `adjacent_order`, `choose_adjacent`, `choose_nearby`, `distance`, `is_adjacent`. | puppy (npc lane reuses it for dogs on leash) |
+| `scripts/puppy/placeholder_puppy.gd` | Node2D (puppy root) | Wires TrailFollow to the router's player, travels as a persistent actor, colors itself from the fur. | `follow` (TrailFollow), `attach_to_player(router)`, `detach_from_player`, `follow_player`, `setup_follow(leader, grid, cell, facing)`, `refresh_color(db)`, `get_mover`, static `read_leash_max`, `fur_color`, `door_cells`. | puppy (replaced by the puppy FSM) |
+| `scripts/dialogue/dialogue_box.gd` | Control | Dialogue box view. Presentation only (01 §4). | `show_line(speaker, text)`, `hide_line`, `show_choices(options, cursor)`, `set_cursor`, `hide_choices`, queries (`is_line_visible`, `is_choices_visible`, `get_speaker_text`, `is_speaker_visible`, `get_body_text`, `get_option_texts`, `get_highlighted_index`). | dialogue |
+| `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
+
+Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/menus/`,
+`data/npcs/`, `data/encounters/`, `data/dialogue/`, `scenes/debug/`, `assets/characters/`,
+`assets/props/`.
+
+### 3.4 Scenes
+
+| Scene | Root (script) | Children | Lane |
+|---|---|---|---|
+| `scenes/main/main.tscn` | `Main` Node (`main.gd`) | none in the file. `World` and `DebugOverlay` are added at runtime. | opening |
+| `scenes/world/house.tscn` | `House` Node2D (`world_map.gd`, `scene_id="house"`, map `data/maps/house.json`) | `Tiles` (TileMapLayer), `Actors` (Node2D, `y_sort_enabled`), `FoodBowl` (Interactable on `object:food_bowl`) | world |
+| `scenes/world/neighborhood.tscn` | `Neighborhood` Node2D (`world_map.gd`, map `data/maps/neighborhood.json`) | `Tiles`, `Actors` (y-sorted), `Sign` (Interactable on `object:sign`) | world |
+| `scenes/actors/player/player.tscn` | `Player` Node2D (`player_controller.gd`) | `GridMover`, `Body` (ColorRect 16×32 at (-8, -24)), `FacingIndicator` (4×4 ColorRect) | core. Art lane swaps the visual. |
+| `scenes/actors/dog/placeholder_puppy.tscn` | `PlaceholderPuppy` Node2D (`placeholder_puppy.gd`) | `GridMover`, `Body` (ColorRect 16×16 at (-8, -8)), `FacingIndicator` | puppy |
+| `scenes/ui/dialogue_box.tscn` | `DialogueBox` Control (`dialogue_box.gd`, full rect, mouse ignore) | `LinePanel` (Margin/VBox/Speaker, Body. `Hint`), `ChoicePanel` (Margin/Options) | dialogue |
+
+### 3.5 Data
+
+| File | Shape | Read by | Lane |
+|---|---|---|---|
+| `data/balance/puppy.json` | `stats.{bond,confidence,social_comfort,energy,stress}.{start,min,max}`, `follow.leash_max` (3). `_provisional: true`. | `PuppyState.from_balance`, `PlaceholderPuppy.read_leash_max` | numbers: design team (A-002). `follow`: puppy |
+| `data/puppy/breeds.json` | `breeds[{id, label, furs[{id, label, color}]}]`. 3 breeds × 2 furs. Cosmetic only. | ContentDB | puppy / opening (see lanes.md) |
+| `data/puppy/temperaments.json` | `temperaments[{id, label, description, flavor{...}}]`. curious/cautious/playful. Flavor numbers provisional. | ContentDB | puppy |
+| `data/player/presets.json` | `presets[{id, label, body_type, skin_color, top_color, bottom_color}]` ×4, `clothing_palette[{id, label, color}]` ×8 | ContentDB | opening |
+| `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 40×24. | AsciiMap via world_map | world |
+| `data/scenes.json` | `scenes.{id}.{path, spawns.{id}.{facing}, doors[{marker, to_scene, to_spawn, trigger}]}` | SceneRouter | world |
+
+Map markers in use: `spawn:start`, `spawn:from_outside`, `door:front`, `object:food_bowl`,
+`object:toy_basket`, `object:bed`, `object:leash` (house). `spawn:from_house`,
+`door:player_house`, `object:sign`, `area:encounter` (neighborhood). Only the food bowl and
+the sign have Interactables so far.
+
+### 3.6 Spec 01 §6 Task B modules → where they are
+
+| Task B module | Where |
+|---|---|
+| Game manager | `GameState` (state) + `main.gd` (boot). No separate manager. |
+| Player controller | `player_controller.gd` + `grid_mover.gd` + `direction_input.gd` |
+| Puppy controller | `placeholder_puppy.gd` + `trail_follow.gd`. The puppy lane adds the FSM (01 §5). |
+| Puppy state / stat system | `puppy_state.gd`, owned by `GameState.puppy`, numbers from `data/balance/puppy.json` |
+| Character customization data | `content_db.gd` + `data/player/presets.json`, `data/puppy/*.json` |
+| Scene / level manager | `SceneRouter` + `data/scenes.json` + `world_map.gd` |
+| Interaction system | `interactable.gd`, `door.gd`, `Events.interaction_requested` |
+| Dialogue manager | `UI` facade now. The dialogue lane registers a handler (`UI.set_dialogue_handler`). |
+| NPC controller | not built (npc lane, `scripts/npc/`). See §6. |
+| UI manager | `UI` facade + `dialogue_box.gd`, plus `debug_overlay.gd` for debug |
+| Save/load manager | hook only: `GameState.to_dict()/from_dict()` (A-004). See §6. |
+
+## 4. Scene organization
+
+```
+root (Window)
+├─ Events                 autoload, signals only
+├─ GameState              autoload, no children
+├─ SceneRouter            autoload, empty until first go_to
+│  └─ Fade                CanvasLayer, layer 100 (FADE_LAYER) — created on first go_to
+│     └─ Overlay          ColorRect, full rect, black, mouse ignore
+├─ UI                     autoload, empty until first say/choose/toast
+│  └─ UILayer             CanvasLayer, layer 10 (UI_LAYER)
+│     ├─ DialogueBox      scenes/ui/dialogue_box.tscn
+│     ├─ Toast            PanelContainer, top center
+│     └─ ToastTimer
+└─ Main                   scenes/main/main.tscn (run/main_scene)
+   ├─ World               Node2D, the router's world parent (set_world_parent)
+   │  └─ House            current world scene (world_map.gd), swapped by the router
+   │     ├─ Tiles         TileMapLayer, origin, unscaled, runtime TileSet
+   │     ├─ Actors        Node2D, origin, y_sort_enabled
+   │     │  ├─ Player     router-owned, persistent across swaps
+   │     │  │  ├─ GridMover, Body, FacingIndicator
+   │     │  │  └─ FollowCamera   Camera2D, router-owned, child of the player
+   │     │  └─ PlaceholderPuppy  persistent actor (add_persistent_actor)
+   │     ├─ FoodBowl      Interactable (authored in house.tscn)
+   │     └─ Door_<marker> door.gd, created by the router from data/scenes.json
+   └─ DebugOverlay        CanvasLayer, layer 50, hidden until F3
+```
+
+- **Draw order:** world (canvas layer 0, actors y-sorted, bubbles at `z_index` 100 as
+  children of their node), then UI layer 10, then debug overlay 50, then fade 100.
+- **World host:** `Main` creates `World` and calls `SceneRouter.set_world_parent()`. If
+  nothing sets a parent, the router creates its own `World` child (tests).
+- **Persistent player + camera:** the router instantiates `player.tscn` once
+  (`get_player()`), moves it between worlds, and never frees it on a swap. The camera
+  follows by being the player's child (it matches the tween in the same frame, where a
+  `_process` copy lagged one frame, D-023).
+- **Persistent actors:** nodes registered with `add_persistent_actor()` (the puppy) are
+  moved into the new `Actors` right after the player and placed by themselves on
+  `Events.scene_changed` (D-024).
+- **Interactables are scene-local nodes in the world `.tscn`. Doors are registry data,**
+  because doors link scenes (D-025).
+
+## 5. Data flow
+
+### 5.1 Boot (`Main._ready`, D-026)
+
+1. The engine adds the autoloads in order (`Events`, `GameState`, `SceneRouter`, `UI`), all idle.
+2. `ContentDB.load_default()` → `Main.build_defaults(db)`: profile = first preset (id + its
+   top/bottom colors), name "Sam". Puppy = `PuppyState.from_balance()`, first breed, its
+   first fur, `curious`, name "Biscuit". Missing content is reported, never a crash.
+3. `GameState.new_game(profile, puppy)` (resets flags, encounters, `npcs`, `world_phase`,
+   and all locks).
+4. `World` Node2D added → `router.set_world_parent(World)`.
+5. Puppy instanced → `refresh_color(db)` → `attach_to_player(router)` (registers it as a
+   persistent actor. No world yet, so it joins on the first swap).
+6. `DebugOverlay` added (hidden).
+7. `await router.go_to("house", "start")` (first call: overlay snaps black, no fade-out) →
+   `booted(ok)`.
+
+### 5.2 Movement: input → controller → GridMover → WorldGrid → Events
+
+1. `PlayerController._process` → `poll_input()` (`Input.is_action_pressed` for the four
+   `move_*`) → `DirectionInput.current()`. The most recent held key wins. For keys first
+   seen in the same frame, the later one in up, down, left, right order wins.
+2. `try_move(held)`: `should_step(held, GameState.is_input_locked(), mover.is_moving())`.
+   Under a lock the player neither steps nor turns.
+3. `GridMover.try_step(dir)` → `decide_step` → `MOVE` / `FACE_ONLY` / `BUSY` / `INVALID`.
+   - `MOVE`: `WorldGrid.move_occupant(actor, target)` reserves the target and frees the old
+     cell at once → `step_started(from, to)` → tween `position` over `step_time` →
+     `step_finished(cell)`.
+   - `FACE_ONLY`: facing turns. If the target holds the idle `swap_partner` (its own
+     follower), `WorldGrid.swap_occupants` trades the cells and both tween (D-024).
+     Anyone else blocks and is never pushed.
+4. `PlayerController._on_step_finished(cell)` → `Events.player_moved(cell)` (a step door
+   may fire here and lock input) → re-poll and chain the next step in the same frame.
+5. `TrailFollow` (the puppy) listens to the leader's `step_started` / `step_finished` and
+   its own `step_finished`, then calls the follower's `try_step` toward the oldest trail
+   cell, or `place()`s it next to the leader when the leash (Manhattan > `leash_max`) or the
+   trail breaks.
+
+### 5.3 Interaction → UI
+
+1. An `interact` key **event** (no echo) reaches `PlayerController._unhandled_input` →
+   `try_interact()`: unlocked, idle, on a grid → `Interactable.find_at(world, cell + facing)`
+   (Interactables first, then interact-trigger doors, tree order).
+2. `Events.interaction_requested(target)`. The event is marked handled.
+3. The target `Interactable` → `interact()` → `UI.play_dialogue(dialogue_id, speaker, lines,
+   interaction_id, self)`. With a `dialogue_id` and a registered handler, the handler runs
+   (dialogue lane). Otherwise `say_lines()` plays the placeholder lines.
+   An interact-trigger `Door` → `open()` instead.
+4. The first line opens the dialogue: `push_input_lock("dialogue")`, then
+   `Events.dialogue_started(id)`.
+5. `UI._input` reads `interact`/`confirm` (and choice keys while a choice is open), consumes
+   them, and advances. `_input` runs before any `_unhandled_input`, so the closing press never
+   reaches the controller. A press in the frame that opened the dialogue is ignored.
+6. The last line is dismissed: `pop_input_lock("dialogue")`, then `Events.dialogue_ended(id)`.
+7. `choose()` uses lock `"choice"`. `bubble()` and `toast()` never lock.
+
+### 5.4 Scene transition (`SceneRouter.go_to`, D-023)
+
+1. **Validate first, no side effects:** not already transitioning (else warn, return false),
+   router in the tree, scene + spawn registered, scene instantiates as a world (outside the
+   tree), and the `spawn:<id>` marker resolves. On failure: `push_error` + `get_errors()`,
+   return false, current scene untouched.
+2. `_transitioning = true`, then `GameState.push_input_lock("scene_transition")`. This happens
+   before the first `await`, so a caller that doesn't await (a `Door`) sees the lock at once.
+3. Fade to black over `fade_time` (the first call snaps to black instead).
+4. Swap: remove the player from the old `Actors` (its GridMover `release()`s the old grid),
+   remove the persistent actors, remove + `queue_free` the old world, add the new world under
+   the world parent, create its doors, add the player to the new `Actors` →
+   `player.setup(grid, spawn_cell, facing)`, add the persistent actors (unplaced), then
+   `camera.follow(player)` + `camera.set_map_rect(...)` (snap, no pan).
+5. **`Events.scene_changed(scene_id)`** fires after the player is placed and before the
+   fade-in, while the lock is still held and `is_transitioning()` is true. The puppy places
+   itself next to the spawn here, skipping door cells.
+6. Fade in → `pop_input_lock("scene_transition")` → `_transitioning = false` → return true.
+
+Spawns sit next to doors, and `setup()`/`place()` don't emit `player_moved`, so arriving
+never re-triggers a door. A door also refuses while input is locked or its router is
+transitioning.
+
+### 5.5 Save hook
+
+`GameState.to_dict()` → `{player, puppy, flags, encounters, npcs, world_phase}`, all deep
+copies of plain data. `from_dict()` restores in place (the puppy instance stays wired to
+`Events`), defaults missing or wrong-typed keys with a warning, and leaves input locks alone.
+Locks are runtime-only. No file I/O yet (A-004, OQ-G6).
+
+## 6. Spec 03 §11 "managers" → where they live
+
+No new autoloads (D-004). State goes into the `GameState` slots the foundation reserved
+(D-012), and logic into lane modules.
+
+| Spec 03 §11 | Lives in | Notes |
+|---|---|---|
+| NPC Definition / Profile | `data/npcs/<npc_id>.json` + a RefCounted loader in `scripts/npc/` (npc lane) | JSON, not `.tres` Resources (D-003). Static info, category, personality traits (03 §3, never shown as numbers), routine waypoints. Waypoints can be map markers (`data/maps/`, world lane) so maps and routes stay in one place. |
+| NPC Controller | an NPC actor scene + script in `scripts/npc/` (npc lane) | Root Node2D under the world's `Actors`, with a `GridMover` driven by `try_step` (ignores player locks, never pushes: 03 §6 pause/retry) and an `Interactable` child with `follow_owner_cell = true` (03 §7). A dog on a leash = a second actor bound with `TrailFollow.bind(owner_mover, dog_mover)`. Routine FSM states per 03 §6 as RefCounted logic. |
+| NPC Memory Manager | state: `GameState.npcs[npc_id]`. Logic: a RefCounted helper in `scripts/npc/` (npc lane) | The npc lane owns the record shape (met, learned names, interaction count, last outcome, event tags, relationship, puppy familiarity) and adds the writer that emits `Events.npc_event_recorded` (A-001). It persists across scenes because GameState does, and across saves through `to_dict()`. |
+| World State Manager | `GameState.world_phase` (+ `flags`, `encounters`) | The npc lane adds the setter that validates against `GameState.WORLD_PHASES` and emits `Events.world_phase_changed` (A-001). `record_encounter` already refuses a completed encounter (no farming, 03 §4/§14). |
+| Dialogue Manager | dialogue lane: `scripts/dialogue/`, `data/dialogue/`, registered with `UI.set_dialogue_handler(func(dialogue_id, source) -> bool)` | Memory-aware variants (03 §8) read `GameState.npcs`. The variant priority order is open (OQ-G9). Callers keep calling `UI.play_dialogue` through Interactable. |
+| Interaction Manager | `Interactable` + `Events.interaction_requested` + UI facade. Encounter orchestration in `scripts/encounter/` (encounter lane) | Observe (Q) has an action and an `Events.observe_requested` signal, but nothing emits it yet. The encounter lane adds that and the Space `actions` menu (02 §3, §6). |
+| Save Manager | `GameState.to_dict()/from_dict()` hook. File I/O is a small non-autoload module, added when save/load is in scope (OQ-G6. 03 §13 M2 lists "save/load integration") | Routine progress isn't in `GameState` yet. Adding a key (or keeping it inside each `npcs` record) is an additive core change through the contract-change protocol (lanes.md). |
+
+## 7. Testing
+
+- **Runner:** `tests/run_tests.gd` (a `SceneTree` script, no addon, D-015). It discovers
+  `tests/**/test_*.gd` that extend `tests/test_case.gd`, runs every `test_*` method on a fresh
+  instance (sorted), prints `PASS`/`FAIL`, and exits 0 only if everything passed and at least
+  one test ran. A GDScript runtime error (`SCRIPT ERROR`, captured through a `Logger`) fails
+  the running test. `push_error` does not, so error paths are asserted through `get_errors()`
+  (D-027). Optional filters: `-- <path-substring> ...`.
+- **Assertions:** `assert_eq` (strict: types must match, so `1 != 1.0`), `assert_true`,
+  `assert_false`, `assert_has`. Failures name file, method, line, and expectation.
+- **Commands:**
+  - Suite: `godot --headless --path . -s tests/run_tests.gd`
+  - Boot smoke: `godot --headless --path . --quit-after 300` (exit 0, no `ERROR` lines)
+  - `godot` = `/Applications/Godot.app/Contents/MacOS/Godot`. Always wrap in a timeout (an
+    awaiting test can hang the runner). macOS has no `timeout`, so use
+    `perl -e 'alarm 120; exec @ARGV' godot ...` (exit 142 = timed out).
+- **Isolation (D-027):** tests `preload(...).new()` fresh `SceneRouter`/`UI` instances and
+  inject them (`Main.router`, `Interactable.ui`, `DebugOverlay.router/ui`, `Door.router`), so
+  the autoloads stay idle. `test_ui_queue.gd` asserts the UI autoload is unbuilt, and
+  `test_scene_router.gd` asserts the router autoload is idle. A test that loads a world with
+  Interactables must inject a fresh UI into them. GameState changes are undone
+  (`new_game()` + `from_dict(saved)`). Waits have time budgets, so a broken flow fails instead
+  of hanging.
+- **Coverage:** pure logic (grid, movement decisions, trail math, camera math, choice
+  mapping, loaders, serialization), node flows with short timings (steps, swaps, doors, fades,
+  dialogue input hygiene), and an automated walkthrough of the manual play check
+  (`tests/core/test_main_boot.gd`). Rendering and feel aren't automated (manual checklist in
+  [`DEV_STATUS.md`](DEV_STATUS.md)).
+
+## 8. Environment constraints (known)
+
+- **Headless `--import` hangs here** (killed at 90 s, only an empty `.godot/imported/`).
+  `.godot/` is gitignored, so a fresh clone has no imported resources (D-017, D-022). Two
+  consequences follow:
+  - **No `class_name`** for cross-referenced scripts. The global class cache lives in
+    `.godot/`, and only the editor or an import pass writes it. Use `preload` paths (D-017).
+  - **No imported assets at runtime yet.** A committed PNG can't be `load()`ed from a fresh
+    clone, so the graybox TileSet is built in code (`placeholder_tileset.gd`) and actors are
+    ColorRects (D-022). Real art must be imported through the editor (see
+    [`visual-direction.md`](visual-direction.md)). How tests and exports handle imported art
+    is open (OQ-D6).
+- **Text scenes:** `.tscn` files are hand-written and reviewed in diffs. Keep node paths
+  stable (`GridMover`, `Actors`, `Tiles`, `Body`), because code looks them up by name.
+- **Export templates aren't installed** on this machine (no
+  `~/Library/Application Support/Godot/export_templates`). Needed before the exports
+  milestone (OQ-D3).

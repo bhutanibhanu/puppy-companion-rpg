@@ -1,6 +1,6 @@
 # Open questions
 
-_Last updated: 2026-11-05_
+_Last updated: 2026-11-06_
 
 Unresolved questions. **Gameplay** questions belong to the design team (01 §8 "do not
 finalize without gameplay input"). Development works around them with reversible assumptions
@@ -23,6 +23,7 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-G9 | Deterministic priority order for memory-aware dialogue variants (e.g. stressful > declined > positive > first meeting > fallback?). | 03 §8 | Memory-aware dialogue | 2026-11-05 |
 | OQ-G10 | How many encounters must or can happen in the first day, and does any NPC routine change depend on world phase vs specific encounter outcomes? | 01 §3 step 8; 03 §12 | day-flow integration | 2026-11-05 |
 | OQ-G11 | Long-term progression and care mechanics beyond the MVP (feeding and play depth). | 01 §2E, §8 | Post-MVP | 2026-11-05 |
+| OQ-G12 | Leaving home on the first day: must the player feed the puppy (01 §3 step 6 says feeding is required) and take the leash (step 7) before the front door works? If so, what happens when they try the door early (a line, a blocked door, the puppy reacting)? The graybox door always works (A-006). | 01 §3 steps 6–7; A-006 | opening-flow | 2026-11-06 |
 
 ## Development (dev side decides)
 
@@ -33,6 +34,13 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-D3 | Export presets (web single-threaded + macOS/Windows) and when to add them (before the first playtest). | foundation design §4 | integrator | 2026-11-05 |
 | OQ-D4 | Godot install for other chats/machines (`brew install --cask godot`, 4.7.2). | foundation design §5 | owner | 2026-11-05 |
 | OQ-D5 | CI on GitHub Actions (headless tests + boot smoke) now that a remote exists? | foundation design §4 | integrator | 2026-11-05 |
+| OQ-D6 | Headless `--import` hangs in this environment (D-017, D-022). How will imported real art work for fresh-clone tests, the boot smoke, CI (OQ-D5) and exports (OQ-D3)? Options: find the cause of the hang, commit `.import` files and run one editor import per clone, or keep tested code paths free of texture loads. | foundation T3, T8 | art lane + integrator (before art-pass-1 lands) | 2026-11-06 |
+| OQ-D7 | Encounter camera zoom (02 §2 "optionally zoom slightly") vs integer pixel scaling: no zoom, integer 2× (a big jump at 480×270), or a non-integer zoom with uneven pixels? `FollowCamera.refresh()` must be called after any zoom change. | 02 §2; D-023 | encounter + world lanes, art | 2026-11-06 |
+| OQ-D8 | Dialogue readability: Godot's default font at 10 px on a 480×270 base (1440×810 window) is unconfirmed. Pick a free pixel font sized to the grid. Also, the speech-bubble anchor (`UI.BUBBLE_BOTTOM` = -27) assumes a 16×32 actor and floats high over a 16×16 dog. | D-025; visual-direction §6 | dialogue lane, art | 2026-11-06 |
+| OQ-D9 | Follow and walking feel: the trail-following puppy steps after its leader finishes a step, so it trails one cell behind a walking player and closes up when the player stops (D-024). Is that right, or should it follow tighter (start on the leader's `step_started`)? Held-key walking at `step_time` 0.15 s (D-021) also awaits the manual play check. | D-021, D-024 | puppy lane; owner (manual play) | 2026-11-06 |
+| OQ-D10 | Player/puppy swap: walking into the idle puppy swaps the two (D-024, A-007), so the puppy never traps the player. Keep it everywhere, or disable it during encounter greetings, where spec 02 §5 wants no accidental close contact? This may need design-team input. | D-024; 02 §4–§5 | puppy + encounter lanes | 2026-11-06 |
+| OQ-D11 | Sprite frame counts and animation set for the art lane. `visual-direction.md` §3 proposes walk 4 frames, idle 1–2 (human) / 2 (dog), rows down/left/right/up, all provisional. | 01 §6 Task C; visual-direction §3 | art lane | 2026-11-06 |
+| OQ-D12 | Fur data for palette-swapped dog sprites: a per-fur color ramp needs a `breeds.json` shape change. Fur keys are allow-listed to `id`/`label`/`color` (D-019). Which shape, and is it a contract change through lanes.md? | D-019; visual-direction §8 | art + puppy lanes | 2026-11-06 |
 
 ## Resolved
 
