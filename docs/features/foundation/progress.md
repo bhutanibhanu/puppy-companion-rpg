@@ -17,8 +17,8 @@ Common context for every task:
 - [x] T3 — PuppyState + provisional balance data (2fdcf04)
 - [x] T4 — Events bus + GameState (profile, flags, encounter records, input locks, serialization) (00fffe1)
 - [x] T5 — Content data (breeds, fur colors, temperaments, player presets) + ContentDB loader (904258c)
-- [>] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers)
-- [ ] T7 — GridMover + player controller
+- [x] T6 — WorldGrid (cell math, tile solidity, occupancy, distance helpers) (3dba4df)
+- [>] T7 — GridMover + player controller
 - [ ] T8 — Placeholder tiles + graybox house & neighborhood (ASCII maps)
 - [ ] T9 — SceneRouter + doors + spawn points + camera follow
 - [ ] T10 — Placeholder puppy trail-follower
@@ -107,7 +107,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `is_blocked(cell, ignore_actor=null)` SHALL be true for solid, out-of-bounds, or occupied-by-another cells.
   - `manhattan(a, b)` and `chebyshev(a, b)` helpers SHALL exist. The encounter lane chooses which one zones use (logged as open in the decision log).
 - **Tests:** cell math round-trip, solid/out-of-bounds/occupied blocking, ignore_actor, double-occupy refused, distance helpers.
-- **Status:** todo
+- **Status:** done (3dba4df). One RefCounted grid per world scene, injected into movers (D-020). `move_occupant` frees the old cell immediately. Actors must `vacate()` before being freed (e.g. `_exit_tree`): GDScript rejects freed objects as typed args.
 
 ### T7 — GridMover + player controller
 - **Goal:** Pokémon-style four-direction cell movement.
