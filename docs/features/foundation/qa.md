@@ -1,5 +1,92 @@
 # QA: foundation
 
+## Round 3 (2026-11-09, after T16 `1fb3e38`, reviewed at `f8aa03b`). Both SHIP.
+
+_Review only: nothing was fixed._
+
+### Codex (cross-model, `codex exec -m gpt-6-sol`)
+
+#### Blockers
+- None.
+
+#### Non-blocking issues
+- [dialogue_box.tscn](scenes/ui/dialogue_box.tscn:90) has no height limit or scrolling for choices. `UI.choose()` accepts enough options to extend beyond the viewport.
+- [ui.gd](scripts/core/ui.gd:185) releases locks on teardown but does not resume callers awaiting `say()` or `choose()`.
+- The handoff’s file count matches the diff, but its insertion count is stale: [handoff.md](docs/features/foundation/handoff.md:107) says 12,737; the diff reports 12,743.
+
+#### Suggested tests
+- Render a long choice list and complete the handoff’s manual readability, fade, and camera checks.
+- Test UI teardown during an awaited line or choice, and a save round trip through JSON.
+- Test held movement through a door transition using input events.
+
+#### Verdict
+SHIP
+
+#### Reasoning
+T16’s occupied-spawn test verifies that a failed setup restores the old world, actor occupancy, doors, camera, input state, and usable movement. I ran the suite (199 passed, 0 failed) and boot smoke (exit 0); the implementation substantially matches the design, the tests exercise behavior, and I found no ship-blocking data-handling or regression risk.
+
+### Verifier subagent (Sonnet, isolated context)
+
+#### Blockers
+- None found. I ran the suite myself: `199 passed, 0 failed`, exit 0. The boot smoke exited 0 with 0 `ERROR` lines. No Godot processes were left running, `git status` is clean, and my probe is only in the scratchpad.
+
+I checked T16's rollback (`scripts/core/scene_router.gd:_swap`, ~L300-355) against the areas you listed. I also ran a scratch probe with the real player, the real placeholder puppy (attached with `attach_to_player`), an NPC mover, and the `ready_occupied_spawn` fixture. It rolled back twice in a row.
+- **Signals:**
+  - Player and puppy `_ready` run only once, so their connections are not duplicated.
+  - The puppy's `_exit_tree` and `_enter_tree` disconnect and reconnect `scene_changed` correctly. After two rollbacks `Events.scene_changed` had exactly 1 connection.
+  - Old-world doors disconnect on detach and reconnect on reattach.
+  - New-world doors are freed after `remove_child`.
+- **Grid occupancy:** the player and the puppy are re-placed on the old grid at their saved cells and facings. The player is restored before the puppy. The probe showed `pgrid true`.
+- **Puppy trail-follow:** `TrailFollow` stays bound to the same movers and the trail stays consistent. After rollback the puppy kept following correctly over the next steps.
+- **Camera:** it is a child of the player, so it leaves and re-enters the tree with the player. `follow()` and `set_map_rect()` then re-snap it. The limits were unchanged in the test.
+- **Child order and index:** `old_index` is restored with `move_child`.
+- **Freed nodes:** the new world is detached and freed with the player removed from it first, so the player is never freed.
+- **Router state and signals:**
+  - The lock is popped and the fade is cleared.
+  - `_transitioning` is reset.
+  - `_world` and `_scene_id` are only assigned on success.
+  - `scene_changed` is not emitted on failure.
+- **First-call failure:** no world remains. The player is outside the tree and the router frees it on delete.
+
+#### Non-blocking issues
+- **Rollback does not restore other GridMover actors in the old world.**
+  - Detaching `old` fires `GridMover._exit_tree` → `release()` on every mover under it. Rollback only re-calls `setup()` for the player and the persistent actors (`_placement_of` / `_restore_placement`, ~L358-372).
+  - Any other mover, such as a future NPC dog or NPC under `Actors`, comes back off the grid. It has no grid, its occupancy is gone, its tween is killed, and `try_step` only warns "no grid".
+  - Probe: after rollback, `npc grid <null>`, `get_occupant(npc_cell)` was null, and `try_step` returned false.
+  - Today only the puppy and the player exist, so nothing visible breaks. The trigger needs a post-validation setup failure, which is a content bug, and it is logged loudly via `push_error`.
+  - The world and NPC lanes will add NPCs. Either snapshot and restore every `GridMover` under `old` (walk the subtree before detach), or say in the header and `lanes.md` that rollback restores only the player and the persistent actors. The header does say that already, but it never says other movers are lost.
+- **`docs/workflow/lanes.md` L298 still describes the old swap and says nothing about rollback.** It says "old world freed" and does not mention the transactional behaviour or the extra false-return case. The `scene_router.gd` header and `handoff.md` do describe it.
+- **Fade after rollback ends with a hard cut.** `go_to` sets the overlay alpha to 0.0 instead of fading in. This is cosmetic and only on the failure path.
+- **Child order changes after rollback.** The player is re-added as the last child of the old `Actors`, so tree order differs from before. `y_sort` hides this today. Nothing in the code relies on actor order.
+- **`go_to` holds the instantiated `world` across the fade-out await.** If the router is freed mid-transition, that never-added world leaks. This is a very small edge case.
+- Carried over from round 2 and not re-checked in depth:
+  - `UI._exit_tree` does not resume waiting callers.
+  - `PlayerProfile` colour validation is looser than ContentDB.
+  - The doors claim in the handoff is overstated.
+  - `new_game()` clears all lock reasons.
+  - `placeholder_tiles.png.import` is not committed.
+  - `state.json` contains an absolute local path.
+
+#### Coverage gaps
+- A rollback with the real `PlaceholderPuppy` and trail-follow. The current rollback tests use a bare actor. The probe shows it works, but no test pins it.
+- A rollback with a non-persistent GridMover actor in the old world. This would pin or document the gap above.
+- Two failed transitions in a row, then a successful one. This would show that rollback leaves no stale state, such as leftover doors, the lock, or duplicate signal connections.
+- A rollback where the player was standing on a step-door cell. The door should not re-fire by itself.
+- A failed `go_to` while the player is mid-step, or a persistent actor mid-step. The tween is killed and the cell is the step target.
+- An out-of-bounds spawn cell. The bounds branch of `_spawn_cell_walkable` is untested.
+- `scenes.json` with `spawns` or `doors` of the wrong type, and a non-object spawn entry.
+- A save round trip through real JSON (`to_dict`, `JSON.stringify`, `parse`, `from_dict`) to catch int to float coercion.
+- A freed UI instance during an awaited `say()` or `choose()`.
+- A held move key through a door transition.
+- An end-to-end synthesized-key test (`_input` then `_unhandled_input`).
+- `new_game()` called while a dialogue is open.
+
+#### Verdict
+SHIP
+
+ADR conformance (0001-0004): I found no violations. There is no `class_name` use, no physics bodies, and no RNG in core. The four autoloads are enforced by a test. Content is JSON with `get_errors()`. Security: file reads are `res://` only, there is no network I/O, and the diff has no secrets.
+</agent-message>
+
 ## Round 2 (2026-11-09, after T15 `b9e3d6f`, reviewed at `ba30173`)
 
 _Review only: nothing was fixed. The owner decides fix / ship / stop._
