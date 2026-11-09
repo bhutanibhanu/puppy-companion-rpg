@@ -1,6 +1,8 @@
 ## T9: SceneRouter registry (lookup + validation), spawn resolution from map markers, the
 ## go_to transition (swap, spawn, facing, grid ownership, scene_changed, input lock, fade),
 ## error paths, step and interact doors, re-entry, and FollowCamera math + engine limits.
+## T15: a spawn on a solid cell is refused before anything changes, a failed player setup is not
+## reported as success, and non-string registry fields are reported instead of thrown on.
 ## Transition tests use a FRESH router instance (never the SceneRouter autoload) added under the
 ## tree root with a tiny fade_time, its own world parent and an injected player with a tiny
 ## step_time. Every wait has a time budget (_wait_until), so a broken router fails instead of
@@ -19,6 +21,10 @@ const GridMover := preload("res://scripts/core/grid_mover.gd")
 const REGISTRY_PATH: String = "res://data/scenes.json"
 const BAD_REGISTRY_PATH: String = "res://tests/fixtures/scenes/invalid_scenes.json"
 const INTERACT_REGISTRY_PATH: String = "res://tests/fixtures/scenes/interact_door_scenes.json"
+const SOLID_SPAWN_REGISTRY_PATH: String = "res://tests/fixtures/scenes/solid_spawn_scenes.json"
+const NON_STRING_REGISTRY_PATH: String = "res://tests/fixtures/scenes/non_string_fields_scenes.json"
+const SOLID_SPAWN_MAP: String = "res://tests/fixtures/maps/solid_spawn_map.json"
+const RefusingPlayer := preload("res://tests/fixtures/actors/setup_refusing_player.gd")
 const HOUSE_MAP: String = "res://data/maps/house.json"
 const NEIGHBORHOOD_MAP: String = "res://data/maps/neighborhood.json"
 const FADE: float = 0.01
@@ -176,6 +182,40 @@ func test_missing_or_malformed_registry_is_reported() -> void:
 	assert_false(router.load_registry("res://tests/fixtures/maps/invalid_map.json"), "no scenes object")
 	_assert_error(router.get_errors(), ["invalid_map.json", "\"scenes\""])
 	assert_eq(router.get_scene_ids(), PackedStringArray(), "nothing registered")
+	router.free()
+
+
+func test_non_string_fields_are_reported_without_crashing() -> void:
+	# A SCRIPT ERROR here (e.g. String(2)) would fail this test in the runner.
+	var router: SceneRouterScript = SceneRouterScript.new()
+	assert_false(router.load_registry(NON_STRING_REGISTRY_PATH), "type problems reported")  # logs errors by design
+	var errors: PackedStringArray = router.get_errors()
+	_assert_error(errors, ["non_string_fields_scenes.json", "\"house\"", "from_outside", "\"facing\"", "array"])
+	_assert_error(errors, ["non_string_fields_scenes.json", "\"house\"", "door 0", "\"trigger\"", "null"])
+	_assert_error(errors, ["non_string_fields_scenes.json", "\"neighborhood\"", "from_house", "\"facing\"", "number"])
+	_assert_error(errors, ["non_string_fields_scenes.json", "\"neighborhood\"", "door 0", "\"marker\"", "number"])
+	_assert_error(errors, ["non_string_fields_scenes.json", "\"neighborhood\"", "door 0", "\"to_scene\"", "bool"])
+	# Every scene is still validated after the type errors (bad fields count as empty).
+	_assert_error(errors, ["\"house\"", "from_outside", "facing \"\" is not one of"])
+	_assert_error(errors, ["\"house\"", "door 0", "trigger \"\" is not one of"])
+	_assert_error(errors, ["\"neighborhood\"", "door 0", "missing \"marker\""])
+	_assert_error(errors, ["\"ghost\"", "ghost.tscn", "does not exist"])
+	assert_false(_has_error(errors, ["scene \"porch\""]), "the valid scene reports nothing")
+	assert_false(_has_error(errors, ["spawn \"start\""]), "the valid house spawn reports nothing")
+	# Nothing half-loaded: every entry is registered and the valid parts are usable.
+	var ids: PackedStringArray = router.get_scene_ids()
+	ids.sort()
+	assert_eq(ids, PackedStringArray(["ghost", "house", "neighborhood", "porch"]))
+	assert_eq(router.get_spawn_facing("porch", "from_house"), Vector2i.DOWN)
+	assert_eq(router.get_doors("porch"), [{"marker": "door:player_house", "to_scene": "house",
+			"to_spawn": "start", "trigger": "step"}] as Array[Dictionary])
+	assert_eq(router.get_spawn_facing("house", "start"), Vector2i.DOWN)
+	assert_true(router.has_spawn("house", "from_outside"), "the bad spawn stays registered")
+	assert_eq(router.get_spawn_facing("house", "from_outside"), Vector2i.ZERO, "with no usable facing")
+	assert_eq(router.get_spawn_facing("neighborhood", "from_house"), Vector2i.ZERO)
+	assert_eq(router.get_doors("neighborhood")[0]["marker"], "", "a non-string field reads as empty")
+	assert_eq(router.resolve_spawn("porch", "from_house").get("cell"),
+			_marker(NEIGHBORHOOD_MAP, "spawn:from_house"), "a valid scene still resolves")
 	router.free()
 
 
@@ -374,6 +414,76 @@ func test_reentry_is_refused_during_a_transition() -> void:
 	assert_true(state["ok"])
 	assert_eq(router.get_current_scene_id(), "neighborhood", "the first transition won")
 	assert_false(GameState.is_input_locked())
+	await _cleanup(router)
+
+
+func test_spawn_on_a_solid_cell_is_refused_before_any_change() -> void:
+	var router: SceneRouterScript = _router(SOLID_SPAWN_REGISTRY_PATH)
+	assert_eq(router.get_errors(), PackedStringArray(), "fixture registry is valid (solidity is go_to's check)")
+	assert_true(await _go(router, "house", "start"))
+	var world: Node = router.get_world()
+	var player: Node2D = router.get_player()
+	var cell: Vector2i = _mover(router).cell
+	var actor: Node2D = _bare_actor("Companion")
+	world.get_node("Actors").add_child(actor)
+	router.add_persistent_actor(actor)
+	var events: Array = []
+	var on_changed := func(id: String) -> void: events.append(id)
+	var on_lock := func(locked: bool) -> void: events.append(locked)
+	Events.scene_changed.connect(on_changed)
+	Events.input_lock_changed.connect(on_lock)
+	assert_false(await _go(router, "solid_room", "on_wall"), "spawn on a wall refused")
+	Events.scene_changed.disconnect(on_changed)
+	Events.input_lock_changed.disconnect(on_lock)
+	var wall: Vector2i = _marker(SOLID_SPAWN_MAP, "spawn:on_wall")
+	_assert_error(router.get_errors(), ["solid_room", "on_wall", str(wall), "solid"])
+	assert_eq(events, [], "no scene_changed, no lock change")
+	assert_true(router.get_world() == world, "old world still current")
+	assert_true(world.is_inside_tree(), "old world still in the tree")
+	assert_eq(world.get_parent(), _host)
+	assert_eq(router.get_current_scene_id(), "house")
+	assert_eq(player.get_parent(), world.get_node("Actors"), "player still in the old world")
+	assert_eq(_mover(router).cell, cell, "player cell unchanged")
+	assert_eq((world.call("get_grid") as WorldGrid).get_occupant(cell), player, "still on the old grid")
+	assert_eq(actor.get_parent(), world.get_node("Actors"), "persistent actor untouched")
+	assert_false(GameState.is_input_locked(), "no lock held")
+	assert_false(router.is_transitioning())
+	assert_eq(router.get_fade_alpha(), 0.0, "no fade")
+	assert_eq(_host.get_child_count(), 1, "the new world was not added")
+	# The scene itself is fine: its walkable spawn works.
+	assert_true(await _go(router, "solid_room", "open"), "walkable spawn in the same scene")
+	assert_eq(_mover(router).cell, _marker(SOLID_SPAWN_MAP, "spawn:open"))
+	router.remove_persistent_actor(actor)
+	await _cleanup(router)
+
+
+func test_failed_player_setup_does_not_report_success() -> void:
+	var router: SceneRouterScript = SceneRouterScript.new()
+	router.fade_time = FADE
+	_tree().root.add_child(router)
+	router.load_registry(REGISTRY_PATH)
+	_host = Node2D.new()
+	_host.name = "TestWorldHost"
+	_tree().root.add_child(_host)
+	router.set_world_parent(_host)
+	var player: Node2D = RefusingPlayer.new()
+	player.set("refuse", false)
+	router.set_player(player)
+	assert_true(await _go(router, "house", "start"), "setup accepted: success")
+	player.set("refuse", true)
+	var changes: Array[String] = []
+	var on_changed := func(id: String) -> void: changes.append(id)
+	Events.scene_changed.connect(on_changed)
+	var ok: bool = await _go(router, "neighborhood", "from_house")
+	Events.scene_changed.disconnect(on_changed)
+	assert_false(ok, "setup refused: go_to reports failure")
+	assert_eq(player.get("setup_calls"), 2, "setup was attempted")
+	_assert_error(router.get_errors(), ["neighborhood", "player setup failed"])
+	assert_eq(changes, [] as Array[String], "no scene_changed for an unplaced player")
+	assert_false(GameState.is_input_locked(), "scene_transition lock released")
+	assert_false(GameState.get_input_lock_reasons().has("scene_transition"))
+	assert_false(router.is_transitioning())
+	assert_eq(router.get_fade_alpha(), 0.0, "fade ended")
 	await _cleanup(router)
 
 

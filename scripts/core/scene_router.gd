@@ -6,14 +6,19 @@
 ## arrival facing. Loaded lazily on first use (or explicitly with load_registry()) and validated:
 ## scene paths exist, every spawn has its marker in the scene's map, facings are up/down/left/
 ## right, every door marker exists, every door target scene and spawn is registered, triggers are
-## known. Each problem is push_error'ed and kept in get_errors(). Invalid entries stay in the
+## known. A field of the wrong JSON type (a number, bool, null or array where a string belongs)
+## is reported as such and treated as empty, never thrown on, and every scene is still validated.
+## Each problem is push_error'ed and kept in get_errors(). Invalid entries stay in the
 ## registry, and go_to() re-checks what it needs, so a bad entry fails at use, never half-swaps.
 ##
 ## go_to(scene_id, spawn_id) (a coroutine returning bool):
 ##  1. Validates FIRST: registered scene, registered spawn, scene loads with a world_map root and
-##     an `Actors` node, the spawn marker resolves. The new world is instantiated (not in the tree)
-##     to resolve the spawn. Any failure: push_error + get_errors(), returns false, nothing
-##     changes (no fade, no lock). Re-entry while a transition runs: warning, returns false.
+##     an `Actors` node, the spawn marker resolves, and the spawn cell is inside the new world's
+##     grid and not solid. The new world is instantiated (not in the tree) to resolve and check
+##     the spawn; its grid is built on first use, so no tree is needed. Any failure: push_error +
+##     get_errors(), the new world is freed, returns false, nothing changes (no fade, no lock:
+##     current world, player, persistent actors and input locks as they were). Re-entry while a
+##     transition runs: warning, returns false.
 ##  2. push_input_lock("scene_transition") and fade the overlay to black over `fade_time`.
 ##     First call (no current world): no fade-out, the overlay snaps to black.
 ##  3. Swap: the player and the persistent actors leave the old world (their GridMovers release
@@ -24,6 +29,10 @@
 ##  4. Events.scene_changed(scene_id) — after the player is placed and BEFORE the fade-in, so
 ##     listeners (T10's puppy) can place themselves while the screen is still black.
 ##  5. Fade in, pop the lock, return true.
+##  If the player's `setup` still fails in step 3 (e.g. a cell the new world's own nodes claimed
+##  on entering the tree), the swap has already happened: the error is recorded in get_errors(),
+##  scene_changed is NOT emitted, the overlay snaps clear (alpha 0), the lock is popped,
+##  is_transitioning() is false, and go_to returns false. The player is left unplaced.
 ##
 ## Ownership:
 ##  - World parent: set_world_parent(node) (T12's main scene calls it). If none is set when the
@@ -52,6 +61,7 @@ extends Node
 const AsciiMap := preload("res://scripts/world/ascii_map.gd")
 const Door := preload("res://scripts/world/door.gd")
 const FollowCamera := preload("res://scripts/core/follow_camera.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const DEFAULT_REGISTRY_PATH: String = "res://data/scenes.json"
 const PLAYER_SCENE_PATH: String = "res://scenes/actors/player/player.tscn"
@@ -256,8 +266,10 @@ func get_camera() -> FollowCamera:
 
 ## Fades out, swaps to `scene_id`, puts the player on `spawn_id`, emits Events.scene_changed,
 ## fades in. A coroutine: `await SceneRouter.go_to("house", "start")`. Returns false (nothing
-## changes) on an unknown scene or spawn, a scene that can't be loaded, or a transition already
-## running. See the header for the exact order.
+## changes) on an unknown scene or spawn, a scene that can't be loaded, a spawn cell that is out
+## of the new world's bounds or solid there, or a transition already running. Also returns false
+## (after the swap, see the header) if the player's setup on the spawn cell fails. See the header
+## for the exact order.
 func go_to(scene_id: String, spawn_id: String) -> bool:
 	if _transitioning:
 		push_warning("SceneRouter.go_to(%s, %s): a transition is already running" % [scene_id, spawn_id])
@@ -269,7 +281,7 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 	if world == null:
 		return false
 	var spawn: Dictionary = _spawn_in(world, scene_id, spawn_id)
-	if spawn.is_empty():
+	if spawn.is_empty() or not _spawn_cell_walkable(world, scene_id, spawn_id, spawn["cell"]):
 		world.free()
 		return false
 
@@ -280,7 +292,11 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 		await _fade_to(1.0)
 	else:
 		_fade_rect.color.a = 1.0
-	_swap(world, scene_id, spawn["cell"], spawn["facing"])
+	if not _swap(world, scene_id, spawn["cell"], spawn["facing"]):
+		_fade_rect.color.a = 0.0
+		GameState.pop_input_lock(LOCK_REASON)
+		_transitioning = false
+		return false
 	Events.scene_changed.emit(scene_id)
 	await _fade_to(0.0)
 	GameState.pop_input_lock(LOCK_REASON)
@@ -288,7 +304,8 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 	return true
 
 
-func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> void:
+## Returns false (with an error) if the player's setup on `cell` failed; the swap still completes.
+func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> bool:
 	var player: Node2D = get_player()
 	if player.get_parent() != null:
 		player.get_parent().remove_child(player)  # GridMover releases the old grid (D-021)
@@ -306,14 +323,16 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> v
 	_scene_id = scene_id
 	_add_doors(world, scene_id)
 	world.get_node("Actors").add_child(player)
-	if not player.call("setup", world.call("get_grid"), cell, facing):
-		push_error("SceneRouter: player setup failed at %s in %s" % [cell, scene_id])
+	var placed: bool = player.call("setup", world.call("get_grid"), cell, facing)
+	if not placed:
+		_error("go_to(%s): player setup failed at cell %s" % [scene_id, cell])
 	for actor: Node in _persistent:
 		world.get_node("Actors").add_child(actor)  # placed by itself on scene_changed
 	var camera: FollowCamera = get_camera()
 	camera.follow(player)
 	var world_2d: Node2D = world as Node2D
 	camera.set_map_rect(world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2))
+	return placed
 
 
 func _add_doors(world: Node, scene_id: String) -> void:
@@ -401,6 +420,24 @@ func _spawn_in(world: Node, scene_id: String, spawn_id: String) -> Dictionary:
 	return {"cell": cells[0], "facing": facing}
 
 
+## True if `cell` is inside the (not yet added) world's grid and not solid; else false with an
+## error naming the scene, spawn and cell. Occupancy isn't checked: nothing occupies the grid
+## of a world that hasn't entered the tree.
+func _spawn_cell_walkable(world: Node, scene_id: String, spawn_id: String, cell: Vector2i) -> bool:
+	var grid: WorldGrid = world.call("get_grid")
+	var problem: String = ""
+	if grid == null:
+		problem = "has no grid"
+	elif not grid.in_bounds(cell):
+		problem = "is out of the map bounds %s" % [grid.get_bounds()]
+	elif grid.is_solid(cell):
+		problem = "is solid"
+	if problem.is_empty():
+		return true
+	_error("go_to(%s, %s): spawn cell %s %s in scene \"%s\"" % [scene_id, spawn_id, cell, problem, scene_id])
+	return false
+
+
 ## A world scene instance (world_map.gd root with an Actors node), or null (freed) if not one.
 func _load_world(path: String) -> Node:
 	if path.is_empty() or not ResourceLoader.exists(path):
@@ -434,9 +471,13 @@ func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dict
 	var spawns: Variant = entry.get("spawns", {})
 	if spawns is Dictionary:
 		for spawn_id: Variant in spawns:
+			var id: String = str(spawn_id)  # JSON keys are strings; str() never throws anyway
 			var spawn: Variant = spawns[spawn_id]
-			var facing: String = String(spawn.get("facing", "")) if spawn is Dictionary else ""
-			out["spawns"][String(spawn_id)] = {"facing": facing}
+			var facing: Variant = spawn.get("facing", "") if spawn is Dictionary else ""
+			if not facing is String:
+				_error("%s: spawn \"%s\" \"facing\" must be a string, got %s" % [where, id, _type_label(facing)])
+				facing = ""
+			out["spawns"][id] = {"facing": facing}
 	else:
 		_error("%s: \"spawns\" must be an object" % where)
 	var doors: Variant = entry.get("doors", [])
@@ -448,11 +489,27 @@ func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dict
 				continue
 			var normalized: Dictionary = {}
 			for key: String in ["marker", "to_scene", "to_spawn", "trigger"]:
-				normalized[key] = String(door[key]) if door.get(key) is String else ""
+				var value: Variant = door.get(key, "")
+				if value is String:
+					normalized[key] = value
+				else:
+					_error("%s: door %d \"%s\" must be a string, got %s" % [where, i, key, _type_label(value)])
+					normalized[key] = ""
 			out["doors"].append(normalized)
 	else:
 		_error("%s: \"doors\" must be an array" % where)
 	return out
+
+
+## A JSON value's type for error messages ("number", "bool", "null", "array", "object").
+static func _type_label(value: Variant) -> String:
+	match typeof(value):
+		TYPE_NIL: return "null"
+		TYPE_BOOL: return "bool"
+		TYPE_INT, TYPE_FLOAT: return "number"
+		TYPE_ARRAY: return "array"
+		TYPE_DICTIONARY: return "object"
+	return type_string(typeof(value))
 
 
 func _validate_scene(path: String, scene_id: String) -> void:

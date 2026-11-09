@@ -1,0 +1,31 @@
+{
+	"_note": "Deliberately broken scene registry for tests/core/test_scene_router.gd (T15): string fields holding other JSON types. house: from_outside facing is an array, the door trigger is null. neighborhood: from_house facing is a number, the door marker a number and to_scene a bool. porch is fully valid. ghost has a missing scene file, to prove validation still runs after the type errors.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {"start": {"facing": "down"}, "from_outside": {"facing": ["up"]}},
+			"doors": [
+				{"marker": "door:front", "to_scene": "porch", "to_spawn": "from_house", "trigger": null}
+			]
+		},
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {"from_house": {"facing": 2}},
+			"doors": [
+				{"marker": 7, "to_scene": true, "to_spawn": "start", "trigger": "step"}
+			]
+		},
+		"porch": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {"from_house": {"facing": "down"}},
+			"doors": [
+				{"marker": "door:player_house", "to_scene": "house", "to_spawn": "start", "trigger": "step"}
+			]
+		},
+		"ghost": {
+			"path": "res://scenes/world/ghost.tscn",
+			"spawns": {},
+			"doors": []
+		}
+	}
+}

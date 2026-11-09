@@ -1,0 +1,15 @@
+{
+	"_note": "Test fixture for tests/core/test_scene_router.gd (T15): a tiny walled room whose spawn:on_wall marker sits on a solid wall tile. spawn:open is on the floor, so the scene itself is a valid, loadable world.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"W": {"tile": "wall", "marker": "spawn:on_wall"},
+		"o": {"tile": "floor", "marker": "spawn:open"}
+	},
+	"rows": [
+		"#####",
+		"#.W.#",
+		"#.o.#",
+		"#####"
+	]
+}
