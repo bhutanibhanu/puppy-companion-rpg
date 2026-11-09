@@ -1,6 +1,6 @@
 # Progress: foundation
 
-_Plan generated 2026-11-05 from design.md · 14 tasks · supervised build_
+_Plan generated 2026-11-05 from design.md · 14 tasks · supervised build · T15 added 2026-11-09 from QA_
 
 Common context for every task:
 - Godot 4.7.2, GDScript only (static typing where practical). Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (referred to as `godot` below).
@@ -26,6 +26,7 @@ Common context for every task:
 - [x] T12 — Main boot scene + debug quick-start + F3 overlay (cfba638)
 - [x] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004 (6c660ef)
 - [x] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README (d4fbbb9)
+- [>] T15 — QA fix: SceneRouter rejects unwalkable spawns before swapping; registry loader never crashes on non-string fields
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -216,6 +217,19 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - lane-prompts.md's shared preamble SHALL tell every lane to follow CLAUDE.md's sync-doc rules (update DECISIONS/OPEN_QUESTIONS on its branch, DEV_STATUS before `/ship`) and say that `GAME_DESIGN.md` is design-team-owned. Lane notes in `docs/lanes/<lane>.md` feed into DECISIONS.md at merge.
 - **Tests:** none (docs).
 - **Status:** done (d4fbbb9). lanes.md, lane-prompts.md (deviations from the plan are listed at its end), CLAUDE.md and README extended, D-028.
+
+### T15 — QA fix: safe spawns and a crash-free registry loader
+- **Goal:** Fix the Codex QA blocker (`qa.md`, f6528ae) and the related loader crash before lanes build on `SceneRouter`.
+- **Depends on:** T9, T12
+- **Files (expected):** `scripts/core/scene_router.gd`, `tests/core/test_scene_router.gd`, test fixtures under `tests/fixtures/` as needed.
+- **Acceptance:**
+  - `go_to` SHALL check, before fading or touching the current world, that the resolved spawn cell is in bounds and not solid in the new world's grid. If not, it SHALL log an error naming scene, spawn and cell, free the new world, and return false. The current world, player position, persistent actors and input locks SHALL be unchanged.
+  - If player `setup` still fails inside `_swap`, `go_to` SHALL NOT report success. It SHALL return false, release its `scene_transition` lock, end the fade (alpha 0) and leave `is_transitioning()` false.
+  - `load_registry` SHALL NOT throw on a non-string `facing`, spawn id or door field (number, bool, null, array). It SHALL record an error naming the file and record, and the registry SHALL still be fully validated (no half-load).
+  - The `go_to` header comment SHALL list the new failure case.
+  - Existing tests keep passing. The boot smoke stays clean.
+- **Tests:** a solid-spawn transition test (returns false, old world and player cell intact, no lock held). A non-string-`facing` registry test (no script error, error recorded, other scenes still loaded and validated).
+- **Status:** in progress.
 
 ## Spec v2 amendments (2026-11-05)
 
