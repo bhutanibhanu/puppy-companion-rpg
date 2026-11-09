@@ -1,6 +1,6 @@
 # Progress: foundation
 
-_Plan generated 2026-11-05 from design.md · 14 tasks · supervised build · T15 added 2026-11-09 from QA_
+_Plan generated 2026-11-05 from design.md · 14 tasks · supervised build · T15–T16 added 2026-11-09 from QA_
 
 Common context for every task:
 - Godot 4.7.2, GDScript only (static typing where practical). Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (referred to as `godot` below).
@@ -27,6 +27,7 @@ Common context for every task:
 - [x] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004 (6c660ef)
 - [x] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README (d4fbbb9)
 - [x] T15 — QA fix: SceneRouter rejects unwalkable spawns before swapping; registry loader never crashes on non-string fields (b9e3d6f)
+- [>] T16 — QA round 2 fix: transactional scene swap (restore the old world if player setup fails)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -230,6 +231,19 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Existing tests keep passing. The boot smoke stays clean.
 - **Tests:** a solid-spawn transition test (returns false, old world and player cell intact, no lock held). A non-string-`facing` registry test (no script error, error recorded, other scenes still loaded and validated).
 - **Status:** done (b9e3d6f). Spawn cell checked (bounds + solid) before any change; failed player setup returns false with lock and fade released; non-string registry fields reported, never thrown. 3 tests (197 total). Not covered by T15: walkability in resolve_spawn/_validate_scene, double error for a bad field (type error then validation error).
+
+### T16 — QA round 2 fix: transactional scene swap
+- **Goal:** Fix the Codex round 2 blocker (`qa.md`, 882ac79). A player `setup` failure after the swap must not strand the player.
+- **Depends on:** T15
+- **Implementer:** Codex (`codex exec -m gpt-6-sol -s workspace-write`), at the owner's request. The coordinator verifies and commits.
+- **Files (expected):** `scripts/core/scene_router.gd`, `tests/core/test_scene_router.gd`, new fixtures under `tests/fixtures/`.
+- **Acceptance:**
+  - The old world SHALL stay alive until the player is placed in the new one. If the player's `setup` fails, `go_to` SHALL remove and free the new world, put the old world back where it was, and restore the player to its previous cell and facing on the old grid (occupying it). It SHALL put the persistent actors back into the old world's `Actors` on their previous cells, restore the current scene id, the doors and the camera follow/limits, and return false. It SHALL NOT emit `scene_changed`. The lock is popped, the fade is cleared and `is_transitioning()` is false.
+  - The first-ever `go_to` (no old world) that fails setup SHALL leave no world, free the new one, and return false without throwing.
+  - On success, behaviour is unchanged: the old world is freed, `scene_changed` fires before the fade-in, and all existing tests pass.
+  - The header and `go_to` comments SHALL describe the rollback.
+- **Tests:** a real-content case, a world whose own node (an Interactable or another grid occupant) claims a spawn cell on `_ready`. Expect: false, old world current and in the tree, player on its old cell and occupying the old grid, a follow-up `try_step` works, puppy/persistent actor back on its cell, no `scene_changed`, not locked or transitioning. The first-call failure case. The existing `RefusingPlayer` test updated to the rollback expectations.
+- **Status:** in progress.
 
 ## Spec v2 amendments (2026-11-05)
 
