@@ -7,7 +7,8 @@ has only the specs, the sync docs, `CLAUDE.md` and the secret-scan hook, and no 
 ## Summary
 
 - **Foundation:** all 16 tasks are built and committed on `feat/foundation`, one commit per
-  task (code T1–T12, docs T13–T14, QA fixes T15–T16). It's in verify + QA round 3. After that, `/ship` opens the PR.
+  task (code T1–T12, docs T13–T14, QA fixes T15–T16). QA round 3 passed (Codex and verifier both SHIP). The PR is open
+  for the owner to merge.
   Nothing below is on `main` until the owner merges.
 - **Playable build:** the graybox on `feat/foundation`. You boot into the house and can walk
   outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
@@ -21,7 +22,7 @@ early December 2026.
 
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
-| foundation | `feat/foundation` | **built, in verify/QA round 3, not merged** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
+| foundation | `feat/foundation` | **QA passed, PR open, not merged** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | world-m1, puppy-m1, dialogue-m1 | — | not started | In parallel after foundation merges. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
@@ -76,7 +77,7 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
   persistent player + camera, persistent actors, doors. `go_to` refuses a spawn that is off
   the map or solid before changing anything, and rolls back to the old world if the player
-  can't be placed), `UI` (dialogue/choice/bubble/toast
+  can't be placed. Only the player and persistent actors are re-placed, OQ-D13), `UI` (dialogue/choice/bubble/toast
   facade). `SceneRouter` and `UI` are idle until first use.
 - **Core (`scripts/core/`):** RefCounted logic (`PuppyState`, `PlayerProfile`, `ContentDB`,
   `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,

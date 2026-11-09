@@ -41,6 +41,7 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-D10 | Player/puppy swap: walking into the idle puppy swaps the two (D-024, A-007), so the puppy never traps the player. Keep it everywhere, or disable it during encounter greetings, where spec 02 §5 wants no accidental close contact? This may need design-team input. | D-024; 02 §4–§5 | puppy + encounter lanes | 2026-11-06 |
 | OQ-D11 | Sprite frame counts and animation set for the art lane. `visual-direction.md` §3 proposes walk 4 frames, idle 1–2 (human) / 2 (dog), rows down/left/right/up, all provisional. | 01 §6 Task C; visual-direction §3 | art lane | 2026-11-06 |
 | OQ-D12 | Fur data for palette-swapped dog sprites: a per-fur color ramp needs a `breeds.json` shape change. Fur keys are allow-listed to `id`/`label`/`color` (D-019). Which shape, and is it a contract change through lanes.md? | D-019; visual-direction §8 | art + puppy lanes | 2026-11-06 |
+| OQ-D13 | Scene-swap rollback restores only the player and the persistent actors (T16). Detaching the old world releases every `GridMover` under it, so an NPC there comes back off the grid if a transition rolls back. Before NPCs ship: snapshot and restore every `GridMover` under the old world, or have NPCs re-place themselves when they re-enter the tree? Triggered only by a content bug (a world node claiming a spawn cell on `_ready`), which `go_to` logs. | QA round 3 (`qa.md`); D-023; `scene_router.gd` header | npc lane (contract change via lanes.md) | 2026-11-09 |
 
 ## Resolved
 

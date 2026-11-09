@@ -22,17 +22,17 @@ A shared Godot 4.7.2 base that every parallel lane builds on: project config, co
  data/puppy/temperaments.json                           |  39 ++
  data/scenes.json                                       |  24 ++
  docs/DECISIONS.md                                      |  28 +-
- docs/DEV_STATUS.md                                     | 183 +++++++--
- docs/OPEN_QUESTIONS.md                                 |  10 +-
+ docs/DEV_STATUS.md                                     | 185 +++++++--
+ docs/OPEN_QUESTIONS.md                                 |  11 +-
  docs/adr/0000-record-architecture-decisions.md         |  53 +++
  docs/adr/0001-engine-godot-gdscript.md                 |  59 +++
  docs/adr/0002-pure-grid-movement.md                    |  66 +++
  docs/adr/0003-json-content-data.md                     |  64 +++
  docs/adr/0004-lanes-and-worktrees.md                   |  63 +++
  docs/features/foundation/design.md                     | 130 ++++++
- docs/features/foundation/handoff.md                    | 177 ++++++++
+ docs/features/foundation/handoff.md                    | 183 +++++++++
  docs/features/foundation/progress.md                   | 272 +++++++++++++
- docs/features/foundation/qa.md                         | 136 +++++++
+ docs/features/foundation/qa.md                         | 223 ++++++++++
  docs/features/foundation/state.json                    |   7 +
  docs/lanes/.gitkeep                                    |   0
  docs/mvp-plan.md                                       | 169 ++++++++
@@ -61,7 +61,7 @@ A shared Godot 4.7.2 base that every parallel lane builds on: project config, co
  scripts/core/player_controller.gd                      | 125 ++++++
  scripts/core/player_profile.gd                         |  49 +++
  scripts/core/puppy_state.gd                            | 186 +++++++++
- scripts/core/scene_router.gd                           | 592 +++++++++++++++++++++++++++
+ scripts/core/scene_router.gd                           | 594 +++++++++++++++++++++++++++
  scripts/core/ui.gd                                     | 523 ++++++++++++++++++++++++
  scripts/core/world_grid.gd                             | 261 ++++++++++++
  scripts/dialogue/dialogue_box.gd                       | 150 +++++++
@@ -104,7 +104,7 @@ A shared Godot 4.7.2 base that every parallel lane builds on: project config, co
  tests/test_case.gd                                     |  51 +++
  tests/world/test_ascii_map.gd                          | 512 +++++++++++++++++++++++
  tools/make_placeholder_tiles.gd                        |  25 ++
- 99 files changed, 12737 insertions(+), 42 deletions(-)
+ 99 files changed, 12835 insertions(+), 42 deletions(-)
 ```
 
 ## How to run
@@ -150,6 +150,7 @@ A shared Godot 4.7.2 base that every parallel lane builds on: project config, co
 ## Known risks
 - **QA round 1 (f6528ae) → T15 (b9e3d6f):** Codex's blocker (unchecked spawn cell in `SceneRouter.go_to`) and the verifier's loader crash on a non-string `facing` are fixed. Spawn walkability is still checked only at `go_to` time, not when the registry is validated.
 - **QA round 2 (882ac79) → T16 (1fb3e38):** Codex's blocker (a failed player setup stranded the player after the old world was freed) is fixed. The swap is now transactional and rolls back fully.
+- **QA round 3 (2b5836f): both SHIP.** Rollback re-places only the player and the persistent actors, so a future NPC in the old world would come back off the grid (OQ-D13, npc lane).
 - **Asset import:** headless `--import` hangs here, and committed PNGs don't load without `.godot/` (D-022). The graybox avoids PNGs with a runtime TileSet. Real art and exports need an editor import (OQ-D6, OQ-D3). Nothing here was tested with imported textures.
 - **`class_name` is avoided** (D-017). A lane that adds `class_name` to a referenced script will break fresh clones and CI.
 - **Input model** (D-021, D-025): the UI consumes its keys in `_input` and gameplay uses `_unhandled_input`. A lane that reads `interact` in `_input` would bring back the dialogue-reopen loop. Look at `tests/core/test_ui_queue.gd` first if dialogue input misbehaves.

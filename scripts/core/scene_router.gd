@@ -34,6 +34,8 @@
 ##  doors reconnect and the camera follows the player with its old limits. The scene id stays
 ##  unchanged; scene_changed is not emitted. The overlay clears, the lock is popped and
 ##  go_to returns false with is_transitioning() false. On a first-call failure no world remains.
+##  Limit: only the player and the persistent actors are re-placed. Any other GridMover under the
+##  old world (an NPC) was released on detach and comes back off the grid (OPEN_QUESTIONS OQ-D13).
 ##
 ## Ownership:
 ##  - World parent: set_world_parent(node) (T12's main scene calls it). If none is set when the
