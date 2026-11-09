@@ -26,7 +26,7 @@ Common context for every task:
 - [x] T12 — Main boot scene + debug quick-start + F3 overlay (cfba638)
 - [x] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004 (6c660ef)
 - [x] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README (d4fbbb9)
-- [>] T15 — QA fix: SceneRouter rejects unwalkable spawns before swapping; registry loader never crashes on non-string fields
+- [x] T15 — QA fix: SceneRouter rejects unwalkable spawns before swapping; registry loader never crashes on non-string fields (b9e3d6f)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -229,7 +229,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The `go_to` header comment SHALL list the new failure case.
   - Existing tests keep passing. The boot smoke stays clean.
 - **Tests:** a solid-spawn transition test (returns false, old world and player cell intact, no lock held). A non-string-`facing` registry test (no script error, error recorded, other scenes still loaded and validated).
-- **Status:** in progress.
+- **Status:** done (b9e3d6f). Spawn cell checked (bounds + solid) before any change; failed player setup returns false with lock and fade released; non-string registry fields reported, never thrown. 3 tests (197 total). Not covered by T15: walkability in resolve_spawn/_validate_scene, double error for a bad field (type error then validation error).
 
 ## Spec v2 amendments (2026-11-05)
 
