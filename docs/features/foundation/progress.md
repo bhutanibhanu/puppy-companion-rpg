@@ -27,7 +27,7 @@ Common context for every task:
 - [x] T13 — Technical design, visual direction, MVP plan, sync-doc updates, ADRs 0001–0004 (6c660ef)
 - [x] T14 — Workflow docs: lanes.md, lane-prompts.md, extend CLAUDE.md + README (d4fbbb9)
 - [x] T15 — QA fix: SceneRouter rejects unwalkable spawns before swapping; registry loader never crashes on non-string fields (b9e3d6f)
-- [>] T16 — QA round 2 fix: transactional scene swap (restore the old world if player setup fails)
+- [x] T16 — QA round 2 fix: transactional scene swap (restore the old world if player setup fails) (1fb3e38)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -243,7 +243,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - On success, behaviour is unchanged: the old world is freed, `scene_changed` fires before the fade-in, and all existing tests pass.
   - The header and `go_to` comments SHALL describe the rollback.
 - **Tests:** a real-content case, a world whose own node (an Interactable or another grid occupant) claims a spawn cell on `_ready`. Expect: false, old world current and in the tree, player on its old cell and occupying the old grid, a follow-up `try_step` works, puppy/persistent actor back on its cell, no `scene_changed`, not locked or transitioning. The first-call failure case. The existing `RefusingPlayer` test updated to the rollback expectations.
-- **Status:** in progress.
+- **Status:** done (1fb3e38). Implemented by Codex, verified by the coordinator. Swap is transactional: old world kept until the player is placed, full rollback on failure (world, player, persistent actors, doors, camera, scene id). Tests: a real _ready occupant on the spawn, a first-call failure, the T15 refusing-player test updated. 199 total.
 
 ## Spec v2 amendments (2026-11-05)
 

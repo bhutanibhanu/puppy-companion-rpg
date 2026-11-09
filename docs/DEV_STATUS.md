@@ -6,12 +6,12 @@ has only the specs, the sync docs, `CLAUDE.md` and the secret-scan hook, and no 
 
 ## Summary
 
-- **Foundation:** all 15 tasks are built and committed on `feat/foundation`, one commit per
-  task (code T1–T12, docs T13–T14, QA fix T15). It's in verify + QA round 2. After that, `/ship` opens the PR.
+- **Foundation:** all 16 tasks are built and committed on `feat/foundation`, one commit per
+  task (code T1–T12, docs T13–T14, QA fixes T15–T16). It's in verify + QA round 3. After that, `/ship` opens the PR.
   Nothing below is on `main` until the owner merges.
 - **Playable build:** the graybox on `feat/foundation`. You boot into the house and can walk
   outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
-- **Tests:** 197 headless tests pass. The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 199 headless tests pass. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-09).
 
 ## Milestones
@@ -21,7 +21,7 @@ early December 2026.
 
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
-| foundation | `feat/foundation` | **built, in verify/QA round 2, not merged** | T1–T15 done (T15 = QA round 1 fix). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
+| foundation | `feat/foundation` | **built, in verify/QA round 3, not merged** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | world-m1, puppy-m1, dialogue-m1 | — | not started | In parallel after foundation merges. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
@@ -75,7 +75,8 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   `GameState` (player, puppy, flags, encounters, `npcs`, `world_phase`, input-lock reason
   set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
   persistent player + camera, persistent actors, doors. `go_to` refuses a spawn that is off
-  the map or solid before changing anything), `UI` (dialogue/choice/bubble/toast
+  the map or solid before changing anything, and rolls back to the old world if the player
+  can't be placed), `UI` (dialogue/choice/bubble/toast
   facade). `SceneRouter` and `UI` are idle until first use.
 - **Core (`scripts/core/`):** RefCounted logic (`PuppyState`, `PlayerProfile`, `ContentDB`,
   `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,
@@ -99,7 +100,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **197 passed, 0 failed**, exit 0 (2026-11-09). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **199 passed, 0 failed**, exit 0 (2026-11-09). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
