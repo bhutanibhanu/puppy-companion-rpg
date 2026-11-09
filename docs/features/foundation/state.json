@@ -1,7 +1,8 @@
 {
   "slug": "foundation",
-  "phase": "approved",
+  "phase": "shipped",
   "branch": "feat/foundation",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-foundation",
-  "updated": "2026-11-09T23:42:09Z"
+  "updated": "2026-11-09T23:43:26Z",
+  "pr": "https://github.com/bhutanibhanu/puppy-companion-rpg/pull/1"
 }
