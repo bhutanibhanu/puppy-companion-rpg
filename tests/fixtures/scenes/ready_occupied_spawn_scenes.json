@@ -1,0 +1,17 @@
+{
+	"_note": "The occupied_room start spawn is walkable before the world enters the tree, then claimed by SpawnOccupant on ready.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {"start": {"facing": "down"}},
+			"doors": [
+				{"marker": "door:front", "to_scene": "occupied_room", "to_spawn": "start", "trigger": "step"}
+			]
+		},
+		"occupied_room": {
+			"path": "res://tests/fixtures/scenes/ready_occupied_spawn_world.tscn",
+			"spawns": {"start": {"facing": "left"}},
+			"doors": []
+		}
+	}
+}

@@ -21,18 +21,19 @@
 ##     transition runs: warning, returns false.
 ##  2. push_input_lock("scene_transition") and fade the overlay to black over `fade_time`.
 ##     First call (no current world): no fade-out, the overlay snaps to black.
-##  3. Swap: the player and the persistent actors leave the old world (their GridMovers release
-##     the old grid, D-021), the old world is removed and queue_free'd, the new world is added
-##     under the world parent, doors are created, the player joins the new `Actors` and gets
-##     `setup(new_grid, spawn_cell, facing)`, the persistent actors join the new `Actors`
-##     (unplaced), and the camera snaps to the new map.
+##  3. Swap: save the player and persistent actors' cells and facings, then detach the old world
+##     without freeing it. Their GridMovers release the old grid (D-021). Add the new world,
+##     its doors and the player, and call `setup(new_grid, spawn_cell, facing)`. On success the
+##     persistent actors join the new `Actors` (unplaced), the camera snaps to the new map,
+##     and the old world is freed.
 ##  4. Events.scene_changed(scene_id) — after the player is placed and BEFORE the fade-in, so
 ##     listeners (T10's puppy) can place themselves while the screen is still black.
 ##  5. Fade in, pop the lock, return true.
-##  If the player's `setup` still fails in step 3 (e.g. a cell the new world's own nodes claimed
-##  on entering the tree), the swap has already happened: the error is recorded in get_errors(),
-##  scene_changed is NOT emitted, the overlay snaps clear (alpha 0), the lock is popped,
-##  is_transitioning() is false, and go_to returns false. The player is left unplaced.
+##  If `setup` fails after the new world enters the tree, the new world is freed and the old
+##  world is reattached. The player and persistent actors regain their old grid cells/facings,
+##  doors reconnect and the camera follows the player with its old limits. The scene id stays
+##  unchanged; scene_changed is not emitted. The overlay clears, the lock is popped and
+##  go_to returns false with is_transitioning() false. On a first-call failure no world remains.
 ##
 ## Ownership:
 ##  - World parent: set_world_parent(node) (T12's main scene calls it). If none is set when the
@@ -267,9 +268,9 @@ func get_camera() -> FollowCamera:
 ## Fades out, swaps to `scene_id`, puts the player on `spawn_id`, emits Events.scene_changed,
 ## fades in. A coroutine: `await SceneRouter.go_to("house", "start")`. Returns false (nothing
 ## changes) on an unknown scene or spawn, a scene that can't be loaded, a spawn cell that is out
-## of the new world's bounds or solid there, or a transition already running. Also returns false
-## (after the swap, see the header) if the player's setup on the spawn cell fails. See the header
-## for the exact order.
+## of the new world's bounds or solid there, or a transition already running. If setup fails
+## after the new world enters the tree, it rolls back the world, actors, scene id, doors and
+## camera before returning false. See the header for the exact order.
 func go_to(scene_id: String, spawn_id: String) -> bool:
 	if _transitioning:
 		push_warning("SceneRouter.go_to(%s, %s): a transition is already running" % [scene_id, spawn_id])
@@ -304,35 +305,71 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 	return true
 
 
-## Returns false (with an error) if the player's setup on `cell` failed; the swap still completes.
+## Returns false (with an error) if player setup fails; restores the old world and actors.
 func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> bool:
 	var player: Node2D = get_player()
+	var old: Node = get_world()
+	var old_parent: Node = old.get_parent() if old != null else null
+	var old_index: int = old.get_index() if old_parent != null else -1
+	var player_place: Dictionary = _placement_of(player)
+	_persistent = get_persistent_actors()  # drop freed ones
+	var actor_places: Array[Dictionary] = []
+	for actor: Node in _persistent:
+		actor_places.append(_placement_of(actor))
 	if player.get_parent() != null:
 		player.get_parent().remove_child(player)  # GridMover releases the old grid (D-021)
-	_persistent = get_persistent_actors()  # drop freed ones
-	for actor: Node in _persistent:
-		if actor.get_parent() != null:
-			actor.get_parent().remove_child(actor)  # out before the old world is freed
-	var old: Node = get_world()
-	if old != null:
-		if old.get_parent() != null:
-			old.get_parent().remove_child(old)  # doors disconnect now
-		old.queue_free()
+	if old_parent != null:
+		old_parent.remove_child(old)  # doors disconnect; keep the world for rollback
 	_ensure_world_parent().add_child(world)
-	_world = world
-	_scene_id = scene_id
 	_add_doors(world, scene_id)
 	world.get_node("Actors").add_child(player)
 	var placed: bool = player.call("setup", world.call("get_grid"), cell, facing)
 	if not placed:
 		_error("go_to(%s): player setup failed at cell %s" % [scene_id, cell])
+		world.get_node("Actors").remove_child(player)
+		world.get_parent().remove_child(world)
+		world.free()
+		if old_parent != null:
+			old_parent.add_child(old)
+			old_parent.move_child(old, old_index)
+			old.get_node("Actors").add_child(player)
+			_restore_placement(player, player_place, old.call("get_grid"))
+			for i: int in _persistent.size():
+				_restore_placement(_persistent[i], actor_places[i], old.call("get_grid"))
+			if is_instance_valid(_camera):
+				_camera.follow(player)
+				var old_2d: Node2D = old as Node2D
+				_camera.set_map_rect(old_2d.get_global_transform() * (old.call("get_map_pixel_rect") as Rect2))
+		return false
 	for actor: Node in _persistent:
+		if actor.get_parent() != null:
+			actor.get_parent().remove_child(actor)  # out before the old world is freed
 		world.get_node("Actors").add_child(actor)  # placed by itself on scene_changed
+	if old != null:
+		old.queue_free()
+	_world = world
+	_scene_id = scene_id
 	var camera: FollowCamera = get_camera()
 	camera.follow(player)
 	var world_2d: Node2D = world as Node2D
 	camera.set_map_rect(world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2))
-	return placed
+	return true
+
+
+## A GridMover's placement before its world leaves the tree; {} for an unplaced actor.
+func _placement_of(actor: Node) -> Dictionary:
+	var mover: Node = actor.call("get_mover") if actor.has_method("get_mover") else actor.get_node_or_null("GridMover")
+	if mover == null or mover.call("get_grid") == null:
+		return {}
+	return {"cell": mover.get("cell"), "facing": mover.get("facing")}
+
+
+func _restore_placement(actor: Node, placement: Dictionary, grid: WorldGrid) -> void:
+	if placement.is_empty():
+		return
+	var mover: Node = actor.call("get_mover") if actor.has_method("get_mover") else actor.get_node_or_null("GridMover")
+	if not mover.call("setup", grid, placement["cell"], placement["facing"]):
+		_error("go_to rollback: could not restore %s at cell %s" % [actor.name, placement["cell"]])
 
 
 func _add_doors(world: Node, scene_id: String) -> void:

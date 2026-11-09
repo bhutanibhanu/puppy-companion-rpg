@@ -3,6 +3,7 @@
 ## error paths, step and interact doors, re-entry, and FollowCamera math + engine limits.
 ## T15: a spawn on a solid cell is refused before anything changes, a failed player setup is not
 ## reported as success, and non-string registry fields are reported instead of thrown on.
+## T16: a post-entry setup failure restores the old world, actors, doors and camera.
 ## Transition tests use a FRESH router instance (never the SceneRouter autoload) added under the
 ## tree root with a tiny fade_time, its own world parent and an injected player with a tiny
 ## step_time. Every wait has a time budget (_wait_until), so a broken router fails instead of
@@ -22,9 +23,10 @@ const REGISTRY_PATH: String = "res://data/scenes.json"
 const BAD_REGISTRY_PATH: String = "res://tests/fixtures/scenes/invalid_scenes.json"
 const INTERACT_REGISTRY_PATH: String = "res://tests/fixtures/scenes/interact_door_scenes.json"
 const SOLID_SPAWN_REGISTRY_PATH: String = "res://tests/fixtures/scenes/solid_spawn_scenes.json"
+const OCCUPIED_SPAWN_REGISTRY_PATH: String = "res://tests/fixtures/scenes/ready_occupied_spawn_scenes.json"
 const NON_STRING_REGISTRY_PATH: String = "res://tests/fixtures/scenes/non_string_fields_scenes.json"
 const SOLID_SPAWN_MAP: String = "res://tests/fixtures/maps/solid_spawn_map.json"
-const RefusingPlayer := preload("res://tests/fixtures/actors/setup_refusing_player.gd")
+const RefusingPlacedPlayer := preload("res://tests/fixtures/actors/setup_refusing_placed_player.gd")
 const HOUSE_MAP: String = "res://data/maps/house.json"
 const NEIGHBORHOOD_MAP: String = "res://data/maps/neighborhood.json"
 const FADE: float = 0.01
@@ -457,7 +459,7 @@ func test_spawn_on_a_solid_cell_is_refused_before_any_change() -> void:
 	await _cleanup(router)
 
 
-func test_failed_player_setup_does_not_report_success() -> void:
+func test_failed_player_setup_restores_previous_world() -> void:
 	var router: SceneRouterScript = SceneRouterScript.new()
 	router.fade_time = FADE
 	_tree().root.add_child(router)
@@ -466,10 +468,16 @@ func test_failed_player_setup_does_not_report_success() -> void:
 	_host.name = "TestWorldHost"
 	_tree().root.add_child(_host)
 	router.set_world_parent(_host)
-	var player: Node2D = RefusingPlayer.new()
-	player.set("refuse", false)
+	var player: Node2D = PlayerScene.instantiate()
+	player.set_script(RefusingPlacedPlayer)
 	router.set_player(player)
 	assert_true(await _go(router, "house", "start"), "setup accepted: success")
+	var old_world: Node = router.get_world()
+	var old_grid: WorldGrid = old_world.call("get_grid")
+	var old_cell: Vector2i = _mover(router).cell
+	assert_true(_mover(router).place(old_cell, Vector2i.RIGHT))
+	var old_door: Node = _doors(old_world)[0]
+	var camera: FollowCamera = router.get_camera()
 	player.set("refuse", true)
 	var changes: Array[String] = []
 	var on_changed := func(id: String) -> void: changes.append(id)
@@ -479,11 +487,101 @@ func test_failed_player_setup_does_not_report_success() -> void:
 	assert_false(ok, "setup refused: go_to reports failure")
 	assert_eq(player.get("setup_calls"), 2, "setup was attempted")
 	_assert_error(router.get_errors(), ["neighborhood", "player setup failed"])
-	assert_eq(changes, [] as Array[String], "no scene_changed for an unplaced player")
+	assert_eq(changes, [] as Array[String], "no scene_changed on rollback")
+	assert_true(router.get_world() == old_world)
+	assert_eq(router.get_current_scene_id(), "house")
+	assert_eq(old_world.get_parent(), _host)
+	assert_true(old_world.is_inside_tree())
+	assert_eq(_mover(router).get_grid(), old_grid)
+	assert_eq(_mover(router).cell, old_cell)
+	assert_eq(_mover(router).facing, Vector2i.RIGHT)
+	assert_eq(old_grid.get_occupant(old_cell), player)
+	assert_eq(old_door.get_parent(), old_world)
+	assert_true(old_door.is_in_group(Door.DOOR_GROUP))
+	assert_eq(camera.get_target(), player)
+	assert_eq(camera.map_rect, HOUSE_PX)
+	assert_eq(_host.get_child_count(), 1, "failed new world freed")
 	assert_false(GameState.is_input_locked(), "scene_transition lock released")
 	assert_false(GameState.get_input_lock_reasons().has("scene_transition"))
 	assert_false(router.is_transitioning())
 	assert_eq(router.get_fade_alpha(), 0.0, "fade ended")
+	await _cleanup(router)
+
+
+func test_ready_occupant_on_spawn_rolls_back_usable_world() -> void:
+	var router: SceneRouterScript = _router(OCCUPIED_SPAWN_REGISTRY_PATH)
+	assert_eq(router.get_errors(), PackedStringArray(), "fixture registry valid")
+	assert_true(await _go(router, "house", "start"))
+	var old_world: Node = router.get_world()
+	var old_grid: WorldGrid = old_world.call("get_grid")
+	var player: Node2D = router.get_player()
+	var old_cell: Vector2i = _mover(router).cell
+	var actor: Node2D = _bare_actor("Companion")
+	old_world.get_node("Actors").add_child(actor)
+	var actor_mover: GridMover = actor.get_node("GridMover") as GridMover
+	var actor_cell: Vector2i = Vector2i(2, 2)
+	assert_true(actor_mover.setup(old_grid, actor_cell, Vector2i.LEFT))
+	router.add_persistent_actor(actor)
+	var old_door: Node = _doors(old_world)[0]
+	var camera: FollowCamera = router.get_camera()
+	var old_limits: Rect2i = Rect2i(Vector2i(camera.limit_left, camera.limit_top),
+			Vector2i(camera.limit_right - camera.limit_left, camera.limit_bottom - camera.limit_top))
+	var changes: Array[String] = []
+	var on_changed := func(id: String) -> void: changes.append(id)
+	Events.scene_changed.connect(on_changed)
+	var ok: bool = await _go(router, "occupied_room", "start")
+	Events.scene_changed.disconnect(on_changed)
+	assert_false(ok, "spawn claimed on ready refuses player setup")
+	_assert_error(router.get_errors(), ["occupied_room", "player setup failed"])
+	assert_eq(changes, [] as Array[String])
+	assert_true(router.get_world() == old_world)
+	assert_eq(router.get_current_scene_id(), "house")
+	assert_eq(old_world.get_parent(), _host)
+	assert_true(old_world.is_inside_tree())
+	assert_eq(_host.get_child_count(), 1, "failed new world freed")
+	assert_eq(player.get_parent(), old_world.get_node("Actors"))
+	assert_eq(_mover(router).get_grid(), old_grid)
+	assert_eq(_mover(router).cell, old_cell)
+	assert_eq(_mover(router).facing, Vector2i.DOWN)
+	assert_eq(old_grid.get_occupant(old_cell), player)
+	assert_eq(actor.get_parent(), old_world.get_node("Actors"))
+	assert_eq(actor_mover.get_grid(), old_grid)
+	assert_eq(actor_mover.cell, actor_cell)
+	assert_eq(actor_mover.facing, Vector2i.LEFT)
+	assert_eq(old_grid.get_occupant(actor_cell), actor)
+	assert_eq(old_door.get_parent(), old_world)
+	assert_true(old_door.is_in_group(Door.DOOR_GROUP))
+	assert_eq(camera.get_target(), player)
+	assert_eq(camera.map_rect, HOUSE_PX)
+	assert_eq(Rect2i(Vector2i(camera.limit_left, camera.limit_top),
+			Vector2i(camera.limit_right - camera.limit_left, camera.limit_bottom - camera.limit_top)), old_limits)
+	assert_false(GameState.is_input_locked())
+	assert_false(router.is_transitioning())
+	assert_eq(router.get_fade_alpha(), 0.0)
+	assert_true(_mover(router).try_step(Vector2i.RIGHT), "player can step after rollback")
+	assert_true(await _wait_until(func() -> bool: return not _mover(router).is_moving()))
+	assert_eq(_mover(router).cell, old_cell + Vector2i.RIGHT)
+	assert_eq(old_grid.get_occupant(old_cell + Vector2i.RIGHT), player)
+	await _cleanup(router)
+
+
+func test_first_setup_failure_leaves_no_world() -> void:
+	var router: SceneRouterScript = _router(OCCUPIED_SPAWN_REGISTRY_PATH)
+	var player: Node2D = router.get_player()
+	var changes: Array[String] = []
+	var on_changed := func(id: String) -> void: changes.append(id)
+	Events.scene_changed.connect(on_changed)
+	assert_false(await _go(router, "occupied_room", "start"))
+	Events.scene_changed.disconnect(on_changed)
+	assert_true(router.get_world() == null)
+	assert_eq(router.get_current_scene_id(), "")
+	assert_eq(_host.get_child_count(), 0, "failed world freed")
+	assert_true(player.get_parent() == null)
+	assert_false(player.is_inside_tree())
+	assert_eq(changes, [] as Array[String])
+	assert_false(GameState.is_input_locked())
+	assert_false(router.is_transitioning())
+	assert_eq(router.get_fade_alpha(), 0.0)
 	await _cleanup(router)
 
 
