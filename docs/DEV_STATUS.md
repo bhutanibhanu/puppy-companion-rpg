@@ -1,7 +1,7 @@
 # Dev status
 
-_Last updated: 2026-11-09 · Describes `main` after the `foundation` milestone merged (PR #1,
-`7dd57ab`), plus `feat/dialogue-m1` (in review, marked **dialogue-m1** below)._
+_Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`) and
+`dialogue-m1` (PR #2, `6113f91`) merged. Items marked **dialogue-m1** came with PR #2._
 
 ## Summary
 
@@ -10,11 +10,13 @@ _Last updated: 2026-11-09 · Describes `main` after the `foundation` milestone m
   SHIP). The owner signed off on the controls in a play-test.
 - **Playable build:** the graybox on `main`. You boot into the house and can walk
   outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
-- **dialogue-m1 (in review, `feat/dialogue-m1`):** data-driven branching dialogue (JSON in
-  `data/dialogue/`, conditions and effects, a UI-free runner, a director on the UI seam that
-  Main installs) and the Day 1 home content. 8 tasks, one commit each.
-- **Tests:** 199 headless tests pass on `main` (307 on `feat/dialogue-m1`). The boot smoke exits 0 with no `ERROR` lines (run
-  2026-11-09).
+- **dialogue-m1:** merged to `main` (PR #2, 2026-11-10). It adds data-driven branching
+  dialogue (JSON in `data/dialogue/`, conditions and effects, a UI-free runner, a director on the UI seam that
+  Main installs) and the Day 1 home content. 8 tasks, one commit each. QA round 1: verifier and
+  Codex both SHIP. In play nothing changes yet: the data dialogues start once world-m1 and
+  opening-flow wire the ids (see `docs/lanes/dialogue.md`).
+- **Tests:** 307 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
+  2026-11-10 on the merged `main`).
 
 ## Milestones
 
@@ -24,9 +26,9 @@ early December 2026.
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| dialogue-m1 | `feat/dialogue-m1` | **in review (PR #2)** | T1–T8 done. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
+| dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
 | world-m1, puppy-m1 | — | puppy-m1 in progress, world-m1 not started | Unblocked: can run in parallel. |
-| npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
+| npc-m1, npc-m2 (spec 03 M1–M2) | — | not started; npc-m1 is next | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
@@ -98,8 +100,8 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   `FollowCamera`, `Interactable`, `main`, `debug_overlay`).
 - **Lane modules:** `scripts/world/` (`world_map`, `ascii_map`, `placeholder_tileset`,
   `door`), `scripts/puppy/` (`trail_follow`, `placeholder_puppy`), `scripts/dialogue/`
-  (`dialogue_box`, presentation only; dialogue-m1 adds `dialogue_rules`, `dialogue_db`,
-  `dialogue_runner`, `dialogue_director`).
+  (`dialogue_box` for presentation, plus dialogue-m1's `dialogue_rules`, `dialogue_db`,
+  `dialogue_runner` and `dialogue_director`).
 - **Scene layout:** `Main` → `World` (router's world parent) → world scene (`Tiles`
   TileMapLayer + y-sorted `Actors` + Interactables + router-created doors). The player (with
   the camera as its child) and the puppy persist across swaps. Canvas layers: UI 10, debug 50,
@@ -116,7 +118,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **199 passed, 0 failed** on `main`, **307 passed** on `feat/dialogue-m1`, exit 0 (2026-11-09). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -196,8 +198,9 @@ overlaps.
 - **Numbers:** all stat start values, bounds, temperament flavor and `leash_max` are
   provisional (A-002, OQ-G1).
 - **Dialogue:** on `main`, placeholder lines on two Interactables (food bowl, sign). The toy
-  basket, bed and leash have map markers but no Interactable yet. dialogue-m1 adds the data
-  and the system. Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
+  basket, bed and leash have map markers but no Interactable yet. The dialogue system and data
+  (dialogue-m1) are on `main`, but nothing in play uses them until world-m1 sets the
+  `dialogue_id`s. Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
   lane's (OQ-D8).
 - **Not built (lane work):** puppy FSM and reactions, observe (Q) and contextual actions
   (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character

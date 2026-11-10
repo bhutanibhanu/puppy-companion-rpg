@@ -1,7 +1,7 @@
 # Technical design
 
-_Foundation milestone, as built on `feat/foundation` (not merged to `main` yet). Last updated
-2026-11-06._
+_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows). Last updated
+2026-11-10._
 
 Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
 (`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`

@@ -1,10 +1,10 @@
 # Lane notes: dialogue
 
-_Lane: dialogue. Milestone: dialogue-m1 (`feat/dialogue-m1`). Running notes for the
+_Lane: dialogue. Milestone: dialogue-m1 (merged to `main` in PR #2, 2026-11-10). Running notes for the
 integrator and the next milestone's chat. Append, don't rewrite (`docs/workflow/lanes.md` §7)._
 
 Design: [`docs/features/dialogue-m1/design.md`](../features/dialogue-m1/design.md). Data model
-and module split: **D-030** in [`docs/DECISIONS.md`](../DECISIONS.md) (`planned (dialogue-m1)`).
+and module split: **D-030** in [`docs/DECISIONS.md`](../DECISIONS.md) (`active` since the PR #2 merge).
 
 ## Assumptions
 
@@ -86,9 +86,13 @@ nicer hook (for example a `DialogueDirector.rules` export), add it through lanes
 
 Both reviewers said SHIP. Points to pick up in a later dialogue milestone or npc-m2:
 
-- **Effects apply on entering a node**, before its line is read (design §4.2). If a
-  conversation is interrupted mid-line, the node's flags and stats already apply. For example,
-  the bowl's `fill` node sets `day1.fed_puppy` as "You pour in a scoop..." appears.
+- **Interrupted effects: effects apply on entering a node**, before its line is read (design
+  §4.2). If a conversation is interrupted mid-line, the node's flags and stats already apply. For
+  example, the bowl's `fill` node sets `day1.fed_puppy` as "You pour in a scoop..." appears.
+  Keep this in mind for every new dialogue (npc-m2, encounter, opening-flow). Where an
+  interruption must not count, put the effect on the choice, which applies only when the choice
+  is picked. Or change the runner to apply on leaving the node, as a deliberate design change
+  with tests.
 - **Handler ownership** is tracked through UI meta `dialogue_director`, because `ui.gd` has no
   handler getter. Any other code that calls `UI.set_dialogue_handler` after the director would
   be cleared when the director exits. A `get_dialogue_handler()` on `ui.gd` (§6) would make
@@ -108,7 +112,11 @@ Both reviewers said SHIP. Points to pick up in a later dialogue milestone or npc
 - **Director coverage to add:** multi-panel text before a menu, a menu leading straight to
   another menu with text, the director freed mid-line, `choose()` returning -1 at once, an id
   skipped by validation (expect `false`), a custom condition run end to end, and real
-  `InputEvent`s through `ui._input`. Also check long names against the box's 3-line limit.
+  `InputEvent`s through `ui._input`.
+- **Long-name readability:** the panel-length tests count authored characters, but `{puppy}` and
+  `{player}` expand at run time and the box shows at most three wrapped lines. Check the longest
+  allowed puppy and player names against every line that uses a token (a content test, or a
+  movie-mode capture), together with the font pick (OQ-D8).
 
 ## Ids
 
@@ -137,3 +145,13 @@ are provisional dev drafts (A-009, OQ-G13).
 | Id | Wired by | Sets | Notes |
 |---|---|---|---|
 | `neighborhood.sign` | world-m1 (the sign Interactable exists, it needs `dialogue_id`) | nothing | Two narration lines, no effects. Names no street or park. |
+
+## Flag semantics (post-merge, 2026-11-10)
+
+- **`day1.has_leash` means "the player collected the leash today",** and nothing more. It is a
+  Day 1 story and gate flag (A-008, owner clarification 2026-11-10). It is **not** "the puppy is on
+  the leash". A future attached or leashed state (OQ-G14, for example `is_leashed`) is separate
+  state, owned by whichever lane builds leash attachment (puppy or encounter). Don't reuse,
+  rename or derive it from `day1.has_leash`, and don't make `house.leash` set it. If the design
+  team decides collecting attaches the leash at once, the attaching lane sets its own state next
+  to the flag. The flag keeps its meaning.

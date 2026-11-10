@@ -1,6 +1,6 @@
 # MVP implementation plan
 
-_Last updated: 2026-11-09. Spec 01 §9 deliverable 3._
+_Last updated: 2026-11-10. Spec 01 §9 deliverable 3._
 
 **MVP target:** one complete first day, about 15–20 minutes of play (01 §1), due **early
 December 2026**. Opening → home → walk with dog-owner encounters → return home (01 §3).
@@ -68,7 +68,7 @@ foundation
 - **Done:** FSM transitions unit-tested, puppy idles when the player stops, no change to
   `PuppyState`'s contract without the protocol.
 
-### 4. dialogue-m1
+### 4. dialogue-m1 (done, merged to `main` in PR #2, 2026-11-10)
 - **Goal:** data-driven, handcrafted, branching, personality-driven dialogue (01 §4, 04 §1–2):
   natural lines, optional questions, contextual observations, conditions on puppy state and
   flags, and effects through `PuppyState.apply` / `GameState.set_flag`. No LLM. Ready for
@@ -81,6 +81,9 @@ foundation
 - **Done:** a branching sample plays from data. Conditions and effects are unit-tested. The
   food bowl and sign use real dialogue ids. The leash and door-hint dialogue exist as data
   (wired when world-m1 / opening-flow add their Interactables). No LLM.
+- **Merged with one owner-approved deviation:** the food bowl and sign keep an empty
+  `dialogue_id` on `main`. world-m1 sets the ids, because world scenes are that lane's paths.
+  Tests cover the real scenes with the id set. Requests: `docs/lanes/dialogue.md`.
 
 ### 5. npc-m1: NPC routines with one NPC (03 §13 M1)
 - **Goal:** one NPC with a short waypoint route, idle and walking states, collision handling

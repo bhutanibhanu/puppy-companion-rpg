@@ -23,7 +23,7 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-G10 | How many encounters must or can happen in the first day, and does any NPC routine change depend on world phase vs specific encounter outcomes? | 01 §3 step 8; 03 §12 | day-flow integration | 2026-11-05 |
 | OQ-G11 | Long-term progression and care mechanics beyond the MVP (feeding and play depth). | 01 §2E, §8 | Post-MVP | 2026-11-05 |
 | OQ-G13 | Front-door hints for the Day 1 soft gate (spec 04 §3): exact wording, and whether the hint differs by what's missing (food, leash or both), by temperament, or comes with a puppy reaction. Dev drafts placeholder lines (dialogue data) for the design team to review. Draft variants (both / food / leash missing, plus an all-set fallback) are in data/dialogue/house.json `house.front_door.hint` (dialogue-m1). | 04 §3; 01 §3 steps 6–7 | Final hint content (not implementation) | 2026-11-09 |
-| OQ-G14 | "Collecting the leash": is it picked up and carried, or attached to the puppy at once? Is it visible, and does it change follow behavior before the encounters' leash constraints (02 §4) apply? | 04 §3; 01 §3 step 7; 02 §4 | opening-flow; puppy and encounter lanes | 2026-11-09 |
+| OQ-G14 | "Collecting the leash": is it picked up and carried, or attached to the puppy at once? Is it visible, and does it change follow behavior before the encounters' leash constraints (02 §4) apply? _Dev note (2026-11-10): whatever the answer, `day1.has_leash` (A-008) stays the "collected" flag. An attached or leashed state is separate state._ | 04 §3; 01 §3 step 7; 02 §4 | opening-flow; puppy and encounter lanes | 2026-11-09 |
 
 ## Development (dev side decides)
 
