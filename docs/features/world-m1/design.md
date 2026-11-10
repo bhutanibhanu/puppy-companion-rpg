@@ -12,6 +12,11 @@ its four interactive objects wired to the dialogue lane's ids, and a neighborhoo
 a park, a documented encounter area and named routine waypoints for the npc lane.
 Add a tested camera focus/release helper for encounters. No gameplay logic, no NPCs.
 
+## Owner approval (2026-11-10)
+
+Design approved, including the cross-lane edit to `tests/dialogue/test_scene_dialogue.gd`
+listed below. Marker names follow the approved npc-m1 design (item 3).
+
 ## Starting point (what `main` already has)
 
 - `data/maps/house.json` (14×10) already has markers `spawn:start`, `spawn:from_outside`,
