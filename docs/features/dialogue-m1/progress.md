@@ -11,8 +11,8 @@ change) is green._
 - [x] T4 (bf31b75) — DialogueDirector: presenter on the UI handler seam
 - [x] T5 (b6f6032) — Boot: Main installs the director (contract change)
 - [x] T6 (c8ef4d7) — Home content: bowl, leash, toy basket, bed, door hint
-- [>] T7 — First puppy meeting, sign, and real-scene handler tests
-- [ ] T8 — Lane notes and sync docs for the milestone
+- [x] T7 (73e404a) — First puppy meeting, sign, and real-scene handler tests
+- [x] T8 — Lane notes and sync docs for the milestone
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 

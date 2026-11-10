@@ -12,7 +12,38 @@ and module split: **D-030** in [`docs/DECISIONS.md`](../DECISIONS.md) (`planned 
   `DialogueRules` registry, UI-free runner, director on the `UI.set_dialogue_handler` seam).
 - A-009 (T6): home dialogue wording and stat effects are provisional dev drafts; rewards are
   guarded by `day1.*` flag variants so they apply once.
-- _More to come from later dialogue-m1 tasks (A-010, A-011)._
+- A-010 (T3): variant priority is authored order per dialogue (first matching `variants`
+  entry wins, else `start`) until OQ-G9 is answered. Reordering data changes it, not code.
+- A-011 (T7): `puppy.first_meeting` sets `day1.met_puppy` on every option. Not a gate. Effects
+  are small and balanced so no option is best for every temperament.
+- D-031 (T5): Main installs the director (see Contract changes).
+- OQ-D8 (font): left to the art lane. `dialogue_box.gd` and its scene are unchanged in
+  dialogue-m1, so a font swap is a theme or `font` override in `scenes/ui/dialogue_box.tscn`
+  with no API change.
+
+## Data format (summary)
+
+Full contract: the header of `scripts/dialogue/dialogue_db.gd` and design §3–4. Every `.json`
+in `data/dialogue/` loads in sorted order. `{"dialogues": [{id, start, nodes, variants?}]}`.
+A node has an optional `speaker`, `text` (a string or a list of panels) and `effects`, then
+`choices` or `next`. `next` is a node id, `null` (end), or `[{if?, to}]` (the first match wins).
+A choice has `text`, `next`, and optional `if`, `effects` and `once`. `cancel_next` on a menu
+enables Esc. `{puppy}` / `{player}` are substituted. Keys starting with `_` are comments.
+An invalid dialogue is skipped whole and reported in `get_errors()` (D-027).
+
+## Extension point for npc-m2 (memory-aware dialogue, 03 §8)
+
+Don't edit the runner. In `scripts/npc/`, build a `DialogueRules`, register your forms on it,
+and load the DB with those rules: `rules.register_condition("npc", evaluator, validator)`,
+`rules.register_effect("npc_event", applier, validator)`, then
+`DialogueDB.load_default(rules)`. Evaluators get `(cond, state)` and return a bool. Appliers get
+`(effect, state)` and return the changes. Validators return a `PackedStringArray` of problems.
+Built-in keys can't be overridden. The DB validates against its rules, so an `npc` condition in
+the data is an error until the form is registered. Hand that DB to the director before its
+first conversation: assign `Main.get_dialogue_director().db` (the director loads its own DB
+lazily only while `db` is null). Then author per-NPC variants
+(`{"if": {"npc": "emma", ...}, "start": "..."}`) in the order OQ-G9 settles. If you need a
+nicer hook (for example a `DialogueDirector.rules` export), add it through lanes.md §6.
 
 ## Contract changes
 
