@@ -119,12 +119,12 @@ refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
   ROAM state must keep that in mind (see `dog_controller.gd` `tick()`).
 - **`main.gd` is a core file**, changed here (path, const and types only), and the opening lane
   edits its `_ready()` next. The calls are unchanged.
-- **IDs:** D-030, D-031 and A-009 to A-011 may collide with a parallel lane's rows. Whichever
+- **IDs:** D-032, D-033 and A-012 to A-014 may collide with a parallel lane's rows. Whichever
   lane merges second renumbers.
 
 ## Open questions
 - OQ-G15 (new, post-MVP): off-leash behavior (wander, chase, fright, run away, recall). Not built.
-- OQ-G14: leash pickup. Following is unchanged for now (A-011).
+- OQ-G14: leash pickup. Following is unchanged for now (A-014).
 - OQ-D9: follow feel kept per the owner; refine after playtesting.
 - OQ-D10: the mechanism exists (`hold()`); the encounter lane decides when to use it.
 - OQ-D8: emote font and legibility (art and dialogue lanes).

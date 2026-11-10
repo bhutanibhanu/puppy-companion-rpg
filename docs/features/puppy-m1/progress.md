@@ -21,7 +21,7 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 
 ### Fix round 2 (QA round 2, see qa.md)
 - [x] G1: a hop stops at once on `hold()`, `react()` or leaving IDLE (+ test, invariant comment)
-- [x] G2: doc drift (D-030 bridge scope, lane note step 3, lanes.md wording, D-024 pointer, DEV_STATUS)
+- [x] G2: doc drift (D-032 bridge scope, lane note step 3, lanes.md wording, D-024 pointer, DEV_STATUS)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -35,7 +35,7 @@ zero `ERROR` lines).
   opt-in only.
 - **Depends on:** none
 - **Files (expected):** `scripts/puppy/trail_follow.gd`, `tests/puppy/test_trail_follow.gd`,
-  `docs/lanes/puppy.md` (new, "Contract changes"), `docs/DECISIONS.md` (D-030),
+  `docs/lanes/puppy.md` (new, "Contract changes"), `docs/DECISIONS.md` (D-032),
   `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3 TrailFollow row.
 - **Acceptance:**
   - WHEN `bridge_lost_trail` is false (default), the system SHALL behave exactly as before (all
@@ -58,7 +58,7 @@ zero `ERROR` lines).
 - **Depends on:** none
 - **Files (expected):** `data/puppy/behavior.json` (new), `scripts/puppy/behavior_data.gd`
   (new), `data/puppy/temperaments.json`, `tests/puppy/test_behavior_data.gd` (new),
-  `tests/fixtures/puppy/` (new bad-data fixtures), `docs/DECISIONS.md` (A-009).
+  `tests/fixtures/puppy/` (new bad-data fixtures), `docs/DECISIONS.md` (A-012).
 - **Acceptance:**
   - WHEN the default file loads, the system SHALL expose `timing` (`idle_delay_s`, `react_s`,
     `sniff_s`, `hop_px`, all > 0), `emotes` (`curious`, `excited`, `uneasy`) and `describe`
@@ -77,7 +77,7 @@ zero `ERROR` lines).
   overlay that emits action dictionaries.
 - **Depends on:** T2
 - **Files (expected):** `scripts/puppy/puppy_brain.gd` (new), `tests/puppy/test_puppy_brain.gd`
-  (new), `docs/DECISIONS.md` (D-031).
+  (new), `docs/DECISIONS.md` (D-033).
 - **Acceptance:**
   - WHEN not held, the leader is still and the dog settled for `idle_delay_s`, the system SHALL
     go FOLLOW→IDLE. WHEN the leader moves, any non-held state SHALL become FOLLOW at once.
@@ -148,7 +148,7 @@ zero `ERROR` lines).
 - **Goal:** two presentational reactions driven by existing signals.
 - **Depends on:** T5
 - **Files (expected):** `scripts/puppy/dog_controller.gd`, `tests/puppy/test_dog_reactions.gd`
-  (new), `docs/DECISIONS.md` (A-010).
+  (new), `docs/DECISIONS.md` (A-013).
 - **Acceptance:**
   - WHEN `Events.interaction_requested(target)` fires, the target has a cell within `leash_max`
     of the dog, and the dog isn't held, the dog SHALL face toward the target's cell (when not
@@ -180,12 +180,12 @@ zero `ERROR` lines).
 - **Goal:** document the milestone for the integrator and the design conversation.
 - **Depends on:** T7
 - **Files (expected):** `docs/lanes/puppy.md`, `docs/OPEN_QUESTIONS.md`, `docs/DECISIONS.md`
-  (A-011), `docs/technical-design.md` §3 (puppy rows, scene and data rows),
+  (A-014), `docs/technical-design.md` §3 (puppy rows, scene and data rows),
   `docs/workflow/lanes.md` §10 (controller summary).
 - **Acceptance:**
   - `OPEN_QUESTIONS.md` has the off-leash post-MVP idea (wander, chase, fright, run away, recall
     training: owner clarification 4), OQ-D9 notes the owner's "keep for now", OQ-D10 points at
-    `hold()`, OQ-G14 cites A-011 (leash doesn't change following in puppy-m1).
+    `hold()`, OQ-G14 cites A-014 (leash doesn't change following in puppy-m1).
   - `docs/lanes/puppy.md` lists the contract changes (TrailFollow `bridge_lost_trail`, main.gd
     switch, the `test_main_boot.gd` update), the hook API for the npc and encounter lanes, and the
     assumptions.
@@ -241,7 +241,7 @@ zero `ERROR` lines).
 
 ### F4: Docs
 - **Goal:** sync docs accurate before ship (Codex blocker 3, non-blocking docs).
-- **Files:** `docs/DEV_STATUS.md`, `docs/DECISIONS.md` (D-030 path wording, D-031 scene-change
+- **Files:** `docs/DEV_STATUS.md`, `docs/DECISIONS.md` (D-032 path wording, D-033 scene-change
   note), `docs/lanes/puppy.md` (contract-change entry for `bridge_path`, NPC-dog bridge note),
   `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3, `handoff.md` (regenerated file
   list, fix notes).

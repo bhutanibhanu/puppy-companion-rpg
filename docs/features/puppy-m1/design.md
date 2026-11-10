@@ -156,4 +156,4 @@ These override anything below that disagrees.
 - Idle actions add timing to `test_main_boot.gd` walks: a still player for over 2 s lets a
   curious puppy sniff. Mitigation: the walk assertions check "next to the player or on the
   cell it left", or the test sets a temperament with a long interval.
-- A parallel lane (dialogue-m1) may also claim D-030+. The second to merge renumbers (lanes.md §7).
+- A parallel lane (dialogue-m1) may also claim D-032+. The second to merge renumbers (lanes.md §7).

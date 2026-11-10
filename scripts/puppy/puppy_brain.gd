@@ -100,7 +100,7 @@ const NO_CELL: Vector2i = WorldGrid.NO_CELL
 const FALLBACK_INTERVAL_S: float = 3.0
 ## Valid set_held_action() kinds.
 const HELD_ACTIONS: Array[String] = ["hold", "approach", "retreat"]
-## Sniff targets stay within this Manhattan distance of the leader (bridgeable back, D-030).
+## Sniff targets stay within this Manhattan distance of the leader (bridgeable back, D-032).
 const SNIFF_MAX_LEADER_DISTANCE: int = 2
 ## Float slack for timer comparisons, so e.g. 1.2 - 1.15 - 0.05 counts as expired.
 const EPSILON: float = 0.000001

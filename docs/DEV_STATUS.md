@@ -21,7 +21,7 @@ early December 2026.
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| puppy-m1 | `feat/puppy-m1` | **built, QA passed (round 3: verifier + Codex SHIP), PR in review** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-030, D-031, A-009–A-011. Lane notes: `docs/lanes/puppy.md`. |
+| puppy-m1 | `feat/puppy-m1` | **built, QA passed (round 3: verifier + Codex SHIP), PR in review** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032, D-033, A-012–A-014. Lane notes: `docs/lanes/puppy.md`. |
 | world-m1, dialogue-m1 | — | see their branches | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
@@ -45,7 +45,7 @@ early December 2026.
   stops (curious sniffs one tile out and back, cautious faces you, playful hops), timed emotes
   (`?` `!` `...`), turning toward what you press E on, a reaction on arriving in a new area, and a
   `describe()` observation line for the encounter's Q. A sniffing puppy walks back instead of
-  teleporting (D-030). It travels through doors and appears beside the
+  teleporting (D-032). It travels through doors and appears beside the
   player, never on a door (its trail can still cross one). Walking back into it swaps places, so it can't trap the player
   (D-024).
 - **Interaction:** face the food bowl (house) or the sign (neighborhood) and press E. A

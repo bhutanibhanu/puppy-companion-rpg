@@ -94,7 +94,7 @@ requirements.
   violated, and no security or data-handling concerns.
 
 #### Non-blocking issues
-- D-030 says NPC dogs keep today's behavior unless they opt in, but `DogController._init` turns
+- D-032 says NPC dogs keep today's behavior unless they opt in, but `DogController._init` turns
   `bridge_lost_trail` on for every dog. Step 3 of the lane note is stale.
 - DEV_STATUS overclaims ("QA passed, PR in review"), and "Test files (12)" is stale.
 - D-024 / D-027 still name `PlaceholderPuppy` (a pointer would help).
@@ -128,10 +128,10 @@ requirements.
   mutation check (hop-stop calls removed) makes it fail. The sniff-step invariant comment was
   added at `_own_try_step`.
 - **G2 (docs):**
-  - D-030 now says every DogController has the bridge on, a bare pair doesn't, and the walk-back
+  - D-032 now says every DogController has the bridge on, a bare pair doesn't, and the walk-back
     needs a path within the leash.
   - Lane note step 3 fixed. The lanes.md §10 wording is softened.
-  - D-024 has a pointer to D-031.
+  - D-024 has a pointer to D-033.
   - The DEV_STATUS status is "in QA" until ship. The test-file count is fixed.
 
 Left as non-blocking (lane notes / later milestones): the source-scan test; caching
@@ -186,9 +186,9 @@ made accurate before ship.
   clarification says "Only `release()` leaves HELD". But `dog_controller.gd` `setup_follow()`
   calls `_end_hold()`, and `_on_scene_changed` reaches it through `follow_player()`. So any
   router scene change silently ends a hold on the attached puppy. The behavior is documented and
-  tested, but D-031 still says "only `release()`".
+  tested, but D-033 still says "only `release()`".
 - `DEV_STATUS.md` hasn't been updated yet (line 84 still lists `placeholder_puppy`). D-024 and
-  D-027 still name `PlaceholderPuppy` (historical; a "superseded by D-031" pointer would help).
+  D-027 still name `PlaceholderPuppy` (historical; a "superseded by D-033" pointer would help).
 - The sniff-cell filter only approximates "able to walk back". It checks Manhattan <= 2 from the
   leader, not that a free bridge exists. A dog settled two cells away with a wall as the common
   neighbor would snap. This is rare.
@@ -231,7 +231,7 @@ These fixes are in scope and need no design decision, so they don't stop for the
   player and is placed beside them, still held, and only `release()` rebinds. A repeated
   `hold()` is a no-op.
 - **F4 (Codex blocker 3, non-blocking docs):** `DEV_STATUS.md`, the progress task statuses, the
-  handoff file list, and the D-030 / D-031 wording.
+  handoff file list, and the D-032 / D-033 wording.
 
 Left as non-blocking, for the lane notes:
 - the source-scan test (pre-existing from the foundation);

@@ -19,7 +19,7 @@
 ##  - refresh_color(db): re-reads GameState.puppy: body color from breed/fur, `dog_name` from its
 ##    name, and its temperament (apply_temperament). Returns the color. Call after new_game.
 ##    In NPC mode it reads nothing and returns the Body color unchanged.
-##  - `follow` is a TrailFollow with bridge_lost_trail on (D-030), so a dog that sniffed a tile
+##  - `follow` is a TrailFollow with bridge_lost_trail on (D-032), so a dog that sniffed a tile
 ##    off its spot walks back when the leader leaves instead of snapping. Its leash comes from
 ##    data/balance/puppy.json (`follow.leash_max`, provisional, A-002).
 ## Nothing follows until one of those is called: an unattached dog ignores scene changes, and a

@@ -14,7 +14,7 @@
 ##     (the puppy then shows its gray placeholder), never a crash.
 ##  2. GameState.new_game(profile, puppy).
 ##  3. A `World` Node2D child, handed to the router with set_world_parent() (D-023).
-##  4. The puppy (DogController, puppy-m1; D-024, D-031): instanced, refresh_color(),
+##  4. The puppy (DogController, puppy-m1; D-024, D-033): instanced, refresh_color(),
 ##     attach_to_player(router). It joins the house on the first swap.
 ##  5. The F3 debug overlay (scripts/core/debug_overlay.gd), hidden until F3.
 ##  6. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.

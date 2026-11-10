@@ -43,7 +43,7 @@ this file points at them.
   `"res://scenes/actors/dog/dog.tscn"`; `const PlaceholderPuppy := preload(".../placeholder_puppy.gd")`
   → `const DogController := preload("res://scripts/puppy/dog_controller.gd")`; the type hints
   follow (`var _puppy: DogController`, `get_puppy() -> DogController`, the `instantiate() as
-  DogController` cast); header step 4 now names the DogController (D-024, D-031). The calls are
+  DogController` cast); header step 4 now names the DogController (D-024, D-033). The calls are
   unchanged: `refresh_color(db)`, `attach_to_player(r)`, `_overlay.puppy = _puppy`.
 - **Why:** the dog controller (puppy-m1 T4-T6) replaces the foundation's placeholder puppy and
   keeps its API (design.md item 9). `scripts/puppy/placeholder_puppy.gd` and
@@ -80,12 +80,12 @@ this file points at them.
 
 All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
 
-- **D-030:** TrailFollow `bridge_lost_trail` (contract change above).
-- **D-031:** a pure brain plus a thin controller. HELD beats autonomous behavior, and REACT is an overlay.
-- **A-009:** `behavior.json` timings, emotes and `describe` text, plus the `idle_action` and
+- **D-032:** TrailFollow `bridge_lost_trail` (contract change above).
+- **D-033:** a pure brain plus a thin controller. HELD beats autonomous behavior, and REACT is an overlay.
+- **A-012:** `behavior.json` timings, emotes and `describe` text, plus the `idle_action` and
   `reaction_emote` flavor, are provisional placeholders.
-- **A-010:** the notice and arrival reactions are placeholders, for the player's puppy only.
-- **A-011:** holding the leash doesn't change following in puppy-m1 (OQ-G14 stays open).
+- **A-013:** the notice and arrival reactions are placeholders, for the player's puppy only.
+- **A-014:** holding the leash doesn't change following in puppy-m1 (OQ-G14 stays open).
 - **Owner, 2026-11-09:**
   - Follow feel stays one cell behind (OQ-D9) until playtesting.
   - Off-leash behavior (wander, chase, fright, run away, recall training) is post-MVP (OQ-G15).
