@@ -1,4 +1,4 @@
-## Dog controller (puppy-m1 T4-T5, design.md "Controller", "NPC-dog mode", "Hooks"): the thin node that runs a PuppyBrain
+## Dog controller (puppy-m1 T4-T6, design.md "Controller", "NPC-dog mode", "Hooks", "Context reactions"): the thin node that runs a PuppyBrain
 ## over a GridMover and a TrailFollow. It replaces the foundation's placeholder puppy and keeps
 ## its public API and behavior (attach / follow / color / leash / scene changes, D-024). The brain
 ## decides; this node only carries the decisions out (steps, facing, the hop tween, the emote).
@@ -89,6 +89,22 @@
 ##    kind is active. Leaving IDLE forgets a remembered rest cell.
 ##  - Turning in place uses GridMover.place(own cell, dir): no move, no animation, only facing.
 ## get_state() / get_emote_text() / dog_name report what the dog is and shows.
+##
+## Context reactions (design item 5, T6). Presentational placeholders only (spec 01 §8: the
+## personality content and when a dog reacts are the design team's to refine); both react with
+## the temperament's `reaction_emote` (brain.get_reaction_emote(), fallback curious):
+##  - Notice: the controller listens to Events.interaction_requested(target) while in the tree
+##    (connected in _enter_tree, disconnected in _exit_tree, like scene_changed). Only the
+##    player's puppy notices: an NPC dog (npc_mode) ignores it, its reactions are driven by the
+##    npc / encounter lanes through react(). Also ignored while held, while the dog isn't on its
+##    leader's grid (follow.is_follower_placed()), or for a null / freed target. The target's
+##    cell is the first of target_cells(target) (get_cells() if it has that method, else a
+##    `cells` property holding Vector2i, as a Door); no cell -> ignored. Beyond follow.leash_max
+##    (Manhattan from the dog's cell) -> ignored. Otherwise the dog turns in place toward that
+##    cell (facing_toward(); not while mid-step, not when it is the dog's own cell) and reacts.
+##  - Arrival: after a router scene change re-places the attached puppy (follow_player()
+##    succeeded in the scene_changed handler), it reacts. An unattached dog, a dog whose
+##    re-placement failed, or an NPC dog (never attached) gets no arrival reaction.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -160,12 +176,16 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	if not Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.connect(_on_scene_changed)
+	if not Events.interaction_requested.is_connected(_on_interaction_requested):
+		Events.interaction_requested.connect(_on_interaction_requested)
 
 
 func _exit_tree() -> void:
 	# Leaving during a swap is normal: the binding stays, scene_changed re-places the dog.
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
+	if Events.interaction_requested.is_connected(_on_interaction_requested):
+		Events.interaction_requested.disconnect(_on_interaction_requested)
 
 
 func _notification(what: int) -> void:
@@ -338,6 +358,20 @@ static func door_cells(world: Node) -> Array[Vector2i]:
 	for door: Node in world.get_tree().get_nodes_in_group(DOOR_GROUP):
 		if world.is_ancestor_of(door):
 			out.append_array(door.get("cells"))
+	return out
+
+
+## The cells of an interaction target: target.get_cells() if it has that method, else its
+## `cells` property (a Door). Only Vector2i entries are kept; [] when it has neither.
+static func target_cells(target: Node) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if target == null:
+		return out
+	var raw: Variant = target.call("get_cells") if target.has_method("get_cells") else target.get("cells")
+	if raw is Array:
+		for c: Variant in raw:
+			if c is Vector2i:
+				out.append(c)
 	return out
 
 
@@ -533,7 +567,25 @@ func _on_dog_step_finished(_cell: Vector2i) -> void:
 func _on_scene_changed(_scene_id: String) -> void:
 	# Only our router's swap (it is still transitioning when it emits).
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
-		follow_player()  # re-binding ends a hold (setup_follow) and resets the trail
+		# Re-binding ends a hold (setup_follow) and resets the trail.
+		if follow_player() and not npc_mode:
+			react(brain.get_reaction_emote())  # arrival reaction (placeholder, see the header)
+
+
+## Notice reaction (placeholder, see the header).
+func _on_interaction_requested(target: Node) -> void:
+	if npc_mode or brain.is_held() or not follow.is_follower_placed():
+		return
+	if target == null or not is_instance_valid(target):
+		return
+	var cells: Array[Vector2i] = target_cells(target)
+	if cells.is_empty():
+		return
+	var mover: GridMover = get_mover()
+	if WorldGrid.manhattan(mover.cell, cells[0]) > follow.leash_max:
+		return
+	_turn(facing_toward(mover.cell, cells[0]))  # no-op mid-step or on the dog's own cell
+	react(brain.get_reaction_emote())
 
 
 func _on_brain_state_changed(old_state: int, new_state: int) -> void:

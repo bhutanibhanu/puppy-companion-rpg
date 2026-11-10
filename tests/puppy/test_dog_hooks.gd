@@ -536,7 +536,7 @@ func test_scene_change_while_held_releases_and_rebinds() -> void:
 
 	assert_true(await _go(router, "neighborhood", "from_house"))
 	assert_false(dog.is_held(), "the scene change released the hold")
-	assert_eq(dog.get_state(), PuppyBrain.State.FOLLOW)
+	assert_eq(dog.brain.get_base_state(), PuppyBrain.State.FOLLOW, "back to FOLLOW (under the T6 arrival reaction)")
 	assert_eq(player.get_mover().swap_partner, dog.get_mover(), "re-bound to the player")
 	assert_true(TrailFollow.is_adjacent(dog.get_mover().cell, player.get_mover().cell), "beside the player")
 	assert_false(dog.release(), "nothing left to release")
