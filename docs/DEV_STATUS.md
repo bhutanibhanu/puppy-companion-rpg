@@ -124,7 +124,15 @@ Conventions: see `technical-design.md` §7 and D-027.
 ### Manual play checklist
 
 The automated walkthrough (`tests/core/test_main_boot.gd`) covers the flow. Feel and
-rendering need a person. Not yet signed off by the owner.
+rendering need a person.
+
+**Owner play-test 2026-11-09:** movement and controls signed off ("walking smooth", satisfied
+with the control mechanics). Items 1–4, 6 and 7 passed. Dialogue (items 5, 9b) wasn't tried by the owner. A windowed
+capture with real key events showed the bowl panel opening and readable. Seen and **left as is
+until the art pass** (owner's call): the solid 16×32 placeholder player covers the tile above it,
+so the puppy can hide behind the player (always at boot, where it spawns on the cell above) and an
+object above looks walked into. Collision is by the feet cell (D-006, intended). Only the head
+overlaps.
 
 1. **Boot:** the window opens at 1440×810 and fades in on the house: player on the rug facing
    down, puppy beside it in golden. No errors in the output.
@@ -164,6 +172,10 @@ rendering need a person. Not yet signed off by the owner.
   The default puppy fur (Retriever Golden `#d9a441`) is almost the house floor color
   (`#d9a66c`), so the placeholder puppy is hard to see on bare floor (fine on the rug).
   Placeholder colors only.
+  The placeholder player is a solid 16×32 block, so its head hides whatever is on the tile above
+  (the puppy at boot, the bowl while using it). Owner chose to leave it for the art pass
+  (2026-11-09). Interim fix if needed: a head-shaped placeholder, a side spawn for the puppy, a
+  puppy outline.
 - **Numbers:** all stat start values, bounds, temperament flavor and `leash_max` are
   provisional (A-002, OQ-G1).
 - **Dialogue:** placeholder lines on two Interactables (food bowl, sign). The toy basket, bed
