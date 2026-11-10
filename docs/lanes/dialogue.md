@@ -35,7 +35,18 @@ and module split: **D-030** in [`docs/DECISIONS.md`](../DECISIONS.md) (`planned 
 
 ## Requests to other lanes
 
-_To be filled by later dialogue-m1 tasks._
+- **world-m1:** set `dialogue_id = interaction_id` on the existing `house.food_bowl` and
+  `neighborhood.sign` Interactables (`house.tscn`, `neighborhood.tscn`), and add Interactables
+  for `house.leash`, `house.toy_basket` and `house.bed` with `dialogue_id` set to those ids.
+  Then `tests/core/test_interactable.gd`'s "no dialogue id yet" assertion needs updating.
+  `tests/dialogue/test_scene_dialogue.gd` already proves the bowl and sign talk through the
+  director once the id is set (design §7 seam 2, option a).
+- **opening-flow:** at the front-door gate, play `house.front_door.hint` (for example
+  `UI.play_dialogue("house.front_door.hint", "", PackedStringArray(), "", null)`) instead of
+  `go_to` while `day1.fed_puppy` or `day1.has_leash` is missing (A-008). Play
+  `puppy.first_meeting` for the first puppy interaction during the arrival (01 §3 step 5), the
+  same way; it sets `day1.met_puppy` (A-011). Keep calling `Main._install_dialogue()` before
+  the first dialogue can play when replacing Main's quick-start body (D-031).
 
 ## Ids
 
@@ -52,3 +63,15 @@ are provisional dev drafts (A-009, OQ-G13).
 | `house.toy_basket` | world-m1 (adds the Interactable) | `day1.played_with_puppy` (dialogue-owned, not a gate) | Optional: tug `{bond +3, energy -8}` / ball `{bond +2, energy -6, stress -2}` / leave it (Esc = leave). Later runs take a no-effects variant. |
 | `house.bed` | world-m1 (adds the Interactable) | `day1.puppy_rested` (dialogue-owned, not a gate) | Optional: nap `{energy +15, stress -5}` / not now (Esc = not now). Later runs take a no-effects variant. |
 | `house.front_door.hint` | opening-flow (front-door gate, A-008) | nothing | Variants in order: both missing, food missing, leash missing; `start` = an all-set line, which plays only if something calls it with both flags set. |
+
+`data/dialogue/puppy.json` (T7):
+
+| Id | Wired by | Sets | Notes |
+|---|---|---|---|
+| `puppy.first_meeting` | opening-flow (the puppy's interaction during the arrival, 01 §3 step 5) | `day1.met_puppy` (A-011, dialogue-owned, not a gate) | Kneel / call / give space, no Esc (the opening moment; every option is kind). Each option sets the flag; the small stat effect sits on the temperament reaction, so each option is the biggest bond gain for one temperament (A-011). Later runs take a one-line variant with no effects. |
+
+`data/dialogue/neighborhood.json` (T7):
+
+| Id | Wired by | Sets | Notes |
+|---|---|---|---|
+| `neighborhood.sign` | world-m1 (the sign Interactable exists, it needs `dialogue_id`) | nothing | Two narration lines, no effects. Names no street or park. |

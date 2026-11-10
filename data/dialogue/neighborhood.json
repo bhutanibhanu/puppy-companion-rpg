@@ -1,0 +1,17 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL dev draft, not gameplay decisions. Wording is a placeholder for the design team to review (spec 01 §8). Deliberately names no street or park, so world-m1 can name places freely.",
+	"dialogues": [
+		{
+			"id": "neighborhood.sign",
+			"_note": "The existing neighborhood sign Interactable (world-m1 sets dialogue_id = interaction_id). Lines only, no effects, no flags.",
+			"start": "read",
+			"nodes": {
+				"read": {"text": [
+					"A small sign on a post: PLEASE KEEP DOGS ON A LEASH. THANK YOU, NEIGHBORS!",
+					"Someone has drawn a little paw print in the corner."
+				]}
+			}
+		}
+	]
+}
