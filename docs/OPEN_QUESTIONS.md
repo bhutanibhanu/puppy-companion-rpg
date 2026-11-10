@@ -1,6 +1,6 @@
 # Open questions
 
-_Last updated: 2026-11-06_
+_Last updated: 2026-11-09_
 
 Unresolved questions. **Gameplay** questions belong to the design team (01 §8 "do not
 finalize without gameplay input"). Development works around them with reversible assumptions
@@ -12,8 +12,7 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 
 | ID | Question | Source | Blocks | Raised |
 |----|----------|--------|--------|--------|
-| OQ-G1 | Stat progression: starting values, bounds, and how much each outcome changes Bond / Confidence / Social Comfort / Energy / Stress. | 01 §2C, §8; 02 §10–11 | Final balance (placeholders until then, A-002) | 2026-11-05 |
-| OQ-G2 | Will final NPC conversations be entirely handcrafted, or include AI-driven dialogue? | 01 §4, §8 | Dialogue architecture beyond placeholders | 2026-11-05 |
+| OQ-G1 | Stat progression: starting values, bounds, and how much each outcome changes Bond / Confidence / Social Comfort / Energy / Stress. | 01 §2C, §8; 02 §10–11 | Final balance (placeholders until then, A-002). Owner confirmed 2026-11-09 that exact balancing stays provisional (spec 04 §5). | 2026-11-05 |
 | OQ-G3 | Injury mechanics: what causes INJURED, its effects, and recovery. | 01 §2C, §8 | Health beyond a flag | 2026-11-05 |
 | OQ-G4 | End of day: win/loss conditions (if any), endings, and how the puppy's "reaction to the day" is chosen. | 01 §3 step 9, §8 | opening-flow / day-flow integration | 2026-11-05 |
 | OQ-G5 | Full encounter designs for Daniel & Bruno and Maya & Luna, plus Mrs. Wilson's and Alex's interaction details. | 02 §Status; 03 §2, §9 | Encounters after Emma & Cooper | 2026-11-05 |
@@ -23,7 +22,8 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-G9 | Deterministic priority order for memory-aware dialogue variants (e.g. stressful > declined > positive > first meeting > fallback?). | 03 §8 | Memory-aware dialogue | 2026-11-05 |
 | OQ-G10 | How many encounters must or can happen in the first day, and does any NPC routine change depend on world phase vs specific encounter outcomes? | 01 §3 step 8; 03 §12 | day-flow integration | 2026-11-05 |
 | OQ-G11 | Long-term progression and care mechanics beyond the MVP (feeding and play depth). | 01 §2E, §8 | Post-MVP | 2026-11-05 |
-| OQ-G12 | Leaving home on the first day: must the player feed the puppy (01 §3 step 6 says feeding is required) and take the leash (step 7) before the front door works? If so, what happens when they try the door early (a line, a blocked door, the puppy reacting)? The graybox door always works (A-006). | 01 §3 steps 6–7; A-006 | opening-flow | 2026-11-06 |
+| OQ-G13 | Front-door hints for the Day 1 soft gate (spec 04 §3): exact wording, and whether the hint differs by what's missing (food, leash or both), by temperament, or comes with a puppy reaction. Dev drafts placeholder lines (dialogue data) for the design team to review. | 04 §3; 01 §3 steps 6–7 | Final hint content (not implementation) | 2026-11-09 |
+| OQ-G14 | "Collecting the leash": is it picked up and carried, or attached to the puppy at once? Is it visible, and does it change follow behavior before the encounters' leash constraints (02 §4) apply? | 04 §3; 01 §3 step 7; 02 §4 | opening-flow; puppy and encounter lanes | 2026-11-09 |
 
 ## Development (dev side decides)
 
@@ -48,3 +48,5 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | ID | Question | Answer | Resolved |
 |----|----------|--------|----------|
 | OQ-R1 | GitHub remote vs local-only merges? | GitHub private repo. See DECISIONS D-009. | 2026-11-05 |
+| OQ-G2 | Will final NPC conversations be entirely handcrafted, or include AI-driven dialogue? | Handcrafted, branching, personality-driven dialogue for the MVP. No LLM dialogue (spec 04 §1, `GAME_DESIGN.md` §9). Use of AI after the MVP hasn't been decided. | 2026-11-09 |
+| OQ-G12 | Leaving home on the first day: must feeding and the leash gate the front door, and what happens on an early try? | Yes, soft story gating: both are required before leaving home on Day 1, and the door gives natural hints if either is missing. Other home activities stay optional (spec 04 §3–4, `GAME_DESIGN.md` §7). Built in opening-flow, with hint content in dialogue data (A-006, A-008). Hint wording: OQ-G13. | 2026-11-09 |

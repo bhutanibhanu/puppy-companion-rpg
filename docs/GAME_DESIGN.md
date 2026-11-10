@@ -1,6 +1,6 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-11-05 · Sources: specs 01, 02, 03_
+_Last updated: 2026-11-09 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09)_
 
 This file summarizes **confirmed** gameplay from the design team. The full specs in
 [`docs/specs/`](specs/) are the source of truth. If this file and a spec disagree, the spec
@@ -48,7 +48,7 @@ unresolved points go in [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
   Comfort** (around other dogs).
 - Temporary states: **Energy**, **Stress**, **Health** (healthy/injured only, for now).
 - One centralized puppy state model. Starting values, formulas, and progression rates are
-  **not finalized**.
+  **not finalized**. Exact stat balancing stays provisional (owner-confirmed, 04 §5).
 - Behavior states (lightweight FSM, not complex AI): Following, Idle, Investigating,
   Observing, Playing, Resting, Seeking safety. The foundation needs only Follow + Idle and
   one or two simple context reactions. The rest come incrementally.
@@ -83,9 +83,12 @@ state, with formulas still provisional.)
 4. Arrival at home: short intro, then movement control quickly.
 5. First puppy interaction: kneel and offer a hand / call the puppy over / give it space.
    Temperament gives slightly different reactions.
-6. Home exploration: food bowl, toy basket, bed, other objects. **Feeding is required.** Play
-   and rest are optional.
+6. Home exploration: food bowl, toy basket, bed, other objects. **Feeding is required.** Play,
+   rest and every other home activity are optional (04 §4).
 7. Prepare for walk: leash near the front door, then transition outdoors.
+   **Day 1 soft story gating (04 §3):** feeding the puppy and collecting the leash are both
+   required before leaving home. If either is missing, the front door gives a natural hint
+   instead of opening.
 8. Neighborhood exploration: walk, puppy follows, NPCs approachable. Three dog-owner
    encounters will form the main decision gameplay.
 9. Return home: the day ends with the puppy reacting to the day's experiences.
@@ -104,8 +107,11 @@ Consistent across encounters.
   approaching NPCs, NPC-initiated interactions, dialogue boxes, multiple options, optional
   questions before committing, observing dogs and clues, conditions on puppy state,
   consequences on puppy stats, NPC memory and encounter flags, return to exploration.
-- **Handcrafted, data-driven placeholder dialogue.** No LLM or external AI API. Whether final
-  dialogue will ever use AI is undecided.
+- **Handcrafted, branching, personality-driven dialogue for the MVP. No LLM dialogue**
+  (owner-confirmed, 04 §1; it settles 01 §4's open question for the MVP). Data-driven, with no
+  LLM or external AI API.
+- **Style (04 §2):** natural dialogue with optional questions, contextual observations, and
+  support for future NPC memory (spec 03 §8 memory-aware variants plug into the same system).
 - Presentation is separate from dialogue logic (future encounter views, portraits).
 
 ## 10. Dog-owner encounters (spec 02)
@@ -214,6 +220,7 @@ NPC-to-NPC relationships · fully autonomous animal AI · dynamic quest generati
 ## 14. Reserved for the design team (01 §8)
 
 Development makes only reversible, documented assumptions on: NPC personalities and dialogue,
-AI-generated conversations, stat progression formulas, injury mechanics, win/loss
+stat progression formulas (balancing stays provisional, 04 §5), injury mechanics, win/loss
 conditions, endings, full encounter mechanics, long-term progression, and care mechanics beyond
-the MVP. See [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
+the MVP. See [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md). AI-generated conversations are settled
+for the MVP: none (04 §1).

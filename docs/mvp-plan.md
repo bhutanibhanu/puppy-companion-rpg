@@ -1,6 +1,6 @@
 # MVP implementation plan
 
-_Last updated: 2026-11-06. Spec 01 §9 deliverable 3._
+_Last updated: 2026-11-09. Spec 01 §9 deliverable 3._
 
 **MVP target:** one complete first day, about 15–20 minutes of play (01 §1), due **early
 December 2026**. Opening → home → walk with dog-owner encounters → return home (01 §3).
@@ -69,14 +69,18 @@ foundation
   `PuppyState`'s contract without the protocol.
 
 ### 4. dialogue-m1
-- **Goal:** data-driven, handcrafted dialogue (01 §4) with branching choices, optional
-  questions, conditions on puppy state, and effects through `PuppyState.apply`. It plugs in
+- **Goal:** data-driven, handcrafted, branching, personality-driven dialogue (01 §4, 04 §1–2):
+  natural lines, optional questions, contextual observations, conditions on puppy state and
+  flags, and effects through `PuppyState.apply` / `GameState.set_flag`. No LLM. Ready for
+  spec 03 memory-aware variants. Authors the Day 1 gate content: the food bowl and leash set
+  `day1.fed_puppy` / `day1.has_leash`, plus the front-door hint lines (04 §3, A-008). It plugs in
   through `UI.set_dialogue_handler`, and Interactables get `dialogue_id`s. Presentation stays
   separate from logic. Optional restyle of the dialogue box.
 - **Owns:** `scripts/dialogue/`, `scenes/ui/`, `data/dialogue/`, `tests/dialogue/`.
 - **Depends on:** foundation.
 - **Done:** a branching sample plays from data. Conditions and effects are unit-tested. The
-  food bowl and sign use real dialogue ids. No LLM.
+  food bowl and sign use real dialogue ids. The leash and door-hint dialogue exist as data
+  (wired when world-m1 / opening-flow add their Interactables). No LLM.
 
 ### 5. npc-m1: NPC routines with one NPC (03 §13 M1)
 - **Goal:** one NPC with a short waypoint route, idle and walking states, collision handling
@@ -136,7 +140,9 @@ foundation
 - **Owns:** `scripts/menus/`, `scenes/main/` (main.gd's `_ready`), `data/player/`.
 - **Depends on:** world-m1, puppy-m1, dialogue-m1.
 - **Done:** New Game reaches the neighborhood through the opening steps. Choices land in
-  `GameState.player` / `GameState.puppy`. Gating rules follow OQ-G12.
+  `GameState.player` / `GameState.puppy`. Day 1 soft gate (04 §3, A-008): the front door
+  opens only once `day1.fed_puppy` and `day1.has_leash` are set, and otherwise plays the hint
+  dialogue. Other home activities stay optional (04 §4).
 
 ### 12. art-pass-1
 - **Goal:** first free-art pass that follows [`visual-direction.md`](visual-direction.md):

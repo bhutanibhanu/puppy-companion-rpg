@@ -17,7 +17,7 @@ so every new worktree branched from `main` gets it.
 
 - Specs: `docs/specs/01-technical-handoff.md` (game + tech handoff),
   `02-encounter-spec-v1.md` (Emma & Cooper encounter), `03-npc-memory-routines.md` (NPC
-  routines and memory, v2). Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
+  routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating). Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
   contract: `docs/visual-direction.md`. Milestones: `docs/mvp-plan.md`. Big decisions:
   `docs/adr/`. Every technical decision: `docs/DECISIONS.md`.
