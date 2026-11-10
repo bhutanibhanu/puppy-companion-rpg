@@ -5,13 +5,13 @@ this project"): each task is committed once verified, with the suite green (plus
 when scenes or boot code change)._
 
 ## Task list
-- [ ] T1 — Tile table: per-prop and decor tiles, regenerated reference PNG
-- [ ] T2 — Home room layout
+- [x] T1 — Tile table: per-prop and decor tiles, regenerated reference PNG (91e61e7)
+- [>] T2 — Home room layout
 - [ ] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits)
 - [ ] T4 — Neighborhood layout
 - [ ] T5 — Waypoint markers, guarantees and world lane notes
 - [ ] T6 — Door round trip and registry reciprocity tests
-- [ ] T7 — Camera framing math
+- [x] T7 — Camera framing math (ee2c822)
 - [ ] T8 — Camera focus helper
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -60,7 +60,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
   - Existing maps SHALL load unchanged (they don't use the new ids yet).
 - **Tests:** extend the tile-table test with the new ids and their solidity, and keep the color
   distinctness and PNG staleness tests green.
-- **Status:** todo
+- **Status:** done (91e61e7)
 
 ### T2 — Home room layout
 - **Goal:** Redraw `data/maps/house.json` as a warmer, denser one-room home with the new tiles,
@@ -185,7 +185,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
     ≤ max_zoom that fits, else 1.
 - **Tests:** table-driven cases for each function, including rounding, empty input and edge
   equality.
-- **Status:** todo
+- **Status:** done (ee2c822). The technical-design.md §3 row lands with T8.
 
 ### T8 — Camera focus helper
 - **Goal:** The thin `camera_focus.gd` node: focus, reframe, track, release, auto-release, driving
