@@ -13,6 +13,12 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 - [x] T7 (9edc4b5): Boot switch to the dog controller, retire the placeholder
 - [x] T8 (c991e2e): Lane notes and sync docs
 
+### Fix round 1 (QA round 1, see qa.md)
+- [ ] F1: TrailFollow bridge path (walk back from anywhere within the leash)
+- [ ] F2: `describe()` matches the idle activity in progress, hop moves the facing indicator
+- [ ] F3: HELD survives scene changes, `hold()` is idempotent
+- [ ] F4: DEV_STATUS, decisions wording, handoff refresh
+
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
 Every task: suite green (`N passed, 0 failed`, exit 0). T4–T7 also run the boot smoke (exit 0,
@@ -40,7 +46,7 @@ zero `ERROR` lines).
 - **Tests:** static `bridge_cell` cases (free, blocked, leader cell, none). Integration: leader
   still, follower moved 1 tile off its adjacent cell, leader walks away → follower walks back
   (cell sequence, never placed) with the flag on, and snaps with the flag off.
-- **Status:** todo
+- **Status:** done
 
 ### T2: Behavior data (`behavior.json`, loader, temperament flavor keys)
 - **Goal:** data-driven timings, emote text and describe text with a D-027 loader, plus
@@ -60,7 +66,7 @@ zero `ERROR` lines).
     `reaction_emote` ∈ the emote kinds. The existing ContentDB flavor tests still pass.
 - **Tests:** default load, each error path through fixtures, the temperament keys present and
   valid.
-- **Status:** todo
+- **Status:** done
 
 ### T3: PuppyBrain pure FSM
 - **Goal:** a deterministic `RefCounted` FSM with base states FOLLOW / IDLE / HELD and a REACT
@@ -85,7 +91,7 @@ zero `ERROR` lines).
     idle variant, last hook).
 - **Tests:** every transition above with explicit `dt`, no timers or nodes. Determinism: the
   same inputs give the same action sequence.
-- **Status:** todo
+- **Status:** done
 
 ### T4: DogController + `dog.tscn`: follow wiring and idle execution
 - **Goal:** the thin node that runs the brain over a GridMover and TrailFollow, keeping the
@@ -108,7 +114,7 @@ zero `ERROR` lines).
   - Ticking is injectable (`auto_tick`, `tick(dt)`), so tests drive time deterministically.
 - **Tests:** ported placeholder tests (scene shape, fur color, leash from balance, setup_follow,
   scene changes), plus the idle flavor tests on a WorldGrid with a bare leader mover.
-- **Status:** todo
+- **Status:** done
 
 ### T5: Hooks, NPC-dog mode and `describe()`
 - **Goal:** externally drivable dog (approach / hold / retreat / release / react) usable for an
@@ -132,7 +138,7 @@ zero `ERROR` lines).
     in, and no digits.
 - **Tests:** each hook, NPC mode with a GameState snapshot, describe per state (follow, each idle
   variant including the stationary sniff, react kinds, held approach/retreat/hold).
-- **Status:** todo
+- **Status:** done
 
 ### T6: Context reactions (notice, arrival)
 - **Goal:** two presentational reactions driven by existing signals.
@@ -148,7 +154,7 @@ zero `ERROR` lines).
     `reaction_emote`. An unattached or NPC-mode dog doesn't.
 - **Tests:** emit the signal with a fake Interactable-like target (in range, out of range, held),
   and a scene change through a fresh SceneRouter (reaction present after arrival).
-- **Status:** todo
+- **Status:** done
 
 ### T7: Boot switch to the dog controller, retire the placeholder
 - **Goal:** Main boots the new dog. The placeholder files are removed.
@@ -164,7 +170,7 @@ zero `ERROR` lines).
   - No file references `placeholder_puppy` (grep). Suite green. Boot smoke exit 0 with zero
     `ERROR` lines.
 - **Tests:** the updated `test_main_boot.gd` walkthrough, plus the ported scene-change test.
-- **Status:** todo
+- **Status:** done
 
 ### T8: Lane notes and sync docs
 - **Goal:** document the milestone for the integrator and the design conversation.
@@ -183,4 +189,58 @@ zero `ERROR` lines).
     `behavior_data.gd`, `dog.tscn` and `behavior.json`. No `placeholder_puppy` mentions remain
     outside history notes.
 - **Tests:** none (docs only). Suite still green.
+- **Status:** done
+
+## Fix round 1 tasks (from qa.md round 1)
+
+### F1: TrailFollow bridge path
+- **Goal:** with `bridge_lost_trail` on, a follower within the leash whose trail is lost walks a
+  short path back instead of snapping (Codex blocker 1, verifier sniff-cell note).
+- **Files:** `scripts/puppy/trail_follow.gd`, `tests/puppy/test_trail_follow.gd`,
+  `tests/puppy/test_dog_release_path.gd` (new).
+- **Acceptance:**
+  - Static `bridge_path(grid, follower_cell, head, leader_cell, follower, max_steps) -> Array[Vector2i]`
+    is a deterministic BFS in `neighbors4` order. It returns the cells to walk, ending next to
+    `head` (exclusive of the follower's cell, inclusive of the last cell before `head`). It
+    avoids blocked cells and the leader's cell, and returns `[]` if none is found within
+    `max_steps`.
+  - `update()` with the flag on and the trail lost within the leash: prepend the path and walk
+    it. No path: snap. Beyond the leash: snap. Flag off: unchanged.
+  - `bridge_cell` is kept (API stable) and equals the first path cell in the two-step case.
+  - A dog released 2 or 3 cells from its leader (leash 3), with the leader then walking toward
+    or away from it, walks back without ever being placed.
+- **Status:** todo
+
+### F2: `describe()` matches the activity in progress
+- **Goal:** the idle describe text reflects what is visible now (Codex blocker 2).
+- **Files:** `scripts/puppy/puppy_brain.gd`, `scripts/puppy/dog_controller.gd`, their tests.
+- **Acceptance:**
+  - A sniff stays `idle_sniff` until the dog is back on its rest cell (or the step back is
+    impossible). Then it's `idle`.
+  - An in-place sniff is `idle_sniff_in_place` for `sniff_s`, then `idle`.
+  - A hop is `idle_hop` until its tween ends, then `idle`.
+  - Cautious `stay_close` stays `idle_stay_close` (a standing posture) for the idle stretch.
+  - The hop also raises the FacingIndicator, which returns exactly.
+- **Status:** todo
+
+### F3: HELD survives scene changes
+- **Goal:** owner clarification 2, literally: only `release()` leaves HELD (verifier).
+- **Files:** `scripts/puppy/dog_controller.gd`, `tests/puppy/test_dog_hooks.gd`.
+- **Acceptance:**
+  - A router scene change while held moves the dog into the new world, beside the player
+    (`choose_nearby`, skipping doors). It stays HELD and unbound, with the swap partner not
+    restored. `release()` then rebinds to the player.
+  - A repeated `hold()` changes nothing (the held action and describe text are kept).
+  - `setup_follow()` called explicitly by code still ends a hold, as an explicit rebind
+    (documented).
+- **Status:** todo
+
+### F4: Docs
+- **Goal:** sync docs accurate before ship (Codex blocker 3, non-blocking docs).
+- **Files:** `docs/DEV_STATUS.md`, `docs/DECISIONS.md` (D-030 path wording, D-031 scene-change
+  note), `docs/lanes/puppy.md` (contract-change entry for `bridge_path`, NPC-dog bridge note),
+  `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3, `handoff.md` (regenerated file
+  list, fix notes).
+- **Acceptance:** DEV_STATUS shows puppy-m1 built and in review, with what works, the test
+  count, and no `placeholder_puppy` in its module list. The docs name `bridge_path`.
 - **Status:** todo
