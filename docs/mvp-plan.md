@@ -39,7 +39,7 @@ foundation
 
 ## Milestones
 
-### 1. foundation (built, in verify/QA, not merged)
+### 1. foundation (done, merged to `main` in PR #1, 2026-11-09)
 - **Goal:** the shared spine: project config, four autoloads, core contracts, data models,
   graybox house ↔ neighborhood, headless tests, docs (01 §6 Tasks A–E).
 - **Owns:** `project.godot`, `scripts/core/`, `tests/run_tests.gd`, `tests/test_case.gd`,
