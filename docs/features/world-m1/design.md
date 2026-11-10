@@ -9,7 +9,7 @@ _Lane: world. Slug: world-m1. Branch `feat/world-m1`, worktree
 
 Turn the foundation's graybox maps into the first real layouts: a warmer, denser home room with
 its four interactive objects wired to the dialogue lane's ids, and a neighborhood with 4 houses,
-a park, a documented encounter area and named routine spots for the npc and encounter lanes.
+a park, a documented encounter area and named routine waypoints for the npc lane.
 Add a tested camera focus/release helper for encounters. No gameplay logic, no NPCs.
 
 ## Starting point (what `main` already has)
@@ -47,25 +47,27 @@ Add a tested camera focus/release helper for encounters. No gameplay logic, no N
    - South-east: `area:encounter`, a clean rectangle of open grass, at least 16×10 cells, so the
      two dogs can stand 5+ tiles apart with room around them (02 §5 observation zone).
    - `neighborhood.sign` (exists): set `dialogue_id`. It stays near the spawn.
-3. **Named routine spots (spec 03 §2) for the npc and encounter lanes.** New marker prefix
-   `spot:<id>`, one cell each. Required:
+3. **Named routine waypoints (spec 03 §2), as agreed with the approved npc-m1 design**
+   (owner-relayed coordination update, 2026-11-10). Marker prefix `waypoint:<id>`, one cell each,
+   exactly these 8 names:
    | Marker | Where | Spec 03 §2 use |
    |---|---|---|
-   | `spot:park_bench` | the walkable cell directly south of the bench | Emma, Maya (bench) |
-   | `spot:park_entrance` | a cell of the two-cell park gate | Daniel (park entrance) |
-   | `spot:porch_plants` | a porch cell beside a plants tile, on the neighbor's porch | Mrs. Wilson (watering plants, porch) |
-   | `spot:path_loop_nw`, `_ne`, `_se`, `_sw` | the four corners of the path loop; clockwise order nw → ne → se → sw | Emma (park walk), Daniel (loop), Maya (walking path) |
-   Cheap extras for routes the spec names: `spot:sidewalk_west`, `spot:sidewalk_east` (ends of
-   the north sidewalk: Daniel's patrol, Alex's walk, Emma's sidewalk leg), `spot:quiet_grass`
-   (Maya's quiet grassy area, inside the park, off the path).
-   **Guarantees (tested):** each spot is exactly one walkable cell; reachable from every spawn;
-   not a door or spawn cell and not 4-adjacent to one; outside `area:encounter`; not a
+   | `waypoint:park_bench` | beside the bench: the walkable cell directly south of it (in front) | Emma, Maya (bench) |
+   | `waypoint:park_entrance` | just inside the park entrance; the entrance gap is at least 2 tiles wide | Emma, Daniel (park entrance) |
+   | `waypoint:porch_plants` | in front of the porch plants: the walkable cell directly south of a plants tile on the neighbor's porch | Mrs. Wilson (watering plants) |
+   | `waypoint:path_loop_1` .. `waypoint:path_loop_4` | the four corners of the rectangular walking-path loop, clockwise: 1 = north-west, 2 = north-east, 3 = south-east, 4 = south-west | Emma (park walk), Daniel (loop), Maya (walking path) |
+   | `waypoint:sidewalk_park` | on the south sidewalk, near (outside) the park entrance | Emma (sidewalk leg) |
+   **Guarantees (tested):** each waypoint is exactly one walkable cell; reachable by
+   four-direction movement from every spawn; outside `area:encounter`; not a door or spawn cell.
+   Stricter extras the world adds on its own: not 4-adjacent to a door or spawn cell, and not a
    chokepoint (blocking it leaves every other walkable cell reachable from `spawn:from_house`).
-   Consecutive loop corners are joined by a straight run of `path` tiles, so walking corner to
-   corner stays on the path.
-   **The world owns where; the npc lane owns which order.** Route order, timing, idle actions
-   and facing live in `data/npcs/`. Read a spot with `world.get_marker_cell("spot:<id>")` (the
-   existing WorldMap API, no change).
+   Consecutive loop corners (1→2→3→4→1) are joined by a straight run of `path` tiles, so walking
+   corner to corner stays on the path.
+   **World M1 owns the coordinates and the map; NPC M1 owns spawning and routines.** Route
+   order, timing, idle actions and facing live in `data/npcs/`. Read a waypoint with
+   `world.get_marker_cell("waypoint:<id>")` (the existing WorldMap API, no change). More
+   waypoints (Maya's quiet grass, Daniel's patrol, Alex's walk) come on request in later npc
+   milestones.
 4. **Tiles (`scripts/world/placeholder_tileset.gd`, regenerated `assets/tiles/placeholder_tiles.png`).**
    - Per-prop tile ids instead of the single shared `object` tile, so the art lane can draw a
      bowl, a basket, a bed, a leash hook and a sign separately: `food_bowl`, `toy_basket`,
@@ -92,7 +94,7 @@ Add a tested camera focus/release helper for encounters. No gameplay logic, no N
      near map edges.
    - Integer zoom only (OQ-D7 stays open for the design team / art lane).
 6. **Tests (`tests/world/`).** Updated layout tests for both maps (new tiles, 4 houses, the
-   encounter rectangle, the house's pinned cells). New: spot guarantees (item 3), Interactables
+   encounter rectangle, the house's pinned cells). New: waypoint guarantees (item 3), Interactables
    per scene with `dialogue_id = interaction_id` on their markers, a real door round trip
    house → neighborhood → house through a fresh SceneRouter, a registry check that each door's
    target spawn sits next to its reciprocal door, and camera framing (pure) and focus (node,
@@ -120,20 +122,20 @@ Add a tested camera focus/release helper for encounters. No gameplay logic, no N
   on the bowl changes the walkthrough (it injects a fresh UI with no handler, so the placeholder
   lines should still play), the fix is listed here.
 - No `scripts/core/` change. No API change to `world_map.gd`, `ascii_map.gd` or `door.gd`. The
-  `spot:` prefix needs no parser change (AsciiMap accepts any marker name).
+  `waypoint:` prefix needs no parser change (AsciiMap accepts any marker name).
 
 ## Coordination with npc-m1 (running in parallel)
 
-- npc-m1's worktree has no design yet and `docs/lanes/npc.md` doesn't exist on `main`, so there
-  are no requests to take in. The contract above (item 3) is proposed from spec 03 §2 and recorded
-  in `docs/lanes/world.md`. npc-m1 can code against it with its own fixture map in
-  `tests/fixtures/npc/` that uses the same `spot:` names. Neither lane edits the other's files.
-- Integration requirements for npc (in the lane notes and the PR): spawn NPC actors at runtime
-  under the world's `Actors` node from npc data, never as nodes in world `.tscn` files; validate
-  spot names against the world's markers in the npc loader (D-027); keep NPCs off spawn cells
-  (OQ-D13); ask for new spots in `docs/lanes/npc.md`.
-- If npc-m1 merges first with different marker names, the second branch to merge reconciles the
-  names. That's a rename in data, not code.
+- `docs/lanes/npc.md` doesn't exist on `main`. The marker names come from the approved npc-m1
+  design, relayed by the owner (item 3). Nothing from npc-m1's worktree is assumed visible here.
+  npc-m1 codes against the names with its own fixture map; world-m1 tests its real maps against
+  them. Neither lane edits the other's files.
+- Integration requirements for npc (in `docs/lanes/world.md` and the PR handoff): spawn NPC
+  actors (Emma) at runtime under the world's `Actors` node from npc data, never as nodes in world
+  `.tscn` files; validate waypoint names against the world's markers in the npc loader (D-027);
+  keep NPCs off spawn cells (OQ-D13); ask for new waypoints in `docs/lanes/npc.md`.
+- After both merge, the integrator checks npc-m1's data against these 8 names and the final
+  cells. A mismatch is a data rename, not code.
 
 ## Out of scope
 
@@ -156,8 +158,8 @@ Placeholder art only.
   DialogueDirector with the real dialogue data (proved in tests through a fresh UI).
 - Neighborhood: 4 houses, road with sidewalks, park with gate, loop, bench, the sign wired, and
   `area:encounter` a walkable rectangle of at least 16×10 that is documented.
-- All 10 `spot:` markers exist and meet the item 3 guarantees. Their exact cells are in
-  `docs/lanes/world.md`.
+- All 8 `waypoint:` markers exist and meet the item 3 guarantees. Their exact cells are in
+  `docs/lanes/world.md` and the PR handoff.
 - Doors both ways through a real router round trip.
 - Camera helper unit- and scene-tested, integer zoom only, `refresh()` after every zoom change,
   `follow()` the player on release.
@@ -165,8 +167,8 @@ Placeholder art only.
 
 ## Assumptions (reversible, to DECISIONS.md)
 
-- `spot:` marker prefix and the guarantees above are the npc/encounter placement contract
-  (technical, 01 §8).
+- The `waypoint:` names and guarantees above are the npc placement contract (technical, 01 §8;
+  agreed with npc-m1).
 - Per-prop tile ids amend D-022's single `object` tile for props.
 - The camera anchor lives under the player and the helper auto-releases on scene change.
 - Layout specifics (which house is Mrs. Wilson's, where the bench is) are placeholder placement,
@@ -174,8 +176,8 @@ Placeholder art only.
 
 ## Risks
 
-- **npc-m1 picks different marker names** before seeing this branch: reconcile at the second
-  merge (data rename only). Flagged in the PR.
+- **npc-m1's fixture cells differ from the real map:** npc-m1 picks routes by name, so only the
+  names must match. The integrator checks them after both merge. Flagged in the PR.
 - **Boot walkthrough coupling:** the house edits must keep the pinned corridor. The tests catch
   any drift.
 - **Camera reparenting:** `follow()` reparents the camera. Keeping the anchor under the
