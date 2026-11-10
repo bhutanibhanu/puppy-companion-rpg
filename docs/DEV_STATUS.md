@@ -24,7 +24,7 @@ early December 2026.
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| dialogue-m1 | `feat/dialogue-m1` | **in review (PR open)** | T1–T8 done. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
+| dialogue-m1 | `feat/dialogue-m1` | **in review (PR #2)** | T1–T8 done. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
 | world-m1, puppy-m1 | — | puppy-m1 in progress, world-m1 not started | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
