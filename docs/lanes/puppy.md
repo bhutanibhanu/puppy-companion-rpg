@@ -55,6 +55,10 @@ this file points at them.
   `get_mover()`, `follow`, `attach_to_player()`, `detach_from_player()`, `setup_follow()`,
   `follow_player()`, `refresh_color()`, `door_cells()` and `Body` / `GridMover` nodes match the
   placeholder's.
+- **Integration with dialogue-m1 (2026-11-10):** `main` now also installs the dialogue lane's
+  `DialogueDirector` (D-031, `_install_dialogue()`, `get_dialogue_director()`). The merge keeps
+  both: the DogController lines above and the director install, in `_ready()` order puppy,
+  overlay, `_install_dialogue()`, then the first `go_to`. No line of either change was altered.
 - **Tests:** `tests/core/test_main_boot.gd`, below.
 
 ### puppy-m1: `tests/core/test_main_boot.gd` follows the switch (integrator-owned test)
@@ -70,6 +74,9 @@ this file points at them.
   the brain never reaches IDLE in the ~1.3 s walkthrough, so this only guards slow machines.
 - **Why:** the boot test drove the placeholder by type; the dog has idle behavior the
   placeholder lacked.
+- **Integration with dialogue-m1 (2026-11-10):** main's new
+  `test_main_installs_the_dialogue_director_while_it_lives` (D-031) is kept unchanged next to the
+  puppy checks; the header comment carries both notes. 9 tests in the file.
 
 ### puppy-m1: `docs/visual-direction.md` pointer
 
@@ -85,7 +92,11 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
 - **A-012:** `behavior.json` timings, emotes and `describe` text, plus the `idle_action` and
   `reaction_emote` flavor, are provisional placeholders.
 - **A-013:** the notice and arrival reactions are placeholders, for the player's puppy only.
-- **A-014:** holding the leash doesn't change following in puppy-m1 (OQ-G14 stays open).
+- **A-014:** having collected the leash (`day1.has_leash`, which means "collected" only, A-008)
+  doesn't change following in puppy-m1 (OQ-G14 stays open). A future attached or leashed state
+  is separate state and must not reuse that flag.
+- **Renumbered 2026-11-10:** dialogue-m1 merged first with D-030, D-031 and A-009 to A-011, so
+  these rows were D-030, D-031 and A-009 to A-011 in commits before `183b11c`.
 - **Owner, 2026-11-09:**
   - Follow feel stays one cell behind (OQ-D9) until playtesting.
   - Off-leash behavior (wander, chase, fright, run away, recall training) is post-MVP (OQ-G15).
