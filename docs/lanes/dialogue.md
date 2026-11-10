@@ -73,11 +73,42 @@ nicer hook (for example a `DialogueDirector.rules` export), add it through lanes
   `tests/dialogue/test_scene_dialogue.gd` already proves the bowl and sign talk through the
   director once the id is set (design §7 seam 2, option a).
 - **opening-flow:** at the front-door gate, play `house.front_door.hint` (for example
-  `UI.play_dialogue("house.front_door.hint", "", PackedStringArray(), "", null)`) instead of
-  `go_to` while `day1.fed_puppy` or `day1.has_leash` is missing (A-008). Play
-  `puppy.first_meeting` for the first puppy interaction during the arrival (01 §3 step 5), the
-  same way; it sets `day1.met_puppy` (A-011). Keep calling `Main._install_dialogue()` before
-  the first dialogue can play when replacing Main's quick-start body (D-031).
+  `UI.play_dialogue("house.front_door.hint", "", PackedStringArray(["Not quite ready to head
+  out yet."]))`) instead of `go_to` while `day1.fed_puppy` or `day1.has_leash` is missing
+  (A-008). Always pass non-empty fallback `lines`: if the id is missing or its dialogue failed
+  validation, the director returns false and `UI.play_dialogue` plays those lines (empty
+  `lines` show nothing). Play `puppy.first_meeting` for the first puppy interaction during the
+  arrival (01 §3 step 5), the same way; it sets `day1.met_puppy` (A-011). Keep calling
+  `Main._install_dialogue()` before the first dialogue can play when replacing Main's
+  quick-start body (D-031).
+
+## Follow-ups (QA round 1, non-blocking)
+
+Both reviewers said SHIP. Points to pick up in a later dialogue milestone or npc-m2:
+
+- **Effects apply on entering a node**, before its line is read (design §4.2). If a
+  conversation is interrupted mid-line, the node's flags and stats already apply. For example,
+  the bowl's `fill` node sets `day1.fed_puppy` as "You pour in a scoop..." appears.
+- **Handler ownership** is tracked through UI meta `dialogue_director`, because `ui.gd` has no
+  handler getter. Any other code that calls `UI.set_dialogue_handler` after the director would
+  be cleared when the director exits. A `get_dialogue_handler()` on `ui.gd` (§6) would make
+  this exact.
+- **`ui.choose()` returning -1 at once** (another choice already open) is treated as a cancel.
+  The director could check `is_choice_open()` first.
+- **One-frame tail:** after a conversation ends on a dismissed line, the director stays
+  `running` for one process frame, so a `handle()` call in that exact frame is dropped with a
+  warning.
+- **Freed in the frame a menu opens:** if the director is freed in that frame, the menu stays
+  open (and holds the choice lock) until the player picks. Nothing applies.
+- **Exports:** `DialogueDB.load_dir` lists `res://data/dialogue/` with `DirAccess`. At the
+  exports milestone, check that the listing works in a packed build and that `*.json` is in
+  the export filter.
+- **Temperament ids** are validated only as non-empty strings, so a typo silently falls to
+  the default reaction. A content test could cross-check them against `temperaments.json`.
+- **Director coverage to add:** multi-panel text before a menu, a menu leading straight to
+  another menu with text, the director freed mid-line, `choose()` returning -1 at once, an id
+  skipped by validation (expect `false`), a custom condition run end to end, and real
+  `InputEvent`s through `ui._input`. Also check long names against the box's 3-line limit.
 
 ## Ids
 
