@@ -397,8 +397,19 @@ func test_curious_dog_sniffs_one_free_tile_and_walks_back() -> void:
 	assert_false(target == _mover(leader).cell, "not the leader's cell")
 	assert_eq(dog.brain.describe_key(), "idle_sniff")
 	assert_eq(dog.get_state(), PuppyBrain.State.IDLE, "still idle while out sniffing")
+	var sniff_text: String = dog.data.describe("idle_sniff", DogController.FALLBACK_NAME)
+	var idle_text: String = dog.data.describe("idle", DogController.FALLBACK_NAME)
+	assert_eq(dog.describe(), sniff_text, "describes the sniff while out")
 
-	await _run(dog, dog.data.get_timing("sniff_s"))
+	await _run(dog, dog.data.get_timing("sniff_s") - DT)
+	assert_eq(dog.get_mover().cell, target, "still out")
+	assert_eq(dog.describe(), sniff_text, "still sniffing")
+	dog.tick(DT)
+	assert_true(dog.get_mover().is_moving(), "the step back is under way")
+	assert_eq(dog.describe(), sniff_text, "still the sniff while walking back")
+	assert_true(await _wait_until(func() -> bool: return not dog.get_mover().is_moving(),
+			func() -> void: dog.tick(0.001)), "step back finished in time")
+	assert_eq(dog.describe(), idle_text, "back on the rest cell: the generic idle text (F2)")
 	assert_eq(steps, [[DOG_CELL, target], [target, DOG_CELL]], "back to the rest cell after sniff_s")
 	assert_eq(dog.get_mover().cell, DOG_CELL)
 	assert_eq(dog.position, WorldGrid.cell_to_world(DOG_CELL))
@@ -429,6 +440,29 @@ func test_boxed_in_curious_dog_sniffs_in_place() -> void:
 	await _run(dog, dog.data.get_timing("sniff_s"))
 	assert_eq(steps, [], "no step back either")
 	assert_eq(grid.get_occupant(DOG_CELL + D), blocker, "nobody displaced")
+	grid.vacate(blocker)
+	blocker.free()
+	_free([dog, leader])
+
+
+func test_sniff_back_onto_a_taken_rest_cell_ends_the_sniff_where_it_is() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = _pair(grid, "curious")
+	var leader: Node2D = parts[0]
+	var dog: DogController = parts[1]
+	_to_idle(dog)
+	await _run(dog, dog.brain.get_interval())
+	var sniff: Vector2i = DOG_CELL + U
+	assert_eq(dog.get_mover().cell, sniff, "out sniffing one tile up")
+	assert_eq(dog.describe(), dog.data.describe("idle_sniff", DogController.FALLBACK_NAME))
+	var blocker := Node2D.new()
+	assert_true(grid.occupy(blocker, DOG_CELL), "someone takes the rest cell")
+	var steps: Array = []
+	_record_steps(dog.get_mover(), steps)
+	await _run(dog, dog.data.get_timing("sniff_s"))
+	assert_eq(steps, [], "no step back onto a taken cell")
+	assert_eq(dog.get_mover().cell, sniff, "stays where it is")
+	assert_eq(dog.describe(), dog.data.describe("idle", DogController.FALLBACK_NAME), "the sniff is over")
 	grid.vacate(blocker)
 	blocker.free()
 	_free([dog, leader])
@@ -466,20 +500,36 @@ func test_playful_dog_hops_its_body_and_never_moves() -> void:
 	var leader: Node2D = parts[0]
 	var dog: DogController = parts[1]
 	var body: ColorRect = dog.get_body()
+	var indicator: Control = dog.get_node("FacingIndicator") as Control
 	var rest: Vector2 = body.position
+	var indicator_rest: Vector2 = indicator.position
 	var root_pos: Vector2 = dog.position
+	var hop_text: String = dog.data.describe("idle_hop", DogController.FALLBACK_NAME)
+	var idle_text: String = dog.data.describe("idle", DogController.FALLBACK_NAME)
 	var steps: Array = []
 	_record_steps(dog.get_mover(), steps)
 	var lowest: Array[float] = [rest.y]
+	var indicator_lowest: Array[float] = [indicator_rest.y]
+	var problems: Array[String] = []
 	var watch := func() -> void:
 		lowest[0] = minf(lowest[0], body.position.y)
+		indicator_lowest[0] = minf(indicator_lowest[0], indicator.position.y)
+		if absf((body.position.y - rest.y) - (indicator.position.y - indicator_rest.y)) > 0.001:
+			problems.append("body and indicator apart: %s / %s" % [body.position, indicator.position])
+		if body.position.y < rest.y and dog.describe() != hop_text:
+			problems.append("raised but described as: %s" % dog.describe())
 	_to_idle(dog)
 	await _run(dog, dog.brain.get_interval())
 	assert_eq(dog.brain.describe_key(), "idle_hop")
-	assert_true(await _wait_until(func() -> bool: return lowest[0] < rest.y and body.position == rest, watch),
-			"the body went up and came back")
+	assert_eq(dog.describe(), hop_text, "hopping")
+	assert_true(await _wait_until(func() -> bool: return dog.describe() == idle_text, watch),
+			"the hop ended")
 	assert_true(lowest[0] < rest.y - dog.data.get_timing("hop_px") * 0.5, "a visible hop (%s)" % lowest[0])
+	assert_true(indicator_lowest[0] < indicator_rest.y - dog.data.get_timing("hop_px") * 0.5,
+			"the facing indicator hopped too (%s)" % indicator_lowest[0])
+	assert_eq(problems, [] as Array[String], "rose together, described as hopping while up")
 	assert_eq(body.position, rest, "back exactly at rest")
+	assert_eq(indicator.position, indicator_rest, "indicator back exactly at rest")
 
 	# A new hop while one runs restarts it cleanly.
 	lowest[0] = rest.y
@@ -493,6 +543,30 @@ func test_playful_dog_hops_its_body_and_never_moves() -> void:
 	assert_eq(dog.position, root_pos, "the root never moved")
 	assert_eq(dog.get_mover().cell, DOG_CELL)
 	assert_eq(steps, [], "no grid movement")
+	_free([dog, leader])
+
+
+func test_leaving_the_tree_mid_hop_restores_body_and_indicator() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = _pair(grid, "playful")
+	var leader: Node2D = parts[0]
+	var dog: DogController = parts[1]
+	var body: ColorRect = dog.get_body()
+	var indicator: Control = dog.get_node("FacingIndicator") as Control
+	var rest: Vector2 = body.position
+	var indicator_rest: Vector2 = indicator.position
+	_to_idle(dog)
+	await _run(dog, dog.brain.get_interval())
+	assert_eq(dog.brain.describe_key(), "idle_hop")
+	assert_true(await _wait_until(func() -> bool: return body.position.y < rest.y), "mid-hop")
+	assert_true(indicator.position.y < indicator_rest.y, "indicator raised too")
+	_tree().root.remove_child(dog)
+	assert_eq(body.position, rest, "body restored on leaving the tree")
+	assert_eq(indicator.position, indicator_rest, "indicator restored on leaving the tree")
+	assert_eq(dog.brain.describe_key(), "idle", "the hop is over")
+	await _tree().create_timer(DogController.HOP_UP_S + DogController.HOP_DOWN_S + 0.05).timeout
+	assert_eq(body.position, rest, "nothing moved it later")
+	assert_eq(indicator.position, indicator_rest)
 	_free([dog, leader])
 
 

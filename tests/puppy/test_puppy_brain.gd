@@ -182,9 +182,96 @@ func test_sniff_that_cannot_move_is_stationary() -> void:
 	brain.tick(brain.get_interval(), SETTLED)
 	brain.sniff_result(false)
 	assert_eq(brain.describe_key(), "idle_sniff_in_place")
-	assert_eq(brain.tick(_t("sniff_s"), SETTLED), [] as Array[Dictionary], "no sniff_back")
+	assert_eq(brain.tick(_t("sniff_s") - 0.1, SETTLED), [] as Array[Dictionary], "no sniff_back")
+	assert_eq(brain.describe_key(), "idle_sniff_in_place", "sniffing in place for sniff_s")
+	assert_eq(brain.tick(0.1, SETTLED), [] as Array[Dictionary], "no sniff_back")
 	assert_eq(brain.get_state(), IDLE)
-	assert_eq(brain.describe_key(), "idle_sniff_in_place")
+	assert_eq(brain.describe_key(), "idle", "in-place sniff over after sniff_s (F2)")
+	assert_eq(brain.get_activity(), "")
+
+
+# --- Activity in progress (F2: describe matches what is visible) ------------------------------
+
+func test_moved_sniff_describes_sniffing_until_end_activity() -> void:
+	var brain: PuppyBrain = _idle_brain("curious")
+	brain.tick(brain.get_interval(), SETTLED)
+	assert_eq(brain.describe_key(), "idle_sniff")
+	assert_false(brain.end_activity("sniff"), "not over while the sniff_out is unanswered")
+	brain.sniff_result(true)
+	assert_false(brain.end_activity("sniff"), "not over while the sniff_back is pending")
+	assert_eq(brain.describe_key(), "idle_sniff", "out sniffing")
+	assert_eq(brain.tick(_t("sniff_s"), SETTLED), [{"type": "sniff_back"}] as Array[Dictionary])
+	assert_eq(brain.describe_key(), "idle_sniff", "walking back")
+	brain.tick(0.1, SETTLED)
+	assert_eq(brain.describe_key(), "idle_sniff", "no timer ends a moved sniff")
+	assert_false(brain.end_activity("hop"), "another activity: ignored")
+	assert_eq(brain.describe_key(), "idle_sniff")
+	assert_true(brain.end_activity("sniff"), "the controller reports the sniff over")
+	assert_eq(brain.describe_key(), "idle", "back on the rest cell")
+	assert_false(brain.end_activity("sniff"), "already over")
+	assert_eq(brain.get_state(), IDLE)
+	# The next sniff describes sniffing again.
+	assert_eq(_types(brain.tick(brain.get_interval(), SETTLED)), ["sniff_out"] as Array[String])
+	assert_eq(brain.describe_key(), "idle_sniff")
+
+
+func test_hop_describes_hopping_until_end_activity_or_the_safety_net() -> void:
+	var brain: PuppyBrain = _idle_brain("playful")
+	assert_eq(_types(brain.tick(brain.get_interval(), SETTLED)), ["hop"] as Array[String])
+	assert_eq(brain.describe_key(), "idle_hop")
+	assert_false(brain.end_activity("sniff"), "another activity: ignored")
+	brain.tick(0.1, SETTLED)
+	assert_eq(brain.describe_key(), "idle_hop", "mid-hop")
+	assert_true(brain.end_activity("hop"), "the tween ended")
+	assert_eq(brain.describe_key(), "idle")
+	# Safety net: no end_activity at all.
+	assert_eq(_types(brain.tick(brain.get_interval() - 0.1, SETTLED)), ["hop"] as Array[String])
+	brain.tick(PuppyBrain.HOP_MAX_S - 0.05, SETTLED)
+	assert_eq(brain.describe_key(), "idle_hop", "before HOP_MAX_S")
+	brain.tick(0.05, SETTLED)
+	assert_eq(brain.describe_key(), "idle", "the brain ends a hop after HOP_MAX_S")
+	assert_false(brain.end_activity("hop"), "a late tween end changes nothing")
+	assert_eq(brain.describe_key(), "idle")
+
+
+func test_stay_close_is_a_standing_posture_for_the_idle_stretch() -> void:
+	var brain: PuppyBrain = _idle_brain("cautious")
+	assert_eq(_types(brain.tick(brain.get_interval(), SETTLED)), ["face_leader"] as Array[String])
+	assert_eq(brain.describe_key(), "idle_stay_close")
+	brain.tick(brain.get_interval() - 0.25, SETTLED)
+	assert_eq(brain.describe_key(), "idle_stay_close", "no timer ends it")
+	assert_false(brain.end_activity("hop"))
+	assert_eq(brain.describe_key(), "idle_stay_close")
+	brain.tick(0.01, MOVING)
+	assert_eq(brain.describe_key(), "follow", "leaving IDLE ends it")
+	brain.tick(_t("idle_delay_s"), SETTLED)
+	assert_eq(brain.describe_key(), "idle", "a fresh idle stretch")
+
+
+func test_reaction_over_an_activity_then_the_activity_status() -> void:
+	# A hop that ends during a reaction: the reaction shows, then the generic idle text.
+	var hop: PuppyBrain = _idle_brain("playful")
+	hop.tick(hop.get_interval(), SETTLED)
+	hop.react("excited")
+	assert_eq(hop.describe_key(), "react_excited")
+	assert_true(hop.end_activity("hop"))
+	assert_eq(hop.describe_key(), "react_excited", "the reaction still shows")
+	hop.tick(_t("react_s"), SETTLED)
+	assert_eq(hop.describe_key(), "idle", "after it: the hop is over")
+	# An in-place sniff: its timer pauses with the other idle timers during a reaction.
+	var sniff: PuppyBrain = _idle_brain("curious")
+	sniff.tick(sniff.get_interval(), SETTLED)
+	sniff.sniff_result(false)
+	sniff.tick(_t("sniff_s") * 0.5, SETTLED)
+	sniff.react("curious")
+	sniff.tick(_t("react_s") - 0.05, SETTLED)
+	assert_eq(sniff.describe_key(), "react_curious")
+	sniff.tick(0.05, SETTLED)  # the reaction ends; idle timers resume for this 0.05
+	assert_eq(sniff.describe_key(), "idle_sniff_in_place", "after it: still sniffing in place")
+	sniff.tick(_t("sniff_s") * 0.5 - 0.1, SETTLED)
+	assert_eq(sniff.describe_key(), "idle_sniff_in_place", "the timer paused during the reaction")
+	sniff.tick(0.1, SETTLED)
+	assert_eq(sniff.describe_key(), "idle", "then over")
 
 
 func test_sniff_result_without_an_outstanding_sniff_is_ignored() -> void:

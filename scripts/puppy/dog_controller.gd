@@ -58,8 +58,8 @@
 ##  - `behavior_changed(old_state, new_state)` forwards the brain's state_changed (get_state()
 ##    values, REACT included).
 ##  - describe() -> String: data.describe(brain.describe_key(), name), name = dog_name or
-##    "The puppy" when empty. Matches what is visible (reaction, base state, idle variant, last
-##    held action); no numbers.
+##    "The puppy" when empty. Matches what is visible (reaction, base state, the idle activity in
+##    progress or the generic idle text once it is over, last held action); no numbers.
 ##
 ## Behavior:
 ##  - `brain` (PuppyBrain) gets the temperament flavor from ContentDB through
@@ -81,12 +81,21 @@
 ##                  sniff_result(false).
 ##      sniff_back: step back to the rest cell if it is adjacent and free, else stay (trail-follow
 ##                  picks the dog up on the leader's next step). The rest cell is forgotten.
+##                  brain.end_activity("sniff") once that step finished, or at once when it
+##                  can't be taken (no rest cell, not adjacent, taken, or the step is refused), so
+##                  describe() stops saying the dog is sniffing once it is back (F2).
 ##      face_leader: turn in place toward the leader (facing_toward()), never a grid move.
-##      hop:        tween Body's y up by `hop_px` and back (HOP_UP_S, HOP_DOWN_S), restoring its
-##                  rest position exactly. A new hop kills a running one. The root is never
-##                  tweened (GridMover owns the root position).
+##      hop:        raise Body and FacingIndicator together by one y offset tweened up to
+##                  -`hop_px` and back to 0 (HOP_UP_S, HOP_DOWN_S); both are restored exactly to
+##                  their rest positions (the indicator's follows the current facing, so a turn
+##                  mid-hop stays correct). At the tween's end: brain.end_activity("hop"). A new
+##                  hop kills a running one (both restored first). Outside the tree no tween runs:
+##                  the hop ends at once. Leaving the tree mid-hop (_exit_tree) kills the tween,
+##                  restores both and ends the hop. The root is never tweened (GridMover owns the
+##                  root position).
 ##    Then the Emote label shows data.get_emote(brain.get_emote_kind()), visible only while a
-##    kind is active. Leaving IDLE forgets a remembered rest cell.
+##    kind is active. Leaving IDLE forgets a remembered rest cell and a sniff_back step under way
+##    (the brain already ended the activity).
 ##  - Turning in place uses GridMover.place(own cell, dir): no move, no animation, only facing.
 ## get_state() / get_emote_text() / dog_name report what the dog is and shows.
 ##
@@ -151,6 +160,8 @@ var _starting_own_step: bool = false  # true while this node calls try_step for 
 var _own_step: bool = false  # the dog's current step is one of this node's sniff steps
 var _body_rest: Vector2 = Vector2(-8, -8)
 var _hop_tween: Tween = null
+var _hop_offset: float = 0.0  # current hop y offset of Body and FacingIndicator (<= 0, 0 at rest)
+var _sniff_back_step: bool = false  # the dog's sniff_back step is under way (end_activity on finish)
 var _held_leader: GridMover = null  # the leader when hold() unbound follow, for release()
 
 
@@ -186,6 +197,7 @@ func _exit_tree() -> void:
 		Events.scene_changed.disconnect(_on_scene_changed)
 	if Events.interaction_requested.is_connected(_on_interaction_requested):
 		Events.interaction_requested.disconnect(_on_interaction_requested)
+	_stop_hop()  # a bound tween can't finish outside the tree: never leave Body/indicator raised
 
 
 func _notification(what: int) -> void:
@@ -305,6 +317,7 @@ func setup_follow(leader_mover: GridMover, grid: WorldGrid = null, cell: Vector2
 	if not follow.bind(leader_mover, get_mover()):
 		return false
 	_rest_cell = NO_CELL
+	_sniff_back_step = false
 	if grid == null:
 		return follow.place_near_leader()
 	var placed: bool = get_mover().setup(grid, cell, facing)
@@ -402,6 +415,7 @@ func tick(dt: float) -> void:
 				_hop()
 	if brain.get_base_state() != PuppyBrain.State.IDLE:
 		_rest_cell = NO_CELL
+		_sniff_back_step = false
 	_sync_emote()
 
 
@@ -413,6 +427,7 @@ func hold() -> void:
 		_held_leader = follow.get_leader()
 		follow.unbind()
 	_rest_cell = NO_CELL
+	_sniff_back_step = false
 	brain.hold()
 	_sync_emote()
 
@@ -506,11 +521,16 @@ func _sniff_back() -> void:
 	var mover: GridMover = get_mover()
 	var rest: Vector2i = _rest_cell
 	_rest_cell = NO_CELL
-	if rest == NO_CELL or not TrailFollow.is_adjacent(mover.cell, rest):
+	# Taken meanwhile (or no way back): stay, trail-follow picks the dog up on the leader's next
+	# step. The sniff is over either way.
+	if rest == NO_CELL or not TrailFollow.is_adjacent(mover.cell, rest) \
+			or mover.get_grid().is_blocked(rest, self):
+		brain.end_activity("sniff")
 		return
-	if mover.get_grid().is_blocked(rest, self):
-		return  # taken meanwhile: stay, trail-follow picks the dog up on the leader's next step
-	_own_try_step(rest - mover.cell)
+	_sniff_back_step = true  # set first: outside the tree the step finishes inside try_step
+	if not _own_try_step(rest - mover.cell):
+		_sniff_back_step = false
+		brain.end_activity("sniff")
 
 
 func _own_try_step(dir: Vector2i) -> bool:
@@ -529,23 +549,46 @@ func _turn(dir: Vector2i) -> void:
 
 
 func _hop() -> void:
-	var body: ColorRect = get_body()
-	if _hop_tween != null and _hop_tween.is_valid():
-		_hop_tween.kill()
-	_hop_tween = null
-	body.position = _body_rest
+	_kill_hop_tween()
 	if not is_inside_tree():
+		brain.end_activity("hop")  # no tween outside the tree: the hop is over at once
 		return
-	var top: float = _body_rest.y - data.get_timing("hop_px")
+	var top: float = -data.get_timing("hop_px")
 	_hop_tween = create_tween()
-	_hop_tween.tween_property(body, "position:y", top, HOP_UP_S)
-	_hop_tween.tween_property(body, "position:y", _body_rest.y, HOP_DOWN_S)
+	_hop_tween.tween_method(_set_hop_offset, 0.0, top, HOP_UP_S)
+	_hop_tween.tween_method(_set_hop_offset, top, 0.0, HOP_DOWN_S)
 	_hop_tween.tween_callback(_end_hop)
 
 
 func _end_hop() -> void:
-	get_body().position = _body_rest
 	_hop_tween = null
+	_set_hop_offset(0.0)
+	brain.end_activity("hop")
+
+
+## Kills a running hop tween and puts Body and FacingIndicator back at rest.
+func _kill_hop_tween() -> void:
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.kill()
+	_hop_tween = null
+	_set_hop_offset(0.0)
+
+
+## Stops a hop in progress (tween killed, both nodes at rest) and tells the brain it is over.
+func _stop_hop() -> void:
+	if _hop_tween == null and _hop_offset == 0.0:
+		return
+	var running: bool = _hop_tween != null
+	_kill_hop_tween()
+	if running:
+		brain.end_activity("hop")
+
+
+## Raises Body and FacingIndicator by `offset` (<= 0) from their rest positions.
+func _set_hop_offset(offset: float) -> void:
+	_hop_offset = offset
+	get_body().position = _body_rest + Vector2(0.0, offset)
+	_update_indicator(get_mover().facing)
 
 
 func _sync_emote() -> void:
@@ -562,6 +605,9 @@ func _on_dog_step_started(_from: Vector2i, _to: Vector2i) -> void:
 
 func _on_dog_step_finished(_cell: Vector2i) -> void:
 	_own_step = false
+	if _sniff_back_step:
+		_sniff_back_step = false
+		brain.end_activity("sniff")  # back on the rest cell: the sniff is over
 
 
 func _on_scene_changed(_scene_id: String) -> void:
@@ -594,4 +640,4 @@ func _on_brain_state_changed(old_state: int, new_state: int) -> void:
 
 func _update_indicator(dir: Vector2i) -> void:
 	var indicator: Control = get_node("FacingIndicator") as Control
-	indicator.position = Vector2(dir) * INDICATOR_OFFSET - indicator.size * 0.5
+	indicator.position = Vector2(dir) * INDICATOR_OFFSET - indicator.size * 0.5 + Vector2(0.0, _hop_offset)

@@ -18,7 +18,8 @@
 ##    stay_close -> "face_leader", hop -> "hop"). Every second action of an idle stretch (cycles
 ##    2, 4, ...) also starts an idle emote of get_reaction_emote() for `react_s`. The idle emote
 ##    is not REACT: get_state() stays IDLE, it only shows through get_emote_kind(). Leaving IDLE
-##    cancels the idle emote, a pending sniff_back and an unanswered sniff_out.
+##    cancels the idle emote, a pending sniff_back, an unanswered sniff_out and the idle activity
+##    (see describe_key() below).
 ##  - HELD: externally driven (hooks). tick() emits nothing and never changes the base state; no
 ##    timer or reaction expiry leaves HELD (owner clarification 2). Only release() does (-> FOLLOW,
 ##    timers reset). hold() cancels a pending sniff_back and any idle emote.
@@ -46,11 +47,30 @@
 ##   sniff_back becomes pending. Not moved: the stationary variant (sniffing in place), no
 ##   sniff_back.
 ##
+## end_activity(activity) -> bool: the controller reports that a visible idle activity is over
+##   (owner clarification 3, QA round 1 F2). Ends it only when `activity` is the current one;
+##   returns true if it ended. The controller calls end_activity("sniff") once the sniff_back step
+##   finished, or at once when that step can't be taken (no rest cell, not adjacent, taken, the
+##   step refused), and end_activity("hop") when the hop tween ends (or can't run). A sniff can't
+##   be ended while its sniff_out is unanswered or its sniff_back is still pending (ignored, false).
+##
 ## describe_key() (a BehaviorData.DESCRIBE_KEYS key) matches what is visible: "react_<kind>"
 ## while a reaction runs; HELD -> "held" / "held_approach" / "held_retreat" per
-## set_held_action(); FOLLOW -> "follow"; IDLE -> the latest idle activity of this idle stretch:
-## none yet "idle", a sniff "idle_sniff" (also while its result is outstanding), a sniff that
-## couldn't move "idle_sniff_in_place", face_leader "idle_stay_close", hop "idle_hop".
+## set_held_action(); FOLLOW -> "follow"; IDLE -> the idle activity in progress, else "idle":
+##   - none yet, or the last one is over: "idle".
+##   - sniff (moved): "idle_sniff" from the sniff_out (also while its result is outstanding)
+##     through the sniff_back, until end_activity("sniff").
+##   - sniff that couldn't move (sniff_result(false)): "idle_sniff_in_place" for `sniff_s`, timed
+##     by the brain itself, then "idle".
+##   - hop: "idle_hop" until end_activity("hop"). Safety net: the brain also ends it after
+##     HOP_MAX_S of idle time (far longer than the controller's 0.2 s tween), so a lost tween end
+##     never leaves the describe text stuck on hopping.
+##   - face_leader: "idle_stay_close", a standing posture, for the rest of the idle stretch (until
+##     the next idle action or leaving IDLE).
+##   The brain's activity timers (in-place sniff, hop safety net) are idle timers: they pause while
+##   a reaction runs. A reaction over an activity shows the reaction; after it, describe_key()
+##   shows whatever the activity status is then. A new idle action replaces the activity; leaving
+##   IDLE ends it.
 ##
 ## choose_sniff_cell() is the pure, deterministic sniff target rule (owner clarification 1):
 ## WorldGrid.DIRECTIONS_4 starting at index % 4, cycling; the first neighbor that is not the
@@ -84,6 +104,9 @@ const HELD_ACTIONS: Array[String] = ["hold", "approach", "retreat"]
 const SNIFF_MAX_LEADER_DISTANCE: int = 2
 ## Float slack for timer comparisons, so e.g. 1.2 - 1.15 - 0.05 counts as expired.
 const EPSILON: float = 0.000001
+## Safety net: idle seconds after which a hop counts as over even if end_activity("hop") never
+## came (the controller's tween takes 0.2 s). Presentational.
+const HOP_MAX_S: float = 0.5
 
 ## Idle activities (what IDLE is showing), mapped to describe keys.
 const _ACTIVITY_NONE: String = ""
@@ -118,6 +141,7 @@ var _still_s: float = 0.0
 var _idle_s: float = 0.0
 var _cycle_count: int = 0
 var _activity: String = _ACTIVITY_NONE
+var _activity_left: float = 0.0  # > 0: the activity ends by itself after this much idle time
 var _sniff_index: int = 0
 var _awaiting_sniff_result: bool = false
 var _sniff_back_pending: bool = false
@@ -211,7 +235,24 @@ func sniff_result(moved: bool) -> void:
 		_sniff_back_pending = true
 		_sniff_back_s = 0.0
 	else:
-		_activity = "sniff_in_place"
+		_set_activity("sniff_in_place", get_data().get_timing("sniff_s"))
+
+
+## Ends the current idle activity if it is `activity` ("sniff", "sniff_in_place", "stay_close",
+## "hop"); describe_key() is then "idle". A sniff isn't over while its sniff_out is unanswered or
+## its sniff_back is pending (ignored). Returns true if it ended. See the header.
+func end_activity(activity: String) -> bool:
+	if _activity == _ACTIVITY_NONE or activity != _activity:
+		return false
+	if activity == "sniff" and (_awaiting_sniff_result or _sniff_back_pending):
+		return false
+	_set_activity(_ACTIVITY_NONE)
+	return true
+
+
+## The current idle activity ("" when none): "sniff", "sniff_in_place", "stay_close" or "hop".
+func get_activity() -> String:
+	return _activity
 
 
 ## Starts (or replaces) a reaction of `kind` for `react_s`, in any base state. Returns false and
@@ -311,6 +352,10 @@ func _tick_idle(dt: float, ctx: Dictionary, out: Array[Dictionary]) -> void:
 		return
 	if _is_reacting():
 		return
+	if _activity_left > 0.0:
+		_activity_left -= dt
+		if _activity_left <= EPSILON:
+			_set_activity(_ACTIVITY_NONE)
 	if _idle_emote_left > 0.0:
 		_idle_emote_left -= dt
 		if _idle_emote_left <= EPSILON:
@@ -351,10 +396,18 @@ func _idle_action_dict() -> Dictionary:
 			action["index"] = _sniff_index
 			_sniff_index += 1
 			_awaiting_sniff_result = true
-			_activity = "sniff"
+			_set_activity("sniff")
+		"hop":
+			_set_activity("hop", HOP_MAX_S)
 		_:
-			_activity = _idle_action
+			_set_activity(_idle_action)
 	return action
+
+
+## Sets the idle activity; `duration` > 0 makes it end by itself after that much idle time.
+func _set_activity(activity: String, duration: float = 0.0) -> void:
+	_activity = activity
+	_activity_left = maxf(duration, 0.0)
 
 
 ## Changes the base state and resets everything that belongs to a stretch of the old or new one.
@@ -363,7 +416,7 @@ func _set_base(s: State) -> void:
 	_still_s = 0.0
 	_idle_s = 0.0
 	_cycle_count = 0
-	_activity = _ACTIVITY_NONE
+	_set_activity(_ACTIVITY_NONE)
 	_awaiting_sniff_result = false
 	_sniff_back_pending = false
 	_sniff_back_s = 0.0
