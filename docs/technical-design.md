@@ -1,7 +1,7 @@
 # Technical design
 
-_Foundation milestone, as built on `feat/foundation` (not merged to `main` yet). Last updated
-2026-11-06._
+_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows). Last updated
+2026-11-10._
 
 Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
 (`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`
@@ -81,7 +81,7 @@ owner (see the note at the top).
 | `player_controller.gd` | Node2D (player root) | Polls `move_*` every `_process`, honours the lock, chains held steps, handles the `interact` key event. | `setup(grid, cell, facing)`, `get_mover()`, `try_move(held)`, `try_interact() -> Node`, `poll_input()`, static `should_step`, `indicator_center`. Emits `Events.player_moved`, `Events.interaction_requested`. | core |
 | `follow_camera.gd` | Camera2D | World camera, a child of the followed node, clamped by Camera2D limits (D-023). | `follow(target)`, `get_target()`, `set_map_rect(rect)`, `refresh()` (call after changing `zoom`), `get_view_size()`, static `compute_limits`, `compute_position`, `map_rect`. | core (zoom use: world/encounter) |
 | `interactable.gd` | Node | Something to face and press E on. Plays its dialogue through the UI facade (D-025). | Exports `interaction_id`, `dialogue_id`, `speaker`, `lines`, `marker`, `cells`, `follow_owner_cell`. `ui` (injectable), `get_cells()`, `has_cell`, `get_dialogue_key`, `is_busy`, `interact()`, static `world_of(node)`, `find_at(world, cell)`. Group `interactables`. | core |
-| `main.gd` | Node (`Main` root) | Debug quick-start boot (D-026). | `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`, `PLAYER_NAME` "Sam", `PUPPY_NAME` "Biscuit", `TEMPERAMENT_ID` "curious", `START_SCENE` "house", `START_SPAWN` "start". | opening lane replaces `_ready()` |
+| `main.gd` | Node (`Main` root) | Debug quick-start boot (D-026). | `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`, `PLAYER_NAME` "Sam", `PUPPY_NAME` "Biscuit", `TEMPERAMENT_ID` "curious", `START_SCENE` "house", `START_SPAWN` "start", `get_dialogue_director()`. `_ready()` installs the dialogue lane's `DialogueDirector` child via `_install_dialogue()` before the first `go_to` (D-031). | opening lane replaces `_ready()` (keeps `_install_dialogue()`) |
 | `debug_overlay.gd` | CanvasLayer (layer 50) | F3 overlay: scene, player cell/facing, locks, dialogue/choice state, puppy identity/stats/cell (D-026). | `router`, `puppy`, `ui` (injectable), `toggle()`, `refresh()`, `get_text()`, `snapshot()`, static `build_text(snap)`, `facing_name(dir)`. | core |
 
 ### 3.3 Lane modules
@@ -97,6 +97,10 @@ owner (see the note at the top).
 | `scripts/puppy/puppy_brain.gd` | RefCounted | Pure deterministic behavior FSM (D-033): base FOLLOW / IDLE / HELD plus a timed REACT overlay. `tick(dt, ctx)` returns actions. HELD beats every autonomous behavior. One handler per base state. | `State`, `configure(flavor, data)`, `tick(dt, ctx)`, `get_state`, `get_base_state`, signal `state_changed`, `sniff_result`, `react`, `hold`, `release`, `set_held_action`, `is_held`, `get_emote_kind`, `end_activity`, `get_activity`, `describe_key`, static `choose_sniff_cell`, `state_name`. | puppy |
 | `scripts/puppy/behavior_data.gd` | RefCounted | Loads `data/puppy/behavior.json` per D-027 (bad keys fall back to built-in defaults one by one) and validates temperament flavor values. | `load_default`, `load_file`, `get_errors`, `get_timing`, `get_emote`, `get_describe`, `describe(key, name)`, static `is_idle_action`, `is_emote_kind`, `flavor_idle_action`, `flavor_reaction_emote`. | puppy |
 | `scripts/dialogue/dialogue_box.gd` | Control | Dialogue box view. Presentation only (01 §4). | `show_line(speaker, text)`, `hide_line`, `show_choices(options, cursor)`, `set_cursor`, `hide_choices`, queries (`is_line_visible`, `is_choices_visible`, `get_speaker_text`, `is_speaker_visible`, `get_body_text`, `get_option_texts`, `get_highlighted_index`). | dialogue |
+| `scripts/dialogue/dialogue_rules.gd` | RefCounted | Condition/effect registry: validates, evaluates conditions, applies effects (D-030). Pure, deterministic. | `validate_condition`, `evaluate(cond, state)`, `validate_effect`, `apply(effect, state)`, `register_condition` / `register_effect` (npc-m2 extension point), `has_condition`, `has_effect`. | dialogue |
+| `scripts/dialogue/dialogue_db.gd` | RefCounted | Loads + validates `data/dialogue/*.json` graphs; a dialogue with any error is skipped whole (D-027, D-030). | static `load_default`, `load_dir`, `load_files`, `from_data`; `has`, `get_dialogue`, `list_ids`, `get_source`, `get_errors`, `get_rules`. | dialogue |
+| `scripts/dialogue/dialogue_runner.gd` | RefCounted | UI-free walker of one dialogue graph: variants, branches, choices, effects on injected state (D-030). | `new(db, state)`, `start(id)`, `advance`, `choose(i)`, `cancel`, `current`, `is_finished`, `is_choice`, `get_dialogue_id`, `get_trail`. | dialogue |
+| `scripts/dialogue/dialogue_director.gd` | Node (child of Main) | Presents a runner through `UI.say` / `UI.choose` as the `UI.set_dialogue_handler` handler; installed by Main (D-030, D-031). | `ui`, `db`, `state` (injectable), `await handle(dialogue_id, source) -> bool`, `is_running`, `get_db` (lazy), `HANDLER_META`. | dialogue |
 | `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
 
 Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/menus/`,
@@ -107,7 +111,7 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 
 | Scene | Root (script) | Children | Lane |
 |---|---|---|---|
-| `scenes/main/main.tscn` | `Main` Node (`main.gd`) | none in the file. `World` and `DebugOverlay` are added at runtime. | opening |
+| `scenes/main/main.tscn` | `Main` Node (`main.gd`) | none in the file. `World`, `DebugOverlay` and `DialogueDirector` are added at runtime. | opening |
 | `scenes/world/house.tscn` | `House` Node2D (`world_map.gd`, `scene_id="house"`, map `data/maps/house.json`) | `Tiles` (TileMapLayer), `Actors` (Node2D, `y_sort_enabled`), `FoodBowl` (Interactable on `object:food_bowl`) | world |
 | `scenes/world/neighborhood.tscn` | `Neighborhood` Node2D (`world_map.gd`, map `data/maps/neighborhood.json`) | `Tiles`, `Actors` (y-sorted), `Sign` (Interactable on `object:sign`) | world |
 | `scenes/actors/player/player.tscn` | `Player` Node2D (`player_controller.gd`) | `GridMover`, `Body` (ColorRect 16×32 at (-8, -24)), `FacingIndicator` (4×4 ColorRect) | core. Art lane swaps the visual. |

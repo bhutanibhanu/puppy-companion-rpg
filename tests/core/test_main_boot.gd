@@ -4,9 +4,11 @@
 ## closes the dialogue, the door leads outside and back with the right spawns.
 ## Self-contained: Main gets a FRESH SceneRouter (tiny fade and step times) and the house's
 ## Interactables and the overlay get a FRESH UI facade, so the SceneRouter and UI autoloads stay
-## idle (tests/core/test_ui_queue.gd asserts the UI autoload is idle). Main's GameState.new_game
-## is undone at the end (GameState restored to what the test found, locks cleared). Every wait
-## has a time budget (_wait_until), so a broken boot fails instead of hanging the runner.
+## idle (tests/core/test_ui_queue.gd asserts the UI autoload is idle). Main's DialogueDirector
+## registers its handler on the UI autoload only while Main lives (D-031): that builds nothing and
+## is cleared when Main is freed, which a test checks. Main's GameState.new_game is undone at the
+## end (GameState restored to what the test found, locks cleared). Every wait has a time budget
+## (_wait_until), so a broken boot fails instead of hanging the runner.
 ## puppy-m1 T7: the puppy is the DogController (dog.tscn), ticking itself (auto_tick stays on, so
 ## this proves the real boot). Its curious idle flavor needs the player still for idle_delay_s +
 ## the idle interval (0.5 s + 2.0 s in data/puppy/, longer after a reaction) before it sniffs a
@@ -29,6 +31,7 @@ const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
+const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -251,6 +254,71 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	assert_true(SceneRouter.get_world() == autoload_router_world, "SceneRouter autoload untouched")
 	assert_false(SceneRouter.is_transitioning())
 	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload untouched")
+
+
+## D-031: Main installs the dialogue lane's DialogueDirector before the first go_to. Its handler
+## lives on the UI autoload only while Main is in the tree, and registering it builds nothing,
+## so the autoload is idle again once Main is freed (tests/core/test_ui_queue.gd runs later).
+func test_main_installs_the_dialogue_director_while_it_lives() -> void:
+	var saved_state: Dictionary = GameState.to_dict()
+	var autoload_ui_built: bool = UI.is_built()
+	var autoload_ui_children: int = UI.get_child_count()
+	assert_false(UI.has_dialogue_handler(), "precondition: no handler on the UI autoload")
+
+	var router: SceneRouterScript = SceneRouterScript.new()
+	router.name = "BootTestRouter"
+	router.fade_time = FADE
+	_tree().root.add_child(router)
+	var player: PlayerController = PlayerScene.instantiate()
+	player.get_mover().step_time = STEP
+	router.set_player(player)
+	var ui: UIScript = UIScript.new()
+	ui.name = "BootTestUI"
+	_tree().root.add_child(ui)
+
+	# Records whether the handler was there when the first go_to swapped in the house.
+	var handler_at_swap: Array[bool] = []
+	var on_scene_changed := func(_scene_id: String) -> void:
+		handler_at_swap.append(UI.has_dialogue_handler())
+	Events.scene_changed.connect(on_scene_changed)
+
+	var main: Main = MainScene.instantiate()
+	main.router = router
+	_tree().root.add_child(main)  # _ready: ... _install_dialogue(), go_to("house")
+	main.get_overlay().ui = ui
+	var director: Node = main.get_dialogue_director()
+	assert_true(director != null, "installed during _ready")
+	assert_true(UI.has_dialogue_handler(), "handler registered by _ready")
+	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
+	Events.scene_changed.disconnect(on_scene_changed)
+	assert_eq(handler_at_swap, [true] as Array[bool], "installed before the first go_to swapped")
+
+	assert_true(director == main.get_dialogue_director(), "the getter keeps returning it")
+	assert_eq(director.get_script(), DialogueDirector)
+	assert_eq(director.get_parent(), main, "a child of Main")
+	assert_eq(director.name, &"DialogueDirector")
+	assert_true(UI.has_dialogue_handler(), "handler registered while Main lives")
+	assert_eq(UI.get_meta(DialogueDirector.HANDLER_META, 0), director.get_instance_id(),
+			"the handler is this director's")
+	assert_false(director.is_running())
+	assert_true(director.db == null, "no dialogue files read at boot (lazy DB)")
+	assert_eq(UI.is_built(), autoload_ui_built, "registering the handler built nothing")
+	assert_eq(UI.get_child_count(), autoload_ui_children)
+	main.call("_install_dialogue")
+	assert_true(main.get_dialogue_director() == director, "_install_dialogue is idempotent")
+
+	main.queue_free()
+	router.queue_free()
+	ui.queue_free()
+	await _frames(1)
+	assert_false(is_instance_valid(director), "freed with Main")
+	assert_false(UI.has_dialogue_handler(), "handler cleared when Main left the tree")
+	assert_false(UI.has_meta(DialogueDirector.HANDLER_META), "no director meta left on the autoload")
+	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload still unbuilt")
+	assert_eq(UI.get_child_count(), autoload_ui_children)
+	GameState.new_game()
+	GameState.from_dict(saved_state)
+	assert_false(GameState.is_input_locked())
 
 
 func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerController,

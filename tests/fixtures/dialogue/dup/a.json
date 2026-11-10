@@ -1,0 +1,6 @@
+{
+  "dialogues": [
+    {"id": "dup.shared", "start": "s", "nodes": {"s": {"text": "from a"}}},
+    {"id": "dup.a", "start": "s", "nodes": {"s": {"text": "only in a"}}}
+  ]
+}

@@ -17,10 +17,20 @@
 ##  4. The puppy (DogController, puppy-m1; D-024, D-033): instanced, refresh_color(),
 ##     attach_to_player(router). It joins the house on the first swap.
 ##  5. The F3 debug overlay (scripts/core/debug_overlay.gd), hidden until F3.
-##  6. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+##  6. _install_dialogue(): a `DialogueDirector` child (the dialogue lane's presenter,
+##     scripts/dialogue/dialogue_director.gd, D-031). On entering the tree it registers its
+##     handler on the `UI` autoload (UI.set_dialogue_handler; this neither builds the UI nor loads
+##     dialogue files, its DialogueDB loads lazily on the first conversation) and it clears that
+##     handler when it leaves the tree with Main. Idempotent.
+##     opening-flow: keep calling _install_dialogue() before the first dialogue can play when you
+##     replace this quick-start _ready() body (contract change D-031, docs/lanes/dialogue.md).
+##  7. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
 ##
 ## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
 ## fresh router instance BEFORE adding Main to the tree, so the autoload stays idle.
+## The director always uses the `UI` and `GameState` autoloads: its handler lives on the UI
+## autoload only while Main is in the tree. `get_dialogue_director()` returns it (null before
+## _ready).
 ## Reference it as `const Main := preload("res://scripts/core/main.gd")` (D-017).
 extends Node
 
@@ -30,6 +40,7 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
+const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 ## Debug default player name. Not "Alex": spec 03 has a pedestrian NPC named Alex (D-013).
@@ -48,6 +59,7 @@ var router: SceneRouterScript = null
 var _world: Node2D = null
 var _puppy: DogController = null
 var _overlay: DebugOverlay = null
+var _dialogue_director: DialogueDirector = null
 var _booted: bool = false
 
 
@@ -71,6 +83,8 @@ func _ready() -> void:
 	_overlay.router = r
 	_overlay.puppy = _puppy
 	add_child(_overlay)
+
+	_install_dialogue()
 
 	var ok: bool = await r.go_to(START_SCENE, START_SPAWN)
 	if not ok:
@@ -101,6 +115,23 @@ func get_puppy() -> DogController:
 
 func get_overlay() -> DebugOverlay:
 	return _overlay
+
+
+## The DialogueDirector child added by _install_dialogue() (null before it ran).
+func get_dialogue_director() -> DialogueDirector:
+	return _dialogue_director if is_instance_valid(_dialogue_director) else null
+
+
+## Adds the `DialogueDirector` child (default UI and GameState autoloads, lazy DB), which
+## registers the dialogue handler on the UI autoload while Main is in the tree (D-031). Does
+## nothing if it is already installed. opening-flow: keep calling this from _ready() before the
+## first dialogue can play.
+func _install_dialogue() -> void:
+	if get_dialogue_director() != null:
+		return
+	_dialogue_director = DialogueDirector.new()
+	_dialogue_director.name = "DialogueDirector"
+	add_child(_dialogue_director)
 
 
 ## True once the first go_to has finished (successfully or not).

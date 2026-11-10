@@ -1,0 +1,104 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL dev draft, not gameplay decisions. Wording is a placeholder for the design team to review (spec 01 §8). Stat numbers are provisional (spec 04 §5, DECISIONS A-009, A-011, balance A-002). No option is a wrong answer: every one ends warmly, and the stat effects sit on the temperament reactions so each option is the biggest bond gain for exactly one temperament (01 §3 step 5, 01 §7).",
+	"dialogues": [
+		{
+			"id": "puppy.first_meeting",
+			"_note": "01 §3 step 5. Opening-flow plays it for the first puppy interaction. Every option sets day1.met_puppy (A-011, not a gate); a repeat run takes the `again` variant with no effects. No cancel_next on the menu: this is the opening moment and every option is a kind one, so the player picks one (no Esc). Effects (A-011): kneel = curious {bond +3}, cautious {bond +2, stress -1}, playful {bond +2}; call = curious {bond +2}, cautious {bond +1, confidence +1}, playful {bond +3}; space = curious {bond +1, confidence +2}, cautious {bond +3, stress -1}, playful {bond +1, confidence +1}; any option with no temperament = {bond +2}.",
+			"variants": [
+				{"if": {"flag": "day1.met_puppy"}, "start": "again"}
+			],
+			"start": "intro",
+			"nodes": {
+				"again": {"text": "{puppy} pads over and leans against your leg, tail thumping on the floor."},
+				"intro": {"text": "{puppy} sits across the room, watching you. Everything in this house is still brand new.", "next": "ask"},
+				"ask": {
+					"text": "How do you say hello?",
+					"choices": [
+						{"text": "Kneel and offer a hand", "next": "kneel"},
+						{"text": "Call {puppy} over", "next": "call"},
+						{"text": "Give {puppy} some space", "next": "space"}
+					]
+				},
+				"kneel": {
+					"text": "You kneel down and hold out a hand, low and still.",
+					"effects": [{"set_flag": "day1.met_puppy"}],
+					"next": [
+						{"if": {"temperament": "curious"}, "to": "kneel_curious"},
+						{"if": {"temperament": "cautious"}, "to": "kneel_cautious"},
+						{"if": {"temperament": "playful"}, "to": "kneel_playful"},
+						{"to": "kneel_default"}
+					]
+				},
+				"kneel_curious": {
+					"text": "{puppy} trots right over to sniff your fingers, then your sleeve, then your shoelaces.",
+					"effects": [{"stats": {"bond": 3}}]
+				},
+				"kneel_cautious": {
+					"text": "{puppy} stays put for a long moment, then creeps closer and gives your fingers one soft lick.",
+					"effects": [{"stats": {"bond": 2, "stress": -1}}]
+				},
+				"kneel_playful": {
+					"text": "{puppy} bounds over and tumbles into your lap, licking your hand and wriggling all over.",
+					"effects": [{"stats": {"bond": 2}}]
+				},
+				"kneel_default": {
+					"text": "{puppy} pads over and pushes a warm nose into your palm.",
+					"effects": [{"stats": {"bond": 2}}]
+				},
+				"call": {
+					"text": "You pat your knees and call {puppy}'s name, bright and friendly.",
+					"effects": [{"set_flag": "day1.met_puppy"}],
+					"next": [
+						{"if": {"temperament": "curious"}, "to": "call_curious"},
+						{"if": {"temperament": "cautious"}, "to": "call_cautious"},
+						{"if": {"temperament": "playful"}, "to": "call_playful"},
+						{"to": "call_default"}
+					]
+				},
+				"call_curious": {
+					"text": "{puppy}'s head tilts at the new sound. A quick trot over, and a good sniff of your knees.",
+					"effects": [{"stats": {"bond": 2}}]
+				},
+				"call_cautious": {
+					"text": "{puppy} hesitates, then comes over in small, brave steps and sits close by your feet.",
+					"effects": [{"stats": {"bond": 1, "confidence": 1}}]
+				},
+				"call_playful": {
+					"text": "{puppy} comes racing over, skids on the floor, and play-bows right in front of you.",
+					"effects": [{"stats": {"bond": 3}}]
+				},
+				"call_default": {
+					"text": "{puppy} comes trotting over, tail wagging, and sits right at your feet.",
+					"effects": [{"stats": {"bond": 2}}]
+				},
+				"space": {
+					"text": "You sit down on the floor nearby and let {puppy} take the lead.",
+					"effects": [{"set_flag": "day1.met_puppy"}],
+					"next": [
+						{"if": {"temperament": "curious"}, "to": "space_curious"},
+						{"if": {"temperament": "cautious"}, "to": "space_cautious"},
+						{"if": {"temperament": "playful"}, "to": "space_playful"},
+						{"to": "space_default"}
+					]
+				},
+				"space_curious": {
+					"text": "{puppy} sniffs every corner of the room first, then comes over to investigate you, too.",
+					"effects": [{"stats": {"bond": 1, "confidence": 2}}]
+				},
+				"space_cautious": {
+					"text": "{puppy} watches you for a while, then slowly comes over and curls up against your leg.",
+					"effects": [{"stats": {"bond": 3, "stress": -1}}]
+				},
+				"space_playful": {
+					"text": "{puppy} zooms one lap around the room, then drops a sock at your feet. Your move.",
+					"effects": [{"stats": {"bond": 1, "confidence": 1}}]
+				},
+				"space_default": {
+					"text": "After a little while, {puppy} wanders over and settles down next to you.",
+					"effects": [{"stats": {"bond": 2}}]
+				}
+			}
+		}
+	]
+}
