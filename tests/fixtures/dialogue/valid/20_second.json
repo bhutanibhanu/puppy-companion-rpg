@@ -1,0 +1,5 @@
+{
+  "dialogues": [
+    {"id": "fx.alpha", "start": "a", "nodes": {"a": {"text": "A weathered sign."}}}
+  ]
+}

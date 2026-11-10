@@ -1,0 +1,46 @@
+{
+  "_provisional": true,
+  "_note": "DialogueDB test fixture: every data-format feature at least once.",
+  "dialogues": [
+    {
+      "id": "fx.bowl",
+      "_comment": "variants, text lists, a menu with cancel_next, choice if / once / effects, a conditional next",
+      "variants": [
+        {"if": {"flag": "fx.fed"}, "start": "already", "_why": "first match wins"}
+      ],
+      "start": "intro",
+      "nodes": {
+        "_note": "a comment key among the node ids is not a node",
+        "intro": {"speaker": "", "text": ["{puppy}'s bowl is empty.", "It rattles a little."], "next": "ask"},
+        "ask": {
+          "text": "Fill it now?",
+          "cancel_next": null,
+          "choices": [
+            {"text": "Fill the bowl", "next": "fill", "effects": [{"set_flag": "fx.chose_fill"}]},
+            {"text": "Ask {puppy} first", "next": "ask", "once": true, "if": {"stat": "bond", "gte": 10}, "_c": "loops back to the menu"},
+            {"text": "Not yet", "next": null}
+          ]
+        },
+        "fill": {
+          "text": "You pour in a scoop of kibble.",
+          "effects": [{"set_flag": "fx.fed"}, {"stats": {"energy": 10, "bond": 2}}],
+          "next": [
+            {"if": {"temperament": ["playful", "curious"]}, "to": "fill_lively"},
+            {"to": "fill_default", "_c": "fallback"}
+          ]
+        },
+        "fill_lively": {"speaker": "{puppy}", "text": "Spins in a happy circle!"},
+        "fill_default": {"text": "{puppy} eats quietly.", "next": null},
+        "already": {"text": "The bowl is already full."}
+      }
+    },
+    {
+      "id": "fx.branch",
+      "start": "check",
+      "nodes": {
+        "check": {"next": [{"if": {"any": [{"flag": "fx.a"}, {"not": {"flag": "fx.b", "is": false}}]}, "to": "mark"}, {"to": null}]},
+        "mark": {"effects": [{"set_flag": "fx.branch_seen", "value": 2}]}
+      }
+    }
+  ]
+}
