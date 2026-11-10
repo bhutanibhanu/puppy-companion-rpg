@@ -1,0 +1,19 @@
+{
+	"_note": "Valid scene registry for tests/core/test_scene_router.gd: the house front door uses the interact trigger (face it + E), the neighborhood door the step trigger.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {"start": {"facing": "down"}, "from_outside": {"facing": "up"}},
+			"doors": [
+				{"marker": "door:front", "to_scene": "neighborhood", "to_spawn": "from_house", "trigger": "interact"}
+			]
+		},
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {"from_house": {"facing": "down"}},
+			"doors": [
+				{"marker": "door:player_house", "to_scene": "house", "to_spawn": "from_outside", "trigger": "step"}
+			]
+		}
+	}
+}

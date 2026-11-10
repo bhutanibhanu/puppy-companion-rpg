@@ -1,0 +1,148 @@
+## Main boot scene (foundation T12, DECISIONS D-026). Script on the `Main` root `Node` of
+## scenes/main/main.tscn, the project's `run/main_scene` (D-008).
+##
+## DEBUG QUICK-START, NOT THE OPENING FLOW. Running the project drops you straight into the
+## house with default content so the foundation is playable. The opening lane replaces this
+## quick-start (title menu, character and puppy creation) and owns this file's _ready() from then
+## on. Keep it thin: it only wires the pieces the other modules already provide.
+##
+## _ready():
+##  1. Defaults from ContentDB (never hard-coded ids): build_defaults(). Player = the first preset
+##     (its id and default top/bottom colors), name PLAYER_NAME ("Sam", D-013). Puppy =
+##     PuppyState.from_balance() with the first breed, that breed's first fur, temperament
+##     TEMPERAMENT_ID, name PUPPY_NAME. Missing content is push_error'ed and replaced by empty ids
+##     (the puppy then shows its gray placeholder), never a crash.
+##  2. GameState.new_game(profile, puppy).
+##  3. A `World` Node2D child, handed to the router with set_world_parent() (D-023).
+##  4. The placeholder puppy (D-024): instanced, refresh_color(), attach_to_player(router). It
+##     joins the house on the first swap.
+##  5. The F3 debug overlay (scripts/core/debug_overlay.gd), hidden until F3.
+##  6. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+##
+## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
+## fresh router instance BEFORE adding Main to the tree, so the autoload stays idle.
+## Reference it as `const Main := preload("res://scripts/core/main.gd")` (D-017).
+extends Node
+
+const ContentDB := preload("res://scripts/core/content_db.gd")
+const PlayerProfile := preload("res://scripts/core/player_profile.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
+const PlaceholderPuppy := preload("res://scripts/puppy/placeholder_puppy.gd")
+const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
+
+const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/placeholder_puppy.tscn"
+## Debug default player name. Not "Alex": spec 03 has a pedestrian NPC named Alex (D-013).
+const PLAYER_NAME: String = "Sam"
+const PUPPY_NAME: String = "Biscuit"
+const TEMPERAMENT_ID: String = "curious"
+const START_SCENE: String = "house"
+const START_SPAWN: String = "start"
+
+## Emitted once the first go_to finishes (`ok` is its result).
+signal booted(ok: bool)
+
+## The router to drive. null = the `SceneRouter` autoload. Set before _ready (tests).
+var router: SceneRouterScript = null
+
+var _world: Node2D = null
+var _puppy: PlaceholderPuppy = null
+var _overlay: DebugOverlay = null
+var _booted: bool = false
+
+
+func _ready() -> void:
+	var r: SceneRouterScript = get_router()
+	var db: ContentDB = ContentDB.load_default()
+	var defaults: Dictionary = build_defaults(db)
+	GameState.new_game(defaults["profile"], defaults["puppy"])
+
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+	r.set_world_parent(_world)
+
+	_puppy = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as PlaceholderPuppy
+	_puppy.refresh_color(db)
+	_puppy.attach_to_player(r)
+
+	_overlay = DebugOverlay.new()
+	_overlay.name = "DebugOverlay"
+	_overlay.router = r
+	_overlay.puppy = _puppy
+	add_child(_overlay)
+
+	var ok: bool = await r.go_to(START_SCENE, START_SPAWN)
+	if not ok:
+		push_error("Main: could not start in %s/%s: %s" % [START_SCENE, START_SPAWN, r.get_errors()])
+	_booted = true
+	booted.emit(ok)
+
+
+func _notification(what: int) -> void:
+	# Before the first swap the puppy is outside the tree; nothing else would free it.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_puppy) and not _puppy.is_inside_tree():
+		_puppy.free()
+
+
+## The router in use: `router`, else the SceneRouter autoload.
+func get_router() -> SceneRouterScript:
+	return router if router != null else SceneRouter
+
+
+## The `World` node world scenes go under (null before _ready).
+func get_world_host() -> Node2D:
+	return _world
+
+
+func get_puppy() -> PlaceholderPuppy:
+	return _puppy if is_instance_valid(_puppy) else null
+
+
+func get_overlay() -> DebugOverlay:
+	return _overlay
+
+
+## True once the first go_to has finished (successfully or not).
+func is_booted() -> bool:
+	return _booted
+
+
+## The quick-start defaults from `db`: {"profile": PlayerProfile, "puppy": PuppyState}. Pure
+## apart from push_error: missing content (load errors, no presets, no breeds, a breed without
+## furs, no TEMPERAMENT_ID) is reported and left as empty ids, so boot never crashes.
+static func build_defaults(db: ContentDB) -> Dictionary:
+	for problem: String in db.get_errors():
+		push_error("Main: content problem (booting anyway): " + problem)
+
+	var profile: PlayerProfile = PlayerProfile.new()
+	profile.name = PLAYER_NAME
+	var presets: Array[Dictionary] = db.list_presets()
+	if presets.is_empty():
+		push_error("Main: no player presets in ContentDB, using an empty preset")
+	else:
+		profile.preset_id = presets[0]["id"]
+		profile.top_color = presets[0]["top_color"]
+		profile.bottom_color = presets[0]["bottom_color"]
+
+	var puppy: PuppyState = PuppyState.from_balance()
+	puppy.name = PUPPY_NAME
+	var breeds: Array[Dictionary] = db.list_breeds()
+	if breeds.is_empty():
+		push_error("Main: no breeds in ContentDB, the puppy has no breed or fur")
+	else:
+		puppy.breed_id = breeds[0]["id"]
+		var furs: Array = breeds[0]["furs"]
+		if furs.is_empty():
+			push_error("Main: breed \"%s\" has no furs" % puppy.breed_id)
+		else:
+			puppy.fur_id = furs[0]["id"]
+	var has_temperament: bool = false
+	for temperament: Dictionary in db.list_temperaments():
+		if temperament["id"] == TEMPERAMENT_ID:
+			has_temperament = true
+	if has_temperament:
+		puppy.temperament_id = TEMPERAMENT_ID
+	else:
+		push_error("Main: temperament \"%s\" not in ContentDB, the puppy has none" % TEMPERAMENT_ID)
+	return {"profile": profile, "puppy": puppy}

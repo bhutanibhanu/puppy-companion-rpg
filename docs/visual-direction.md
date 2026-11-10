@@ -1,0 +1,170 @@
+# Visual direction
+
+_Foundation milestone, as built on `feat/foundation` (not merged to `main` yet). Last updated
+2026-11-06._
+
+Spec 01 §9 deliverable 2 (01 §6 Task C). Values marked **as built** are in the code now.
+Values marked **provisional** are proposals for the art lane. The art lane may change them
+by updating this file and [`DECISIONS.md`](DECISIONS.md) on its branch. Tone (01 §1, §6
+Task C): cozy, charming, readable, classic top-down RPG (FireRed/LeafGreen).
+
+## 1. Resolution and scaling (as built, D-006)
+
+| Setting | Value | Where |
+|---|---|---|
+| Base (game) resolution | **480×270** | `display/window/size/viewport_width/height` |
+| Default window | **1440×810** (3×) | `window_width/height_override` |
+| Stretch | mode `viewport`, scale mode `integer` | `display/window/stretch/*` |
+| Fullscreen 1920×1080 | 4× (exact). Other sizes letterbox to the largest integer multiple. | follows from integer scaling |
+| Visible area | 30×16.875 tiles (480/16 × 270/16) | |
+
+The game renders at 480×270 and scales by whole numbers only, so every art pixel is a
+square block of screen pixels. Don't design UI or art that needs sub-pixel placement.
+
+## 2. Grid and sprite sizes (as built)
+
+| Thing | Size | Anchor |
+|---|---|---|
+| Tile | **16×16 px** (`WorldGrid.TILE_SIZE`) | Cell (x, y) covers pixels (16x..16x+15, 16y..16y+15). An actor's origin is the cell center (`WorldGrid.cell_to_world`). |
+| Human (player, NPCs) | **16×32 px** | **Feet on the cell's bottom edge.** The bottom 16×16 overlaps the actor's cell, and the head extends one tile up. Relative to the origin: x -8..+8, y -24..+8 (the placeholder `Body` in `player.tscn`). |
+| Dog (puppy, NPC dogs) | **16×16 px** | Fills its cell, centered on the origin: x -8..+8, y -8..+8 (`placeholder_puppy.tscn`). |
+| Speech bubble anchor | bottom edge at y = -27 (`UI.BUBBLE_BOTTOM`) | 3 px above a 16×32 head. On a 16×16 dog this floats about one tile high. Tune per actor if needed (dialogue lane). |
+
+Actors sit under a y-sorted `Actors` node, so a human standing south of another draws in
+front. A 16×32 human's upper half overlaps the tile above, which is intended (classic RPG
+look). Furniture and trees taller than one tile need the same care: draw the overhang on a
+layer above actors, or as y-sorted props (world/art lane).
+
+## 3. Sprite-sheet contract
+
+Fixed parts (as built / D-006): frame size 16×32 for humans and 16×16 for dogs. **One row
+per facing, in this order: down, left, right, up** (row 0 = down). Left and right each get
+a row, so code never flips sprites, and art may still mirror one into the other. The
+direction names match `GridMover.facing` (`Vector2i.DOWN/LEFT/RIGHT/UP`).
+
+**Frame counts (provisional, art lane decides):**
+
+| Sheet | Columns per row | Proposed animations |
+|---|---|---|
+| Human walk | 4 | contact-left, pass, contact-right, pass (the classic 3-pose cycle with the pass frame repeated) |
+| Human idle | 1–2 | standing pose (frame 2 optional: blink or breathe) |
+| Dog walk | 4 | same pattern as humans |
+| Dog idle | 2 | stand + small motion (tail, head) |
+| Dog states (later, puppy lane) | per state | sit, lie down / rest, excited / play, look around, hesitate / seeking safety (01 §5, 02 §9). One sheet per state, same row order. |
+
+**Timing (provisional):** one step takes `GridMover.step_time` = 0.15 s. Two walk frames per
+step gives a 4-frame cycle every 2 steps (about 13 fps). Drive animation from
+`step_started` / `step_finished` / `facing_changed`, not from velocity. There is no
+velocity, because movement is tweened.
+
+**Layout:** one PNG per character per animation set, e.g. `walk.png` = 4 columns × 4 rows
+(64×128 for a human, 64×64 for a dog). No padding between frames. Transparent background.
+File locations: `assets/characters/<id>/`, `assets/tiles/`, `assets/props/`.
+
+## 4. Import and filtering
+
+As built in `project.godot`:
+- `rendering/textures/canvas_textures/default_texture_filter = 0` (**Nearest**). Godot 4
+  filters at the CanvasItem, not on import, so this default covers every sprite and tile.
+  Never set a node's `texture_filter` to Linear.
+- `2d/snap/snap_2d_transforms_to_pixel = true` and `snap_2d_vertices_to_pixel = true`
+  (**pixel snap**), so tweened actors and the camera land on whole pixels.
+
+Import conventions for real art (proposed):
+- **No mipmaps** (`mipmaps/generate` off), compress mode **Lossless**.
+- Commit each `<file>.png.import` next to its PNG. `.godot/imported/` stays gitignored.
+- **Import through the editor.** Headless `--import` hangs in this environment (D-022), so a
+  PNG added on disk can't be loaded until the editor has imported it. Open the project in
+  the editor after adding art, and check the scene still loads there. Tests and the boot
+  smoke from a fresh clone will fail on any scene that loads an un-imported texture. The art
+  lane keeps the code paths that tests exercise free of hard texture dependencies, or the
+  team resolves OQ-D6 first.
+- Godot 4.7 web export requires the Compatibility renderer (D-007), which this project
+  already uses. Avoid shaders that need Forward+ features.
+
+## 5. Camera (as built, D-023, `scripts/core/follow_camera.gd`)
+
+- One `FollowCamera` (`Camera2D`), owned by `SceneRouter`, **a child of the player** at
+  offset 0. It moves in the same frame as the step tween, so the player never jitters.
+- **Limits = the map.** Each swap calls `set_map_rect()` with the map's pixel rect.
+- **Small maps are centered.** On any axis where the map is smaller than the view, the limits
+  are a view-sized window centered on the map. The house (14×10 tiles = 224×160 px) sits
+  centered in the 480×270 view with letterbox around it. The neighborhood (40×24 =
+  640×384 px) scrolls and clamps at its edges.
+- **No smoothing.** `position_smoothing_enabled` and `limit_smoothed` are off, and every map
+  change snaps (`reset_smoothing()` + `force_update_scroll()`), so a swap never pans.
+- **Zoom:** 1 by default. Spec 02 §2 allows a slight encounter zoom. Whoever changes `zoom`
+  must call `refresh()` (limits use the zoomed view size). Only integer zoom keeps pixels
+  uniform. A slight zoom like 1.25× gives uneven pixel widths (OQ-D7).
+- **Retargeting** (`follow(node)`) reparents the camera. An encounter that focuses on another
+  node must `follow()` the player again before freeing that node.
+
+## 6. Dialogue UI style (as built in T11, D-025)
+
+All sizes in game pixels (480×270). Colors are the code values (`Color(r, g, b, a)`). Hex
+values are approximate.
+
+| Element | Spec |
+|---|---|
+| Line panel | **464×72**, 8 px from the left and right edges, 6 px from the bottom (y 192–264). `StyleBoxFlat` bg `Color(0.16, 0.12, 0.2, 0.94)` (soft dark plum, ≈ `#291f33`), 1 px border `Color(0.93, 0.86, 0.74)` (warm light, ≈ `#eddbbd`), corner radius 3, anti-aliasing off. Inner margins 8 left, 4 top, 16 right, 4 bottom. |
+| Speaker name | Godot default font, **10 px**, accent `Color(1, 0.84, 0.45)` (warm yellow, ≈ `#ffd673`). Hidden when the speaker is empty. |
+| Body text | default font, **10 px**, `Color(0.96, 0.94, 0.9)` (≈ `#f5f0e6`), smart word-wrap, **at most 3 visible lines**. Keep lines short. Long text should be split into more `say()` calls. |
+| Advance hint | 6×4 px downward triangle in the accent color, drawn in code, bottom-right of the panel (no font glyph needed). |
+| Choice panel | Same style, right-aligned with the line panel (8 px from the right edge), bottom edge 82 px above the screen bottom (4 px above the line panel), grows up and left. Margins 6/3/10/3. One option per row: `"> 1. Text"` in the accent color for the cursor, `"  1. Text"` in the text color otherwise. Options past 4 show no number (arrows only). |
+| Speech bubble | `PanelContainer` child of the node, bg `Color(0.98, 0.96, 0.9)` (≈ `#faf5e6`), text and 1 px border `Color(0.2, 0.16, 0.22)` (≈ `#332938`), radius 3, margins 5/5/1/2, 10 px font. Centered over the node, `z_index` 100 (not relative), so it's above y-sorted actors. Default 2 s, one line. |
+| Toast | Line-panel colors, 10 px, top center 6 px from the top, default 2 s, non-blocking. |
+| Debug overlay (F3) | Not player-facing. Default font 8 px, text `Color(0.92, 0.95, 0.88)` on a 60% black panel, top-left at 4 px. |
+
+Layers: world 0 → UI 10 → debug 50 → fade 100. The dialogue lane may restyle or replace
+`scenes/ui/dialogue_box.tscn` (portraits, focused encounter views, 01 §4) as long as it keeps
+the `dialogue_box.gd` method set the facade calls. Font and readability at 10 px on a 3×
+window are unconfirmed (OQ-D8). A free pixel font sized for the grid is the likely
+replacement.
+
+## 7. Home vs outdoor detail density (01 §2D)
+
+- **Home interior:** visually richer, warmer, more detailed. Furniture, rug, small props,
+  small animations (01 §2D). Denser detail per tile, warm palette (the placeholder uses honey
+  floor `#d9a66c`, rose rug `#b8475c`, walnut furniture `#7b5236`, dark wall `#3d2a22`).
+- **Neighborhood:** classic overworld readability first. Simpler tiles, larger calm areas
+  (grass, sidewalk, road), muted palette (placeholder grass `#6f9a5a`, sidewalk `#b4b4aa`,
+  road `#56565e`), with detail concentrated at points of interest (porch plants, park bench,
+  path loop).
+- **Consistent across both:** the same 16 px grid, the same character sprites and outline
+  treatment, and one shared palette family. The home is a denser use of the same style, not
+  a different style.
+- **Readability rule (from the placeholders):** a solid tile must read as solid at a glance.
+  Placeholder solids have a darker 1 px border. Interactable props use one bright tile
+  (`object`, `#ffd23f`) so the player knows where E works. Real art needs an equivalent cue.
+
+## 8. Placeholder strategy (as built)
+
+- **Tiles:** one table, `TILES` in `scripts/world/placeholder_tileset.gd` (16 tiles: id,
+  area, `#rrggbb` color, solid). The TileSet is built from it at runtime (D-022). Solid:
+  wall, furniture, object, house_wall, tree, fence, bench, plants. Walkable: floor, rug,
+  door, grass, sidewalk, road, path, porch.
+- **Reference PNG:** `assets/tiles/placeholder_tiles.png` (256×16, tile *i* at x = 16*i in
+  table order), written by `tools/make_placeholder_tiles.gd`. The game never loads it, and
+  a test fails if it drifts from the table. Real art replaces the builder. Maps only name
+  tile ids, so they stay unchanged.
+- **Actors:** ColorRects. The player is a 16×32 blue body (`Color(0.25, 0.45, 0.85)`) with a
+  4×4 yellow facing indicator. The puppy is a 16×16 body in its fur color from
+  `data/puppy/breeds.json` (gray `Color(0.6, 0.6, 0.6)` before a fur is chosen) with a dark
+  facing indicator. Known clash: the default fur, Retriever Golden `#d9a441`, is almost the
+  house `floor` `#d9a66c`. Real art needs the outline/contrast cue from §7.
+- **Palette-swap idea for dog furs (provisional, art lane):** one base sheet per breed drawn
+  in a small indexed ramp (3–4 shades), recolored per fur by a palette shader or pre-baked
+  per fur. That gives 3 bases instead of 6 sheets, and new furs become data. Today a fur has
+  exactly `id`, `label`, `color`, and ContentDB warns on other keys (D-019). A ramp per fur
+  is a data-shape change that goes through the contract-change protocol (lanes.md).
+- **Player presets:** `skin_color`, `top_color`, `bottom_color` in `data/player/presets.json`
+  are placeholder hexes. The same swap approach fits clothing colors (01 §2A).
+
+## 9. Free-art constraint
+
+Art is strictly free (foundation design §1). Prefer CC0. CC-BY is acceptable if every asset
+is credited. No paid, "free for personal use", or unclear licenses. Record source URL, author
+and license for every imported asset in the art lane's credits file. Free packs rarely have
+4-direction dogs in several breeds, so the art lane may hand-draw or edit one dog base and
+palette-swap it (design §5 risk 3). Keep free packs to 16 px tiles and 16×32 characters, or
+resample by hand, never by filtering.

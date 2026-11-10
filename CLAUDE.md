@@ -8,7 +8,63 @@ so every new worktree branched from `main` gets it.
 - Godot 4.7.2, GDScript only. Binary: `/Applications/Godot.app/Contents/MacOS/Godot`.
 - Specs from the design team: `docs/specs/` (source of truth, never edit).
 - Feature work runs through `/pipeline` in a worktree per milestone (`feat/<slug>`).
-- Test, smoke, and code-convention details are added by the foundation milestone.
+- **Lanes:** who owns which paths, merge rules, the contract-change protocol and the core API
+  summary are in [`docs/workflow/lanes.md`](docs/workflow/lanes.md). Chat openers per lane:
+  [`docs/workflow/lane-prompts.md`](docs/workflow/lane-prompts.md). Only edit paths your lane
+  owns. Lane notes go in `docs/lanes/<lane>.md`.
+
+## Where to read
+
+- Specs: `docs/specs/01-technical-handoff.md` (game + tech handoff),
+  `02-encounter-spec-v1.md` (Emma & Cooper encounter), `03-npc-memory-routines.md` (NPC
+  routines and memory, v2). Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
+- Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
+  contract: `docs/visual-direction.md`. Milestones: `docs/mvp-plan.md`. Big decisions:
+  `docs/adr/`. Every technical decision: `docs/DECISIONS.md`.
+- Each script's header comment is its full contract.
+
+## Commands
+
+Run from the repo (or worktree) root. Wrap every headless run in `perl -e 'alarm 120; exec @ARGV'`:
+headless Godot runs have hung in this environment (a test awaiting a signal that never comes,
+`--import`), and macOS has no `timeout`. Exit 142 means the alarm killed it.
+
+| What | Command | Expect |
+|---|---|---|
+| Test suite | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd` | `N passed, 0 failed`, exit 0. `push_error` lines from error-path tests are expected. |
+| Filtered tests | the suite command plus `-- <path-substring> ...` | Only matching test files run. |
+| Boot smoke | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300` | Exit 0 and zero `ERROR` lines. |
+| Play | `/Applications/Godot.app/Contents/MacOS/Godot --path .` (or open the folder in the editor, F5) | Boots into the graybox house. |
+
+Run the suite before every commit, and the boot smoke when scenes or boot code change.
+Don't leave Godot processes running.
+
+## Code conventions
+
+- **Exactly four autoloads** (`Events`, `GameState`, `SceneRouter`, `UI`). Never edit
+  `project.godot`. A config test fails if an autoload is added (D-004).
+- **No `class_name`** on scripts others reference. Use `const X := preload("res://...")`, and
+  `const Self := preload(<own path>)` inside a script (D-017). The global class cache needs
+  `.godot/`, which a fresh clone doesn't have.
+- **Logic in `RefCounted` classes, nodes thin, deterministic** (no RNG in core logic) (D-014).
+- **Loaders never crash or half-apply:** validate before side effects, `push_error` naming the
+  file and record, keep messages in `get_errors()` (D-027).
+- **Input:** the UI facade reads its keys in `_input` and marks them handled. Gameplay key
+  events use `_unhandled_input`. Movement is polled each `_process`. `GridMover` never reads
+  input or locks (D-021, D-025). Input locks are a set of per-owner reasons (D-018).
+- **Grid:** actors vacate the grid before they are freed. Blocked moves only turn, never
+  push (D-020).
+- **Camera:** call `FollowCamera.refresh()` after changing `zoom` (D-023).
+- **Art:** strictly free. Real PNGs must be imported through the editor, because headless
+  `--import` hangs here (D-022, OQ-D6). A fur palette-ramp change to `breeds.json` is a
+  contract change (OQ-D12).
+- **Tests:** `tests/**/test_*.gd` extending `res://tests/test_case.gd`, `test_*` methods,
+  strict `assert_eq`. Every `await` has a frame or time budget. Inject fresh
+  `SceneRouter`/`UI` instances (`preload(...).new()`) instead of using the autoloads, and inject
+  the fresh UI into any world's Interactables. Restore `GameState` after changing it
+  (`new_game()` + `from_dict(saved)`). Pattern: `tests/core/test_main_boot.gd` (D-015, D-027).
+- `scripts/core/` is shared contract. Change it only through the contract-change protocol in
+  `docs/workflow/lanes.md`, never in passing.
 
 ## Sync docs (GitHub ↔ design conversation)
 

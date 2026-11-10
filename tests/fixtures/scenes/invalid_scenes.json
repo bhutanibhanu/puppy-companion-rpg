@@ -1,0 +1,33 @@
+{
+	"_note": "Deliberately broken scene registry for tests/core/test_scene_router.gd. Every entry below is wrong in exactly the way its name or comment says.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {"facing": "down"},
+				"from_outside": {"facing": "sideways"},
+				"attic_hatch": {"facing": "up"}
+			},
+			"doors": [
+				{"marker": "door:nowhere", "to_scene": "neighborhood", "to_spawn": "from_house", "trigger": "step"},
+				{"marker": "door:front", "to_scene": "attic", "to_spawn": "start", "trigger": "step"},
+				{"marker": "door:front", "to_scene": "neighborhood", "to_spawn": "from_roof", "trigger": "teleport"}
+			]
+		},
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {"from_house": {"facing": "down"}},
+			"doors": []
+		},
+		"ghost": {
+			"path": "res://scenes/world/ghost.tscn",
+			"spawns": {},
+			"doors": []
+		},
+		"not_a_world": {
+			"path": "res://scenes/actors/player/player.tscn",
+			"spawns": {},
+			"doors": []
+		}
+	}
+}

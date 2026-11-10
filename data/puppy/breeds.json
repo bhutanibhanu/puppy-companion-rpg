@@ -1,0 +1,29 @@
+{
+	"_note": "Cosmetic only (spec 01 §2B): breed and fur color never determine behavior, intelligence, safety or personality, so breeds carry no behavior or stat fields. Colors are PLACEHOLDER hexes for the graybox puppy, not final art. Fur ids are unique across all breeds (DECISIONS D-019).",
+	"breeds": [
+		{
+			"id": "retriever",
+			"label": "Retriever",
+			"furs": [
+				{"id": "retriever_golden", "label": "Golden", "color": "#d9a441"},
+				{"id": "retriever_cream", "label": "Cream", "color": "#eedcb3"}
+			]
+		},
+		{
+			"id": "corgi",
+			"label": "Corgi",
+			"furs": [
+				{"id": "corgi_red", "label": "Red and white", "color": "#c8702e"},
+				{"id": "corgi_tricolor", "label": "Tricolor", "color": "#4a3a30"}
+			]
+		},
+		{
+			"id": "beagle",
+			"label": "Beagle",
+			"furs": [
+				{"id": "beagle_tricolor", "label": "Tricolor", "color": "#8b5a2b"},
+				{"id": "beagle_lemon", "label": "Lemon and white", "color": "#e3c77a"}
+			]
+		}
+	]
+}

@@ -1,0 +1,15 @@
+{
+	"_note": "Valid scene registry for tests/core/test_scene_router.gd (T15). The registry itself has no problems: solid_room's on_wall spawn has its marker, but the marker sits on a solid wall, which only go_to checks.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {"start": {"facing": "down"}},
+			"doors": []
+		},
+		"solid_room": {
+			"path": "res://tests/fixtures/scenes/solid_spawn_world.tscn",
+			"spawns": {"on_wall": {"facing": "down"}, "open": {"facing": "down"}},
+			"doors": []
+		}
+	}
+}

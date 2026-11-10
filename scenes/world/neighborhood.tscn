@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world_map.gd" id="1_world_map"]
+[ext_resource type="Script" path="res://scripts/core/interactable.gd" id="2_interactable"]
+
+[node name="Neighborhood" type="Node2D"]
+script = ExtResource("1_world_map")
+scene_id = "neighborhood"
+map_path = "res://data/maps/neighborhood.json"
+
+[node name="Tiles" type="TileMapLayer" parent="."]
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Sign" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "neighborhood.sign"
+speaker = "Sign"
+lines = PackedStringArray("NEIGHBORHOOD SIGN (placeholder text).")
+marker = "object:sign"

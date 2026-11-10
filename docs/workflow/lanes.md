@@ -1,0 +1,315 @@
+# Lanes: ownership, merge rules, contracts
+
+_Written by foundation T14, 2026-11-06. Authoritative for path ownership (it overrides the
+"proposed owner" column in [`technical-design.md`](../technical-design.md) §3). The
+copy-paste chat prompts are in [`lane-prompts.md`](lane-prompts.md)._
+
+A **lane** is an ownership area worked on by one Claude chat at a time. Each **milestone** in
+a lane is one `/pipeline` feature on `feat/<slug>` in its own worktree
+(`../puppy-companion-rpg-<slug>`), with one approved commit per task (D-005,
+[ADR-0004](../adr/0004-lanes-and-worktrees.md)). Lanes code against the shared contracts the
+foundation built (`scripts/core/` plus the cross-lane seams listed below).
+
+## 1. How to run lanes
+
+- **Short-lived worktrees, long-lived lanes.** One worktree per milestone, merged as soon as
+  it is approved. Don't keep a long-lived lane branch: it drifts and `.tscn` merges get
+  painful. Aim to merge every 2–4 days.
+- **A fresh chat per milestone.** Paste the shared preamble plus the lane prompt from
+  `lane-prompts.md`. That keeps context small.
+- **At most three lane chats at once.** Review is the bottleneck: every `/build` task waits
+  for the owner's approval.
+- **Nothing is committed without the owner's approval** (`/build` is approval-gated).
+  `/ship` pushes the branch and opens the PR, and the owner merges it on GitHub (D-009,
+  `CLAUDE.md` "Git and GitHub").
+
+## 2. Milestones and order
+
+From [`mvp-plan.md`](../mvp-plan.md) (status in [`DEV_STATUS.md`](../DEV_STATUS.md)).
+
+| Slug | Lane | Depends on |
+|---|---|---|
+| `foundation` | integrator (spine) | — |
+| `world-m1` | world | foundation |
+| `puppy-m1` | puppy | foundation |
+| `dialogue-m1` | dialogue | foundation |
+| `npc-m1` (spec 03 M1, routines) | npc | dialogue-m1. Uses world-m1 markers if merged. |
+| `npc-m2` (spec 03 M2, memory) | npc | npc-m1 |
+| `encounter-emma-cooper` (spec 02) | encounter | puppy-m1, dialogue-m1, npc-m2 |
+| `npc-m3` (spec 03 M3, Emma + Cooper) | npc | encounter-emma-cooper |
+| `npc-m4` (spec 03 M4, Mrs. Wilson, Alex if time) | npc | npc-m3 |
+| `npc-m5` (spec 03 M5, background residents) | npc | npc-m4 |
+| `opening-flow` | opening | world-m1, puppy-m1, dialogue-m1 |
+| `art-pass-1` | art | foundation (sourcing). Integration needs world-m1. |
+| day-flow integration (no slug yet) | integrator | opening-flow, npc-m3, encounter-emma-cooper |
+| exports (no slug yet) | integrator | day-flow integration |
+| playtest | owner | exports |
+
+The npc lane is split around the encounter (D-016): spec 03 M1–M2 come before
+`encounter-emma-cooper`, and M3 uses the encounter system, so M3–M5 come after it.
+
+## 3. Ownership table
+
+Only the owning lane edits a path. Paths marked *(new)* don't exist yet; the owner creates them.
+
+| Lane | Owns | Notes |
+|---|---|---|
+| **integrator** (spine) | `project.godot` (no lane ever edits it), `scripts/core/` (shared contracts, see §4), `tests/run_tests.gd`, `tests/test_case.gd`, `tests/core/`, `tests/fixtures/content/`, `tests/fixtures/scenes/`, `scenes/actors/player/`, `icon.svg`, `.gitignore`, `.githooks/`, `CLAUDE.md`, `README.md`, `docs/workflow/`, `docs/mvp-plan.md`, `docs/decision-log.md` (pointer only), `export_presets.cfg` *(new, exports milestone)* | Never builds features. Folds lane notes into the sync docs at merge (§7). |
+| **world** | `scenes/world/`, `scripts/world/` (`world_map.gd`, `ascii_map.gd`, `door.gd`, `placeholder_tileset.gd`), `data/maps/`, `data/scenes.json`, `tools/make_placeholder_tiles.gd`, `assets/tiles/placeholder_tiles.png` (generated), `tests/world/`, `tests/fixtures/maps/` | Owns the Interactable **nodes** in world `.tscn` files, including their `dialogue_id`s (§5). `placeholder_tileset.gd` is world's until the art lane replaces it. Camera helpers (focus/zoom for encounters) go in `scripts/world/` and drive the core `FollowCamera`. |
+| **puppy** | `scripts/puppy/` (`trail_follow.gd`, `placeholder_puppy.gd`, the FSM), `scenes/actors/dog/`, `data/puppy/` (`breeds.json` (D-028) and `temperaments.json`), `data/balance/puppy.json` (`follow` section; the `stats` numbers change only on design-team input, A-002), `tests/puppy/` | `TrailFollow`'s public API is a cross-lane seam: the npc lane uses it for dogs on a leash. The dog controller must be reusable for NPC dogs (Cooper). |
+| **dialogue** | `scripts/dialogue/`, `scenes/ui/`, `data/dialogue/`, `tests/dialogue/` *(new)* | Plugs in through `UI.set_dialogue_handler` (`ui.gd` itself is core). Keeps the `dialogue_box.gd` method set the facade calls. |
+| **npc** | `scripts/npc/`, `data/npcs/`, `scenes/actors/npc/` *(new)*, `tests/npc/` *(new)* | NPC routines, memory, interaction (spec 03). Owns the shape of each `GameState.npcs` record and the writers of `GameState.npcs` / `GameState.world_phase` that emit `Events.npc_event_recorded` / `Events.world_phase_changed` (A-001). |
+| **encounter** | `scripts/encounter/`, `data/encounters/`, `scenes/debug/encounter_test.tscn` *(new)*, `tests/encounter/` *(new)* | Emits `Events.observe_requested` and handles `observe` (Q) / `actions` (Space) in its own nodes' `_unhandled_input`. Picks the zone distance metric (OQ-D1). |
+| **opening** | `scripts/menus/`, `scenes/menus/` *(new)*, `scenes/main/`, the `_ready()` boot body of `scripts/core/main.gd` (it replaces the debug quick-start), `data/player/`, `tests/opening/` *(new)* | `main.gd` is the one core file a lane owns part of. Changing Main's injectable `router`, `booted` signal or getters is a contract change, and `tests/core/test_main_boot.gd` must be updated on the same branch. |
+| **art** | `assets/` (real art + each `.png.import`), except the generated `placeholder_tiles.png`; `CREDITS.md` *(new)*; the replacement for `scripts/world/placeholder_tileset.gd`; the visual child nodes (`Body`, `FacingIndicator`) of actor scenes | Drop-in replacement only: no scene-structure or node-name changes. Updates `docs/visual-direction.md` for what it decides. Strictly free art. |
+| **all lanes** | `tests/<lane>/`, `tests/fixtures/<lane>/` *(new)*, `docs/lanes/<lane>.md`, `docs/features/<slug>/` (the pipeline's files), their own rows in the sync docs (§7) and in `technical-design.md` §3, new ADRs in `docs/adr/` | `docs/specs/` is never edited. `docs/GAME_DESIGN.md` is design-team-owned. |
+
+Shared data shapes are contracts even though a lane owns the file: the keys of
+`data/puppy/*.json` and `data/player/presets.json` are validated by `ContentDB` (core,
+D-019), `data/maps/*.json` by `AsciiMap`, and `data/scenes.json` by `SceneRouter`. Changing a
+shape (for example a per-fur palette ramp for the art lane, OQ-D12) goes through §6.
+
+## 4. What counts as a contract
+
+Changing any of these goes through the contract-change protocol (§6):
+
+- **Everything in `scripts/core/`**: the four autoloads (`events.gd`, `game_state.gd`,
+  `scene_router.gd`, `ui.gd`) and `puppy_state.gd`, `player_profile.gd`, `content_db.gd`,
+  `world_grid.gd`, `grid_mover.gd`, `direction_input.gd`, `player_controller.gd`,
+  `follow_camera.gd`, `interactable.gd`, `debug_overlay.gd`, `main.gd` (except the opening
+  lane's `_ready()` body). A lane never changes these in passing.
+- **`project.godot`**: never edited by a lane. The input map, settings and the four autoloads
+  are fixed, and `tests/core/test_project_config.gd` fails if an autoload is added (D-004).
+- **The test harness**: `tests/run_tests.gd`, `tests/test_case.gd`.
+- **Cross-lane seams in lane folders**:
+  - `scripts/world/world_map.gd` (the API `SceneRouter`, `Interactable` and the puppy use,
+    and the `Tiles` / `Actors` node names), `scripts/world/ascii_map.gd` and
+    `scripts/world/door.gd` (both preloaded by `scene_router.gd`).
+  - `scripts/puppy/trail_follow.gd` public API (npc lane), and `placeholder_puppy.gd`'s
+    `attach_to_player` / `refresh_color` (called by `main.gd`) until the puppy FSM replaces them.
+  - `scripts/dialogue/dialogue_box.gd` method set (`show_line`, `hide_line`, `show_choices`,
+    `set_cursor`, `hide_choices` and its queries), called by `ui.gd`.
+  - Node names code looks up: `GridMover`, `Actors`, `Tiles`, `Body`.
+- **Data shapes** validated by core loaders (§3, last paragraph).
+
+## 5. Merge hygiene (Godot)
+
+- **`project.godot` is never edited by a lane.** Every input action and autoload is already
+  registered (`move_*`, `interact`, `observe`, `actions`, `cancel`, `confirm`,
+  `choice_1`..`choice_4`, `debug_overlay`).
+- **Each `.tscn` has exactly one owning lane.** Compose by instancing, never by having two
+  lanes edit one scene. Text scenes are hand-written and reviewed in diffs. Keep node paths
+  stable.
+- **Prefer data-driven placement.** NPC and encounter spawn cells, routes and areas come from
+  map markers (`spawn:*`, `door:*`, `object:*`, `area:<id>`) or lane JSON, not from nodes
+  hand-placed in another lane's scene. The world lane adds markers on request; ask through
+  `docs/lanes/<lane>.md`.
+- **Interactable ids across lanes.** World `.tscn` Interactables (`house.food_bowl`,
+  `neighborhood.sign`, ...) belong to the world lane, which sets their `dialogue_id`.
+  Suggested convention: `dialogue_id` = `interaction_id`. Setting it early is harmless:
+  without a handler, or when the handler returns anything but `true`, `UI.play_dialogue` plays
+  the placeholder `lines`. The dialogue lane keys `data/dialogue/` by those ids and never edits
+  world scenes.
+- **Commit `.uid` and `.import` files.** `.godot/` is gitignored. Real PNGs must be imported
+  through the editor, because headless `--import` hangs here (D-022, OQ-D6).
+- **Ownership check before merge:** `git diff --stat main...feat/<slug>` must touch only the
+  lane's paths plus listed contract changes and its own sync-doc rows.
+- **Main stays runnable after every merge:** suite and boot smoke green (§9).
+
+## 6. Contract-change protocol
+
+1. **Avoid it if you can.** Wrap or extend in your own folder first (a helper in
+   `scripts/<lane>/` that calls the core API).
+2. **Make the smallest additive change**: a new method, signal, optional parameter or JSON
+   key. Never rename, remove or change the meaning of an existing name in passing. A breaking
+   change needs the owner's OK before you write it.
+3. **Same branch, with tests.** Add or extend the tests for the changed contract
+   (`tests/core/` for core changes). The full suite must stay green.
+4. **Update the docs in the same branch**: the API summary in this file (§10), the module row
+   in `technical-design.md` §3, and a `DECISIONS.md` row (status `planned (<slug>)`) if it is a
+   decision.
+5. **Flag it.** List it under a **Contract changes** heading in `docs/lanes/<lane>.md` and in
+   the PR description: file, the exact API added or changed, why, and which lanes are affected.
+6. **Integrator review before the owner merges**: checks every active lane branch against the
+   change, and resolves conflicts in favour of the contract (asking the owner on any real
+   conflict).
+
+Never part of a contract change: editing `project.godot`, adding an autoload, or adding
+`class_name` to a script others reference (D-004, D-017).
+
+## 7. Sync docs and lane notes
+
+The rules are in `CLAUDE.md` ("Sync docs"). Per lane:
+
+- **`docs/DECISIONS.md`**: add rows on your branch in the same task as the decision, status
+  `planned (<slug>)`. The integrator flips them to `active` after the merge. Take the next
+  free id. If two parallel branches pick the same id, the branch that merges second renumbers
+  its rows (and the comments that cite them) when it resolves the conflict.
+- **`docs/OPEN_QUESTIONS.md`**: add questions when they come up. Gameplay questions are the
+  design team's (spec 01 §8); work around them with a reversible assumption in `DECISIONS.md`.
+- **`docs/DEV_STATUS.md`**: update before `/ship` opens the PR (your milestone's row, what
+  works, tests).
+- **`docs/GAME_DESIGN.md`**: design-team-owned. Never change confirmed gameplay.
+- **`docs/lanes/<lane>.md`**: your lane's running notes: assumptions, contract changes, requests
+  to other lanes (markers, ids), and anything the next milestone's chat needs. Append, don't
+  rewrite. The integrator folds anything not already in `DECISIONS.md` / `OPEN_QUESTIONS.md`
+  into them at merge.
+
+## 8. Conventions
+
+| Topic | Rule | Source |
+|---|---|---|
+| Scripts | No `class_name` on scripts that others reference. `const X := preload("res://...")`, and `const Self := preload(<own path>)` for a script's own type. | D-017 |
+| Logic | Gameplay logic in `RefCounted` classes (or pure static functions), nodes thin. Deterministic: no RNG in core logic. | D-014 |
+| Loaders | Never crash, never half-apply. Validate before any side effect, `push_error` naming file + record, keep messages in `get_errors()`, skip only the invalid part. Lane loaders (`data/npcs/`, `data/encounters/`, `data/dialogue/`) follow the same pattern. | D-027 |
+| Autoloads | Exactly four (`Events`, `GameState`, `SceneRouter`, `UI`). Manager-like state goes into `GameState` slots, logic into lane modules. | D-004 |
+| Input | UI reads its keys in `_input` and marks them handled. Gameplay key events use `_unhandled_input` (the player's `interact`, F3, later Q/Space). Movement is polled every `_process`. Player input respects `GameState.is_input_locked()`; `GridMover` never checks it. | D-021, D-025 |
+| Input locks | A set of per-owner reasons (D-018). Use your own reason string. Pop exactly what you pushed. | D-018 |
+| Grid | Actors `vacate()` (or `GridMover.release()`, which runs on leaving the tree) before being freed. Blocked steps only turn; nobody pushes anybody. | D-020, D-012 |
+| Camera | After changing `FollowCamera.zoom`, call `refresh()`. Only integer zoom keeps pixels uniform (OQ-D7). | D-023 |
+| Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs are imported through the editor (headless `--import` hangs). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-022 |
+| Tests | Files are `tests/**/test_*.gd` extending `res://tests/test_case.gd`, with `test_*` methods (`assert_eq` is strict on types, plus `assert_true`, `assert_false`, `assert_has`). Error paths are asserted through `get_errors()` (the runner doesn't fail on `push_error`, but does on a `SCRIPT ERROR`). | D-015, D-027 |
+| Test isolation | Every `await` has a frame or time budget (see `_wait_until` in `tests/core/test_main_boot.gd`). Use fresh `preload("res://scripts/core/scene_router.gd").new()` / `ui.gd` instances and inject them (`Main.router`, `Interactable.ui`, `DebugOverlay.router`/`ui`, `Door.router`, `PlaceholderPuppy.attach_to_player(router)`). Any test that loads a world with Interactables injects a fresh UI into them (`node.set("ui", ui)`), or `test_ui_queue.gd`'s autoload-idle test fails. A test that changes `GameState` restores it: `var saved := GameState.to_dict()` … `GameState.new_game()` + `GameState.from_dict(saved)`. | D-027, T12 |
+
+## 9. Commands
+
+`godot` = `/Applications/Godot.app/Contents/MacOS/Godot`. Wrap every headless run in
+`perl -e 'alarm 120; exec @ARGV' ...`: headless runs have hung in this environment (a test
+awaiting a signal that never comes, `--quit` without a main scene, `--import`), and macOS
+has no `timeout`. Exit 142 = killed by the alarm.
+
+| What | Command | Expect |
+|---|---|---|
+| Test suite | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd` | `N passed, 0 failed`, exit 0. Expected `push_error` lines from error-path tests are normal. |
+| Some tests | the same, plus `-- <path-substring> ...` (e.g. `-- test_world_grid`) | Only files whose path contains a filter. |
+| Boot smoke | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300` | Exit 0, zero `ERROR` lines. |
+| Play | `/Applications/Godot.app/Contents/MacOS/Godot --path .` (or open the folder in the editor and press F5) | The house, debug quick-start. |
+
+## 10. Core API summary
+
+Brief reference. Each script's header comment is the full contract. Names below are as in the
+code (2026-11-06).
+
+### Events (`scripts/core/events.gd`, autoload; signals only)
+
+| Signal | Emitted by |
+|---|---|
+| `interaction_requested(target: Node)` | `player_controller` (E while facing a target) |
+| `dialogue_started(id: String)` | `UI` (first line opens, after `push_input_lock("dialogue")`) |
+| `dialogue_ended(id: String)` | `UI` (after the lock is popped) |
+| `puppy_stat_changed(stat: String, old_value: float, new_value: float)` | `GameState` (forwards the current puppy's `stat_changed`) |
+| `player_moved(cell: Vector2i)` | `player_controller` on each finished step (not on `place()`/`setup()`) |
+| `observe_requested` | nobody yet (encounter lane) |
+| `scene_changed(scene_id: String)` | `SceneRouter`, after placing the player, before the fade-in |
+| `input_lock_changed(locked: bool)` | `GameState`, only on locked/unlocked transitions |
+| `world_phase_changed(phase: String)` | nobody yet (npc lane, A-001) |
+| `npc_event_recorded(npc_id: String, tag: String)` | nobody yet (npc lane, A-001) |
+
+### GameState (`scripts/core/game_state.gd`, autoload)
+
+| Member | Notes |
+|---|---|
+| `player: PlayerProfile` | |
+| `puppy: PuppyState` | Setter rewires stat forwarding. `null` installs `PuppyState.from_balance()`. |
+| `flags`, `set_flag(id, value = true)`, `get_flag(id, default = null)` | |
+| `encounters` (id → `{outcome, completed}`), `record_encounter(id, outcome) -> bool`, `is_encounter_completed(id)`, `get_encounter(id) -> Dictionary` | `record_encounter` on a completed id returns false and changes nothing (no farming). `get_encounter` returns a copy or `{}`. |
+| `npcs: Dictionary` | npc_id → memory record. Shape owned by the npc lane. No logic in core. |
+| `world_phase: String`, `WORLD_PHASES` (`FIRST_EXIT`, `EXPLORING`, `LATER_WALK`, `RETURN_HOME`), `DEFAULT_WORLD_PHASE` | No setter yet (npc lane). |
+| `push_input_lock(reason)`, `pop_input_lock(reason)`, `is_input_locked() -> bool`, `get_input_lock_reasons() -> PackedStringArray` | A **set** of reasons (D-018): pushing a held reason does nothing, popping an unheld one warns. Reasons in use: `"dialogue"` (`UI.LOCK_DIALOGUE`), `"choice"` (`UI.LOCK_CHOICE`), `"scene_transition"` (`SceneRouter.LOCK_REASON`). Runtime only, never serialized. |
+| `new_game(profile = null, new_puppy = null)` | Resets player, puppy, flags, encounters, `npcs = {}`, `world_phase = "FIRST_EXIT"`, and clears every lock. |
+| `to_dict()`, `from_dict(data)` | `{player, puppy, flags, encounters, npcs, world_phase}`, deep copies. `from_dict` restores in place and leaves locks alone. The save hook (A-004). |
+
+### PuppyState, PlayerProfile, ContentDB (`scripts/core/`, RefCounted)
+
+| Class | API |
+|---|---|
+| `puppy_state.gd` | `name`, `breed_id`, `fur_id`, `temperament_id`, `health` (`Health.HEALTHY` / `INJURED`), float stats `bond`, `confidence`, `social_comfort`, `energy`, `stress` (`STATS`). `static from_balance(path = BALANCE_PATH)`. `apply(deltas) -> Dictionary` (clamped actual changes, unknown keys warned and ignored). `set_stat`, `get_stat`, `get_min`, `get_max`. Signal `stat_changed(stat, old_value, new_value)`. `to_dict` / `from_dict` (no signal). |
+| `player_profile.gd` | `name`, `preset_id`, `top_color`, `bottom_color` (`#rrggbb`, default `DEFAULT_COLOR`), `to_dict` / `from_dict`. |
+| `content_db.gd` | Not an autoload: hold the instance. `static load_default()`, `static load_files(breeds, temperaments, presets)`, `get_errors()`, `list_breeds`, `get_breed(id)`, `get_fur(breed_id, fur_id)`, `list_temperaments`, `get_temperament(id)`, `list_presets`, `get_preset(id)`, `get_clothing_palette()`. Breed keys `id/label/furs`, fur keys `id/label/color` only (D-019). |
+
+### WorldGrid (`scripts/core/world_grid.gd`, RefCounted, one per world scene)
+
+`TILE_SIZE` 16, `NO_CELL`, `DIRECTIONS_4`. Static: `from_cells(bounds, solid_cells)`,
+`from_tile_layer(layer, bounds)`, `cell_to_world(cell)` (cell center), `world_to_cell(pos)`,
+`neighbors4(cell)` (up, down, left, right), `manhattan(a, b)`, `chebyshev(a, b)`. Instance:
+`get_bounds`, `set_solid_cells`, `in_bounds`, `is_solid`, `is_blocked(cell, ignore_actor = null)`,
+`occupy(actor, cell) -> bool`, `vacate(actor) -> bool`, `move_occupant(actor, to) -> bool`
+(frees the old cell at once, never displaces), `swap_occupants(a, b) -> bool` (one operation),
+`get_occupant(cell)`, `has_actor(actor)`, `get_cell(actor)`.
+
+### GridMover (`scripts/core/grid_mover.gd`, Node component under an actor `Node2D`)
+
+| Member | Notes |
+|---|---|
+| `setup(grid, start_cell, start_facing = Vector2i.DOWN) -> bool` | Injects the grid and places the actor. Needed again after re-entering the tree. |
+| `try_step(dir) -> bool` | The whole movement API. True if a step started. Blocked = turn only (false). Busy = false. **Never reads input or input locks**, so NPC movers keep walking during dialogue. |
+| `place(target, new_facing = Vector2i.ZERO) -> bool` | Non-animated reposition (spawn, leash snap). Not a step. |
+| `release()`, `is_moving()`, `get_grid()`, `can_swap_into(target)` | `release()` runs on leaving the tree (vacates). |
+| `swap_partner` | One mover (a trail follower) the mover may trade cells with while it is idle (D-024). |
+| `cell`, `facing`, `step_time` (0.15 s) | |
+| signals `step_started(from, to)`, `step_finished(cell)`, `facing_changed(dir)` | Drive animation from these (no velocity). |
+| static `decide_step`, `is_direction` | Pure. |
+
+`direction_input.gd` (RefCounted): `press`, `release`, `set_held`, `clear`, `current()` (most
+recently pressed held key). `player_controller.gd` (player root): polls `move_*` in `_process`,
+handles `interact` in `_unhandled_input`, honours the lock, `setup`, `get_mover`,
+`try_move(held)`, `try_interact() -> Node`, `poll_input()`.
+
+### TrailFollow (`scripts/puppy/trail_follow.gd`, RefCounted, puppy lane, shared seam)
+
+Generic leader/follower. Knows nothing of the player, input or GameState. `bind(leader,
+follower) -> bool` (also sets the follower as the leader's `swap_partner`), `unbind()`,
+`reset()`, `place_near_leader() -> bool` (skips `excluded_cells`), `leash_max` (Manhattan,
+default `DEFAULT_LEASH_MAX` 3; the puppy reads `follow.leash_max`), `excluded_cells` (e.g. door
+cells), `is_bound`, `get_leader`, `get_follower`, `get_trail`, `leader_anchor`,
+`is_follower_placed`, `update`, plus pure statics (`trail_target`, `needs_snap`,
+`choose_adjacent`, `choose_nearby`, ...). Keep a reference: signal connections don't keep it
+alive. Use for an NPC dog on a leash: `bind(owner_mover, dog_mover)`.
+
+### Interactable (`scripts/core/interactable.gd`, Node, group `interactables`)
+
+| Member | Notes |
+|---|---|
+| exports `interaction_id`, `dialogue_id`, `speaker`, `lines`, `marker`, `cells`, `follow_owner_cell` | |
+| `get_cells()` | `follow_owner_cell` (the parent actor's live `GridMover.cell`, the step target mid-step) wins over `marker` (world map marker cells), which wins over `cells`. A moving NPC is found at its new cell. |
+| `interact()` | Coroutine: `UI.play_dialogue(dialogue_id, speaker, lines, interaction_id, self)`. Ignored while `is_busy()`. |
+| `ui` | Injectable facade (default: the `UI` autoload). |
+| `has_cell`, `get_dialogue_key()` (`dialogue_id`, else `interaction_id`), `is_busy` | |
+| static `world_of(node)`, `find_at(world, cell)` | `find_at`: the first Interactable on the cell in that world (tree order), else the first interact-trigger door, else null. |
+
+### UI facade (`scripts/core/ui.gd`, autoload; lazy, idle until first use)
+
+| Member | Notes |
+|---|---|
+| `await say(speaker, text, id = "")`, `await say_lines(speaker, lines, id = "")`, `advance()` | Lines queue into one dialogue. Lock `"dialogue"`, `dialogue_started` / `dialogue_ended`. |
+| `await choose(options, allow_cancel = false) -> int` | 1–4 or arrows + Enter/E. Esc → -1 only if `allow_cancel`. Lock `"choice"`. |
+| `bubble(node, text, secs = 2.0)` | Child of `node`, so it tracks it every frame. Non-blocking (no lock, no input). Freed with the node. A second bubble replaces the first. |
+| `toast(text, secs = 2.0)` | Top center, non-blocking. |
+| `await play_dialogue(dialogue_id, speaker, lines, fallback_id = "", source = null)` | The seam Interactable calls. |
+| `set_dialogue_handler(callable)`, `clear_dialogue_handler()`, `has_dialogue_handler()` | Handler `func(dialogue_id: String, source: Node) -> bool` (may be a coroutine). `true` = handled; anything else plays the placeholder lines. One handler (the dialogue lane's). |
+| queries `is_dialogue_open`, `is_choice_open`, `get_current_line`, `get_dialogue_id`, `get_queue_size`, `get_choice_options`, `get_choice_cursor`, `is_toast_visible`, `get_toast_text`, `get_bubble(node)`, `get_dialogue_box`, `is_built` | |
+| `LOCK_DIALOGUE`, `LOCK_CHOICE`, `UI_LAYER` (10), `BUBBLE_BOTTOM` (-27), inner pure classes `DialogueQueue`, `ChoiceState` | |
+
+### SceneRouter (`scripts/core/scene_router.gd`, autoload; idle until first use)
+
+| Member | Notes |
+|---|---|
+| Registry `data/scenes.json` | `scenes.{id}.{path, spawns.{id}.{facing}, doors[{marker, to_scene, to_spawn, trigger}]}`. Spawn cells come from `spawn:<id>` map markers. `load_registry(path = DEFAULT_REGISTRY_PATH)`, `get_errors`, `get_scene_ids`, `has_scene`, `get_scene_path`, `get_spawn_ids`, `has_spawn`, `get_spawn_facing`, `get_doors`, `resolve_spawn`. |
+| `await go_to(scene_id, spawn_id) -> bool` | Validate first, including that the spawn cell is inside the new map and not solid (failure: error, false, nothing changed) → `push_input_lock("scene_transition")` → fade out (`fade_time` 0.25 s; the first call snaps black) → **transactional swap**: the old world is detached but kept, the new world + doors are added, `player.setup(grid, spawn, facing)`. On success the persistent actors move over unplaced, the camera snaps and the old world is freed → **`Events.scene_changed`** (before the fade-in, lock still held, `is_transitioning()` true) → fade in → pop the lock. If `setup` fails (e.g. a node of the new world claimed the spawn cell in its `_ready`): the new world is freed, the old world comes back with the player and persistent actors on their previous cells, doors and camera restored, no `scene_changed`, the overlay clears, the lock is popped, returns false. **Limit (OQ-D13):** rollback re-places only the player and the persistent actors. Any other `GridMover` in the old world (an NPC) comes back off the grid. Keep spawn cells free of anything that occupies the grid, and the npc lane resolves OQ-D13 before NPCs live in a world that can be left. Re-entry while transitioning: warning, false. |
+| `set_world_parent(node)`, `get_world_parent`, `get_world`, `get_current_scene_id`, `is_transitioning` | Main sets the world parent. |
+| `get_player()` / `set_player(player)`, `get_camera()` | One persistent player (created on first `get_player()`), with the `FollowCamera` as its child. |
+| `add_persistent_actor(node)`, `remove_persistent_actor(node)`, `get_persistent_actors()` | Travel with the player across swaps. Each places itself on `scene_changed`. The router never frees them. |
+| `get_fade_alpha`, `FADE_LAYER` (100), `LOCK_REASON` | |
+
+### Camera, doors, worlds, boot
+
+| Script | API |
+|---|---|
+| `scripts/core/follow_camera.gd` (Camera2D, child of the player) | `follow(target)` (reparents), `get_target`, `set_map_rect(rect)`, **`refresh()` after any `zoom` change**, `get_view_size`, static `compute_limits`, `compute_position`, `map_rect`. No smoothing. |
+| `scripts/world/door.gd` (Node, group `doors`) | Created only by SceneRouter from `data/scenes.json`. `marker`, `cells`, `to_scene`, `to_spawn`, `trigger` (`TRIGGERS`: `step` / `interact`), `router` (injected), `is_interact_trigger`, `has_cell`, `can_fire`, `open() -> bool`. Never fires while input is locked or its router is transitioning. |
+| `scripts/world/world_map.gd` (world scene root) | Exports `scene_id`, `map_path`. `get_grid`, `get_map`, `get_markers`, `get_marker_cells(name)`, `get_marker_cell(name)`, `get_map_rect`, `get_map_pixel_rect`, `get_tile_layer`. Children `Tiles` (TileMapLayer) and `Actors` (y-sorted). Marker names `spawn:`, `door:`, `object:`, `area:<id>`. |
+| `scripts/core/main.gd` (`Main`, `scenes/main/main.tscn`) | Debug quick-start (D-026): `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`. The opening lane replaces `_ready()`. |
+| `scripts/core/debug_overlay.gd` (CanvasLayer 50) | F3 toggles (`_unhandled_input`). `router`, `puppy`, `ui` (injectable), `toggle`, `refresh`, `get_text`, `snapshot`, static `build_text`, `facing_name`. |
+| `scripts/puppy/placeholder_puppy.gd` | `follow` (TrailFollow), `attach_to_player(router)`, `detach_from_player`, `follow_player`, `setup_follow(leader, grid, cell, facing)`, `refresh_color(db)`, `get_mover`. Replaced by the puppy FSM. |
+
+Canvas layers: world 0, UI 10, debug overlay 50, fade 100.
