@@ -1,0 +1,1 @@
+{"dialogues": [{"id": "fx.should_not_load", "start": "a", "nodes": {"a": {"text": "Not a .json file, so load_dir ignores it."}}}]}

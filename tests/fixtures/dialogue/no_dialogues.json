@@ -1,0 +1,6 @@
+{
+  "_note": "Typo: 'dialogue' instead of 'dialogues', so nothing loads from this file.",
+  "dialogue": [
+    {"id": "typo.one", "start": "a", "nodes": {"a": {"text": "Never loaded."}}}
+  ]
+}

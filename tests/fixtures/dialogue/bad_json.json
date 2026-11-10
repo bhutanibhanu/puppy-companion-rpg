@@ -1,0 +1,5 @@
+{
+  "dialogues": [
+    {"id": "broken.one", "start": "a", "nodes": {"a": {"text": "Missing a closing brace."}}
+  ]
+}
