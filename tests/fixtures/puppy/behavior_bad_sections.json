@@ -1,0 +1,10 @@
+{
+	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: \"emotes\" is missing and \"describe\" is not an object, so both keep all their defaults. \"timing\" is valid with non-default values and must load.",
+	"timing": {
+		"idle_delay_s": 2.5,
+		"react_s": 0.25,
+		"sniff_s": 1.5,
+		"hop_px": 6
+	},
+	"describe": ["follow", "idle"]
+}

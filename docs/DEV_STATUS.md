@@ -1,7 +1,9 @@
 # Dev status
 
 _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`) and
-`dialogue-m1` (PR #2, `6113f91`) merged. Items marked **dialogue-m1** came with PR #2._
+`dialogue-m1` (PR #2, `6113f91`) merged, plus `puppy-m1` on `feat/puppy-m1` (PR #3, in review,
+integrated with that `main`). Items marked **dialogue-m1** came with PR #2; items marked
+**puppy-m1** are on the feature branch until PR #3 merges._
 
 ## Summary
 
@@ -15,8 +17,13 @@ _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57a
   Main installs) and the Day 1 home content. 8 tasks, one commit each. QA round 1: verifier and
   Codex both SHIP. In play nothing changes yet: the data dialogues start once world-m1 and
   opening-flow wire the ids (see `docs/lanes/dialogue.md`).
-- **Tests:** 307 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
-  2026-11-10 on the merged `main`).
+- **puppy-m1:** PR #3 in review (`feat/puppy-m1`, integrated with `main` after dialogue-m1 on
+  2026-11-10). The dog controller and behavior FSM replace the placeholder puppy: idle flavor by
+  temperament, emotes, notice and arrival reactions, `describe()`, NPC-dog mode, and the
+  `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
+  round 3: verifier and Codex both SHIP.
+- **Tests:** 307 headless tests pass on `main`, and 412 on `feat/puppy-m1` integrated with that
+  `main`. The boot smoke exits 0 with no `ERROR` lines on both (2026-11-10).
 
 ## Milestones
 
@@ -27,7 +34,8 @@ early December 2026.
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
-| world-m1, puppy-m1 | — | puppy-m1 in progress, world-m1 not started | Unblocked: can run in parallel. |
+| puppy-m1 | `feat/puppy-m1` | **built, QA passed, PR #3 in review (integrated with main after dialogue-m1)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032, D-033, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
+| world-m1 | — | not started | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started; npc-m1 is next | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
@@ -45,7 +53,12 @@ early December 2026.
   bright yellow object tiles block. A blocked step only turns the player. Actors never
   overlap (D-020).
 - **Puppy:** a 16×16 placeholder in its fur color trail-follows the player and snaps back
-  if more than 3 cells behind (provisional). It travels through doors and appears beside the
+  if more than 3 cells behind (provisional). **puppy-m1 (in review):** the dog controller
+  (`dog_controller.gd` + `puppy_brain.gd`) adds idle behavior per temperament after the player
+  stops (curious sniffs one tile out and back, cautious faces you, playful hops), timed emotes
+  (`?` `!` `...`), turning toward what you press E on, a reaction on arriving in a new area, and a
+  `describe()` observation line for the encounter's Q. A sniffing puppy walks back instead of
+  teleporting (D-032). It travels through doors and appears beside the
   player, never on a door (its trail can still cross one). Walking back into it swaps places, so it can't trap the player
   (D-024).
 - **Interaction:** face the food bowl (house) or the sign (neighborhood) and press E. A
@@ -99,7 +112,8 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,
   `FollowCamera`, `Interactable`, `main`, `debug_overlay`).
 - **Lane modules:** `scripts/world/` (`world_map`, `ascii_map`, `placeholder_tileset`,
-  `door`), `scripts/puppy/` (`trail_follow`, `placeholder_puppy`), `scripts/dialogue/`
+  `door`), `scripts/puppy/` (`trail_follow`; puppy-m1: `dog_controller`, `puppy_brain`,
+  `behavior_data`, replacing `placeholder_puppy`), `scripts/dialogue/`
   (`dialogue_box` for presentation, plus dialogue-m1's `dialogue_rules`, `dialogue_db`,
   `dialogue_runner` and `dialogue_director`).
 - **Scene layout:** `Main` → `World` (router's world parent) → world scene (`Tiles`
@@ -118,14 +132,15 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
 
-Test files (12): `tests/core/` (project config, puppy state, game state, content DB, world
+Test files, not counting the `tests/test_case.gd` base (19 on `main`, 26 on `feat/puppy-m1`): `tests/core/` (project config, puppy state, game state, content DB, world
 grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy/`
-(trail-follow + placeholder puppy), `tests/world/` (ASCII maps, tiles, world scenes).
+(trail-follow; puppy-m1 adds puppy brain, behavior data, dog controller, hooks, reactions,
+release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII maps, tiles, world scenes).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
 Conventions: see `technical-design.md` §7 and D-027.
@@ -182,6 +197,15 @@ overlaps.
    - The fade out and back looks right.
    - The F3 overlay's 8 px text is readable and doesn't cover the dialogue panel. It dims
      during fades because it sits under the fade layer.
+10. **Puppy behavior (puppy-m1, in review):**
+    - Stand still for about 3 s. The curious puppy (the debug default) steps one tile aside, sniffs
+      and steps back, with a `?` on every second sniff. A movie-mode capture on 2026-11-09 showed
+      the sniff and the `?`.
+    - Walk off mid-sniff: it walks back, never jumps.
+    - E on the bowl: it turns toward the bowl with a `?`.
+    - Through the door: a `?` on arrival.
+    - Change `Main.TEMPERAMENT_ID` to `cautious` (faces you, `...`) or `playful` (hops, `!`) to
+      see the other flavors. Judge the feel and the emote legibility at 3× (OQ-D8, OQ-D9).
 
 ## Known placeholders and limits
 
@@ -202,7 +226,8 @@ overlaps.
   (dialogue-m1) are on `main`, but nothing in play uses them until world-m1 sets the
   `dialogue_id`s. Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
   lane's (OQ-D8).
-- **Not built (lane work):** puppy FSM and reactions, observe (Q) and contextual actions
+- **Not built (lane work):** puppy FSM and reactions (built in puppy-m1, in review; no
+  stat-driven reactions, no off-leash behavior, OQ-G15), observe (Q) and contextual actions
   (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character
   or puppy creation (Main is a debug quick-start), save files (A-004), real maps, art, audio.
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,

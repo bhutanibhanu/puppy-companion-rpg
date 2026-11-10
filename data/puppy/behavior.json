@@ -1,0 +1,30 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL presentational placeholders, not gameplay decisions. Timings and the hop height tune how the puppy looks while idle or reacting. The emote and describe wording is placeholder text for the design team (spec 01 §8: personality content is theirs). Describe texts are short observations of visible behavior with {name} filled in: no numbers, ratings, odds or safety labels (spec 02 §7). Loaded by scripts/puppy/behavior_data.gd, which falls back to built-in defaults per key.",
+	"timing": {
+		"_note": "Seconds, except hop_px (pixels). All must be > 0. idle_delay_s: still time before IDLE. react_s: how long a reaction emote shows. sniff_s: time spent sniffing before stepping back. hop_px: height of the playful hop.",
+		"idle_delay_s": 0.5,
+		"react_s": 1.2,
+		"sniff_s": 0.8,
+		"hop_px": 3
+	},
+	"emotes": {
+		"curious": "?",
+		"excited": "!",
+		"uneasy": "..."
+	},
+	"describe": {
+		"follow": "{name} trots along right behind you.",
+		"idle_sniff": "{name} wanders a step away, nose to the ground.",
+		"idle_sniff_in_place": "{name} sniffs the ground right where it stands.",
+		"idle_stay_close": "{name} stays close by your feet, watching.",
+		"idle_hop": "{name} bounces in place, tail wagging.",
+		"idle": "{name} sits nearby, looking around.",
+		"react_curious": "{name} tilts its head, ears perked.",
+		"react_excited": "{name} perks up, tail going fast.",
+		"react_uneasy": "{name} pauses, ears back, glancing at you.",
+		"held": "{name} stays put.",
+		"held_approach": "{name} takes a step forward.",
+		"held_retreat": "{name} backs up a step."
+	}
+}

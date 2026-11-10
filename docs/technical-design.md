@@ -1,7 +1,8 @@
 # Technical design
 
-_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows). Last updated
-2026-11-10._
+_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows), plus
+puppy-m1 (PR #3, on `feat/puppy-m1` until it merges: the dog controller, brain and behavior data
+rows). Last updated 2026-11-10._
 
 Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
 (`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`
@@ -92,8 +93,10 @@ owner (see the note at the top).
 | `scripts/world/ascii_map.gd` | RefCounted | Parses + validates `data/maps/*.json` (legend + rows) and fills a TileMapLayer. | `load_file`, `from_data`, `get_errors`, `is_valid`, `get_size`, `get_rect`, `get_rows`, `has_cell`, `get_char`, `get_tile_id`, `is_solid`, `is_walkable`, `get_legend`, `get_cells_by_char`, `get_marker_cells`, `get_marker_cell`, `has_marker`, `get_markers`, `apply_to(layer)`. | world |
 | `scripts/world/placeholder_tileset.gd` | RefCounted (static) | The one tile table (`TILES`: id, area, color, solid) and the runtime TileSet builder. | `TILES`, `SOURCE_ID` 0, `tile_ids`, `has_tile`, `atlas_coords`, `tile_id_at`, `is_solid`, `color_of`, `make_atlas_image`, `build()`. | world now. Art replaces it. |
 | `scripts/world/door.gd` | Node (group `doors`) | Door cells → `router.go_to(to_scene, to_spawn)`. Created only by SceneRouter from `data/scenes.json` (D-023). | `marker`, `cells`, `to_scene`, `to_spawn`, `trigger` (`step`/`interact`), `router`, `is_interact_trigger`, `has_cell`, `can_fire`, `open`, `TRIGGERS`. | world |
-| `scripts/puppy/trail_follow.gd` | RefCounted | Generic leader/follower trail-follow with leash snap and swap (D-024). Knows nothing of the player. | `bind(leader, follower)`, `unbind`, `is_bound`, `get_leader`, `get_follower`, `get_trail`, `reset`, `leader_anchor`, `is_follower_placed`, `update`, `place_near_leader`, `leash_max`, `excluded_cells`. Static `record_step`, `clean_trail`, `trail_target`, `is_trail_lost`, `needs_snap`, `adjacent_order`, `choose_adjacent`, `choose_nearby`, `distance`, `is_adjacent`. | puppy (npc lane reuses it for dogs on leash) |
-| `scripts/puppy/placeholder_puppy.gd` | Node2D (puppy root) | Wires TrailFollow to the router's player, travels as a persistent actor, colors itself from the fur. | `follow` (TrailFollow), `attach_to_player(router)`, `detach_from_player`, `follow_player`, `setup_follow(leader, grid, cell, facing)`, `refresh_color(db)`, `get_mover`, static `read_leash_max`, `fur_color`, `door_cells`. | puppy (replaced by the puppy FSM) |
+| `scripts/puppy/trail_follow.gd` | RefCounted | Generic leader/follower trail-follow with leash snap and swap (D-024). Knows nothing of the player. | `bind(leader, follower)`, `unbind`, `is_bound`, `get_leader`, `get_follower`, `get_trail`, `reset`, `leader_anchor`, `is_follower_placed`, `update`, `place_near_leader`, `leash_max`, `excluded_cells`, `bridge_lost_trail` (opt-in walk-back to a lost trail). Static `record_step`, `clean_trail`, `trail_target`, `is_trail_lost`, `bridge_cell`, `bridge_path`, `needs_snap`, `adjacent_order`, `choose_adjacent`, `choose_nearby`, `distance`, `is_adjacent`. | puppy (npc lane reuses it for dogs on leash) |
+| `scripts/puppy/dog_controller.gd` | Node2D (dog root, `scenes/actors/dog/dog.tscn`) | The dog actor (puppy-m1, D-033): wires TrailFollow (`bridge_lost_trail` on) to a leader, runs the PuppyBrain each frame and carries out its actions (sniff step, turn, hop, emote). The player's puppy reads `GameState.puppy`; an NPC dog uses `configure()` and never touches GameState. Externally drivable hooks for the encounter/npc lanes. Notice and arrival reactions (A-013). | `follow` (TrailFollow), `brain`, `data`, `dog_name`, `npc_mode`, `auto_tick`, signal `behavior_changed(old, new)`, `attach_to_player(router)`, `detach_from_player`, `follow_player`, `setup_follow(leader, grid, cell, facing)`, `refresh_color(db)` (also name + temperament), `apply_temperament(id, db)`, `configure(name, temperament_id, color, db)`, `tick(dt)`, `get_state`, `get_emote_text`, `describe()`, hooks `hold`, `is_held`, `approach(cell)`, `retreat(cell)`, `release`, `react(kind)`, `get_mover`, `get_body`, static `read_leash_max`, `fur_color`, `door_cells`, `facing_toward`, `target_cells`. | puppy |
+| `scripts/puppy/puppy_brain.gd` | RefCounted | Pure deterministic behavior FSM (D-033): base FOLLOW / IDLE / HELD plus a timed REACT overlay. `tick(dt, ctx)` returns actions. HELD beats every autonomous behavior. One handler per base state. | `State`, `configure(flavor, data)`, `tick(dt, ctx)`, `get_state`, `get_base_state`, signal `state_changed`, `sniff_result`, `react`, `hold`, `release`, `set_held_action`, `is_held`, `get_emote_kind`, `end_activity`, `get_activity`, `describe_key`, static `choose_sniff_cell`, `state_name`. | puppy |
+| `scripts/puppy/behavior_data.gd` | RefCounted | Loads `data/puppy/behavior.json` per D-027 (bad keys fall back to built-in defaults one by one) and validates temperament flavor values. | `load_default`, `load_file`, `get_errors`, `get_timing`, `get_emote`, `get_describe`, `describe(key, name)`, static `is_idle_action`, `is_emote_kind`, `flavor_idle_action`, `flavor_reaction_emote`. | puppy |
 | `scripts/dialogue/dialogue_box.gd` | Control | Dialogue box view. Presentation only (01 §4). | `show_line(speaker, text)`, `hide_line`, `show_choices(options, cursor)`, `set_cursor`, `hide_choices`, queries (`is_line_visible`, `is_choices_visible`, `get_speaker_text`, `is_speaker_visible`, `get_body_text`, `get_option_texts`, `get_highlighted_index`). | dialogue |
 | `scripts/dialogue/dialogue_rules.gd` | RefCounted | Condition/effect registry: validates, evaluates conditions, applies effects (D-030). Pure, deterministic. | `validate_condition`, `evaluate(cond, state)`, `validate_effect`, `apply(effect, state)`, `register_condition` / `register_effect` (npc-m2 extension point), `has_condition`, `has_effect`. | dialogue |
 | `scripts/dialogue/dialogue_db.gd` | RefCounted | Loads + validates `data/dialogue/*.json` graphs; a dialogue with any error is skipped whole (D-027, D-030). | static `load_default`, `load_dir`, `load_files`, `from_data`; `has`, `get_dialogue`, `list_ids`, `get_source`, `get_errors`, `get_rules`. | dialogue |
@@ -102,7 +105,7 @@ owner (see the note at the top).
 | `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
 
 Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/menus/`,
-`data/npcs/`, `data/encounters/`, `data/dialogue/`, `scenes/debug/`, `assets/characters/`,
+`data/npcs/`, `data/encounters/`, `scenes/debug/`, `assets/characters/`,
 `assets/props/`.
 
 ### 3.4 Scenes
@@ -113,16 +116,17 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 | `scenes/world/house.tscn` | `House` Node2D (`world_map.gd`, `scene_id="house"`, map `data/maps/house.json`) | `Tiles` (TileMapLayer), `Actors` (Node2D, `y_sort_enabled`), `FoodBowl` (Interactable on `object:food_bowl`) | world |
 | `scenes/world/neighborhood.tscn` | `Neighborhood` Node2D (`world_map.gd`, map `data/maps/neighborhood.json`) | `Tiles`, `Actors` (y-sorted), `Sign` (Interactable on `object:sign`) | world |
 | `scenes/actors/player/player.tscn` | `Player` Node2D (`player_controller.gd`) | `GridMover`, `Body` (ColorRect 16×32 at (-8, -24)), `FacingIndicator` (4×4 ColorRect) | core. Art lane swaps the visual. |
-| `scenes/actors/dog/placeholder_puppy.tscn` | `PlaceholderPuppy` Node2D (`placeholder_puppy.gd`) | `GridMover`, `Body` (ColorRect 16×16 at (-8, -8)), `FacingIndicator` | puppy |
+| `scenes/actors/dog/dog.tscn` | `Dog` Node2D (`dog_controller.gd`) | `GridMover`, `Body` (ColorRect 16×16 at (-8, -8)), `FacingIndicator`, `Emote` (Label above the body, hidden until an emote) | puppy. Art lane swaps the visual. |
 | `scenes/ui/dialogue_box.tscn` | `DialogueBox` Control (`dialogue_box.gd`, full rect, mouse ignore) | `LinePanel` (Margin/VBox/Speaker, Body. `Hint`), `ChoicePanel` (Margin/Options) | dialogue |
 
 ### 3.5 Data
 
 | File | Shape | Read by | Lane |
 |---|---|---|---|
-| `data/balance/puppy.json` | `stats.{bond,confidence,social_comfort,energy,stress}.{start,min,max}`, `follow.leash_max` (3). `_provisional: true`. | `PuppyState.from_balance`, `PlaceholderPuppy.read_leash_max` | numbers: design team (A-002). `follow`: puppy |
+| `data/balance/puppy.json` | `stats.{bond,confidence,social_comfort,energy,stress}.{start,min,max}`, `follow.leash_max` (3). `_provisional: true`. | `PuppyState.from_balance`, `DogController.read_leash_max` | numbers: design team (A-002). `follow`: puppy |
 | `data/puppy/breeds.json` | `breeds[{id, label, furs[{id, label, color}]}]`. 3 breeds × 2 furs. Cosmetic only. | ContentDB | puppy / opening (see lanes.md) |
-| `data/puppy/temperaments.json` | `temperaments[{id, label, description, flavor{...}}]`. curious/cautious/playful. Flavor numbers provisional. | ContentDB | puppy |
+| `data/puppy/temperaments.json` | `temperaments[{id, label, description, flavor{...}}]`. curious/cautious/playful. Flavor (provisional, presentational): `idle_look_around_interval_s`, `investigate_range_cells`, `preferred_follow_distance_cells`, `excitement_display`, `idle_action` (`sniff`/`stay_close`/`hop`), `reaction_emote` (`curious`/`uneasy`/`excited`). | ContentDB, `PuppyBrain` via `DogController.apply_temperament` | puppy |
+| `data/puppy/behavior.json` | `timing{idle_delay_s, react_s, sniff_s, hop_px}`, `emotes{curious, excited, uneasy}`, `describe{follow, idle*, react_*, held*}` (`{name}` templates). `_provisional: true` (A-012). | `BehaviorData` | puppy |
 | `data/player/presets.json` | `presets[{id, label, body_type, skin_color, top_color, bottom_color}]` ×4, `clothing_palette[{id, label, color}]` ×8 | ContentDB | opening |
 | `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 40×24. | AsciiMap via world_map | world |
 | `data/scenes.json` | `scenes.{id}.{path, spawns.{id}.{facing}, doors[{marker, to_scene, to_spawn, trigger}]}` | SceneRouter | world |
@@ -138,7 +142,7 @@ the sign have Interactables so far.
 |---|---|
 | Game manager | `GameState` (state) + `main.gd` (boot). No separate manager. |
 | Player controller | `player_controller.gd` + `grid_mover.gd` + `direction_input.gd` |
-| Puppy controller | `placeholder_puppy.gd` + `trail_follow.gd`. The puppy lane adds the FSM (01 §5). |
+| Puppy controller | `dog_controller.gd` (node) + `puppy_brain.gd` (FSM, 01 §5) + `trail_follow.gd` + `behavior_data.gd` (puppy-m1, D-033). The same controller runs NPC dogs. |
 | Puppy state / stat system | `puppy_state.gd`, owned by `GameState.puppy`, numbers from `data/balance/puppy.json` |
 | Character customization data | `content_db.gd` + `data/player/presets.json`, `data/puppy/*.json` |
 | Scene / level manager | `SceneRouter` + `data/scenes.json` + `world_map.gd` |
@@ -170,7 +174,8 @@ root (Window)
    │     │  ├─ Player     router-owned, persistent across swaps
    │     │  │  ├─ GridMover, Body, FacingIndicator
    │     │  │  └─ FollowCamera   Camera2D, router-owned, child of the player
-   │     │  └─ PlaceholderPuppy  persistent actor (add_persistent_actor)
+   │     │  └─ Dog        the puppy (dog_controller.gd), persistent actor (add_persistent_actor)
+   │     │     └─ GridMover, Body, FacingIndicator, Emote
    │     ├─ FoodBowl      Interactable (authored in house.tscn)
    │     └─ Door_<marker> door.gd, created by the router from data/scenes.json
    └─ DebugOverlay        CanvasLayer, layer 50, hidden until F3

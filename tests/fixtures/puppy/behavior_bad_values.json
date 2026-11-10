@@ -1,0 +1,30 @@
+{
+	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: one bad value per listed key, every other key valid and different from the defaults. Bad: timing.idle_delay_s (string), timing.react_s (0), timing.sniff_s (negative), emotes.curious (empty), emotes.uneasy (number), describe.follow (empty), describe.held (number), describe.idle_hop (missing), describe.zzz_unknown and the extra_section top-level key (unknown).",
+	"extra_section": {},
+	"timing": {
+		"_note": "hop_px is valid and must load as 5.0.",
+		"idle_delay_s": "fast",
+		"react_s": 0,
+		"sniff_s": -1,
+		"hop_px": 5
+	},
+	"emotes": {
+		"curious": "",
+		"excited": "!!",
+		"uneasy": 3
+	},
+	"describe": {
+		"follow": "",
+		"idle_sniff": "Fixture {name} idle_sniff.",
+		"idle_sniff_in_place": "Fixture {name} idle_sniff_in_place.",
+		"idle_stay_close": "Fixture {name} idle_stay_close.",
+		"idle": "Fixture {name} idle.",
+		"react_curious": "Fixture {name} react_curious.",
+		"react_excited": "Fixture {name} react_excited.",
+		"react_uneasy": "Fixture {name} react_uneasy.",
+		"held": 7,
+		"held_approach": "Fixture {name} held_approach.",
+		"held_retreat": "Fixture {name} held_retreat.",
+		"zzz_unknown": "Not a describe key."
+	}
+}

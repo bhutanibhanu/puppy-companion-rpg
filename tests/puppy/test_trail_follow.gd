@@ -1,31 +1,21 @@
 ## T10: generic leader/follower trail-follow (pure decisions + in-tree following), the
-## leader<->follower swap, the leash snap, spawn-adjacent placement, and the placeholder puppy
-## (color, leash from balance, surviving scene swaps through a fresh SceneRouter).
-## Leaders are bare GridMovers driven by try_step unless a test is about the player. In-tree
-## tests use tiny step times and wait with a time budget (_wait_until), so broken following fails
-## instead of hanging the runner. Each test frees what it created; routers pop their own locks.
+## leader<->follower swap, the leash snap, spawn-adjacent placement, and the opt-in lost-trail
+## bridge (puppy-m1 T1) and its path (F1). The puppy itself (color, leash from balance, surviving scene swaps
+## through a fresh SceneRouter) is tested with the dog in tests/puppy/test_dog_controller.gd.
+## Leaders are bare GridMovers driven by try_step. In-tree tests use tiny step times and wait
+## with a time budget (_wait_until), so broken following fails instead of hanging the runner.
+## Each test frees what it created.
 extends "res://tests/test_case.gd"
 
 const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
-const PlaceholderPuppy := preload("res://scripts/puppy/placeholder_puppy.gd")
-const PuppyScene := preload("res://scenes/actors/dog/placeholder_puppy.tscn")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
-const ContentDB := preload("res://scripts/core/content_db.gd")
-const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
-const PlayerScene := preload("res://scenes/actors/player/player.tscn")
-const PlayerController := preload("res://scripts/core/player_controller.gd")
-const AsciiMap := preload("res://scripts/world/ascii_map.gd")
 
 const NO_CELL: Vector2i = WorldGrid.NO_CELL
 ## 12 x 8 cells, (0,0)..(11,7).
 const BOUNDS: Rect2i = Rect2i(0, 0, 12, 8)
 const STEP: float = 0.02
-const FADE: float = 0.01
 const WAIT_MS: int = 3000
-const HOUSE_MAP: String = "res://data/maps/house.json"
-const NEIGHBORHOOD_MAP: String = "res://data/maps/neighborhood.json"
-const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const R: Vector2i = Vector2i.RIGHT
 const L: Vector2i = Vector2i.LEFT
 const U: Vector2i = Vector2i.UP
@@ -223,6 +213,170 @@ func test_choose_nearby_falls_back_to_two_steps_away() -> void:
 			"two cells behind first")
 	assert_eq(TrailFollow.choose_nearby(grid, leader_cell, D, _cells([Vector2i(5, 3), Vector2i(3, 5), Vector2i(7, 5), Vector2i(5, 7)]), follower),
 			Vector2i(4, 4), "then the diagonals (up-left first)")
+	follower.free()
+
+
+func test_bridge_cell_reconnects_a_trail_two_steps_away() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var follower := Node2D.new()
+	var other := Node2D.new()
+	var leader_cell := Vector2i(6, 3)
+	# Follower (4,2), trail head (5,3): candidates in neighbors4 order are (4,3) then (5,2).
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(4, 3),
+			"first free candidate in neighbors4 order (down before right)")
+	grid.occupy(other, Vector2i(4, 3))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(5, 2),
+			"first candidate occupied: the other one")
+	grid.set_solid_cells(_cells([Vector2i(5, 2)]))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), NO_CELL,
+			"both candidates blocked: none")
+	grid.set_solid_cells([] as Array[Vector2i])
+	grid.vacate(other)
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), Vector2i(4, 3), follower), Vector2i(5, 2),
+			"the leader's cell is skipped even when the grid shows it free")
+	grid.occupy(follower, Vector2i(4, 3))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(4, 3),
+			"blocked only for others: the follower's own occupancy doesn't block it")
+	grid.vacate(follower)
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(6, 2), leader_cell, follower), Vector2i(5, 2),
+			"straight line two away: the single cell between")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(6, 3), Vector2i(9, 9), follower), NO_CELL,
+			"three steps away: no single bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(4, 3), leader_cell, follower), NO_CELL,
+			"head adjacent: nothing to bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(4, 2), leader_cell, follower), NO_CELL,
+			"head on the follower: nothing to bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(0, 0), Vector2i(1, 1), Vector2i(9, 9), follower), Vector2i(0, 1),
+			"out-of-bounds neighbors are never candidates")
+	_free([follower, other])
+
+
+func test_bridge_path_walks_straight_and_respects_max_steps() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var follower := Node2D.new()
+	var far := Vector2i(9, 9)
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(5, 3), far, follower, 4),
+			_cells([Vector2i(3, 3), Vector2i(4, 3)]), "straight: the cells up to the one next to the head, head excluded")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(5, 3), far, follower, 2),
+			_cells([Vector2i(3, 3), Vector2i(4, 3)]), "exactly max_steps cells is allowed")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(5, 3), far, follower, 1),
+			[] as Array[Vector2i], "longer than max_steps: none")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(3, 3), far, follower, 4),
+			[] as Array[Vector2i], "head adjacent: nothing to bridge")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(2, 3), far, follower, 4),
+			[] as Array[Vector2i], "head on the follower: nothing to bridge")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(0, 0), Vector2i(5, 5), far, follower, 4),
+			[] as Array[Vector2i], "too far for max_steps: none")
+	follower.free()
+
+
+func test_bridge_path_goes_around_walls_the_leader_and_other_actors() -> void:
+	var follower := Node2D.new()
+	var other := Node2D.new()
+	var far := Vector2i(9, 9)
+	var from := Vector2i(2, 3)
+	var head := Vector2i(4, 3)
+	var over: Array[Vector2i] = _cells([Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2)])
+	var under: Array[Vector2i] = _cells([Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4)])
+	var walled: WorldGrid = WorldGrid.from_cells(BOUNDS, _cells([Vector2i(3, 3)]))
+	assert_eq(TrailFollow.bridge_cell(walled, from, head, far, follower), NO_CELL, "no single bridge cell here")
+	assert_eq(TrailFollow.bridge_path(walled, from, head, far, follower, 4), over,
+			"around the wall, over it first (neighbors4 order: up before down)")
+	assert_eq(TrailFollow.bridge_path(walled, from, head, far, follower, 2), [] as Array[Vector2i],
+			"the way around is 3 cells: none within 2")
+	var walled_over: WorldGrid = WorldGrid.from_cells(BOUNDS, _cells([Vector2i(3, 3), Vector2i(3, 2)]))
+	assert_eq(TrailFollow.bridge_path(walled_over, from, head, far, follower, 4), under, "over blocked: under")
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	assert_eq(TrailFollow.bridge_path(grid, from, head, Vector2i(3, 3), follower, 4), over,
+			"the leader's cell is never on the path, even when the grid shows it free")
+	assert_true(grid.occupy(other, Vector2i(3, 2)))
+	assert_eq(TrailFollow.bridge_path(grid, from, head, Vector2i(3, 3), follower, 4), under,
+			"a cell held by another actor is avoided")
+	grid.vacate(other)
+	assert_true(grid.occupy(follower, Vector2i(3, 2)))
+	assert_eq(TrailFollow.bridge_path(grid, from, head, Vector2i(3, 3), follower, 4), over,
+			"the follower's own occupancy doesn't block it")
+	grid.vacate(follower)
+	_free([follower, other])
+
+
+func test_bridge_path_none_when_boxed_in() -> void:
+	var follower := Node2D.new()
+	var far := Vector2i(9, 9)
+	var boxed: WorldGrid = WorldGrid.from_cells(BOUNDS, WorldGrid.neighbors4(Vector2i(2, 3)))
+	assert_eq(TrailFollow.bridge_path(boxed, Vector2i(2, 3), Vector2i(4, 3), far, follower, 10),
+			[] as Array[Vector2i], "every neighbor of the follower blocked: none")
+	var sealed: WorldGrid = WorldGrid.from_cells(BOUNDS, WorldGrid.neighbors4(Vector2i(8, 3)))
+	assert_eq(TrailFollow.bridge_path(sealed, Vector2i(6, 3), Vector2i(8, 3), far, follower, 10),
+			[] as Array[Vector2i], "every neighbor of the head blocked: none")
+	assert_eq(TrailFollow.bridge_path(null, Vector2i(2, 3), Vector2i(4, 3), far, follower, 4),
+			[] as Array[Vector2i], "no grid: none")
+	follower.free()
+
+
+func test_bridge_path_stays_within_the_leash_when_given_one() -> void:
+	var follower := Node2D.new()
+	# A wall between the follower (3,3) and the head (5,3), the leader one step past the head.
+	var walled: WorldGrid = WorldGrid.from_cells(BOUNDS, _cells([Vector2i(4, 3)]))
+	var leader_cell := Vector2i(6, 3)
+	assert_eq(TrailFollow.bridge_path(walled, Vector2i(3, 3), Vector2i(5, 3), leader_cell, follower, 4),
+			_cells([Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)]), "no leash: around the wall")
+	assert_eq(TrailFollow.bridge_path(walled, Vector2i(3, 3), Vector2i(5, 3), leader_cell, follower, 4,
+			leader_cell, 3), [] as Array[Vector2i], "every way around leaves the leash (3) at once: none")
+	# The leader walked one step toward a follower: the way around it stays within the leash.
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var toward := Vector2i(4, 3)
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(3, 3), Vector2i(5, 3), toward, follower, 4, toward, 3),
+			_cells([Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)]), "two cells off: around the leader")
+	assert_eq(TrailFollow.bridge_path(grid, Vector2i(2, 3), Vector2i(5, 3), toward, follower, 4, toward, 3),
+			_cells([Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)]), "three cells off: around the leader")
+	follower.free()
+
+
+func test_bridge_path_first_cell_is_bridge_cell_two_steps_away() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var follower := Node2D.new()
+	var other := Node2D.new()
+	# [follower cell, head, leader cell, cell held by another actor or NO_CELL]
+	var cases: Array = [
+		[Vector2i(4, 2), Vector2i(5, 3), Vector2i(6, 3), NO_CELL],
+		[Vector2i(4, 2), Vector2i(5, 3), Vector2i(6, 3), Vector2i(4, 3)],
+		[Vector2i(4, 2), Vector2i(5, 3), Vector2i(4, 3), NO_CELL],
+		[Vector2i(4, 2), Vector2i(6, 2), Vector2i(9, 9), NO_CELL],
+		[Vector2i(5, 5), Vector2i(5, 3), Vector2i(5, 2), NO_CELL],
+		[Vector2i(5, 5), Vector2i(3, 5), Vector2i(2, 5), NO_CELL],
+		[Vector2i(5, 5), Vector2i(6, 4), Vector2i(7, 4), NO_CELL],
+		[Vector2i(5, 5), Vector2i(4, 6), Vector2i(4, 7), Vector2i(5, 6)],
+		[Vector2i(0, 0), Vector2i(1, 1), Vector2i(9, 9), NO_CELL],
+	]
+	for c: Array in cases:
+		if c[3] != NO_CELL:
+			assert_true(grid.occupy(other, c[3]))
+		var single: Vector2i = TrailFollow.bridge_cell(grid, c[0], c[1], c[2], follower)
+		assert_true(single != NO_CELL, "case %s has a bridge cell" % [c])
+		assert_eq(TrailFollow.bridge_path(grid, c[0], c[1], c[2], follower, 4), _cells([single]),
+				"case %s: the path is the bridge cell" % [c])
+		assert_eq(TrailFollow.bridge_path(grid, c[0], c[1], c[2], follower, 4, c[1], 3), _cells([single]),
+				"case %s: with a leash (anchored on the head) too" % [c])
+		if c[3] != NO_CELL:
+			grid.vacate(other)
+	_free([follower, other])
+
+
+func test_bridge_path_is_deterministic() -> void:
+	var follower := Node2D.new()
+	var walls: Array[Vector2i] = _cells([Vector2i(5, 2), Vector2i(5, 3), Vector2i(5, 4), Vector2i(3, 5)])
+	var first: Array[Vector2i] = TrailFollow.bridge_path(WorldGrid.from_cells(BOUNDS, walls), Vector2i(3, 3),
+			Vector2i(7, 3), Vector2i(8, 3), follower, 8)
+	assert_false(first.is_empty(), "a way around exists")
+	assert_true(TrailFollow.is_adjacent(first[first.size() - 1], Vector2i(7, 3)), "ends next to the head")
+	var at := Vector2i(3, 3)
+	for cell: Vector2i in first:
+		assert_true(TrailFollow.is_adjacent(at, cell), "every step is one cell")
+		at = cell
+	for i: int in 5:
+		assert_eq(TrailFollow.bridge_path(WorldGrid.from_cells(BOUNDS, walls), Vector2i(3, 3),
+				Vector2i(7, 3), Vector2i(8, 3), follower, 8), first, "same inputs, same path (run %d)" % i)
 	follower.free()
 
 
@@ -484,6 +638,251 @@ func test_very_slow_follower_snaps_back_when_beyond_the_leash() -> void:
 	_free([leader, follower])
 
 
+# --- Bridging a lost trail (opt-in bridge_lost_trail) -------------------------------------------
+
+## Leader still on (5,3) facing right, follower beside it on (4,3), then a step up to (4,2) that
+## TrailFollow did not start (a sniff). Returns [leader, follower, follow, leader steps queue].
+func _sniffed_pair(grid: WorldGrid, bridge: bool, leash: int, leader_dirs: Array[Vector2i]) -> Array:
+	var leader: Node2D = _actor(grid, Vector2i(5, 3), R)
+	var follower: Node2D = _actor(grid, Vector2i(4, 3), R)
+	leader.name = "Leader"
+	follower.name = "Follower"
+	var queue: Array[Vector2i] = _drive(_mover(leader), leader_dirs)
+	var follow: TrailFollow = TrailFollow.new()
+	follow.leash_max = leash
+	follow.bridge_lost_trail = bridge
+	assert_true(follow.bind(_mover(leader), _mover(follower)))
+	assert_true(_mover(follower).try_step(U), "the sniff step")
+	assert_true(await _wait_until(func() -> bool: return not _mover(follower).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(4, 2), "sniffed one tile off its spot")
+	assert_eq(follow.get_trail(), [] as Array[Vector2i], "a step TrailFollow didn't start clears the trail")
+	return [leader, follower, follow, queue]
+
+
+## Records every follower step as [from, to].
+func _record_steps(follower: GridMover, steps: Array) -> void:
+	follower.step_started.connect(func(from: Vector2i, to: Vector2i) -> void: steps.append([from, to]))
+
+
+func test_bridge_default_is_off() -> void:
+	assert_false(TrailFollow.new().bridge_lost_trail, "opt-in: off by default")
+
+
+func test_bridge_walks_a_sniffing_follower_back_onto_the_trail() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, true, TrailFollow.DEFAULT_LEASH_MAX, _cells([R]))
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var queue: Array[Vector2i] = parts[3]
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	var problems: Array[String] = []
+	var check: Callable = _watch(grid, leader, follower, problems)
+	var jumps: Array[int] = [0]
+	var last: Array[Vector2i] = [_mover(follower).cell]
+	var each := func() -> void:
+		check.call()
+		if TrailFollow.distance(last[0], _mover(follower).cell) > 1:
+			jumps[0] += 1
+		last[0] = _mover(follower).cell
+	assert_true(_mover(leader).try_step(R), "leader walks away")
+	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), _mover(follower), follow, queue), each))
+	# Leader (5,3) -> (6,3) -> (7,3). Trail (5,3), (6,3); the bridge (4,3) is next to (4,2) and (5,3).
+	assert_eq(_mover(leader).cell, Vector2i(7, 3))
+	assert_eq(steps, [[Vector2i(4, 2), Vector2i(4, 3)], [Vector2i(4, 3), Vector2i(5, 3)], [Vector2i(5, 3), Vector2i(6, 3)]],
+			"down through the bridge cell, then along the trail, each step from where the last ended")
+	assert_eq(_mover(follower).cell, Vector2i(6, 3), "ends right behind the leader")
+	assert_eq(jumps[0], 0, "never placed (no jump of more than one cell)")
+	assert_eq(problems, [] as Array[String])
+	follow.unbind()
+	_free([leader, follower])
+
+
+func test_bridge_off_snaps_a_sniffing_follower_as_before() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, false, TrailFollow.DEFAULT_LEASH_MAX, [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3)")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "lost trail: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	assert_eq(follow.get_trail(), [] as Array[Vector2i], "the snap clears the trail")
+	assert_true(_mover(leader).try_step(R), "leader to (7,3)")
+	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), _mover(follower), follow)))
+	assert_eq(steps, [[Vector2i(5, 3), Vector2i(6, 3)]], "then follows the trail from there")
+	follow.unbind()
+	_free([leader, follower])
+
+
+func test_bridge_on_still_snaps_without_a_free_bridge_or_beyond_the_leash() -> void:
+	# Both bridge candidates taken: snaps.
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, true, TrailFollow.DEFAULT_LEASH_MAX, [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var blockers: Array = [Node2D.new(), Node2D.new()]
+	assert_true(grid.occupy(blockers[0], Vector2i(4, 3)))
+	assert_true(grid.occupy(blockers[1], Vector2i(5, 2)))
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3)")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "no bridge: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	follow.unbind()
+	for b: Node2D in blockers:
+		grid.vacate(b)
+	_free([leader, follower])
+	_free(blockers)
+
+	# Beyond the leash (2): snaps although a bridge is free.
+	var grid2: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	parts = await _sniffed_pair(grid2, true, 2, [] as Array[Vector2i])
+	leader = parts[0]
+	follower = parts[1]
+	follow = parts[2]
+	steps = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3): 3 from the follower")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "beyond the leash: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	follow.unbind()
+	_free([leader, follower])
+
+
+## Leader still on (5,3) facing right, follower bound beside it on (4,3), then put on `cell` with
+## place() (TrailFollow didn't start it), bridge on, leash `leash`. `leader_dirs` chain on the
+## leader's step_finished before the follower reacts (connected before bind, like a controller).
+## Returns [leader, follower, follow, leader steps queue].
+func _placed_pair(grid: WorldGrid, cell: Vector2i, leader_dirs: Array[Vector2i],
+		leash: int = TrailFollow.DEFAULT_LEASH_MAX) -> Array:
+	var leader: Node2D = _actor(grid, Vector2i(5, 3), R)
+	var follower: Node2D = _actor(grid, Vector2i(4, 3), R)
+	leader.name = "Leader"
+	follower.name = "Follower"
+	var queue: Array[Vector2i] = _drive(_mover(leader), leader_dirs)
+	var follow: TrailFollow = TrailFollow.new()
+	follow.leash_max = leash
+	follow.bridge_lost_trail = true
+	assert_true(follow.bind(_mover(leader), _mover(follower)))
+	assert_true(_mover(follower).place(cell), "moved off to %s" % [cell])
+	follow.update()  # nothing to do: no trail yet, within the leash
+	assert_eq(_mover(follower).cell, cell, "still where it was put")
+	return [leader, follower, follow, queue]
+
+
+## Records every follower step as [from, to] and returns a per-frame check that adds a problem
+## for a cell change no step explains (a place()), a step that doesn't start where the last
+## ended, or a step that isn't one cell.
+func _walk_watch(follower: GridMover, steps: Array, problems: Array[String]) -> Callable:
+	var last: Array[Vector2i] = [follower.cell]
+	follower.step_started.connect(func(from: Vector2i, to: Vector2i) -> void:
+		if from != last[0]:
+			problems.append("jumped from %s to %s" % [last[0], from])
+		if not TrailFollow.is_adjacent(from, to):
+			problems.append("step %s -> %s is not one cell" % [from, to])
+		steps.append([from, to])
+		last[0] = to)
+	return func() -> void:
+		if follower.cell != last[0]:
+			problems.append("placed from %s on %s" % [last[0], follower.cell])
+			last[0] = follower.cell
+
+
+## Runs a _placed_pair scenario: the leader takes `first`, then `more` chained; the follower must
+## walk (never placed). Returns [leader, follower, follow, steps].
+func _bridge_walk(cell: Vector2i, first: Vector2i, more: Array[Vector2i]) -> Array:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = _placed_pair(grid, cell, more)
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var queue: Array[Vector2i] = parts[3]
+	var steps: Array = []
+	var problems: Array[String] = []
+	var watch: Callable = _walk_watch(_mover(follower), steps, problems)
+	var check: Callable = _watch(grid, leader, follower, problems)
+	var each := func() -> void:
+		watch.call()
+		check.call()
+	assert_true(_mover(leader).try_step(first), "leader starts walking")
+	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), _mover(follower), follow, queue), each),
+			"settled in time")
+	watch.call()
+	assert_eq(problems, [] as Array[String], "walked one cell at a time, never placed, grid consistent")
+	assert_eq(follower.position, WorldGrid.cell_to_world(_mover(follower).cell), "at rest on its cell")
+	return [leader, follower, follow, steps]
+
+
+func test_bridge_path_walks_back_when_the_leader_walks_toward_a_follower_three_away() -> void:
+	# Follower (2,3), leader (5,3) -> (4,3). Trail (5,3); the way there goes around the leader.
+	var parts: Array = await _bridge_walk(Vector2i(2, 3), L, [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	assert_eq(_mover(leader).cell, Vector2i(4, 3))
+	assert_eq(parts[3], [[Vector2i(2, 3), Vector2i(2, 2)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 2), Vector2i(4, 2)],
+			[Vector2i(4, 2), Vector2i(5, 2)], [Vector2i(5, 2), Vector2i(5, 3)]], "around the leader, then onto the trail")
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "ends on the trail, behind the leader (it faces left)")
+	(parts[2] as TrailFollow).unbind()
+	_free([leader, follower])
+
+
+func test_bridge_path_walks_back_when_the_leader_takes_two_steps_toward_it() -> void:
+	# Follower (2,3), leader (5,3) -> (4,3) -> (3,3). At the first step the leader is already
+	# heading into (3,3) and (4,3) is free: the path ends there, the trail's newest cell next.
+	var parts: Array = await _bridge_walk(Vector2i(2, 3), L, _cells([L]))
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	assert_eq(_mover(leader).cell, Vector2i(3, 3))
+	assert_eq(parts[3], [[Vector2i(2, 3), Vector2i(2, 2)], [Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(3, 2), Vector2i(4, 2)],
+			[Vector2i(4, 2), Vector2i(4, 3)]], "around the leader to the cell it left last")
+	assert_eq(_mover(follower).cell, Vector2i(4, 3), "ends behind the leader")
+	(parts[2] as TrailFollow).unbind()
+	_free([leader, follower])
+
+
+func test_bridge_path_walks_back_when_the_leader_walks_away_from_a_follower_two_away() -> void:
+	# Follower (5,1) two above the leader (5,3), leader -> (6,3) -> (7,3).
+	var parts: Array = await _bridge_walk(Vector2i(5, 1), R, _cells([R]))
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	assert_eq(_mover(leader).cell, Vector2i(7, 3))
+	assert_eq(parts[3], [[Vector2i(5, 1), Vector2i(5, 2)], [Vector2i(5, 2), Vector2i(5, 3)], [Vector2i(5, 3), Vector2i(6, 3)]],
+			"down to the trail, then along it")
+	assert_eq(_mover(follower).cell, Vector2i(6, 3), "ends right behind the leader")
+	(parts[2] as TrailFollow).unbind()
+	_free([leader, follower])
+
+
+func test_bridge_path_still_snaps_when_the_leader_walks_a_follower_beyond_the_leash() -> void:
+	# Follower (2,3), three from the leader (5,3), which walks away to (6,3): 4 > leash 3.
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = _placed_pair(grid, Vector2i(2, 3), [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3)")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "beyond the leash: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	follow.unbind()
+	_free([leader, follower])
+
+
 # --- Swap: the leader is never trapped by its own follower --------------------------------------
 
 func test_leader_reverses_past_its_follower_in_a_one_wide_corridor() -> void:
@@ -551,163 +950,3 @@ func test_swap_needs_an_idle_partner() -> void:
 	assert_true(_mover(leader).can_swap_into(Vector2i(4, 3)), "idle partner: swap allowed")
 	follow.unbind()
 	_free([leader, follower])
-
-
-# --- The placeholder puppy ---------------------------------------------------------------------
-
-func test_puppy_scene_is_a_16px_rect_in_the_fur_color() -> void:
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	_tree().root.add_child(puppy)
-	var body: ColorRect = puppy.get_node("Body") as ColorRect
-	assert_eq(body.position, Vector2(-8, -8), "fills the cell around the origin")
-	assert_eq(body.size, Vector2(16, 16))
-	assert_eq(body.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_true(puppy.get_mover() is GridMover)
-	var db: ContentDB = ContentDB.load_default()
-	var fur: Dictionary = db.get_fur("retriever", "retriever_golden")
-	assert_eq(PlaceholderPuppy.fur_color(db, "retriever", "retriever_golden"), Color.html(fur["color"]))
-	assert_eq(PlaceholderPuppy.fur_color(db, "", ""), PlaceholderPuppy.PLACEHOLDER_COLOR, "no puppy chosen yet")
-	assert_eq(PlaceholderPuppy.fur_color(null, "retriever", "retriever_golden"), PlaceholderPuppy.PLACEHOLDER_COLOR)
-	var old_breed: String = GameState.puppy.breed_id
-	var old_fur: String = GameState.puppy.fur_id
-	GameState.puppy.breed_id = "corgi"
-	GameState.puppy.fur_id = "corgi_red"
-	assert_eq(puppy.refresh_color(), Color.html(db.get_fur("corgi", "corgi_red")["color"]))
-	assert_eq(body.color, Color.html(db.get_fur("corgi", "corgi_red")["color"]), "body recolored")
-	GameState.puppy.breed_id = ""
-	GameState.puppy.fur_id = ""
-	assert_eq(puppy.refresh_color(), PlaceholderPuppy.PLACEHOLDER_COLOR, "placeholder before new_game")
-	GameState.puppy.breed_id = old_breed
-	GameState.puppy.fur_id = old_fur
-	assert_false(puppy.setup_follow(null), "no leader: refused, no crash")  # warns by design
-	assert_false(puppy.follow_player(), "not attached: nothing to follow")
-	puppy.free()
-
-
-func test_puppy_leash_comes_from_the_provisional_balance_file() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(BALANCE_PATH))
-	assert_true(data is Dictionary)
-	if not data is Dictionary:
-		return
-	assert_eq(data.get("_provisional"), true, "still marked provisional")
-	var leash: Variant = data.get("follow", {}).get("leash_max")
-	assert_true(leash is float or leash is int, "follow.leash_max is a number")
-	assert_true(leash >= 2, "at least 2 (see trail_follow.gd)")
-	assert_eq(PlaceholderPuppy.read_leash_max(BALANCE_PATH), int(leash))
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	assert_eq(puppy.follow.leash_max, int(leash), "per instance, from the file")
-	puppy.free()
-	assert_eq(PlaceholderPuppy.read_leash_max("res://tests/fixtures/does_not_exist.json"), TrailFollow.DEFAULT_LEASH_MAX)
-
-
-func test_puppy_follows_a_bare_leader_with_setup_follow() -> void:
-	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
-	var leader: Node2D = _actor(grid, Vector2i(5, 5), U)
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	puppy.get_mover().step_time = STEP
-	_tree().root.add_child(puppy)
-	assert_true(puppy.setup_follow(_mover(leader)), "placed next to the leader")
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 6), "behind it")
-	assert_true(_mover(leader).try_step(U))
-	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), puppy.get_mover(), puppy.follow)))
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 5), "followed")
-	assert_eq(puppy.get_mover().facing, U)
-	var indicator: Control = puppy.get_node("FacingIndicator") as Control
-	assert_true(indicator.position.y < -2.0, "facing indicator moved to the top")
-	puppy.free()
-	leader.free()
-
-
-# --- Scene changes -----------------------------------------------------------------------------
-
-func _router(host: Node2D) -> SceneRouterScript:
-	var router: SceneRouterScript = SceneRouterScript.new()
-	router.fade_time = FADE
-	_tree().root.add_child(router)
-	router.load_registry()
-	_tree().root.add_child(host)
-	router.set_world_parent(host)
-	var player: PlayerController = PlayerScene.instantiate()
-	player.get_mover().step_time = STEP
-	router.set_player(player)
-	return router
-
-
-func _go(router: SceneRouterScript, scene_id: String, spawn_id: String) -> bool:
-	var state: Dictionary = {"done": false, "ok": false}
-	var run := func() -> void:
-		state["ok"] = await router.go_to(scene_id, spawn_id)
-		state["done"] = true
-	run.call()
-	assert_true(await _wait_until(func() -> bool: return state["done"]), "go_to(%s, %s) finished in time" % [scene_id, spawn_id])
-	return state["ok"]
-
-
-func _door_cells(map_path: String) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	var markers: Dictionary = AsciiMap.load_file(map_path).get_markers()
-	for name: String in markers:
-		if name.begins_with("door:"):
-			out.append_array(markers[name])
-	return out
-
-
-func _assert_beside_player(router: SceneRouterScript, puppy: PlaceholderPuppy, map_path: String, expected: Vector2i) -> void:
-	var world: Node = router.get_world()
-	var grid: WorldGrid = world.call("get_grid")
-	var player_cell: Vector2i = (router.get_player() as PlayerController).get_mover().cell
-	var cell: Vector2i = puppy.get_mover().cell
-	assert_eq(puppy.get_parent(), world.get_node("Actors"), "puppy in the new world's Actors")
-	assert_true(puppy.get_mover().get_grid() == grid, "puppy on the new grid")
-	assert_eq(grid.get_occupant(cell), puppy, "registered in the new grid")
-	assert_true(TrailFollow.is_adjacent(cell, player_cell), "next to the player's spawn %s (puppy %s)" % [player_cell, cell])
-	assert_false(cell in _door_cells(map_path), "not on a door")
-	assert_eq(cell, expected)
-	assert_eq(puppy.position, WorldGrid.cell_to_world(cell), "snapped to its cell")
-
-
-func test_puppy_survives_scene_changes_and_keeps_following() -> void:
-	var host := Node2D.new()
-	host.name = "TrailTestWorldHost"
-	var router: SceneRouterScript = _router(host)
-	var player: PlayerController = router.get_player() as PlayerController
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	puppy.get_mover().step_time = STEP
-	assert_false(puppy.attach_to_player(router), "no world yet: joins on the first swap")
-	assert_eq(router.get_persistent_actors(), [puppy] as Array[Node])
-
-	assert_true(await _go(router, "house", "start"))
-	# start faces down: behind is up.
-	_assert_beside_player(router, puppy, HOUSE_MAP, Vector2i(5, 4))
-
-	var old_world: Node = router.get_world()
-	var old_grid: WorldGrid = old_world.call("get_grid")
-	assert_true(await _go(router, "neighborhood", "from_house"))
-	assert_true(is_instance_valid(puppy), "puppy survived the swap")
-	assert_false(old_grid.has_actor(puppy), "released from the old grid")
-	# from_house faces down with the door behind: first free side (left).
-	_assert_beside_player(router, puppy, NEIGHBORHOOD_MAP, Vector2i(4, 6))
-	await _tree().process_frame
-	assert_false(is_instance_valid(old_world), "old world freed, puppy not with it")
-	assert_true(is_instance_valid(puppy))
-
-	# Still follows: down, then back up past the puppy (swap) and through the door.
-	assert_true(player.try_move(D), "player steps down")
-	assert_true(await _wait_until(func() -> bool: return _settled(player.get_mover(), puppy.get_mover(), puppy.follow)))
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 6), "puppy took the cell the player left")
-	assert_true(player.try_move(U), "player walks back into the puppy: swap")
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 7), "puppy swapped to the player's old cell")
-	assert_true(await _wait_until(func() -> bool: return not player.get_mover().is_moving() and not puppy.get_mover().is_moving()))
-	assert_true(player.try_move(U), "onto the house door")
-	assert_true(await _wait_until(func() -> bool:
-		return router.get_current_scene_id() == "house" and not router.is_transitioning()), "door led inside")
-	# from_outside faces up with the door behind: first free side (left).
-	_assert_beside_player(router, puppy, HOUSE_MAP, Vector2i(5, 8))
-	assert_false(GameState.is_input_locked(), "router released its lock")
-
-	puppy.detach_from_player()
-	assert_eq(router.get_persistent_actors(), [] as Array[Node])
-	host.queue_free()
-	router.queue_free()
-	await _tree().process_frame
-	assert_false(is_instance_valid(puppy), "freed with its world once detached")

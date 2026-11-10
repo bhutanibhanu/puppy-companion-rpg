@@ -9,6 +9,12 @@
 ## is cleared when Main is freed, which a test checks. Main's GameState.new_game is undone at the
 ## end (GameState restored to what the test found, locks cleared). Every wait has a time budget
 ## (_wait_until), so a broken boot fails instead of hanging the runner.
+## puppy-m1 T7: the puppy is the DogController (dog.tscn), ticking itself (auto_tick stays on, so
+## this proves the real boot). Its curious idle flavor needs the player still for idle_delay_s +
+## the idle interval (0.5 s + 2.0 s in data/puppy/, longer after a reaction) before it sniffs a
+## tile away; the walk never stands still that long, so every step keeps the exact "took the
+## cell the player left" check. Only the checks after a pause (the wall bump, the dialogue)
+## accept a puppy that is idle-sniffing one tile off its spot (_on_or_sniffing_from).
 extends "res://tests/test_case.gd"
 
 const Main := preload("res://scripts/core/main.gd")
@@ -19,7 +25,8 @@ const UIScript := preload("res://scripts/core/ui.gd")
 const ContentDB := preload("res://scripts/core/content_db.gd")
 const PlayerScene := preload("res://scenes/actors/player/player.tscn")
 const PlayerController := preload("res://scripts/core/player_controller.gd")
-const PlaceholderPuppy := preload("res://scripts/puppy/placeholder_puppy.gd")
+const DogController := preload("res://scripts/puppy/dog_controller.gd")
+const PuppyBrain := preload("res://scripts/puppy/puppy_brain.gd")
 const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
@@ -162,15 +169,26 @@ func test_main_scene_root_runs_main_gd() -> void:
 
 # --- Walkthrough -------------------------------------------------------------------------------
 
-## Both movers idle and the trail consumed.
-func _settled(player: PlayerController, puppy: PlaceholderPuppy) -> bool:
+## Both movers idle (the dog's own sniff or bridge steps count as moving) and the trail consumed.
+func _settled(player: PlayerController, puppy: DogController) -> bool:
 	return not player.get_mover().is_moving() and not puppy.get_mover().is_moving() \
 			and puppy.follow.get_trail().is_empty()
 
 
+## True if the puppy is on `cell`, or the brain went IDLE while the test stood still and the
+## puppy sniffed one tile off `cell` (curious idle flavor). Only for checks after a pause.
+func _on_or_sniffing_from(puppy: DogController, cell: Vector2i) -> bool:
+	var at: Vector2i = puppy.get_mover().cell
+	if at == cell:
+		return true
+	return puppy.brain.get_base_state() == PuppyBrain.State.IDLE and TrailFollow.is_adjacent(at, cell)
+
+
 ## Walks `dirs` one step at a time through the controller's decision (try_move, which honors
 ## input locks). After each step: the puppy took the cell the player just left (trail-follow).
-func _walk(player: PlayerController, puppy: PlaceholderPuppy, dirs: Array[Vector2i], label: String) -> void:
+## Exact even if an idle sniff ran before the step: the player's step puts the brain back in
+## FOLLOW and the dog walks (bridges) back onto the trail before _settled holds.
+func _walk(player: PlayerController, puppy: DogController, dirs: Array[Vector2i], label: String) -> void:
 	for dir: Vector2i in dirs:
 		var from: Vector2i = player.get_mover().cell
 		assert_true(player.try_move(dir), "%s: step %s from %s started" % [label, dir, from])
@@ -180,11 +198,11 @@ func _walk(player: PlayerController, puppy: PlaceholderPuppy, dirs: Array[Vector
 
 
 func _door_cells(world: Node) -> Array[Vector2i]:
-	return PlaceholderPuppy.door_cells(world)
+	return DogController.door_cells(world)
 
 
 ## The puppy is in `router`'s world, on its grid, next to the player and not on a door.
-func _assert_puppy_beside_player(router: SceneRouterScript, puppy: PlaceholderPuppy, label: String) -> void:
+func _assert_puppy_beside_player(router: SceneRouterScript, puppy: DogController, label: String) -> void:
 	var world: Node = router.get_world()
 	var grid: WorldGrid = world.call("get_grid")
 	var player_cell: Vector2i = (router.get_player() as PlayerController).get_mover().cell
@@ -217,7 +235,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	var main: Main = MainScene.instantiate()
 	main.router = router
 	_tree().root.add_child(main)  # _ready: new_game, World, puppy, overlay, go_to("house")
-	var puppy: PlaceholderPuppy = main.get_puppy()
+	var puppy: DogController = main.get_puppy()
 	puppy.get_mover().step_time = STEP
 	var overlay: DebugOverlay = main.get_overlay()
 	overlay.ui = ui
@@ -304,7 +322,7 @@ func test_main_installs_the_dialogue_director_while_it_lives() -> void:
 
 
 func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerController,
-		puppy: PlaceholderPuppy, overlay: DebugOverlay, ui: UIScript) -> void:
+		puppy: DogController, overlay: DebugOverlay, ui: UIScript) -> void:
 	# --- Boot state ---
 	var db: ContentDB = ContentDB.load_default()
 	var breed: Dictionary = db.list_breeds()[0]
@@ -330,8 +348,15 @@ func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerContr
 	assert_eq(pm.cell, HOUSE_START, "player on spawn:start")
 	assert_eq(pm.facing, D, "facing down")
 	_assert_puppy_beside_player(router, puppy, "boot")
+	assert_eq(Main.PUPPY_SCENE_PATH, "res://scenes/actors/dog/dog.tscn")
+	assert_eq(puppy.scene_file_path, Main.PUPPY_SCENE_PATH, "Main instanced dog.tscn")
+	assert_eq(puppy.get_script(), DogController, "the puppy is the dog controller")
+	assert_true(puppy.auto_tick, "the real boot: the dog ticks itself")
 	assert_eq((puppy.get_node("Body") as ColorRect).color,
 			Color.html(db.get_fur(breed["id"], breed["furs"][0]["id"])["color"]), "puppy in the first fur color")
+	assert_eq(puppy.dog_name, "Biscuit", "refresh_color(db) read the name")
+	assert_eq(puppy.brain.get_idle_action(), db.get_temperament("curious")["flavor"]["idle_action"],
+			"refresh_color(db) applied the curious flavor")
 	assert_false(GameState.is_input_locked(), "unlocked after the transition")
 	assert_false(overlay.visible, "overlay hidden at boot")
 
@@ -354,13 +379,14 @@ func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerContr
 	assert_eq(pm.cell, Vector2i(12, 5), "did not move into the wall")
 	assert_eq(pm.facing, R, "only turned")
 	assert_false(pm.is_moving())
-	assert_eq(puppy.get_mover().cell, puppy_cell, "puppy unaffected by the bump")
+	assert_true(_on_or_sniffing_from(puppy, puppy_cell), "puppy unaffected by the bump")
 
 	# --- Walk to the bowl's front cell, bump the bowl (it is solid) so the player faces it ---
 	await _walk(player, puppy, [U, L, U, U, L], "to the bowl")
 	assert_eq(pm.cell, HOUSE_BOWL + D, "in front of the bowl")
 	assert_false(player.try_move(U), "the bowl blocks")
 	assert_eq(pm.facing, U, "facing the bowl")
+	puppy_cell = puppy.get_mover().cell
 
 	# --- E on the bowl: open, advance, close ---
 	var requests: Array = []
@@ -387,6 +413,9 @@ func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerContr
 	await _frames(2)
 	assert_eq(requests.size(), 1, "closing did not re-trigger the bowl")
 	Events.interaction_requested.disconnect(on_request)
+	assert_true(_on_or_sniffing_from(puppy, puppy_cell),
+			"puppy stayed by the player through the dialogue (%s, was %s)" % [puppy.get_mover().cell, puppy_cell])
+	assert_false(puppy.is_held(), "the dialogue never holds the puppy")
 
 	# --- Walk to the door: house -> neighborhood ---
 	await _walk(player, puppy, [D, D, D, D, D, D, L, L, L, L], "to the house door")

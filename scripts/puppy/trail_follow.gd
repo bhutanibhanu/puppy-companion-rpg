@@ -20,6 +20,18 @@
 ##    GridMover.place() to a free cell around the anchor (choose_nearby) and the trail is cleared.
 ##    A lost trail (its oldest cell is not next to the follower, e.g. after something placed the
 ##    follower elsewhere) snaps the same way.
+##  - Bridge (opt-in, `bridge_lost_trail`, default false): when the trail is lost but the follower
+##    is within the leash, bridge_path() looks for a short walk from the follower to a cell next
+##    to the trail's oldest cell (a deterministic BFS of at most `leash_max + 1` cells, never
+##    through the leader's current cell, a cell blocked for the follower, or a cell beyond the
+##    leash from the leader's anchor). Its cells are put at the front of the trail, in order,
+##    and the follower walks them with normal steps instead of snapping (e.g. a dog that sniffed
+##    a tile off its spot, or was released a few cells away, while the leader walks away from or
+##    toward it). The leader may keep walking meanwhile: its cells are added behind, and the
+##    path's last cell is next to the oldest trail cell, so consecutive trail cells stay
+##    adjacent. No such path: it snaps as above. Beyond the leash it snaps first, as always.
+##    Off, the lost-trail rule is unchanged. (bridge_cell() is the two-step special case, kept
+##    for callers: it equals the path's first cell there.)
 ##  - Swap: bind() makes the follower its leader's GridMover.swap_partner, so the leader can step
 ##    into the follower's cell and the two trade places (see grid_mover.gd), and a leader is never
 ##    trapped by its own follower. A follower step this object did not start (a swap) clears the
@@ -48,6 +60,9 @@ const DIAGONALS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(
 var leash_max: int = DEFAULT_LEASH_MAX
 ## Cells the leash snap and place_near_leader() never pick (doors). The trail itself may cross them.
 var excluded_cells: Array[Vector2i] = []
+## Opt-in: walk back to a lost trail along bridge_path() instead of snapping (see the header).
+## Default false: a lost trail snaps.
+var bridge_lost_trail: bool = false
 
 var _leader: GridMover = null
 var _follower: GridMover = null
@@ -106,6 +121,62 @@ static func trail_target(trail: Array[Vector2i], follower_cell: Vector2i,
 ## True when the trail can't be walked from `follower_cell`: its oldest cell isn't adjacent.
 static func is_trail_lost(trail: Array[Vector2i], follower_cell: Vector2i) -> bool:
 	return not trail.is_empty() and not is_adjacent(trail[0], follower_cell)
+
+
+## The cell that reconnects a lost trail: the first of WorldGrid.neighbors4(`follower_cell`)
+## that is next to `head` (the trail's oldest cell), is not `leader_cell`, and is not blocked for
+## `follower` (grid.is_blocked(cell, follower)). NO_CELL when there is none, including when
+## `head` is not exactly two steps from `follower_cell` (no single cell can bridge it).
+static func bridge_cell(grid: WorldGrid, follower_cell: Vector2i, head: Vector2i,
+		leader_cell: Vector2i, follower: Object) -> Vector2i:
+	if distance(follower_cell, head) != 2:
+		return NO_CELL
+	for cell: Vector2i in WorldGrid.neighbors4(follower_cell):
+		if is_adjacent(cell, head) and cell != leader_cell and not grid.is_blocked(cell, follower):
+			return cell
+	return NO_CELL
+
+
+## The cells a follower on `follower_cell` walks, in order, to reconnect a lost trail whose
+## oldest cell is `head`: a breadth-first search from `follower_cell` over WorldGrid.neighbors4
+## order (the first parent found wins, so it is deterministic), through cells that are not
+## `leader_cell`, not `head`, and not blocked for `follower` (grid.is_blocked(cell, follower)).
+## It ends at the first cell found next to `head`, excludes `follower_cell` and `head` (head is
+## already the trail's next cell), and has at most `max_steps` cells; only cells within
+## `max_steps` of `follower_cell` are explored. With `leash` >= 0 it also skips cells more than
+## `leash` from `anchor` (update() passes the leader's anchor and leash_max, so the walk never
+## takes a step the leash would snap right after). [] when `follower_cell` is already next to
+## (or on) `head`, or no such path exists. When `head` is two steps away and bridge_cell() finds
+## a cell, the path is exactly [that cell] (with no leash, or when that cell is within it).
+static func bridge_path(grid: WorldGrid, follower_cell: Vector2i, head: Vector2i,
+		leader_cell: Vector2i, follower: Object, max_steps: int, anchor: Vector2i = NO_CELL,
+		leash: int = -1) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var gap: int = distance(follower_cell, head)
+	if grid == null or gap <= 1 or gap - 1 > max_steps:
+		return path
+	var parent: Dictionary = {follower_cell: follower_cell}
+	var frontier: Array[Vector2i] = [follower_cell]
+	var depth: int = 0
+	while not frontier.is_empty() and depth < max_steps:
+		depth += 1
+		var next: Array[Vector2i] = []
+		for from: Vector2i in frontier:
+			for cell: Vector2i in WorldGrid.neighbors4(from):
+				if parent.has(cell) or cell == leader_cell or cell == head or grid.is_blocked(cell, follower):
+					continue
+				if leash >= 0 and distance(cell, anchor) > leash:
+					continue
+				parent[cell] = from
+				if is_adjacent(cell, head):
+					var at: Vector2i = cell
+					while at != follower_cell:
+						path.push_front(at)
+						at = parent[at]
+					return path
+				next.append(cell)
+		frontier = next
+	return path
 
 
 ## True when the follower is more than `max_cells` from the leader.
@@ -244,16 +315,28 @@ func is_follower_placed() -> bool:
 
 # --- Following ---------------------------------------------------------------------------------
 
-## Re-evaluates now: snaps if beyond the leash or the trail is lost, else steps into the oldest
-## trail cell when it can. Runs on every leader and follower step_finished; safe to call any time
-## (does nothing while the follower is mid-step or not on the leader's grid).
+## Re-evaluates now: snaps if beyond the leash, or if the trail is lost and bridge_lost_trail is
+## off or finds no bridge_path() (a found path goes to the front of the trail, in order, and is
+## walked like trail cells), else steps into the oldest trail cell when it can. Runs on every
+## leader and follower step_finished; safe to call any time (does nothing while the follower is
+## mid-step or not on the leader's grid).
 func update() -> void:
 	if not is_follower_placed() or _follower.is_moving():
 		return
 	_trail = clean_trail(_trail, _follower.cell)
-	if needs_snap(_follower.cell, leader_anchor(), leash_max) or is_trail_lost(_trail, _follower.cell):
+	if needs_snap(_follower.cell, leader_anchor(), leash_max):
 		place_near_leader()
 		return
+	if is_trail_lost(_trail, _follower.cell):
+		var path: Array[Vector2i] = []
+		if bridge_lost_trail:
+			path = bridge_path(_leader.get_grid(), _follower.cell, _trail[0], _leader.cell,
+					_follower.get_parent(), leash_max + 1, leader_anchor(), leash_max)
+		if path.is_empty():
+			place_near_leader()
+			return
+		path.append_array(_trail)
+		_trail = path
 	var target: Vector2i = trail_target(_trail, _follower.cell, _leader.cell)
 	if target == NO_CELL:
 		return
