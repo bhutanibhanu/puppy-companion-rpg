@@ -33,6 +33,16 @@ const HOUSE_REQUIRED: Array[String] = ["spawn:start", "spawn:from_outside", "doo
 const NEIGHBORHOOD_REQUIRED: Array[String] = ["spawn:from_house", "door:player_house",
 	"object:sign", "area:encounter"]
 ## Spawn -> the door it pairs with (arriving through / leaving by).
+## World M1 T2: the cozy home. Tiles the house must use, what may sit on its edge, the cells other
+## tests pin (test_main_boot walkthrough, test_interactable, test_dog_controller), and each prop's
+## own tile id (D-034).
+const HOUSE_M1_TILES: Array[String] = ["floor", "wall", "rug", "door", "counter", "table", "couch",
+	"houseplant", "window", "doormat"]
+const HOUSE_EDGE_TILES: Array[String] = ["wall", "window", "door", "leash_hook"]
+const HOUSE_PINNED: Dictionary = {"spawn:start": Vector2i(5, 5), "object:food_bowl": Vector2i(10, 1),
+	"door:front": Vector2i(6, 9), "spawn:from_outside": Vector2i(6, 8)}
+const HOUSE_PROP_TILES: Dictionary = {"object:food_bowl": "food_bowl", "object:toy_basket": "toy_basket",
+	"object:bed": "pet_bed", "object:leash": "leash_hook"}
 const HOUSE_SPAWN_DOORS: Dictionary = {"spawn:start": "door:front", "spawn:from_outside": "door:front"}
 const NEIGHBORHOOD_SPAWN_DOORS: Dictionary = {"spawn:from_house": "door:player_house"}
 
@@ -363,8 +373,8 @@ func test_objects_are_solid_with_a_walkable_neighbor() -> void:
 			if not name.begins_with("object:"):
 				continue
 			for cell in map.get_marker_cells(name):
+				# Solid, whatever its tile id: the shared `object` tile or a per-prop one (D-034).
 				assert_true(map.is_solid(cell), "%s %s is solid (face it to interact)" % [path, name])
-				assert_eq(map.get_tile_id(cell), "object", "%s %s uses the object tile" % [path, name])
 				assert_false(_walkable_neighbors(map, cell).is_empty(), "%s %s has a walkable neighbor" % [path, name])
 
 
@@ -408,20 +418,41 @@ func test_everything_reachable_from_each_spawn() -> void:
 
 func test_house_layout() -> void:
 	var map: AsciiMap = AsciiMap.load_file(HOUSE_PATH)
+	assert_eq(map.get_size(), Vector2i(14, 10), "house stays 14x10")
 	var tiles: Dictionary = {}
 	for cell in _all_cells(map):
 		tiles[map.get_tile_id(cell)] = true
-	for id in HOUSE_TILES:
+	for id in HOUSE_M1_TILES:
 		assert_has(tiles, id, "house uses %s" % id)
 	var size: Vector2i = map.get_size()
 	for cell in _all_cells(map):
 		var edge: bool = cell.x == 0 or cell.y == 0 or cell.x == size.x - 1 or cell.y == size.y - 1
 		if edge:
-			assert_true(map.get_tile_id(cell) in ["wall", "door", "object"], "house edge %s is wall/door/wall-hung object" % [cell])
+			assert_has(HOUSE_EDGE_TILES, map.get_tile_id(cell),
+					"house edge %s is wall/window/door/wall-hung prop" % [cell])
+	for marker: String in HOUSE_PINNED:
+		assert_eq(map.get_marker_cell(marker), HOUSE_PINNED[marker], "%s stays pinned" % marker)
+	for marker: String in HOUSE_PROP_TILES:
+		assert_eq(map.get_tile_id(map.get_marker_cell(marker)), HOUSE_PROP_TILES[marker], "%s uses its own tile" % marker)
 	var door: Vector2i = map.get_marker_cell("door:front")
 	assert_eq(door.y, size.y - 1, "front door on the bottom wall")
 	assert_true(WorldGrid.manhattan(map.get_marker_cell("object:leash"), door) <= 2, "leash near the door")
 	assert_eq(map.get_marker_cell("spawn:from_outside"), door + Vector2i.UP, "arrive just inside the door")
+	assert_eq(map.get_tile_id(door + Vector2i.UP), "doormat", "a doormat inside the door")
+	# The boot walkthrough (test_main_boot): east along row 5 to the wall, up to the bowl, then down
+	# column 10 and west along row 8 to the door. Plus the cells other tests stand actors on.
+	var corridor: Array[Vector2i] = []
+	for x in range(5, 13):
+		corridor.append(Vector2i(x, 5))
+	corridor.append_array([Vector2i(12, 4), Vector2i(11, 4), Vector2i(11, 3), Vector2i(11, 2), Vector2i(10, 2)])
+	for y in range(3, 9):
+		corridor.append(Vector2i(10, y))
+	for x in range(5, 10):
+		corridor.append(Vector2i(x, 8))
+	corridor.append_array([Vector2i(5, 4), Vector2i(4, 4), Vector2i(9, 4), Vector2i(6, 7), Vector2i(1, 2)])
+	for cell in corridor:
+		assert_true(map.is_walkable(cell), "walkthrough/pinned cell %s is walkable" % [cell])
+	assert_true(map.is_solid(Vector2i(13, 5)), "the east wall the walkthrough bumps")
 
 
 func test_neighborhood_layout() -> void:
