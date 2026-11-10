@@ -1,16 +1,14 @@
 # Dev status
 
-_Last updated: 2026-11-09 · Describes the `foundation` milestone as built on branch
-`feat/foundation`, which is **not merged to `main` yet**. Until the owner merges it, `main`
-has only the specs, the sync docs, `CLAUDE.md` and the secret-scan hook, and no game code._
+_Last updated: 2026-11-09 · Describes `main` after the `foundation` milestone merged (PR #1,
+`7dd57ab`)._
 
 ## Summary
 
-- **Foundation:** all 16 tasks are built and committed on `feat/foundation`, one commit per
-  task (code T1–T12, docs T13–T14, QA fixes T15–T16). QA round 3 passed (Codex and verifier both SHIP). The PR is open
-  for the owner to merge.
-  Nothing below is on `main` until the owner merges.
-- **Playable build:** the graybox on `feat/foundation`. You boot into the house and can walk
+- **Foundation:** done and merged to `main` (PR #1, 2026-11-09). 16 tasks, one commit per task
+  (code T1–T12, docs T13–T14, QA fixes T15–T16). QA round 3 passed (Codex and verifier both
+  SHIP). The owner signed off on the controls in a play-test.
+- **Playable build:** the graybox on `main`. You boot into the house and can walk
   outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
 - **Tests:** 199 headless tests pass. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-09).
@@ -22,15 +20,15 @@ early December 2026.
 
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
-| foundation | `feat/foundation` | **QA passed, PR open, not merged** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| world-m1, puppy-m1, dialogue-m1 | — | not started | In parallel after foundation merges. |
+| foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
+| world-m1, puppy-m1, dialogue-m1 | — | not started | Unblocked: can run in parallel now. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
 | day-flow integration → exports → playtest | — | not started | |
 
-## What works (on `feat/foundation`)
+## What works (on `main`)
 
 - **Boot:** running the project opens `scenes/main/main.tscn`. It starts a new game from
   content data (player "Sam", first preset. Puppy "Biscuit", Retriever / Golden, curious)
