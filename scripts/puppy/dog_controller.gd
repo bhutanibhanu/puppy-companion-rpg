@@ -13,7 +13,8 @@
 ##    its Actors next to the player now. After every swap (Events.scene_changed, emitted while
 ##    the router is still transitioning) it re-binds to the player's mover on the new grid and
 ##    appears on a free cell next to the player's spawn: preferring the cell behind the player,
-##    never a door cell (nodes in group `doors`). detach_from_player() undoes it.
+##    never a door cell (nodes in group `doors`). A HELD puppy is placed the same way but stays
+##    HELD and unbound (see Hooks). detach_from_player() undoes it.
 ##  - setup_follow(leader_mover, grid, cell, facing): follows any leader directly (tests, NPCs).
 ##  - refresh_color(db): re-reads GameState.puppy: body color from breed/fur, `dog_name` from its
 ##    name, and its temperament (apply_temperament). Returns the color. Call after new_game.
@@ -34,8 +35,20 @@
 ## encounter and npc lanes' call):
 ##  - hold(): brain HELD (held action "hold"), remembers the current leader, then follow.unbind():
 ##    the leader's swap_partner is cleared, so the leader can't swap into the dog (OQ-D10). A
-##    remembered sniff rest cell is forgotten. Idempotent. While held, the leader walking away
-##    never moves the dog and no idle action runs (only reactions show).
+##    remembered sniff rest cell is forgotten. While held, the leader walking away never moves the
+##    dog and no idle action runs (only reactions show). A hold() while already held is a full
+##    no-op: the held action (and so describe()) is kept and no signal fires.
+##  - Only release() leaves HELD (owner clarification 2), except an explicit re-bind by code (see
+##    below). In particular a router scene change keeps the attached puppy HELD: the
+##    scene_changed handler moves it into the new world's Actors (as follow_player() does) and
+##    sets it up on the new grid (GridMover.setup) on TrailFollow.choose_nearby(grid, player
+##    cell, player facing, door cells, self), facing the player when adjacent (else the player's
+##    facing). It stays HELD and unbound (the player's swap_partner stays null), with no arrival
+##    reaction, and the player's mover becomes the remembered leader, so a later release()
+##    re-binds to the player in the new world. `follow.excluded_cells` becomes the new world's
+##    doors. No free cell: a warning, and the dog stays in Actors unplaced (no grid) until
+##    release() (which re-binds and, for an unplaced dog, places it beside the leader with
+##    TrailFollow.place_near_leader()) or the next scene change.
 ##  - approach(cell) / retreat(cell) -> bool: HELD only (else false, nothing happens) and not
 ##    mid-step. One deterministic step: the candidates are the WorldGrid.DIRECTIONS_4 directions
 ##    (in order) whose target strictly reduces (approach) / increases (retreat) the Manhattan
@@ -48,10 +61,11 @@
 ##    runs follow.update() at once: a dog beyond the leash snaps next to the leader now; within
 ##    the leash it stays put and picks up the trail on the leader's next step (TrailFollow's
 ##    bridge or snap rules). Returns true.
-##  - Any re-bind ends a hold first: setup_follow() (and so follow_player() and the attached
-##    puppy's re-bind after a router scene change) releases the brain and forgets the remembered
-##    leader before binding. detach_from_player() forgets the remembered leader (a later release()
-##    then only leaves HELD).
+##  - An explicit re-bind by code ends a hold first, as a release by code: setup_follow() (and so
+##    follow_player() and attach_to_player() when called directly) releases the brain and forgets
+##    the remembered leader before binding. The scene-change path never goes through it while
+##    held (above). detach_from_player() forgets the remembered leader (a later release() then
+##    only leaves HELD).
 ##  - react(kind) -> bool: brain.react(kind) in any state (a reaction overlay; HELD stays HELD
 ##    after it) and the Emote label updates at once. An unknown kind warns, returns false and
 ##    changes nothing.
@@ -113,7 +127,8 @@
 ##    cell (facing_toward(); not while mid-step, not when it is the dog's own cell) and reacts.
 ##  - Arrival: after a router scene change re-places the attached puppy (follow_player()
 ##    succeeded in the scene_changed handler), it reacts. An unattached dog, a dog whose
-##    re-placement failed, or an NPC dog (never attached) gets no arrival reaction.
+##    re-placement failed, a HELD dog (placed but not re-bound, see Hooks) or an NPC dog (never
+##    attached) gets no arrival reaction.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -353,14 +368,47 @@ func follow_player() -> bool:
 	var world: Node = _router.call("get_world")
 	if world == null:
 		return false
+	_join_actors(world)
+	var player: Node = _router.call("get_player")
+	follow.excluded_cells = door_cells(world)
+	return setup_follow(player.call("get_mover") as GridMover)
+
+
+## The scene-change placement of a HELD attached puppy (see the header): into the world's Actors,
+## set up next to the player on its grid, still HELD and unbound, the player's mover remembered
+## for release(). Returns false (warning when no cell is free) if it couldn't be placed.
+func _place_held_in_world() -> bool:
+	var world: Node = _router.call("get_world")
+	if world == null:
+		return false
+	_join_actors(world)
+	var leader: GridMover = _router.call("get_player").call("get_mover") as GridMover
+	_held_leader = leader
+	_rest_cell = NO_CELL
+	_sniff_back_step = false
+	follow.excluded_cells = door_cells(world)
+	var grid: WorldGrid = leader.get_grid() if leader != null else null
+	if grid == null:
+		push_warning("DogController: the player has no grid; the held dog stays unplaced")
+		return false
+	var cell: Vector2i = TrailFollow.choose_nearby(grid, leader.cell, leader.facing, follow.excluded_cells, self)
+	if cell == NO_CELL:
+		push_warning("DogController: no free cell near the player at %s; the held dog stays unplaced" % [leader.cell])
+		return false
+	var facing: Vector2i = facing_toward(cell, leader.cell) if TrailFollow.is_adjacent(cell, leader.cell) \
+			else leader.facing
+	if not GridMover.is_direction(facing):
+		facing = Vector2i.DOWN
+	return get_mover().setup(grid, cell, facing)
+
+
+## Moves the dog under `world`'s Actors if it isn't there yet.
+func _join_actors(world: Node) -> void:
 	var actors: Node = world.get_node("Actors")
 	if get_parent() != actors:
 		if get_parent() != null:
 			get_parent().remove_child(self)
 		actors.add_child(self)
-	var player: Node = _router.call("get_player")
-	follow.excluded_cells = door_cells(world)
-	return setup_follow(player.call("get_mover") as GridMover)
 
 
 ## The cells of every door (group `doors`) under `world`.
@@ -421,11 +469,12 @@ func tick(dt: float) -> void:
 
 # --- Hooks (see the header) ----------------------------------------------------------------------
 
-## Enters HELD and unbinds follow (no swap with the leader). Idempotent.
+## Enters HELD and unbinds follow (no swap with the leader). A no-op when already held.
 func hold() -> void:
-	if not brain.is_held():
-		_held_leader = follow.get_leader()
-		follow.unbind()
+	if brain.is_held():
+		return  # keeps the held action, the remembered leader and the signal quiet
+	_held_leader = follow.get_leader()
+	follow.unbind()
 	_rest_cell = NO_CELL
 	_sniff_back_step = false
 	brain.hold()
@@ -455,6 +504,8 @@ func release() -> bool:
 	_held_leader = null
 	brain.release()
 	if is_instance_valid(leader) and follow.bind(leader, get_mover()):
+		if not follow.is_follower_placed():
+			follow.place_near_leader()  # e.g. a held scene change found no free cell
 		follow.update()
 	_sync_emote()
 	return true
@@ -613,7 +664,10 @@ func _on_dog_step_finished(_cell: Vector2i) -> void:
 func _on_scene_changed(_scene_id: String) -> void:
 	# Only our router's swap (it is still transitioning when it emits).
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
-		# Re-binding ends a hold (setup_follow) and resets the trail.
+		if brain.is_held():
+			_place_held_in_world()  # stays HELD and unbound; only release() leaves HELD
+			return
+		# Re-binding resets the trail.
 		if follow_player() and not npc_mode:
 			react(brain.get_reaction_emote())  # arrival reaction (placeholder, see the header)
 

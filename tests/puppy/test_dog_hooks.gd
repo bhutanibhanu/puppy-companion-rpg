@@ -246,7 +246,7 @@ func test_approach_and_retreat_step_only_while_held() -> void:
 	assert_false(dog.approach(DOG_CELL), "already there: no candidate")
 	assert_eq(dog.get_mover().cell, DOG_CELL)
 	dog.hold()
-	assert_eq(dog.describe(), _text(dog, "held"), "hold() resets the held action")
+	assert_eq(dog.describe(), _text(dog, "held_retreat"), "a repeated hold() keeps the held action (F3)")
 	assert_eq(steps, [[DOG_CELL, Vector2i(4, 2)], [Vector2i(4, 2), DOG_CELL]])
 	assert_eq(_mover(leader).cell, LEADER_CELL, "nobody displaced")
 	assert_eq(_mover(leader).swap_partner, null, "still no swap")
@@ -265,6 +265,27 @@ func test_retreat_with_every_candidate_blocked_only_turns() -> void:
 	assert_eq(dog.get_mover().facing, U, "turned toward the first candidate (up)")
 	assert_false(dog.get_mover().is_moving())
 	assert_eq(dog.describe(), _text(dog, "held_retreat"))
+	_free([dog, leader])
+
+
+func test_repeated_hold_is_a_full_no_op() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = _pair(grid, "cautious", D)
+	var leader: Node2D = parts[0]
+	var dog: DogController = parts[1]
+	dog.hold()
+	assert_true(dog.approach(Vector2i(4, 0)), "one step closer")
+	await _wait_still(dog.get_mover())
+	assert_eq(dog.describe(), _text(dog, "held_approach"))
+	var events: Array = []
+	dog.behavior_changed.connect(func(o: int, n: int) -> void: events.append([o, n]))
+	dog.hold()
+	assert_true(dog.is_held())
+	assert_eq(dog.describe(), _text(dog, "held_approach"), "the held action is kept")
+	assert_eq(events, [], "no behavior_changed")
+	assert_eq(_mover(leader).swap_partner, null, "still unbound")
+	assert_true(dog.release(), "the remembered leader is still there")
+	assert_eq(_mover(leader).swap_partner, dog.get_mover(), "re-bound to the original leader")
 	_free([dog, leader])
 
 
@@ -520,26 +541,87 @@ func _go(router: SceneRouterScript, scene_id: String, spawn_id: String) -> bool:
 	return state["ok"]
 
 
-func test_scene_change_while_held_releases_and_rebinds() -> void:
+## The first direction from `from` whose cell is free for `actor` and not in `avoid`, else ZERO.
+func _free_dir(grid: WorldGrid, from: Vector2i, actor: Object, avoid: Array[Vector2i]) -> Vector2i:
+	for d: Vector2i in WorldGrid.DIRECTIONS_4:
+		if not grid.is_blocked(from + d, actor) and not (from + d) in avoid:
+			return d
+	return Vector2i.ZERO
+
+
+func test_scene_change_while_held_keeps_held() -> void:
 	var host := Node2D.new()
 	host.name = "DogHooksTestWorldHost"
 	var router: SceneRouterScript = _router(host)
 	var player: PlayerController = router.get_player() as PlayerController
+	var pm: GridMover = player.get_mover()
 	var dog: DogController = DogScene.instantiate()
 	dog.auto_tick = false
 	dog.get_mover().step_time = STEP
 	dog.attach_to_player(router)
 	assert_true(await _go(router, "house", "start"))
 	dog.hold()
+	await _run(dog, dog.data.get_timing("react_s"))  # let the house arrival reaction run out
 	assert_true(dog.is_held())
-	assert_eq(player.get_mover().swap_partner, null, "held: no swap")
+	assert_eq(dog.get_state(), PuppyBrain.State.HELD, "held, no reaction running")
+	assert_eq(pm.swap_partner, null, "held: no swap")
+	var events: Array = []
+	dog.behavior_changed.connect(func(o: int, n: int) -> void: events.append([o, n]))
 
 	assert_true(await _go(router, "neighborhood", "from_house"))
-	assert_false(dog.is_held(), "the scene change released the hold")
-	assert_eq(dog.brain.get_base_state(), PuppyBrain.State.FOLLOW, "back to FOLLOW (under the T6 arrival reaction)")
-	assert_eq(player.get_mover().swap_partner, dog.get_mover(), "re-bound to the player")
-	assert_true(TrailFollow.is_adjacent(dog.get_mover().cell, player.get_mover().cell), "beside the player")
-	assert_false(dog.release(), "nothing left to release")
+	var world: Node = router.get_world()
+	assert_eq(dog.get_parent(), world.get_node("Actors"), "moved into the new world's Actors")
+	var grid: WorldGrid = pm.get_grid()
+	assert_true(grid != null, "the player is on the new grid")
+	assert_eq(dog.get_mover().get_grid(), grid, "the dog is on the new grid")
+	assert_eq(grid.get_occupant(dog.get_mover().cell), dog, "and occupies its cell")
+	assert_true(TrailFollow.is_adjacent(dog.get_mover().cell, pm.cell), "beside the player")
+	var doors: Array[Vector2i] = DogController.door_cells(world)
+	assert_false(dog.get_mover().cell in doors, "not on a door")
+	assert_eq(dog.position, WorldGrid.cell_to_world(dog.get_mover().cell))
+	assert_eq(dog.get_mover().facing, DogController.facing_toward(dog.get_mover().cell, pm.cell), "faces the player")
+	assert_true(dog.is_held(), "the scene change kept the hold (only release() leaves HELD)")
+	assert_eq(dog.brain.get_base_state(), PuppyBrain.State.HELD)
+	assert_eq(dog.get_state(), PuppyBrain.State.HELD, "no arrival reaction while held")
+	assert_eq(dog.get_emote_text(), "")
+	assert_eq(dog.describe(), dog.data.describe("held", DogController.FALLBACK_NAME if dog.dog_name.is_empty() else dog.dog_name))
+	assert_eq(events, [], "no behavior_changed across the scene change")
+	assert_eq(pm.swap_partner, null, "still unbound: no swap with the player")
+	assert_false(dog.follow.is_bound())
+
+	# The player walking away never moves the held dog.
+	var dog_cell: Vector2i = dog.get_mover().cell
+	var steps: Array = []
+	_record_steps(dog.get_mover(), steps)
+	var avoid: Array[Vector2i] = doors.duplicate()  # a door would start another scene change
+	avoid.append(dog_cell)
+	var away: Vector2i = _free_dir(grid, pm.cell, player, avoid)
+	assert_true(away != Vector2i.ZERO, "the player has a free cell to walk to")
+	assert_true(pm.try_step(away))
+	assert_true(await _wait_until(func() -> bool: return not pm.is_moving(), func() -> void: dog.tick(1.0 / 60.0)))
+	await _run(dog, dog.data.get_timing("idle_delay_s") + 1.0)
+	assert_eq(router.get_current_scene_id(), "neighborhood", "no door crossed")
+	assert_eq(steps, [], "held: no follow step")
+	assert_eq(dog.get_mover().cell, dog_cell)
+	assert_true(dog.is_held())
+
+	# release() re-binds to the player in the new world and the dog follows its next steps.
+	assert_true(dog.release())
+	assert_false(dog.is_held())
+	assert_eq(dog.get_state(), PuppyBrain.State.FOLLOW)
+	assert_eq(pm.swap_partner, dog.get_mover(), "re-bound to the player")
+	assert_eq(dog.follow.get_leader(), pm)
+	avoid.append(pm.cell - away)
+	var next: Vector2i = _free_dir(grid, pm.cell, player, avoid)
+	assert_true(next != Vector2i.ZERO, "the player has a free cell to walk on to")
+	assert_true(pm.try_step(next), "the player steps on")
+	assert_true(await _wait_until(func() -> bool:
+		return not pm.is_moving() and not dog.get_mover().is_moving() and dog.follow.get_trail().is_empty(),
+		func() -> void: dog.tick(1.0 / 60.0)), "settled")
+	assert_eq(router.get_current_scene_id(), "neighborhood", "no door crossed")
+	assert_false(steps.is_empty(), "the dog walked after the player")
+	assert_eq(_step_problems(steps, dog_cell), [] as Array[String], "walked, never placed")
+	assert_true(TrailFollow.is_adjacent(dog.get_mover().cell, pm.cell), "right behind the player again")
 
 	dog.detach_from_player()
 	host.queue_free()

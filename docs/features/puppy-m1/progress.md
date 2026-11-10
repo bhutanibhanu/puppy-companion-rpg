@@ -15,8 +15,8 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 
 ### Fix round 1 (QA round 1, see qa.md)
 - [ ] F1: TrailFollow bridge path (walk back from anywhere within the leash)
-- [x] F2: `describe()` matches the idle activity in progress, hop moves the facing indicator
-- [ ] F3: HELD survives scene changes, `hold()` is idempotent
+- [x] F2 (006c80a): `describe()` matches the idle activity in progress, hop moves the facing indicator
+- [x] F3: HELD survives scene changes, `hold()` is idempotent
 - [ ] F4: DEV_STATUS, decisions wording, handoff refresh
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
