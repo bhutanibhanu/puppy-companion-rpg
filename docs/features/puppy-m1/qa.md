@@ -3,6 +3,59 @@
 Newest round on top. Both reviewers run every round: the verifier (an Agent subagent on Sonnet)
 and Codex (`gpt-6-sol`), per `CLAUDE.md` "Pipeline in this project".
 
+## Round 3 (2026-11-09): verifier SHIP, Codex SHIP. Approved for ship
+
+Both reviewers confirmed the round-2 blocker (a hop running on after `hold()`, `react()` or leader
+movement) is resolved by G1, with no regressions. Suite 303 passed / 0 failed. Boot smoke exit 0
+with zero ERROR lines.
+
+### Codex (gpt-6-sol): SHIP
+
+#### Blockers
+- None.
+
+#### Non-blocking issues
+- `puppy_brain.gd:322` limits sniff distance to two cells without checking the configured
+  leash. The shipped leash is three, but a leash setting of one could let a sniff step exceed it.
+- `handoff.md:13` labels its diff snapshot as pre-G1/G2. The behavior and test claims match, but
+  the file list is stale.
+
+#### Suggested tests
+- Curious sniffing with `leash_max = 1`.
+- The `!` and `...` emotes in a rendered 480×270 frame.
+
+#### Reasoning
+The round-2 hop blocker is resolved: `hold()`, `react()` and leaving IDLE stop the tween and
+restore both visual nodes, with a behavioral test covering all three. The full suite passed 303
+tests, the boot smoke was clean, and the remaining findings don't block the shipped
+configuration.
+
+### Verifier (Sonnet subagent): SHIP
+
+#### Blockers
+- None. G1 resolves the hop blocker (`_stop_hop()` on `hold()`, on a successful `react()`, on
+  leaving IDLE, and in `_exit_tree`). G1/G2 introduced no regression. No ADR violated, and no
+  security concerns.
+
+#### Non-blocking issues
+- The hop-stop test uses wall-clock waits (budgeted). It could be flaky on a heavily loaded
+  machine.
+- `_stop_hop()` tells the brain only when a tween was running (the `HOP_MAX_S` safety net covers
+  the rest).
+- `react()` ends a hop for good. This is consistent with the design.
+- `choose_sniff_cell` approximates walk-back (already accepted).
+- DEV_STATUS "in review" wording vs the "in QA" row. Fix it at the pre-ship doc pass.
+
+#### Coverage gaps
+- The same controller-level gaps as round 2, plus a hop interrupted by a scene change
+  (`_exit_tree`). None block, because the behavior is covered at brain or TrailFollow level.
+
+### Coordinator (pre-ship)
+- `leash_max = 1`: TrailFollow already documents "keep it at 2 or more" (`trail_follow.gd`,
+  `data/balance/puppy.json` `_note`). It's recorded in the lane notes as a constraint on the sniff
+  rule. Not changed here.
+- The handoff file list and the DEV_STATUS status were refreshed in the pre-ship doc commit.
+
 ## Round 2 (2026-11-09): verifier SHIP, Codex NO_SHIP. Fix round 2 = G1–G2 in progress.md
 
 Both reviewers confirmed the round-1 blockers are resolved: the release walk-back (F1),

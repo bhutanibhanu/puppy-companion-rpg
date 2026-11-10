@@ -91,6 +91,17 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
   - Off-leash behavior (wander, chase, fright, run away, recall training) is post-MVP (OQ-G15).
     The brain has one handler per base state so it can be added later. None of it is built.
 
+- **Constraint (QA round 3):** the idle sniff allows the dog to be up to 2 cells from the leader
+  (`PuppyBrain.choose_sniff_cell`). That assumes `follow.leash_max >= 2`, which TrailFollow
+  already requires ("keep it at 2 or more") and `data/balance/puppy.json` notes. A leash of 1 would
+  let a sniff exceed it. If the design team ever wants a leash of 1, cap the sniff at `leash_max`.
+- **Deferred (QA, non-blocking):**
+  - The foundation's source-scan test in `test_trail_follow.gd`.
+  - Caching `BehaviorData.load_default()` across dogs.
+  - Controller-level tests for rarer interleavings (hold during an in-flight sniff, a leader swap
+    into a sniffing dog, a held scene change with no free cell). Their behavior is covered at
+    brain or TrailFollow level.
+
 ## Notes for other lanes
 
 - **npc:** TrailFollow gained an opt-in `bridge_lost_trail` (see Contract changes).

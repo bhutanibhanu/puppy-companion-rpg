@@ -21,7 +21,7 @@ early December 2026.
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| puppy-m1 | `feat/puppy-m1` | **built, in QA (round 3 after fix round 2)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-030, D-031, A-009–A-011. Lane notes: `docs/lanes/puppy.md`. |
+| puppy-m1 | `feat/puppy-m1` | **built, QA passed (round 3: verifier + Codex SHIP), PR in review** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-030, D-031, A-009–A-011. Lane notes: `docs/lanes/puppy.md`. |
 | world-m1, dialogue-m1 | — | see their branches | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
