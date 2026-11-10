@@ -1,0 +1,7 @@
+{
+	"_note": "Test fixture (npc-m1 T2): the id doesn't match the file name.",
+	"id": "someone_else",
+	"name": "Mismatch",
+	"scene": "npc_fixture",
+	"route": [{"cell": [1, 1]}, {"cell": [2, 1]}]
+}

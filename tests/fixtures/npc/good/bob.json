@@ -1,0 +1,7 @@
+{
+	"_note": "Test fixture (npc-m1 T2): a minimal valid NPC (every optional key defaulted), in another scene.",
+	"id": "bob",
+	"name": "Bob",
+	"scene": "elsewhere",
+	"route": [{"cell": [1, 1]}, {"marker": "waypoint:b"}]
+}

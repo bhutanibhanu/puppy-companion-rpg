@@ -1,0 +1,19 @@
+{
+	"_note": "Test fixture for tests/npc/test_npc_db.gd (npc-m1 T2): a graybox-style map with NO waypoint:* markers, so routes use their cell fallbacks. object:thing is a non-waypoint marker (it must not make this a marker-contract map). door:test and spawn:test are floor cells that no waypoint may use. (2, 2) is a solid wall.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"o": {"tile": "floor", "marker": "object:thing"},
+		"d": {"tile": "floor", "marker": "door:test"},
+		"s": {"tile": "floor", "marker": "spawn:test"}
+	},
+	"rows": [
+		"##########",
+		"#........#",
+		"#.#......#",
+		"#o....d..#",
+		"#......s.#",
+		"#........#",
+		"##########"
+	]
+}

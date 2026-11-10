@@ -5,8 +5,8 @@ milestone mode (D-029): after the owner approves this plan, each verified task i
 without per-task approval._
 
 ## Task list
-- [ ] T1: Grid path planner (`grid_path.gd`)
-- [ ] T2: NPC data, loader and route resolution (`npc_db.gd`, `emma.json`)
+- [x] T1 (72ea1ba): Grid path planner (`grid_path.gd`)
+- [x] T2: NPC data, loader and route resolution (`npc_db.gd`, `emma.json`)
 - [ ] T3: Routine FSM, part 1: route walking, waits, blocked retry / re-plan / skip
 - [ ] T4: Routine FSM, part 2: notice, greeting arming, cooldown, interacting, returning
 - [ ] T5: NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)

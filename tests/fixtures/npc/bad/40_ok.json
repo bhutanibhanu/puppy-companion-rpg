@@ -1,0 +1,7 @@
+{
+	"_note": "Test fixture (npc-m1 T2): valid, and must still load next to the broken files.",
+	"id": "40_ok",
+	"name": "Okay",
+	"scene": "npc_fixture",
+	"route": [{"cell": [1, 1]}, {"cell": [2, 1]}]
+}
