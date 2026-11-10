@@ -20,6 +20,13 @@ const HOUSE_TILES: Array[String] = ["floor", "wall", "rug", "furniture"]
 const OUTSIDE_TILES: Array[String] = ["grass", "sidewalk", "road", "house_wall", "tree", "fence"]
 const CRITERION_SOLID: Array[String] = ["wall", "furniture", "house_wall", "tree", "fence"]
 const WALKABLE: Array[String] = ["floor", "rug", "door", "grass", "sidewalk", "road", "path", "porch"]
+## World M1 T1 (D-034): per-prop tiles and new decor tiles, with their area and solidity.
+const WORLD_M1_SOLID: Dictionary = {
+	"food_bowl": "house", "toy_basket": "house", "pet_bed": "house", "leash_hook": "house",
+	"sign": "outside", "counter": "house", "table": "house", "couch": "house",
+	"houseplant": "house", "window": "house", "water": "outside",
+}
+const WORLD_M1_WALKABLE: Dictionary = {"doormat": "house", "crosswalk": "outside"}
 
 const HOUSE_REQUIRED: Array[String] = ["spawn:start", "spawn:from_outside", "door:front",
 	"object:food_bowl", "object:toy_basket", "object:bed", "object:leash"]
@@ -136,6 +143,20 @@ func test_tile_table_has_criterion_tiles_and_solid_set() -> void:
 		assert_eq(PlaceholderTileset.TILES[ids.find(id)]["area"], "house", id)
 	for id in OUTSIDE_TILES:
 		assert_eq(PlaceholderTileset.TILES[ids.find(id)]["area"], "outside", id)
+
+
+func test_tile_table_has_world_m1_prop_and_decor_tiles() -> void:
+	var ids: Array[String] = PlaceholderTileset.tile_ids()
+	for id in WORLD_M1_SOLID:
+		assert_has(ids, id, "tile \"%s\" exists" % id)
+		assert_true(PlaceholderTileset.is_solid(id), "%s is solid" % id)
+		assert_eq(PlaceholderTileset.TILES[ids.find(id)]["area"], WORLD_M1_SOLID[id], "%s area" % id)
+	for id in WORLD_M1_WALKABLE:
+		assert_has(ids, id, "tile \"%s\" exists" % id)
+		assert_false(PlaceholderTileset.is_solid(id), "%s is walkable" % id)
+		assert_eq(PlaceholderTileset.TILES[ids.find(id)]["area"], WORLD_M1_WALKABLE[id], "%s area" % id)
+	assert_has(ids, "object", "the shared object tile stays (fixtures use it)")
+	assert_eq(ids.size(), 29, "16 foundation tiles + 13 world-m1 tiles")
 
 
 func test_tile_colors_are_distinct() -> void:
