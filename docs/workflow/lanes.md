@@ -264,9 +264,11 @@ follower) -> bool` (also sets the follower as the leader's `swap_partner`), `unb
 `reset()`, `place_near_leader() -> bool` (skips `excluded_cells`), `leash_max` (Manhattan,
 default `DEFAULT_LEASH_MAX` 3; the puppy reads `follow.leash_max`), `excluded_cells` (e.g. door
 cells), `is_bound`, `get_leader`, `get_follower`, `get_trail`, `leader_anchor`,
-`is_follower_placed`, `update`, plus pure statics (`trail_target`, `needs_snap`,
-`choose_adjacent`, `choose_nearby`, ...). Keep a reference: signal connections don't keep it
-alive. Use for an NPC dog on a leash: `bind(owner_mover, dog_mover)`.
+`is_follower_placed`, `update`, `bridge_lost_trail` (opt-in, default false: a follower within
+the leash whose trail is lost walks back through `bridge_cell` instead of snapping; puppy-m1),
+plus pure statics (`trail_target`, `needs_snap`, `choose_adjacent`, `choose_nearby`,
+`bridge_cell(grid, follower_cell, head, leader_cell, follower)`, ...). Keep a reference: signal
+connections don't keep it alive. Use for an NPC dog on a leash: `bind(owner_mover, dog_mover)`.
 
 ### Interactable (`scripts/core/interactable.gd`, Node, group `interactables`)
 

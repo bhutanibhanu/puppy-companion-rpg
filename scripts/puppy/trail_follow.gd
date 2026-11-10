@@ -20,6 +20,13 @@
 ##    GridMover.place() to a free cell around the anchor (choose_nearby) and the trail is cleared.
 ##    A lost trail (its oldest cell is not next to the follower, e.g. after something placed the
 ##    follower elsewhere) snaps the same way.
+##  - Bridge (opt-in, `bridge_lost_trail`, default false): when the trail is lost but the follower
+##    is within the leash, and a cell is next to both the follower and the trail's oldest cell
+##    (bridge_cell(): not the leader's current cell, not blocked for the follower), that cell is
+##    put at the front of the trail and the follower walks it with a normal step instead of
+##    snapping (e.g. a dog that sniffed one tile off its spot beside a still leader). No such
+##    cell (the oldest cell is not exactly two steps away, or both candidates are taken): it
+##    snaps as above. Off, the lost-trail rule is unchanged.
 ##  - Swap: bind() makes the follower its leader's GridMover.swap_partner, so the leader can step
 ##    into the follower's cell and the two trade places (see grid_mover.gd), and a leader is never
 ##    trapped by its own follower. A follower step this object did not start (a swap) clears the
@@ -48,6 +55,9 @@ const DIAGONALS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(
 var leash_max: int = DEFAULT_LEASH_MAX
 ## Cells the leash snap and place_near_leader() never pick (doors). The trail itself may cross them.
 var excluded_cells: Array[Vector2i] = []
+## Opt-in: walk back to a lost trail through bridge_cell() instead of snapping (see the header).
+## Default false: a lost trail snaps.
+var bridge_lost_trail: bool = false
 
 var _leader: GridMover = null
 var _follower: GridMover = null
@@ -106,6 +116,20 @@ static func trail_target(trail: Array[Vector2i], follower_cell: Vector2i,
 ## True when the trail can't be walked from `follower_cell`: its oldest cell isn't adjacent.
 static func is_trail_lost(trail: Array[Vector2i], follower_cell: Vector2i) -> bool:
 	return not trail.is_empty() and not is_adjacent(trail[0], follower_cell)
+
+
+## The cell that reconnects a lost trail: the first of WorldGrid.neighbors4(`follower_cell`)
+## that is next to `head` (the trail's oldest cell), is not `leader_cell`, and is not blocked for
+## `follower` (grid.is_blocked(cell, follower)). NO_CELL when there is none, including when
+## `head` is not exactly two steps from `follower_cell` (no single cell can bridge it).
+static func bridge_cell(grid: WorldGrid, follower_cell: Vector2i, head: Vector2i,
+		leader_cell: Vector2i, follower: Object) -> Vector2i:
+	if distance(follower_cell, head) != 2:
+		return NO_CELL
+	for cell: Vector2i in WorldGrid.neighbors4(follower_cell):
+		if is_adjacent(cell, head) and cell != leader_cell and not grid.is_blocked(cell, follower):
+			return cell
+	return NO_CELL
 
 
 ## True when the follower is more than `max_cells` from the leader.
@@ -244,16 +268,26 @@ func is_follower_placed() -> bool:
 
 # --- Following ---------------------------------------------------------------------------------
 
-## Re-evaluates now: snaps if beyond the leash or the trail is lost, else steps into the oldest
+## Re-evaluates now: snaps if beyond the leash or the trail is lost (unless bridge_lost_trail
+## finds a bridge_cell(), which goes to the front of the trail), else steps into the oldest
 ## trail cell when it can. Runs on every leader and follower step_finished; safe to call any time
 ## (does nothing while the follower is mid-step or not on the leader's grid).
 func update() -> void:
 	if not is_follower_placed() or _follower.is_moving():
 		return
 	_trail = clean_trail(_trail, _follower.cell)
-	if needs_snap(_follower.cell, leader_anchor(), leash_max) or is_trail_lost(_trail, _follower.cell):
+	if needs_snap(_follower.cell, leader_anchor(), leash_max):
 		place_near_leader()
 		return
+	if is_trail_lost(_trail, _follower.cell):
+		var bridge: Vector2i = NO_CELL
+		if bridge_lost_trail:
+			bridge = bridge_cell(_leader.get_grid(), _follower.cell, _trail[0], _leader.cell,
+					_follower.get_parent())
+		if bridge == NO_CELL:
+			place_near_leader()
+			return
+		_trail.push_front(bridge)
 	var target: Vector2i = trail_target(_trail, _follower.cell, _leader.cell)
 	if target == NO_CELL:
 		return

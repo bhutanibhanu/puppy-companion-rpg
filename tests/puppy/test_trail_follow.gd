@@ -226,6 +226,41 @@ func test_choose_nearby_falls_back_to_two_steps_away() -> void:
 	follower.free()
 
 
+func test_bridge_cell_reconnects_a_trail_two_steps_away() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var follower := Node2D.new()
+	var other := Node2D.new()
+	var leader_cell := Vector2i(6, 3)
+	# Follower (4,2), trail head (5,3): candidates in neighbors4 order are (4,3) then (5,2).
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(4, 3),
+			"first free candidate in neighbors4 order (down before right)")
+	grid.occupy(other, Vector2i(4, 3))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(5, 2),
+			"first candidate occupied: the other one")
+	grid.set_solid_cells(_cells([Vector2i(5, 2)]))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), NO_CELL,
+			"both candidates blocked: none")
+	grid.set_solid_cells([] as Array[Vector2i])
+	grid.vacate(other)
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), Vector2i(4, 3), follower), Vector2i(5, 2),
+			"the leader's cell is skipped even when the grid shows it free")
+	grid.occupy(follower, Vector2i(4, 3))
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(5, 3), leader_cell, follower), Vector2i(4, 3),
+			"blocked only for others: the follower's own occupancy doesn't block it")
+	grid.vacate(follower)
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(6, 2), leader_cell, follower), Vector2i(5, 2),
+			"straight line two away: the single cell between")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(6, 3), Vector2i(9, 9), follower), NO_CELL,
+			"three steps away: no single bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(4, 3), leader_cell, follower), NO_CELL,
+			"head adjacent: nothing to bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(4, 2), Vector2i(4, 2), leader_cell, follower), NO_CELL,
+			"head on the follower: nothing to bridge")
+	assert_eq(TrailFollow.bridge_cell(grid, Vector2i(0, 0), Vector2i(1, 1), Vector2i(9, 9), follower), Vector2i(0, 1),
+			"out-of-bounds neighbors are never candidates")
+	_free([follower, other])
+
+
 func test_trail_follow_is_generic() -> void:
 	var source: String = FileAccess.get_file_as_string("res://scripts/puppy/trail_follow.gd")
 	assert_false(source.is_empty(), "source readable")
@@ -480,6 +515,129 @@ func test_very_slow_follower_snaps_back_when_beyond_the_leash() -> void:
 	assert_true(jumps[0] >= 1, "snapped (a jump of more than one cell)")
 	assert_eq(_mover(follower).cell, Vector2i(6, 3), "ends right behind the leader")
 	assert_eq(problems, [] as Array[String])
+	follow.unbind()
+	_free([leader, follower])
+
+
+# --- Bridging a lost trail (opt-in bridge_lost_trail) -------------------------------------------
+
+## Leader still on (5,3) facing right, follower beside it on (4,3), then a step up to (4,2) that
+## TrailFollow did not start (a sniff). Returns [leader, follower, follow, leader steps queue].
+func _sniffed_pair(grid: WorldGrid, bridge: bool, leash: int, leader_dirs: Array[Vector2i]) -> Array:
+	var leader: Node2D = _actor(grid, Vector2i(5, 3), R)
+	var follower: Node2D = _actor(grid, Vector2i(4, 3), R)
+	leader.name = "Leader"
+	follower.name = "Follower"
+	var queue: Array[Vector2i] = _drive(_mover(leader), leader_dirs)
+	var follow: TrailFollow = TrailFollow.new()
+	follow.leash_max = leash
+	follow.bridge_lost_trail = bridge
+	assert_true(follow.bind(_mover(leader), _mover(follower)))
+	assert_true(_mover(follower).try_step(U), "the sniff step")
+	assert_true(await _wait_until(func() -> bool: return not _mover(follower).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(4, 2), "sniffed one tile off its spot")
+	assert_eq(follow.get_trail(), [] as Array[Vector2i], "a step TrailFollow didn't start clears the trail")
+	return [leader, follower, follow, queue]
+
+
+## Records every follower step as [from, to].
+func _record_steps(follower: GridMover, steps: Array) -> void:
+	follower.step_started.connect(func(from: Vector2i, to: Vector2i) -> void: steps.append([from, to]))
+
+
+func test_bridge_default_is_off() -> void:
+	assert_false(TrailFollow.new().bridge_lost_trail, "opt-in: off by default")
+
+
+func test_bridge_walks_a_sniffing_follower_back_onto_the_trail() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, true, TrailFollow.DEFAULT_LEASH_MAX, _cells([R]))
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var queue: Array[Vector2i] = parts[3]
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	var problems: Array[String] = []
+	var check: Callable = _watch(grid, leader, follower, problems)
+	var jumps: Array[int] = [0]
+	var last: Array[Vector2i] = [_mover(follower).cell]
+	var each := func() -> void:
+		check.call()
+		if TrailFollow.distance(last[0], _mover(follower).cell) > 1:
+			jumps[0] += 1
+		last[0] = _mover(follower).cell
+	assert_true(_mover(leader).try_step(R), "leader walks away")
+	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), _mover(follower), follow, queue), each))
+	# Leader (5,3) -> (6,3) -> (7,3). Trail (5,3), (6,3); the bridge (4,3) is next to (4,2) and (5,3).
+	assert_eq(_mover(leader).cell, Vector2i(7, 3))
+	assert_eq(steps, [[Vector2i(4, 2), Vector2i(4, 3)], [Vector2i(4, 3), Vector2i(5, 3)], [Vector2i(5, 3), Vector2i(6, 3)]],
+			"down through the bridge cell, then along the trail, each step from where the last ended")
+	assert_eq(_mover(follower).cell, Vector2i(6, 3), "ends right behind the leader")
+	assert_eq(jumps[0], 0, "never placed (no jump of more than one cell)")
+	assert_eq(problems, [] as Array[String])
+	follow.unbind()
+	_free([leader, follower])
+
+
+func test_bridge_off_snaps_a_sniffing_follower_as_before() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, false, TrailFollow.DEFAULT_LEASH_MAX, [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3)")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "lost trail: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	assert_eq(follow.get_trail(), [] as Array[Vector2i], "the snap clears the trail")
+	assert_true(_mover(leader).try_step(R), "leader to (7,3)")
+	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), _mover(follower), follow)))
+	assert_eq(steps, [[Vector2i(5, 3), Vector2i(6, 3)]], "then follows the trail from there")
+	follow.unbind()
+	_free([leader, follower])
+
+
+func test_bridge_on_still_snaps_without_a_free_bridge_or_beyond_the_leash() -> void:
+	# Both bridge candidates taken: snaps.
+	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	var parts: Array = await _sniffed_pair(grid, true, TrailFollow.DEFAULT_LEASH_MAX, [] as Array[Vector2i])
+	var leader: Node2D = parts[0]
+	var follower: Node2D = parts[1]
+	var follow: TrailFollow = parts[2]
+	var blockers: Array = [Node2D.new(), Node2D.new()]
+	assert_true(grid.occupy(blockers[0], Vector2i(4, 3)))
+	assert_true(grid.occupy(blockers[1], Vector2i(5, 2)))
+	var steps: Array = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3)")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "no bridge: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
+	follow.unbind()
+	for b: Node2D in blockers:
+		grid.vacate(b)
+	_free([leader, follower])
+	_free(blockers)
+
+	# Beyond the leash (2): snaps although a bridge is free.
+	var grid2: WorldGrid = WorldGrid.from_cells(BOUNDS)
+	parts = await _sniffed_pair(grid2, true, 2, [] as Array[Vector2i])
+	leader = parts[0]
+	follower = parts[1]
+	follow = parts[2]
+	steps = []
+	_record_steps(_mover(follower), steps)
+	assert_true(_mover(leader).try_step(R), "leader to (6,3): 3 from the follower")
+	assert_true(await _wait_until(func() -> bool: return not _mover(leader).is_moving()))
+	await _frames(1)
+	assert_eq(_mover(follower).cell, Vector2i(5, 3), "beyond the leash: placed behind the leader")
+	assert_eq(steps, [], "placed, not stepped")
 	follow.unbind()
 	_free([leader, follower])
 
