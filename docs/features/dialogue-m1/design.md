@@ -149,7 +149,10 @@ method set don't change.
 Flag ids `day1.fed_puppy` and `day1.has_leash` are the A-008 seam and stay exactly as named.
 All ids are listed in `docs/lanes/dialogue.md` for world-m1 and opening-flow.
 
-## 7. Cross-lane seams (need your call)
+## 7. Cross-lane seams
+
+**Owner decisions 2026-11-09:** design approved. Seam 1: yes, the additive `main.gd` change.
+Seam 2: option (a), tests only, and world-m1 wires `dialogue_id`.
 
 1. **Registering the handler at boot.** Nothing that boots is owned by this lane, and there
    can't be a fifth autoload (D-004). Proposal: an additive contract change to `main.gd`
