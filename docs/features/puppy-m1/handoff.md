@@ -6,6 +6,25 @@ deterministic behavior FSM: Follow, Idle with per-temperament flavor, a timed Re
 and a Held (externally driven) mode. It is driven by `GameState.puppy` for the player's puppy and
 by code for an NPC dog (Cooper).
 
+## Integration with main (2026-11-10, after dialogue-m1 merged as PR #2)
+- `main` was merged into `feat/puppy-m1` (`3a790dd`), keeping the per-task history. Conflicts were
+  only in `tests/core/test_main_boot.gd` (header comment) and three sync docs. `scripts/core/main.gd`
+  auto-merged: it has both the DogController (`PUPPY_SCENE_PATH` = `dog.tscn`) and the dialogue
+  lane's `_install_dialogue()` / `get_dialogue_director()` (D-031), in `_ready()` order puppy,
+  overlay, director, first `go_to`.
+- **IDs renumbered** (`183b11c`, before the merge) because dialogue-m1 took them on `main`:
+  D-030 → **D-032** (TrailFollow walk-back), D-031 → **D-033** (dog FSM), A-009 → **A-012**,
+  A-010 → **A-013**, A-011 → **A-014**. Every reference on the branch was updated. OQ-G15
+  (off-leash, post-MVP) is unchanged. A-014 now uses main's A-008 clarification
+  (`day1.has_leash` = collected only).
+- Combined suite: **411 passed, 0 failed** (307 on `main` + 104 from puppy-m1). Boot smoke exit 0,
+  zero ERROR lines. A live probe (real Main and autoloads, not committed) walked to the bowl, set
+  its `dialogue_id`, and pressed E: the puppy turned and showed `?` while the DialogueDirector
+  played `house.food_bowl`. "Fill the bowl" set `day1.fed_puppy`, the locks were released, the dog
+  kept following, and the handler cleared when Main was freed.
+- Review this round with `git diff origin/main..HEAD` (the puppy-m1 changes on top of today's
+  `main`). The file list below predates the merge.
+
 ## Files changed
 `git diff --stat 5c924e1..HEAD` at `77e09ac` (after QA round 3, before this final handoff
 refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
@@ -93,12 +112,14 @@ refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
   and lasts the whole idle stretch.
 
 ## Test plan
-- **Automated:** 303 tests, all green, plus a clean boot smoke (exit 0, zero `ERROR` lines).
+- **Automated:** 411 tests after the integration (303 before it), all green, plus a clean boot
+  smoke (exit 0, zero `ERROR` lines).
   - Puppy files: `test_puppy_brain` (35), `test_behavior_data` (17), `test_dog_controller`
     (16), `test_dog_hooks` (11), `test_dog_reactions` (9), `test_dog_release_path` (5, the QA
     round 1 release scenarios), `test_trail_follow` (36: 26 original, unchanged, plus bridge and
     path tests).
-  - `tests/core/test_main_boot.gd` (8) was updated for the switch.
+  - `tests/core/test_main_boot.gd` (9 after the merge: 8 updated for the switch, plus main's
+    dialogue-director test unchanged).
 - **Visual:** a movie-mode capture on 2026-11-09 showed the arrival `?`, and the curious sniff
   one tile aside with `?`.
 - **Manual (owner):**
@@ -119,8 +140,8 @@ refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
   ROAM state must keep that in mind (see `dog_controller.gd` `tick()`).
 - **`main.gd` is a core file**, changed here (path, const and types only), and the opening lane
   edits its `_ready()` next. The calls are unchanged.
-- **IDs:** D-032, D-033 and A-012 to A-014 may collide with a parallel lane's rows. Whichever
-  lane merges second renumbers.
+- **IDs:** already renumbered after dialogue-m1 (see the integration section). If another lane
+  merges first with D-032+ or A-012+, renumber again.
 
 ## Open questions
 - OQ-G15 (new, post-MVP): off-leash behavior (wander, chase, fright, run away, recall). Not built.
