@@ -1,0 +1,391 @@
+## Dog controller (puppy-m1 T4, design.md "Controller"): the thin node that runs a PuppyBrain
+## over a GridMover and a TrailFollow. It replaces the foundation's placeholder puppy and keeps
+## its public API and behavior (attach / follow / color / leash / scene changes, D-024). The brain
+## decides; this node only carries the decisions out (steps, facing, the hop tween, the emote).
+## Script on the root Node2D of scenes/actors/dog/dog.tscn. Children (GridMover and Body are
+## cross-lane contracts): GridMover, Body = 16x16 ColorRect at (-8, -8) filling the cell,
+## FacingIndicator, Emote = Label above the body, hidden while no emote runs.
+## Reference it as `const DogController := preload("res://scripts/puppy/dog_controller.gd")`.
+##
+## Follow wiring (as the placeholder):
+##  - attach_to_player(router = SceneRouter): registers the dog as a persistent actor of the
+##    router (it travels with the player across swaps, D-024) and, if a world is loaded, joins
+##    its Actors next to the player now. After every swap (Events.scene_changed, emitted while
+##    the router is still transitioning) it re-binds to the player's mover on the new grid and
+##    appears on a free cell next to the player's spawn: preferring the cell behind the player,
+##    never a door cell (nodes in group `doors`). detach_from_player() undoes it.
+##  - setup_follow(leader_mover, grid, cell, facing): follows any leader directly (tests, NPCs).
+##  - refresh_color(db): re-reads GameState.puppy: body color from breed/fur, `dog_name` from its
+##    name, and its temperament (apply_temperament). Returns the color. Call after new_game.
+##  - `follow` is a TrailFollow with bridge_lost_trail on (D-030), so a dog that sniffed a tile
+##    off its spot walks back when the leader leaves instead of snapping. Its leash comes from
+##    data/balance/puppy.json (`follow.leash_max`, provisional, A-002).
+## Nothing follows until one of those is called: an unattached dog ignores scene changes, and a
+## dog without a leader stands still and never ticks its brain.
+##
+## Behavior:
+##  - `brain` (PuppyBrain) gets the temperament flavor from ContentDB through
+##    apply_temperament(id, db) (also run on _ready via refresh_color()). An empty or unknown id
+##    passes {} so the brain uses its fallback flavor (stay_close).
+##  - `data` (BehaviorData.load_default()) holds the timings and emote text.
+##  - Ticking: with `auto_tick` (default true) _process calls tick(delta). Tests set it false and
+##    call tick(dt) themselves, so time is deterministic. tick(dt) does nothing unless the dog
+##    stands on its leader's grid (follow.is_follower_placed()). It builds the brain's ctx:
+##      leader_moving = the leader's mover is mid-step;
+##      settled = not leader_moving, the trail is empty, and the dog is idle or mid one of this
+##        controller's own sniff steps (so a sniff never drops the brain back to FOLLOW).
+##    and carries out each returned action:
+##      sniff_out:  PuppyBrain.choose_sniff_cell(...) around the dog (doors = follow.excluded_cells).
+##                  A cell: remember the rest cell, try_step there, sniff_result(started).
+##                  NO_CELL: stationary sniff, turn in place toward DIRECTIONS_4[index % 4],
+##                  sniff_result(false).
+##      sniff_back: step back to the rest cell if it is adjacent and free, else stay (trail-follow
+##                  picks the dog up on the leader's next step). The rest cell is forgotten.
+##      face_leader: turn in place toward the leader (facing_toward()), never a grid move.
+##      hop:        tween Body's y up by `hop_px` and back (HOP_UP_S, HOP_DOWN_S), restoring its
+##                  rest position exactly. A new hop kills a running one. The root is never
+##                  tweened (GridMover owns the root position).
+##    Then the Emote label shows data.get_emote(brain.get_emote_kind()), visible only while a
+##    kind is active. Leaving IDLE forgets a remembered rest cell.
+##  - Turning in place uses GridMover.place(own cell, dir): no move, no animation, only facing.
+## get_state() / get_emote_text() / dog_name report what the dog is and shows.
+extends Node2D
+
+const Self := preload("res://scripts/puppy/dog_controller.gd")
+const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
+const PuppyBrain := preload("res://scripts/puppy/puppy_brain.gd")
+const BehaviorData := preload("res://scripts/puppy/behavior_data.gd")
+const GridMover := preload("res://scripts/core/grid_mover.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const ContentDB := preload("res://scripts/core/content_db.gd")
+
+const BALANCE_PATH: String = "res://data/balance/puppy.json"
+const DOOR_GROUP: StringName = &"doors"
+## Body color while no valid fur is selected (before new_game). A placeholder, not a fur.
+const PLACEHOLDER_COLOR: Color = Color(0.6, 0.6, 0.6, 1.0)
+## Facing indicator center offset from the body center, toward the facing side.
+const INDICATOR_OFFSET: float = 5.0
+## Seconds of the hop's way up and way down (presentational).
+const HOP_UP_S: float = 0.1
+const HOP_DOWN_S: float = 0.1
+const NO_CELL: Vector2i = WorldGrid.NO_CELL
+
+## When true, _process ticks the brain with the frame delta. Tests turn it off and call tick().
+@export var auto_tick: bool = true
+
+## The trail-follow logic (leader = the player's mover once attached).
+var follow: TrailFollow = TrailFollow.new()
+## Presentational timings and emote text.
+var data: BehaviorData = BehaviorData.load_default()
+## The behavior FSM.
+var brain: PuppyBrain = PuppyBrain.new()
+## The dog's name (GameState.puppy.name via refresh_color()).
+var dog_name: String = ""
+
+var _router: Node = null  # set by attach_to_player()
+var _rest_cell: Vector2i = NO_CELL  # where a sniff started, until its sniff_back
+var _starting_own_step: bool = false  # true while this node calls try_step for a sniff
+var _own_step: bool = false  # the dog's current step is one of this node's sniff steps
+var _body_rest: Vector2 = Vector2(-8, -8)
+var _hop_tween: Tween = null
+
+
+func _init() -> void:
+	follow.leash_max = read_leash_max(BALANCE_PATH)
+	follow.bridge_lost_trail = true
+	brain.configure({}, data)
+
+
+func _ready() -> void:
+	_body_rest = get_body().position
+	var mover: GridMover = get_mover()
+	mover.facing_changed.connect(_update_indicator)
+	mover.step_started.connect(_on_dog_step_started)
+	mover.step_finished.connect(_on_dog_step_finished)
+	_update_indicator(mover.facing)
+	refresh_color()
+	_sync_emote()
+
+
+func _enter_tree() -> void:
+	if not Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.connect(_on_scene_changed)
+
+
+func _exit_tree() -> void:
+	# Leaving during a swap is normal: the binding stays, scene_changed re-places the dog.
+	if Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.disconnect(_on_scene_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		follow.unbind()
+		if is_instance_valid(_router):
+			_router.call("remove_persistent_actor", self)
+
+
+func _process(delta: float) -> void:
+	if auto_tick:
+		tick(delta)
+
+
+func get_mover() -> GridMover:
+	return get_node("GridMover") as GridMover
+
+
+func get_body() -> ColorRect:
+	return get_node("Body") as ColorRect
+
+
+## The brain's visible state (a PuppyBrain.State value).
+func get_state() -> int:
+	return brain.get_state()
+
+
+## The emote text shown right now, "" while the Emote label is hidden.
+func get_emote_text() -> String:
+	var label: Label = get_node("Emote") as Label
+	return label.text if label.visible else ""
+
+
+## `follow.leash_max` from the balance file at `path`, or TrailFollow.DEFAULT_LEASH_MAX with a
+## warning if it is missing or not a whole number >= 1.
+static func read_leash_max(path: String) -> int:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var section: Variant = parsed.get("follow") if parsed is Dictionary else null
+	var value: Variant = section.get("leash_max") if section is Dictionary else null
+	if (value is int or value is float) and value >= 1 and float(value) == floorf(value):
+		return int(value)
+	push_warning("DogController: no valid follow.leash_max in %s, using %d" % [path, TrailFollow.DEFAULT_LEASH_MAX])
+	return TrailFollow.DEFAULT_LEASH_MAX
+
+
+## The body color for a fur: its ContentDB color, or PLACEHOLDER_COLOR when the ids are empty
+## (before new_game, no warning) or the fur is unknown (ContentDB warns).
+static func fur_color(db: ContentDB, breed_id: String, fur_id: String) -> Color:
+	if db == null or breed_id.is_empty() or fur_id.is_empty():
+		return PLACEHOLDER_COLOR
+	var hex: String = str(db.get_fur(breed_id, fur_id).get("color", ""))
+	return Color.html(hex) if Color.html_is_valid(hex) else PLACEHOLDER_COLOR
+
+
+## The unit direction to face from `from` toward `to`: the step direction when adjacent, else
+## the dominant axis (ties: horizontal). Vector2i.ZERO when the cells are equal.
+static func facing_toward(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d: Vector2i = to - from
+	if d == Vector2i.ZERO:
+		return Vector2i.ZERO
+	if absi(d.x) >= absi(d.y):
+		return Vector2i(signi(d.x), 0)
+	return Vector2i(0, signi(d.y))
+
+
+## Re-reads GameState.puppy: colors the body from its breed/fur (ContentDB.load_default() unless
+## `db` is given), sets `dog_name`, applies its temperament, and returns the color. Call after
+## GameState.new_game sets the puppy.
+func refresh_color(db: ContentDB = null) -> Color:
+	var breed_id: String = GameState.puppy.breed_id
+	var fur_id: String = GameState.puppy.fur_id
+	var temperament_id: String = GameState.puppy.temperament_id
+	if db == null and ((not breed_id.is_empty() and not fur_id.is_empty()) or not temperament_id.is_empty()):
+		db = ContentDB.load_default()
+	var color: Color = fur_color(db, breed_id, fur_id)
+	get_body().color = color
+	dog_name = GameState.puppy.name
+	apply_temperament(temperament_id, db)
+	return color
+
+
+## Gives the brain the flavor of `temperament_id` from ContentDB (load_default() unless `db` is
+## given). An empty id uses {} silently; an unknown id uses {} (ContentDB warns). With {} the
+## brain falls back to its default flavor. The brain keeps its current state.
+func apply_temperament(temperament_id: String, db: ContentDB = null) -> void:
+	var flavor: Dictionary = {}
+	if not temperament_id.is_empty():
+		if db == null:
+			db = ContentDB.load_default()
+		var record: Dictionary = db.get_temperament(temperament_id)
+		var raw: Variant = record.get("flavor", {})
+		if raw is Dictionary:
+			flavor = raw
+	brain.configure(flavor, data)
+
+
+## Follows `leader_mover`. With a `grid`, the dog is set up on it at `cell` facing `facing`;
+## without one it is placed next to the leader on the leader's grid (follow.place_near_leader()).
+## Returns false (with a warning) if the leader is null or the placement fails.
+func setup_follow(leader_mover: GridMover, grid: WorldGrid = null, cell: Vector2i = WorldGrid.NO_CELL,
+		facing: Vector2i = Vector2i.DOWN) -> bool:
+	if leader_mover == null:
+		push_warning("DogController.setup_follow: no leader")
+		return false
+	if not follow.bind(leader_mover, get_mover()):
+		return false
+	_rest_cell = NO_CELL
+	if grid == null:
+		return follow.place_near_leader()
+	var placed: bool = get_mover().setup(grid, cell, facing)
+	follow.reset()
+	return placed
+
+
+## Makes the dog the player's follower through `router` (the SceneRouter autoload by default):
+## registers it as a persistent actor and, if a world is loaded, follows the player there now.
+## Returns true if it is now following in a world (false before the first go_to: it then joins
+## on the first swap).
+func attach_to_player(router: Node = null) -> bool:
+	_router = router if router != null else SceneRouter
+	_router.call("add_persistent_actor", self)
+	return follow_player()
+
+
+## Stops travelling with the player and following it. The dog stays where it is.
+func detach_from_player() -> void:
+	if is_instance_valid(_router):
+		_router.call("remove_persistent_actor", self)
+	_router = null
+	follow.unbind()
+
+
+## Moves the dog into the current world's Actors (if it isn't there), re-binds it to the
+## router's player and places it next to the player, skipping door cells. Returns false if not
+## attached, no world is loaded, or no cell is free.
+func follow_player() -> bool:
+	if not is_instance_valid(_router):
+		return false
+	var world: Node = _router.call("get_world")
+	if world == null:
+		return false
+	var actors: Node = world.get_node("Actors")
+	if get_parent() != actors:
+		if get_parent() != null:
+			get_parent().remove_child(self)
+		actors.add_child(self)
+	var player: Node = _router.call("get_player")
+	follow.excluded_cells = door_cells(world)
+	return setup_follow(player.call("get_mover") as GridMover)
+
+
+## The cells of every door (group `doors`) under `world`.
+static func door_cells(world: Node) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not world.is_inside_tree():
+		return out
+	for door: Node in world.get_tree().get_nodes_in_group(DOOR_GROUP):
+		if world.is_ancestor_of(door):
+			out.append_array(door.get("cells"))
+	return out
+
+
+## Advances the brain by `dt` seconds and carries out its actions (see the header). Does nothing
+## unless the dog stands on its leader's grid.
+func tick(dt: float) -> void:
+	if not follow.is_follower_placed():
+		return
+	var mover: GridMover = get_mover()
+	var leader: GridMover = follow.get_leader()
+	var leader_moving: bool = leader.is_moving()
+	var settled: bool = not leader_moving and follow.get_trail().is_empty() \
+			and (not mover.is_moving() or _own_step)
+	var actions: Array[Dictionary] = brain.tick(dt, {"leader_moving": leader_moving, "settled": settled})
+	for action: Dictionary in actions:
+		match str(action.get("type", "")):
+			"sniff_out":
+				_sniff_out(int(action.get("index", 0)))
+			"sniff_back":
+				_sniff_back()
+			"face_leader":
+				_turn(facing_toward(mover.cell, leader.cell))
+			"hop":
+				_hop()
+	if brain.get_base_state() != PuppyBrain.State.IDLE:
+		_rest_cell = NO_CELL
+	_sync_emote()
+
+
+func _sniff_out(index: int) -> void:
+	var mover: GridMover = get_mover()
+	var cell: Vector2i = PuppyBrain.choose_sniff_cell(mover.get_grid(), mover.cell, follow.get_leader().cell,
+			follow.excluded_cells, self, index)
+	if cell == NO_CELL:
+		_turn(WorldGrid.DIRECTIONS_4[posmod(index, WorldGrid.DIRECTIONS_4.size())])
+		brain.sniff_result(false)
+		return
+	var rest: Vector2i = mover.cell
+	var started: bool = _own_try_step(cell - mover.cell)
+	_rest_cell = rest if started else NO_CELL
+	brain.sniff_result(started)
+
+
+func _sniff_back() -> void:
+	var mover: GridMover = get_mover()
+	var rest: Vector2i = _rest_cell
+	_rest_cell = NO_CELL
+	if rest == NO_CELL or not TrailFollow.is_adjacent(mover.cell, rest):
+		return
+	if mover.get_grid().is_blocked(rest, self):
+		return  # taken meanwhile: stay, trail-follow picks the dog up on the leader's next step
+	_own_try_step(rest - mover.cell)
+
+
+func _own_try_step(dir: Vector2i) -> bool:
+	_starting_own_step = true
+	var started: bool = get_mover().try_step(dir)
+	_starting_own_step = false
+	return started
+
+
+## Turns in place to `dir` (no grid move). Ignored for a non-direction or while mid-step.
+func _turn(dir: Vector2i) -> void:
+	var mover: GridMover = get_mover()
+	if not GridMover.is_direction(dir) or mover.is_moving():
+		return
+	mover.place(mover.cell, dir)
+
+
+func _hop() -> void:
+	var body: ColorRect = get_body()
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.kill()
+	_hop_tween = null
+	body.position = _body_rest
+	if not is_inside_tree():
+		return
+	var top: float = _body_rest.y - data.get_timing("hop_px")
+	_hop_tween = create_tween()
+	_hop_tween.tween_property(body, "position:y", top, HOP_UP_S)
+	_hop_tween.tween_property(body, "position:y", _body_rest.y, HOP_DOWN_S)
+	_hop_tween.tween_callback(_end_hop)
+
+
+func _end_hop() -> void:
+	get_body().position = _body_rest
+	_hop_tween = null
+
+
+func _sync_emote() -> void:
+	var label: Label = get_node("Emote") as Label
+	var kind: String = brain.get_emote_kind()
+	if not kind.is_empty():
+		label.text = data.get_emote(kind)
+	label.visible = not kind.is_empty()
+
+
+func _on_dog_step_started(_from: Vector2i, _to: Vector2i) -> void:
+	_own_step = _starting_own_step
+
+
+func _on_dog_step_finished(_cell: Vector2i) -> void:
+	_own_step = false
+
+
+func _on_scene_changed(_scene_id: String) -> void:
+	# Only our router's swap (it is still transitioning when it emits).
+	if is_instance_valid(_router) and _router.call("is_transitioning"):
+		follow_player()  # re-binding resets the trail
+
+
+func _update_indicator(dir: Vector2i) -> void:
+	var indicator: Control = get_node("FacingIndicator") as Control
+	indicator.position = Vector2(dir) * INDICATOR_OFFSET - indicator.size * 0.5
