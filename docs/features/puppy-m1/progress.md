@@ -7,8 +7,8 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 - [x] T1 (1d9f1b7): TrailFollow `bridge_lost_trail` (additive seam change)
 - [x] T2 (8277cc0): Behavior data (`behavior.json`, loader, temperament flavor keys)
 - [x] T3 (760b22d): PuppyBrain pure FSM
-- [x] T4: DogController + `dog.tscn`: follow wiring and idle execution
-- [ ] T5: Hooks, NPC-dog mode and `describe()`
+- [x] T4 (c8614d3): DogController + `dog.tscn`: follow wiring and idle execution
+- [x] T5: Hooks, NPC-dog mode and `describe()`
 - [ ] T6: Context reactions (notice, arrival)
 - [ ] T7: Boot switch to the dog controller, retire the placeholder
 - [ ] T8: Lane notes and sync docs
