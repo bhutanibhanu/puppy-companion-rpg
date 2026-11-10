@@ -7,27 +7,27 @@ and a Held (externally driven) mode. It is driven by `GameState.puppy` for the p
 by code for an NPC dog (Cooper).
 
 ## Files changed
-`git diff --stat 5c924e1..HEAD` at `3f29251` (after fix round 1, before this handoff refresh,
-which changes only `handoff.md`):
+`git diff --stat 5c924e1..HEAD` at `77e09ac` (after QA round 3, before this final handoff
+refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
 ```
  data/puppy/behavior.json                           |  30 +
  data/puppy/temperaments.json                       |  12 +-
- docs/DECISIONS.md                                  |   5 +
- docs/DEV_STATUS.md                                 |  32 +-
+ docs/DECISIONS.md                                  |   7 +-
+ docs/DEV_STATUS.md                                 |  34 +-
  docs/OPEN_QUESTIONS.md                             |   7 +-
  docs/features/puppy-m1/design.md                   | 159 +++++
- docs/features/puppy-m1/handoff.md                  | 112 ++++
- docs/features/puppy-m1/progress.md                 | 246 ++++++++
- docs/features/puppy-m1/qa.md                       | 104 +++
+ docs/features/puppy-m1/handoff.md                  | 130 ++++
+ docs/features/puppy-m1/progress.md                 | 250 ++++++++
+ docs/features/puppy-m1/qa.md                       | 240 +++++++
  docs/features/puppy-m1/state.json                  |   7 +
- docs/lanes/puppy.md                                | 130 ++++
+ docs/lanes/puppy.md                                | 141 ++++
  docs/technical-design.md                           |  18 +-
  docs/visual-direction.md                           |   2 +-
- docs/workflow/lanes.md                             |  21 +-
+ docs/workflow/lanes.md                             |  22 +-
  .../dog/{placeholder_puppy.tscn => dog.tscn}       |  17 +-
  scripts/core/main.gd                               |  14 +-
  scripts/puppy/behavior_data.gd                     | 219 +++++++
- scripts/puppy/dog_controller.gd                    | 697 +++++++++++++++++++++
+ scripts/puppy/dog_controller.gd                    | 708 +++++++++++++++++++++
  scripts/puppy/placeholder_puppy.gd                 | 180 ------
  scripts/puppy/puppy_brain.gd                       | 442 +++++++++++++
  scripts/puppy/trail_follow.gd                      |  91 ++-
@@ -39,13 +39,13 @@ which changes only `handoff.md`):
  tests/fixtures/puppy/cell_target.gd                |   9 +
  tests/fixtures/puppy/door_like_target.gd           |   5 +
  tests/puppy/test_behavior_data.gd                  | 240 +++++++
- tests/puppy/test_dog_controller.gd                 | 648 +++++++++++++++++++
- tests/puppy/test_dog_hooks.gd                      | 630 +++++++++++++++++++
+ tests/puppy/test_dog_controller.gd                 | 689 ++++++++++++++++++++
+ tests/puppy/test_dog_hooks.gd                      | 630 ++++++++++++++++++
  tests/puppy/test_dog_reactions.gd                  | 342 ++++++++++
  tests/puppy/test_dog_release_path.gd               | 191 ++++++
  tests/puppy/test_puppy_brain.gd                    | 622 ++++++++++++++++++
- tests/puppy/test_trail_follow.gd                   | 590 +++++++++++------
- 35 files changed, 5506 insertions(+), 407 deletions(-)
+ tests/puppy/test_trail_follow.gd                   | 590 ++++++++++++-----
+ 35 files changed, 5730 insertions(+), 409 deletions(-)
 ```
 
 ## How to run
