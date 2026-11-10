@@ -11,7 +11,7 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 - [x] T5 (1470cb7): Hooks, NPC-dog mode and `describe()`
 - [x] T6 (9d9a690): Context reactions (notice, arrival)
 - [x] T7 (9edc4b5): Boot switch to the dog controller, retire the placeholder
-- [x] T8: Lane notes and sync docs
+- [x] T8 (c991e2e): Lane notes and sync docs
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
