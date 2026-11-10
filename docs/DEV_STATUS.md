@@ -21,7 +21,7 @@ early December 2026.
 | Milestone | Branch | Status | Notes |
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
-| puppy-m1 | `feat/puppy-m1` | **built, QA passed, PR in review** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-030, D-031, A-009–A-011. Lane notes: `docs/lanes/puppy.md`. |
+| puppy-m1 | `feat/puppy-m1` | **built, in QA (round 3 after fix round 2)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-030, D-031, A-009–A-011. Lane notes: `docs/lanes/puppy.md`. |
 | world-m1, dialogue-m1 | — | see their branches | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started | After dialogue-m1 (D-016). |
 | encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
@@ -106,12 +106,12 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **199 passed, 0 failed** on `main`; **302 passed, 0 failed** on `feat/puppy-m1`, exit 0 (2026-11-09). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **199 passed, 0 failed** on `main`; **303 passed, 0 failed** on `feat/puppy-m1`, exit 0 (2026-11-09). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
 
-Test files (12): `tests/core/` (project config, puppy state, game state, content DB, world
+Test files (12 on `main`, 19 on `feat/puppy-m1`): `tests/core/` (project config, puppy state, game state, content DB, world
 grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy/`
 (trail-follow; puppy-m1 adds puppy brain, behavior data, dog controller, hooks, reactions,
 release path), `tests/world/` (ASCII maps, tiles, world scenes).

@@ -71,7 +71,8 @@ which changes only `handoff.md`):
   - curious sniffs one tile out and back (in bounds, not solid, not occupied, not a door, not
     the player's cell, within 2 of the player). If no cell qualifies it sniffs in place.
   - cautious turns to face the player.
-  - playful hops; its Body and facing indicator rise together and return exactly.
+  - playful hops; its Body and facing indicator rise together and return exactly. `hold()`,
+    a reaction, or the leader moving stop a hop at once (QA round 2).
   - Every second idle action shows the temperament's emote.
 - **React:** a timed emote overlay. The base state is kept, idle pauses, and following never
   pauses.
@@ -92,9 +93,9 @@ which changes only `handoff.md`):
   and lasts the whole idle stretch.
 
 ## Test plan
-- **Automated:** 302 tests, all green, plus a clean boot smoke (exit 0, zero `ERROR` lines).
+- **Automated:** 303 tests, all green, plus a clean boot smoke (exit 0, zero `ERROR` lines).
   - Puppy files: `test_puppy_brain` (35), `test_behavior_data` (17), `test_dog_controller`
-    (15), `test_dog_hooks` (11), `test_dog_reactions` (9), `test_dog_release_path` (5, the QA
+    (16), `test_dog_hooks` (11), `test_dog_reactions` (9), `test_dog_release_path` (5, the QA
     round 1 release scenarios), `test_trail_follow` (36: 26 original, unchanged, plus bridge and
     path tests).
   - `tests/core/test_main_boot.gd` (8) was updated for the switch.

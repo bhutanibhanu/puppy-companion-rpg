@@ -100,8 +100,8 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
 - **npc: NPC dogs (Cooper and others).**
   1. Instance `scenes/actors/dog/dog.tscn`.
   2. Call `configure(name, temperament_id, color, db)` before or after it enters the tree.
-  3. Bind it to the owner with `setup_follow(owner_mover, grid, cell, facing)`. For the
-     owner's mover, set `follow.bridge_lost_trail` if you want it.
+  3. Bind it to the owner with `setup_follow(owner_mover, grid, cell, facing)`. Its
+     `follow.bridge_lost_trail` is already on.
 
   In NPC mode the dog never reads or writes `GameState`, never gets the notice or arrival
   reactions, and still idles with its temperament's flavor. Keep a reference to the node; the

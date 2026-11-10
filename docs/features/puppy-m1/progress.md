@@ -19,6 +19,10 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 - [x] F3 (4caf401): HELD survives scene changes, `hold()` is idempotent
 - [x] F4 (3f29251): DEV_STATUS, decisions wording, handoff refresh
 
+### Fix round 2 (QA round 2, see qa.md)
+- [x] G1: a hop stops at once on `hold()`, `react()` or leaving IDLE (+ test, invariant comment)
+- [x] G2: doc drift (D-030 bridge scope, lane note step 3, lanes.md wording, D-024 pointer, DEV_STATUS)
+
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
 Every task: suite green (`N passed, 0 failed`, exit 0). T4–T7 also run the boot smoke (exit 0,
