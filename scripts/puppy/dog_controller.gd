@@ -104,7 +104,9 @@
 ##                  their rest positions (the indicator's follows the current facing, so a turn
 ##                  mid-hop stays correct). At the tween's end: brain.end_activity("hop"). A new
 ##                  hop kills a running one (both restored first). Outside the tree no tween runs:
-##                  the hop ends at once. Leaving the tree mid-hop (_exit_tree) kills the tween,
+##                  the hop ends at once. hold(), a successful react() and leaving IDLE (leader moves,
+##                  scene change) stop a running hop at once (QA round 2). Leaving the tree
+##                  mid-hop (_exit_tree) kills the tween,
 ##                  restores both and ends the hop. The root is never tweened (GridMover owns the
 ##                  root position).
 ##    Then the Emote label shows data.get_emote(brain.get_emote_kind()), visible only while a
@@ -464,6 +466,7 @@ func tick(dt: float) -> void:
 	if brain.get_base_state() != PuppyBrain.State.IDLE:
 		_rest_cell = NO_CELL
 		_sniff_back_step = false
+		_stop_hop()  # leaving IDLE ends a hop at once: no autonomous motion outside IDLE
 	_sync_emote()
 
 
@@ -477,6 +480,7 @@ func hold() -> void:
 	follow.unbind()
 	_rest_cell = NO_CELL
 	_sniff_back_step = false
+	_stop_hop()  # HELD beats idle: a hop in progress ends now (owner clarification 2)
 	brain.hold()
 	_sync_emote()
 
@@ -515,6 +519,8 @@ func release() -> bool:
 ## Returns false (with a warning; nothing changes) for an unknown kind.
 func react(kind: String) -> bool:
 	var ok: bool = brain.react(kind)
+	if ok:
+		_stop_hop()  # the reaction is what's visible now, and describe() says so
 	_sync_emote()
 	return ok
 
@@ -584,6 +590,11 @@ func _sniff_back() -> void:
 		brain.end_activity("sniff")
 
 
+## A step this node starts for a sniff (out or back). TrailFollow sees any follower step it didn't
+## start as a swap: it clears its trail and bumps its generation. That is safe here only because
+## the brain emits sniff actions while the trail is empty and the leader is still (IDLE, settled).
+## A future autonomous state that moves the dog (e.g. off-leash ROAM, OQ-G15) must keep that
+## invariant or unbind follow first.
 func _own_try_step(dir: Vector2i) -> bool:
 	_starting_own_step = true
 	var started: bool = get_mover().try_step(dir)

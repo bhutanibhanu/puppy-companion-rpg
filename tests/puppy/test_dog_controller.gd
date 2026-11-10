@@ -570,6 +570,47 @@ func test_leaving_the_tree_mid_hop_restores_body_and_indicator() -> void:
 	_free([dog, leader])
 
 
+## QA round 2 (Codex): a hop in progress must stop the moment the dog leaves autonomous IDLE, so
+## a HELD, reacting or following dog never keeps hopping, and describe() matches what is seen.
+func test_hold_react_or_leader_movement_stops_a_hop_at_once() -> void:
+	for interrupt: String in ["hold", "react", "leader_moves"]:
+		var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
+		var parts: Array = _pair(grid, "playful")
+		var leader: Node2D = parts[0]
+		var dog: DogController = parts[1]
+		var body: ColorRect = dog.get_body()
+		var indicator: Control = dog.get_node("FacingIndicator") as Control
+		var rest: Vector2 = body.position
+		var indicator_rest: Vector2 = indicator.position
+		_to_idle(dog)
+		await _run(dog, dog.brain.get_interval())
+		assert_eq(dog.brain.describe_key(), "idle_hop", "%s: hopping" % interrupt)
+		assert_true(await _wait_until(func() -> bool: return body.position.y < rest.y), "%s: mid-hop" % interrupt)
+		var expected_key: String = ""
+		match interrupt:
+			"hold":
+				dog.hold()
+				expected_key = "held"
+			"react":
+				assert_true(dog.react("excited"), "react accepted")
+				expected_key = "react_excited"
+			"leader_moves":
+				assert_true(_mover(leader).try_step(R), "leader steps away")
+				dog.tick(0.01)  # the brain sees the leader moving: FOLLOW
+				expected_key = "follow"
+		assert_eq(body.position, rest, "%s: body back at rest at once" % interrupt)
+		assert_eq(indicator.position, indicator_rest, "%s: indicator back at rest at once" % interrupt)
+		assert_eq(dog.brain.describe_key(), expected_key, "%s: describe matches" % interrupt)
+		var raised: Array[bool] = [false]
+		var watch := func() -> void:
+			if body.position.y < rest.y or indicator.position.y < indicator_rest.y:
+				raised[0] = true
+		var until: int = Time.get_ticks_msec() + int((DogController.HOP_UP_S + DogController.HOP_DOWN_S + 0.1) * 1000.0)
+		await _wait_until(func() -> bool: return Time.get_ticks_msec() >= until, watch)
+		assert_false(raised[0], "%s: no hop motion afterwards" % interrupt)
+		_free([dog, leader])
+
+
 func test_curious_dog_walks_back_through_the_bridge_when_the_leader_leaves_mid_sniff() -> void:
 	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
 	var parts: Array = _pair(grid, "curious")
