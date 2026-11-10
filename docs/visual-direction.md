@@ -27,7 +27,7 @@ square block of screen pixels. Don't design UI or art that needs sub-pixel place
 |---|---|---|
 | Tile | **16×16 px** (`WorldGrid.TILE_SIZE`) | Cell (x, y) covers pixels (16x..16x+15, 16y..16y+15). An actor's origin is the cell center (`WorldGrid.cell_to_world`). |
 | Human (player, NPCs) | **16×32 px** | **Feet on the cell's bottom edge.** The bottom 16×16 overlaps the actor's cell, and the head extends one tile up. Relative to the origin: x -8..+8, y -24..+8 (the placeholder `Body` in `player.tscn`). |
-| Dog (puppy, NPC dogs) | **16×16 px** | Fills its cell, centered on the origin: x -8..+8, y -8..+8 (`placeholder_puppy.tscn`). |
+| Dog (puppy, NPC dogs) | **16×16 px** | Fills its cell, centered on the origin: x -8..+8, y -8..+8 (`scenes/actors/dog/dog.tscn`). |
 | Speech bubble anchor | bottom edge at y = -27 (`UI.BUBBLE_BOTTOM`) | 3 px above a 16×32 head. On a 16×16 dog this floats about one tile high. Tune per actor if needed (dialogue lane). |
 
 Actors sit under a y-sorted `Actors` node, so a human standing south of another draws in

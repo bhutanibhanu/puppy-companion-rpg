@@ -61,9 +61,55 @@ this file points at them.
 - **Why:** the boot test drove the placeholder by type; the dog has idle behavior the
   placeholder lacked.
 
+### puppy-m1: `docs/visual-direction.md` pointer
+
+- The dog-size row now points at `scenes/actors/dog/dog.tscn` instead of the deleted
+  `placeholder_puppy.tscn`. No content change for the art lane.
+
 ## Assumptions
+
+All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
+
+- **D-030:** TrailFollow `bridge_lost_trail` (contract change above).
+- **D-031:** a pure brain plus a thin controller. HELD beats autonomous behavior, and REACT is an overlay.
+- **A-009:** `behavior.json` timings, emotes and `describe` text, plus the `idle_action` and
+  `reaction_emote` flavor, are provisional placeholders.
+- **A-010:** the notice and arrival reactions are placeholders, for the player's puppy only.
+- **A-011:** holding the leash doesn't change following in puppy-m1 (OQ-G14 stays open).
+- **Owner, 2026-11-09:**
+  - Follow feel stays one cell behind (OQ-D9) until playtesting.
+  - Off-leash behavior (wander, chase, fright, run away, recall training) is post-MVP (OQ-G15).
+    The brain has one handler per base state so it can be added later. None of it is built.
 
 ## Notes for other lanes
 
 - **npc:** TrailFollow gained an opt-in `bridge_lost_trail` (see Contract changes). Leave it
-  off for a leashed dog that never wanders; turn it on if your dog idles off its spot.
+  off for a leashed dog that never wanders. Turn it on if your dog idles off its spot.
+- **npc: NPC dogs (Cooper and others).**
+  1. Instance `scenes/actors/dog/dog.tscn`.
+  2. Call `configure(name, temperament_id, color, db)` before or after it enters the tree.
+  3. Bind it to the owner with `setup_follow(owner_mover, grid, cell, facing)`. For the
+     owner's mover, set `follow.bridge_lost_trail` if you want it.
+
+  In NPC mode the dog never reads or writes `GameState`, never gets the notice or arrival
+  reactions, and still idles with its temperament's flavor. Keep a reference to the node; the
+  controller owns its TrailFollow.
+- **encounter:** the hooks are mechanism only. You decide when to call them.
+  - `hold()`: stops following and clears the leader's `swap_partner`, so the player can't walk
+    into (swap with) the puppy. Use it to prevent accidental close contact (OQ-D10, 02 §5).
+  - `approach(cell)` / `retreat(cell)`: one deterministic step toward or away from `cell`.
+    They work only while held. If the step is blocked, the dog only turns, and they return
+    false.
+  - `release()`: rebinds and returns the dog to FOLLOW. A dog beyond the leash snaps at once.
+    Within the leash it rejoins on the leader's next step.
+  - `react(kind)`: shows a timed emote (`curious` `?`, `excited` `!`, `uneasy` `...`) in any
+    state and never changes the base state. HELD stays HELD.
+  - `describe()`: the observation text for Q, matching what the dog visibly does.
+  - `get_state()` and the `behavior_changed(old, new)` signal report state.
+  - A router scene change while held releases the hold.
+- **opening:** `main.gd` still calls `refresh_color(db)` then `attach_to_player(router)`.
+  `refresh_color` now also reads `GameState.puppy.name` and `temperament_id`, so call it after
+  `GameState.new_game(...)` sets the chosen puppy.
+- **art:** `dog.tscn` keeps the `GridMover` and `Body` names. A new `Emote` Label sits above the
+  body (offsets -12,-22..12,-10, font size 8) until a font is chosen (OQ-D8). Drive animation
+  from GridMover signals and `behavior_changed`. The hop tweens `Body.position.y`.
