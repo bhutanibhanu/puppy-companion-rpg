@@ -14,10 +14,10 @@ the design and the plan on 2026-11-09. Each verified task is committed without p
 - [x] T8 (c991e2e): Lane notes and sync docs
 
 ### Fix round 1 (QA round 1, see qa.md)
-- [x] F1: TrailFollow bridge path (walk back from anywhere within the leash)
+- [x] F1 (44bd2c3): TrailFollow bridge path (walk back from anywhere within the leash)
 - [x] F2 (006c80a): `describe()` matches the idle activity in progress, hop moves the facing indicator
 - [x] F3 (4caf401): HELD survives scene changes, `hold()` is idempotent
-- [ ] F4: DEV_STATUS, decisions wording, handoff refresh
+- [x] F4: DEV_STATUS, decisions wording, handoff refresh
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -209,7 +209,7 @@ zero `ERROR` lines).
   - `bridge_cell` is kept (API stable) and equals the first path cell in the two-step case.
   - A dog released 2 or 3 cells from its leader (leash 3), with the leader then walking toward
     or away from it, walks back without ever being placed.
-- **Status:** todo
+- **Status:** done
 
 ### F2: `describe()` matches the activity in progress
 - **Goal:** the idle describe text reflects what is visible now (Codex blocker 2).
@@ -221,7 +221,7 @@ zero `ERROR` lines).
   - A hop is `idle_hop` until its tween ends, then `idle`.
   - Cautious `stay_close` stays `idle_stay_close` (a standing posture) for the idle stretch.
   - The hop also raises the FacingIndicator, which returns exactly.
-- **Status:** todo
+- **Status:** done
 
 ### F3: HELD survives scene changes
 - **Goal:** owner clarification 2, literally: only `release()` leaves HELD (verifier).
@@ -233,7 +233,7 @@ zero `ERROR` lines).
   - A repeated `hold()` changes nothing (the held action and describe text are kept).
   - `setup_follow()` called explicitly by code still ends a hold, as an explicit rebind
     (documented).
-- **Status:** todo
+- **Status:** done
 
 ### F4: Docs
 - **Goal:** sync docs accurate before ship (Codex blocker 3, non-blocking docs).
@@ -243,4 +243,4 @@ zero `ERROR` lines).
   list, fix notes).
 - **Acceptance:** DEV_STATUS shows puppy-m1 built and in review, with what works, the test
   count, and no `placeholder_puppy` in its module list. The docs name `bridge_path`.
-- **Status:** todo
+- **Status:** done

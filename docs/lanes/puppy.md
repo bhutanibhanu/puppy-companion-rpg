@@ -16,12 +16,22 @@ this file points at them.
     `WorldGrid.neighbors4(follower_cell)` in order, kept if next to `head`, not `leader_cell`,
     and not `grid.is_blocked(cell, follower)`. NO_CELL when `head` is not exactly two steps
     from the follower.
-  - `update()`: when the flag is on, the trail is lost, the follower is within `leash_max` and
-    `bridge_cell()` finds a cell, that cell goes to the front of the trail and the follower
-    steps there (no `place()`). Otherwise it snaps exactly as before.
+  - `static func bridge_path(grid, follower_cell, head, leader_cell, follower, max_steps,
+    anchor := NO_CELL, leash := -1) -> Array[Vector2i]` (fix round 1, F1).
+    - A deterministic BFS in `neighbors4` order from the follower to a cell next to `head`.
+    - It avoids blocked cells, the leader's cell and `head` itself. With `anchor` / `leash`, it
+      uses only cells within the leash.
+    - It returns the cells to walk, excluding the follower's cell, or `[]`.
+    - Its first cell equals `bridge_cell()` in the two-step case.
+  - `update()`: when the flag is on, the trail is lost and the follower is within `leash_max`,
+    TrailFollow puts `bridge_path(..., leash_max + 1, leader_anchor(), leash_max)` at the front of
+    the trail, and the follower walks it (no `place()`). With no path, or beyond the leash, it
+    snaps exactly as before.
 - **Why:** an idle sniff steps the dog one tile off its spot beside the leader. If the leader
   then walks off, the trail head is two steps away and the old rule teleports the dog. With the
-  flag on, the dog walks back instead (design.md item 8, owner clarification 1).
+  flag on, the dog walks back instead (design.md item 8, owner clarification 1). QA round 1
+  (Codex) found that a dog released 3 cells away within the leash still teleported, so the
+  single bridge cell became a short path (F1).
 - **Lanes affected:** npc: none unless it opts in (default false keeps today's behavior for
   leashed NPC dogs). No existing name or meaning changed; existing TrailFollow tests unchanged.
 - **Tests:** `tests/puppy/test_trail_follow.gd` (`test_bridge_*`).
@@ -83,8 +93,10 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
 
 ## Notes for other lanes
 
-- **npc:** TrailFollow gained an opt-in `bridge_lost_trail` (see Contract changes). Leave it
-  off for a leashed dog that never wanders. Turn it on if your dog idles off its spot.
+- **npc:** TrailFollow gained an opt-in `bridge_lost_trail` (see Contract changes).
+  - A `DogController` turns it on for every dog, NPC dogs included, because its own idle sniff
+    and the hooks need the walk-back.
+  - A bare `TrailFollow.bind(owner_mover, dog_mover)` keeps it off unless you set it.
 - **npc: NPC dogs (Cooper and others).**
   1. Instance `scenes/actors/dog/dog.tscn`.
   2. Call `configure(name, temperament_id, color, db)` before or after it enters the tree.
@@ -106,7 +118,10 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
     state and never changes the base state. HELD stays HELD.
   - `describe()`: the observation text for Q, matching what the dog visibly does.
   - `get_state()` and the `behavior_changed(old, new)` signal report state.
-  - A router scene change while held releases the hold.
+  - A router scene change while held **keeps** HELD (owner clarification 2). The dog travels
+    with the player, is placed beside them in the new world (not bound, no swap), and only
+    `release()` rebinds it. An explicit `setup_follow()` / `follow_player()` call by code is a
+    rebind and ends the hold. A repeated `hold()` is a no-op.
 - **opening:** `main.gd` still calls `refresh_color(db)` then `attach_to_player(router)`.
   `refresh_color` now also reads `GameState.puppy.name` and `temperament_id`, so call it after
   `GameState.new_game(...)` sets the chosen puppy.
