@@ -9,8 +9,8 @@ change) is green._
 - [x] T2 (4cdd315) — DialogueDB: loader and validation (D-027)
 - [x] T3 (9aff316) — DialogueRunner: UI-free graph walker
 - [x] T4 (bf31b75) — DialogueDirector: presenter on the UI handler seam
-- [>] T5 — Boot: Main installs the director (contract change)
-- [ ] T6 — Home content: bowl, leash, toy basket, bed, door hint
+- [x] T5 (b6f6032) — Boot: Main installs the director (contract change)
+- [>] T6 — Home content: bowl, leash, toy basket, bed, door hint
 - [ ] T7 — First puppy meeting, sign, and real-scene handler tests
 - [ ] T8 — Lane notes and sync docs for the milestone
 
