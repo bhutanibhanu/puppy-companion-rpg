@@ -6,9 +6,9 @@ when scenes or boot code change)._
 
 ## Task list
 - [x] T1 — Tile table: per-prop and decor tiles, regenerated reference PNG (91e61e7)
-- [>] T2 — Home room layout
-- [ ] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits)
-- [ ] T4 — Neighborhood layout
+- [x] T2 — Home room layout (ac7e2a4)
+- [>] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits)
+- [>] T4 — Neighborhood layout
 - [ ] T5 — Waypoint markers, guarantees and world lane notes
 - [ ] T6 — Door round trip and registry reciprocity tests
 - [x] T7 — Camera framing math (ee2c822)
@@ -81,7 +81,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
   - Every spawn SHALL reach every walkable cell. The scene grid SHALL match the map cell by cell.
 - **Tests:** house layout test updated (new tiles, edges, pinned cells, corridor), plus the
   existing reachability and grid-match tests. Suite plus boot smoke (scene data changed).
-- **Status:** todo
+- **Status:** done (ac7e2a4)
 
 ### T3 — Home and sign Interactables with dialogue ids (cross-lane test edits)
 - **Goal:** Add the `ToyBasket`, `Bed` and `Leash` Interactables and set `dialogue_id =
