@@ -151,3 +151,13 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
 - **art:** `dog.tscn` keeps the `GridMover` and `Body` names. A new `Emote` Label sits above the
   body (offsets -12,-22..12,-10, font size 8) until a font is chosen (OQ-D8). Drive animation
   from GridMover signals and `behavior_changed`. The hop tweens `Body.position.y`.
+- **dialogue / opening (after the dialogue-m1 integration, 2026-11-10):**
+  - Pressing E on an Interactable with a `dialogue_id` both plays it through the DialogueDirector
+    and gives the player's puppy its notice reaction (turn + emote). The dog takes no lock and
+    never touches the UI handler (`tests/puppy/test_dog_with_dialogue.gd`).
+  - The dog's idle sniff isn't gated on input locks, so it can sniff a tile and walk back while a
+    dialogue panel is open. If the design team wants the dog still during dialogue,
+    `GameState.is_input_locked()` is the hook (puppy lane).
+  - Not tested yet (wired by opening-flow): the notice reaction when the target is the puppy
+    itself (`puppy.first_meeting`; the turn is a no-op, it only emotes), and a door scene change
+    while a dialogue lock is held.

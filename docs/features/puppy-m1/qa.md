@@ -3,6 +3,71 @@
 Newest round on top. Both reviewers run every round: the verifier (an Agent subagent on Sonnet)
 and Codex (`gpt-6-sol`), per `CLAUDE.md` "Pipeline in this project".
 
+## Round 4 (2026-11-10): integration with main after dialogue-m1. Verifier SHIP, Codex SHIP
+
+dialogue-m1 merged into `main` (PR #2), so `main` was merged into this branch (`3a790dd`), after
+the puppy IDs were renumbered (`183b11c`: D-030/D-031 → D-032/D-033, A-009–A-011 → A-012–A-014).
+Both reviewers read `git diff origin/main..HEAD`, the merge commit and the renumbering, and ran
+the suite (411 passed / 0 failed) and the boot smoke (exit 0, zero ERROR lines).
+
+### Codex (gpt-6-sol): SHIP
+
+#### Blockers
+- None.
+
+#### Non-blocking issues
+- `docs/lanes/puppy.md:35` says NPC dogs are unaffected unless they opt in, but the recommended `DogController` enables the bridge for every dog, as the same file says at line 119.
+- `docs/DEV_STATUS.md:140` counts 19 test files on `main`; there are 20. `docs/technical-design.md:107` still lists `data/dialogue/` as empty.
+- `git diff --check` reports a trailing blank line at `tests/puppy/test_trail_follow.gd:953`.
+
+#### Suggested tests
+- Commit an end-to-end test using real Main, DogController, UI, and DialogueDirector: press E on a bowl with `dialogue_id` set; check the notice emote, dialogue and choice locks, the `day1.fed_puppy` effect, and lock and handler cleanup. The `handoff’s live probe` reports this flow, but the committed tests cover its parts separately.
+
+#### Verdict
+SHIP
+
+#### Reasoning
+The merge retains both boot paths and all nine Main boot tests; dialogue lane files are unchanged from `origin/main`. Decision IDs and OQ-G15 are preserved, and I found no breaking interaction between notice reactions and dialogue locks. The suite passed **411/0**, and the boot smoke exited 0 with no `ERROR` lines; the handoff’s run claims match those results.
+
+### Verifier (Sonnet subagent): SHIP
+
+#### Blockers
+- None. `main.gd` keeps both the DogController boot and `_install_dialogue()` /
+  `get_dialogue_director()`. `test_main_boot.gd` keeps main's director test unchanged next to the
+  puppy checks. The branch diff against `origin/main` touches no dialogue-lane file. Every
+  renumbered reference points to the right lane's row. OQ-G15 is preserved. `GAME_DESIGN.md` and
+  `docs/specs/` are unchanged.
+
+#### Non-blocking issues
+- `state.json` still has the 2026-11-09 timestamp (the phase `shipped` is the PR-opened marker).
+- D-032, D-033 and A-012–A-014 stay `planned (puppy-m1)` until the merge flips them.
+- D-024 / D-027 still name the placeholder historically (D-024 points to D-033).
+- The dog's idle sniff is not gated on input locks, so it can sniff a tile and walk back while a
+  dialogue panel is open. Cosmetic; `GameState.is_input_locked()` is the hook if the design team
+  wants the dog still during dialogue.
+
+#### Coverage gaps
+- No committed test runs a real Interactable with a `dialogue_id` through the director with a live
+  DogController (the handoff's probe was not committed).
+- The notice reaction when the target is the puppy itself (`puppy.first_meeting`, opening-flow).
+- A door scene change while a dialogue or choice lock is held, with the arrival reaction.
+- Connect order between the dog's notice handler and the Interactable's handler (the dog only
+  turns and emotes, so order should not matter).
+
+### Coordinator (round 4)
+- **Both SHIP, no blockers.** In-scope, non-blocking follow-ups done in `test(puppy-m1)` after
+  this round (no behavior change):
+  - New `tests/puppy/test_dog_with_dialogue.gd`, the end-to-end test both reviewers suggested:
+    real house, player, DogController and DialogueDirector with the real dialogue data. It doesn't
+    boot Main itself, so the UI autoload stays idle (the fresh-UI pattern, D-027); Main's install of
+    the director is covered by `test_main_boot.gd`. A mutation check (notice handler disabled)
+    makes it fail.
+  - `docs/lanes/puppy.md` npc line, the technical-design empty-folder list, the DEV_STATUS
+    test-file count (it excludes `tests/test_case.gd`), and the trailing blank line.
+- Suite after them: **412 passed, 0 failed**. Boot smoke exit 0, zero ERROR lines.
+- Left for later (lane notes): the dog sniffing during an open dialogue (a design call); the
+  first-meeting notice and the door-under-lock cases (opening-flow wires those).
+
 ## Round 3 (2026-11-09): verifier SHIP, Codex SHIP. Approved for ship
 
 Both reviewers confirmed the round-2 blocker (a hop running on after `hold()`, `react()` or leader
