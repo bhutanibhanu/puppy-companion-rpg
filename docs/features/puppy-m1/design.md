@@ -11,6 +11,36 @@ deterministic behavior FSM (Follow, Idle with per-temperament flavor, short cont
 and an externally driven mode). It is driven by `GameState.puppy` for the player's puppy and by
 code for an NPC dog such as Cooper.
 
+## Owner clarifications (2026-11-09, design approved)
+
+These override anything below that disagrees.
+
+1. **Idle movement obeys the grid and the follow constraints.** A sniff step only goes to a cell
+   that is in bounds, not solid, not occupied, not a door, not the leader's cell, and that keeps
+   the dog within the leash and able to walk back (the bridge cell, item 8). If no such cell
+   exists, the idle action becomes stationary (turn toward a neighbor cell and sniff in place).
+   The same applies to the step back: if the rest cell was taken, the dog stays and trail-follow
+   picks it up on the next leader step.
+2. **HELD beats everything autonomous.** In HELD the brain issues no idle actions, and no timer
+   or reaction expiry changes the state. A pending idle action (such as the sniff's step back) is
+   cancelled on `hold()`. Only `release()` leaves HELD. Release rebinds trail-follow and returns
+   to FOLLOW (then IDLE once settled). A dog within the leash walks back through the bridge, and
+   only a dog beyond the leash snaps (TrailFollow's existing rule).
+3. **React is an overlay, not a replacement.** The brain keeps a base state (FOLLOW, IDLE or
+   HELD) and a temporary reaction (kind plus time left). While a reaction runs, `get_state()`
+   reports `REACT`, idle actions pause, and following never pauses. When it ends, the dog is back
+   in its base state, re-evaluated (FOLLOW if the leader moved meanwhile, still HELD if held).
+   `describe()` reports what is visible: the reaction while it runs, else the base state, and for
+   IDLE the idle action actually in progress (a sniff that fell back to stationary is described
+   as sniffing in place).
+4. **Off-leash behavior is a future mechanic and isn't built here.** That covers wandering,
+   chasing, fright, running away, and recall training driven by temperament, threats, Bond,
+   Confidence, Social Comfort and training. It's recorded in `OPEN_QUESTIONS.md` as a post-MVP
+   design idea. The brain stays extensible: base states are an enum plus per-state tick handlers,
+   so a later milestone can add states such as `ROAM` and `FLEE` without reworking FOLLOW, IDLE or
+   HELD.
+5. **Follow feel stays as is** (one cell behind, OQ-D9). Refine after playtesting.
+
 ## In scope
 
 1. **Brain (pure FSM).** `scripts/puppy/puppy_brain.gd`, a `RefCounted` with no node, timing or
@@ -22,8 +52,8 @@ code for an NPC dog such as Cooper.
      - `sniff` (curious): step 1 tile off its rest cell, sniff (emote `?`), then step back.
      - `stay_close` (cautious): no grid movement. Turns to face the leader, now and then `...`.
      - `hop` (playful): a visual hop on the Body (no grid movement), now and then `!`.
-   - `REACT`: a timed emote (`react_s`), then back to IDLE. Leader movement ends it at once:
-     a reaction never delays following.
+   - `REACT`: a timed emote overlay (`react_s`) on top of the base state (see owner
+     clarification 3). It never delays following.
    - `HELD`: externally driven. Follow is suspended, and the dog moves only through the hooks.
    Inputs are explicit (`tick(dt, ctx)` with `leader_moving` / `settled`, plus events), and
    outputs are action dictionaries the controller carries out. Every transition is unit-tested
