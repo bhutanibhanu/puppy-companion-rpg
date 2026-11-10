@@ -105,7 +105,7 @@ owner (see the note at the top).
 | `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
 
 Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/menus/`,
-`data/npcs/`, `data/encounters/`, `data/dialogue/`, `scenes/debug/`, `assets/characters/`,
+`data/npcs/`, `data/encounters/`, `scenes/debug/`, `assets/characters/`,
 `assets/props/`.
 
 ### 3.4 Scenes

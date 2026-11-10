@@ -32,8 +32,9 @@ this file points at them.
   flag on, the dog walks back instead (design.md item 8, owner clarification 1). QA round 1
   (Codex) found that a dog released 3 cells away within the leash still teleported, so the
   single bridge cell became a short path (F1).
-- **Lanes affected:** npc: none unless it opts in (default false keeps today's behavior for
-  leashed NPC dogs). No existing name or meaning changed; existing TrailFollow tests unchanged.
+- **Lanes affected:** npc: a bare `TrailFollow` pair keeps today's behavior (default false), but
+  every `DogController` turns the flag on, NPC dogs included (their idle sniff needs it; see the
+  npc notes below). No existing name or meaning changed; existing TrailFollow tests unchanged.
 - **Tests:** `tests/puppy/test_trail_follow.gd` (`test_bridge_*`).
 
 ### puppy-m1: Main boots the dog controller (listed core change, no behavior change)

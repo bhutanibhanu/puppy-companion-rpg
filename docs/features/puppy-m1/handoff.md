@@ -17,8 +17,11 @@ by code for an NPC dog (Cooper).
   A-010 → **A-013**, A-011 → **A-014**. Every reference on the branch was updated. OQ-G15
   (off-leash, post-MVP) is unchanged. A-014 now uses main's A-008 clarification
   (`day1.has_leash` = collected only).
-- Combined suite: **411 passed, 0 failed** (307 on `main` + 104 from puppy-m1). Boot smoke exit 0,
-  zero ERROR lines. A live probe (real Main and autoloads, not committed) walked to the bowl, set
+- Combined suite: **411 passed, 0 failed** after the merge (307 on `main` + 104 from puppy-m1), and
+  **412** with the QA round 4 integration test `tests/puppy/test_dog_with_dialogue.gd` (real house,
+  player, DogController and DialogueDirector with the real dialogue data; mutation-checked: it fails
+  when the dog's notice handler is disabled). Boot smoke exit 0, zero ERROR lines. Before that test,
+  a live probe (real Main and autoloads, not committed) walked to the bowl, set
   its `dialogue_id`, and pressed E: the puppy turned and showed `?` while the DialogueDirector
   played `house.food_bowl`. "Fill the bowl" set `day1.fed_puppy`, the locks were released, the dog
   kept following, and the handler cleared when Main was freed.
@@ -112,7 +115,7 @@ refresh, which changes only `handoff.md`, `state.json` and `progress.md`):
   and lasts the whole idle stretch.
 
 ## Test plan
-- **Automated:** 411 tests after the integration (303 before it), all green, plus a clean boot
+- **Automated:** 412 tests after the integration (303 before it), all green, plus a clean boot
   smoke (exit 0, zero `ERROR` lines).
   - Puppy files: `test_puppy_brain` (35), `test_behavior_data` (17), `test_dog_controller`
     (16), `test_dog_hooks` (11), `test_dog_reactions` (9), `test_dog_release_path` (5, the QA

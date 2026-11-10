@@ -22,7 +22,7 @@ integrated with that `main`). Items marked **dialogue-m1** came with PR #2; item
   temperament, emotes, notice and arrival reactions, `describe()`, NPC-dog mode, and the
   `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
   round 3: verifier and Codex both SHIP.
-- **Tests:** 307 headless tests pass on `main`, and 411 on `feat/puppy-m1` integrated with that
+- **Tests:** 307 headless tests pass on `main`, and 412 on `feat/puppy-m1` integrated with that
   `main`. The boot smoke exits 0 with no `ERROR` lines on both (2026-11-10).
 
 ## Milestones
@@ -132,15 +132,15 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **411 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
 
-Test files (19 on `main`, 25 on `feat/puppy-m1`): `tests/core/` (project config, puppy state, game state, content DB, world
+Test files, not counting the `tests/test_case.gd` base (19 on `main`, 26 on `feat/puppy-m1`): `tests/core/` (project config, puppy state, game state, content DB, world
 grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy/`
 (trail-follow; puppy-m1 adds puppy brain, behavior data, dog controller, hooks, reactions,
-release path), `tests/world/` (ASCII maps, tiles, world scenes).
+release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII maps, tiles, world scenes).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
 Conventions: see `technical-design.md` §7 and D-027.

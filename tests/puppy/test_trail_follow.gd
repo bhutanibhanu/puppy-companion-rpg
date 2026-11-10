@@ -950,4 +950,3 @@ func test_swap_needs_an_idle_partner() -> void:
 	assert_true(_mover(leader).can_swap_into(Vector2i(4, 3)), "idle partner: swap allowed")
 	follow.unbind()
 	_free([leader, follower])
-
