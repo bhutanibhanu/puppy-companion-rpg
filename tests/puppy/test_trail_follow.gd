@@ -1,31 +1,21 @@
 ## T10: generic leader/follower trail-follow (pure decisions + in-tree following), the
-## leader<->follower swap, the leash snap, spawn-adjacent placement, and the placeholder puppy
-## (color, leash from balance, surviving scene swaps through a fresh SceneRouter).
-## Leaders are bare GridMovers driven by try_step unless a test is about the player. In-tree
-## tests use tiny step times and wait with a time budget (_wait_until), so broken following fails
-## instead of hanging the runner. Each test frees what it created; routers pop their own locks.
+## leader<->follower swap, the leash snap, spawn-adjacent placement, and the opt-in lost-trail
+## bridge (puppy-m1 T1). The puppy itself (color, leash from balance, surviving scene swaps
+## through a fresh SceneRouter) is tested with the dog in tests/puppy/test_dog_controller.gd.
+## Leaders are bare GridMovers driven by try_step. In-tree tests use tiny step times and wait
+## with a time budget (_wait_until), so broken following fails instead of hanging the runner.
+## Each test frees what it created.
 extends "res://tests/test_case.gd"
 
 const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
-const PlaceholderPuppy := preload("res://scripts/puppy/placeholder_puppy.gd")
-const PuppyScene := preload("res://scenes/actors/dog/placeholder_puppy.tscn")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
-const ContentDB := preload("res://scripts/core/content_db.gd")
-const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
-const PlayerScene := preload("res://scenes/actors/player/player.tscn")
-const PlayerController := preload("res://scripts/core/player_controller.gd")
-const AsciiMap := preload("res://scripts/world/ascii_map.gd")
 
 const NO_CELL: Vector2i = WorldGrid.NO_CELL
 ## 12 x 8 cells, (0,0)..(11,7).
 const BOUNDS: Rect2i = Rect2i(0, 0, 12, 8)
 const STEP: float = 0.02
-const FADE: float = 0.01
 const WAIT_MS: int = 3000
-const HOUSE_MAP: String = "res://data/maps/house.json"
-const NEIGHBORHOOD_MAP: String = "res://data/maps/neighborhood.json"
-const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const R: Vector2i = Vector2i.RIGHT
 const L: Vector2i = Vector2i.LEFT
 const U: Vector2i = Vector2i.UP
@@ -710,162 +700,3 @@ func test_swap_needs_an_idle_partner() -> void:
 	follow.unbind()
 	_free([leader, follower])
 
-
-# --- The placeholder puppy ---------------------------------------------------------------------
-
-func test_puppy_scene_is_a_16px_rect_in_the_fur_color() -> void:
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	_tree().root.add_child(puppy)
-	var body: ColorRect = puppy.get_node("Body") as ColorRect
-	assert_eq(body.position, Vector2(-8, -8), "fills the cell around the origin")
-	assert_eq(body.size, Vector2(16, 16))
-	assert_eq(body.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_true(puppy.get_mover() is GridMover)
-	var db: ContentDB = ContentDB.load_default()
-	var fur: Dictionary = db.get_fur("retriever", "retriever_golden")
-	assert_eq(PlaceholderPuppy.fur_color(db, "retriever", "retriever_golden"), Color.html(fur["color"]))
-	assert_eq(PlaceholderPuppy.fur_color(db, "", ""), PlaceholderPuppy.PLACEHOLDER_COLOR, "no puppy chosen yet")
-	assert_eq(PlaceholderPuppy.fur_color(null, "retriever", "retriever_golden"), PlaceholderPuppy.PLACEHOLDER_COLOR)
-	var old_breed: String = GameState.puppy.breed_id
-	var old_fur: String = GameState.puppy.fur_id
-	GameState.puppy.breed_id = "corgi"
-	GameState.puppy.fur_id = "corgi_red"
-	assert_eq(puppy.refresh_color(), Color.html(db.get_fur("corgi", "corgi_red")["color"]))
-	assert_eq(body.color, Color.html(db.get_fur("corgi", "corgi_red")["color"]), "body recolored")
-	GameState.puppy.breed_id = ""
-	GameState.puppy.fur_id = ""
-	assert_eq(puppy.refresh_color(), PlaceholderPuppy.PLACEHOLDER_COLOR, "placeholder before new_game")
-	GameState.puppy.breed_id = old_breed
-	GameState.puppy.fur_id = old_fur
-	assert_false(puppy.setup_follow(null), "no leader: refused, no crash")  # warns by design
-	assert_false(puppy.follow_player(), "not attached: nothing to follow")
-	puppy.free()
-
-
-func test_puppy_leash_comes_from_the_provisional_balance_file() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(BALANCE_PATH))
-	assert_true(data is Dictionary)
-	if not data is Dictionary:
-		return
-	assert_eq(data.get("_provisional"), true, "still marked provisional")
-	var leash: Variant = data.get("follow", {}).get("leash_max")
-	assert_true(leash is float or leash is int, "follow.leash_max is a number")
-	assert_true(leash >= 2, "at least 2 (see trail_follow.gd)")
-	assert_eq(PlaceholderPuppy.read_leash_max(BALANCE_PATH), int(leash))
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	assert_eq(puppy.follow.leash_max, int(leash), "per instance, from the file")
-	puppy.free()
-	assert_eq(PlaceholderPuppy.read_leash_max("res://tests/fixtures/does_not_exist.json"), TrailFollow.DEFAULT_LEASH_MAX)
-
-
-func test_puppy_follows_a_bare_leader_with_setup_follow() -> void:
-	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
-	var leader: Node2D = _actor(grid, Vector2i(5, 5), U)
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	puppy.get_mover().step_time = STEP
-	_tree().root.add_child(puppy)
-	assert_true(puppy.setup_follow(_mover(leader)), "placed next to the leader")
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 6), "behind it")
-	assert_true(_mover(leader).try_step(U))
-	assert_true(await _wait_until(func() -> bool: return _settled(_mover(leader), puppy.get_mover(), puppy.follow)))
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 5), "followed")
-	assert_eq(puppy.get_mover().facing, U)
-	var indicator: Control = puppy.get_node("FacingIndicator") as Control
-	assert_true(indicator.position.y < -2.0, "facing indicator moved to the top")
-	puppy.free()
-	leader.free()
-
-
-# --- Scene changes -----------------------------------------------------------------------------
-
-func _router(host: Node2D) -> SceneRouterScript:
-	var router: SceneRouterScript = SceneRouterScript.new()
-	router.fade_time = FADE
-	_tree().root.add_child(router)
-	router.load_registry()
-	_tree().root.add_child(host)
-	router.set_world_parent(host)
-	var player: PlayerController = PlayerScene.instantiate()
-	player.get_mover().step_time = STEP
-	router.set_player(player)
-	return router
-
-
-func _go(router: SceneRouterScript, scene_id: String, spawn_id: String) -> bool:
-	var state: Dictionary = {"done": false, "ok": false}
-	var run := func() -> void:
-		state["ok"] = await router.go_to(scene_id, spawn_id)
-		state["done"] = true
-	run.call()
-	assert_true(await _wait_until(func() -> bool: return state["done"]), "go_to(%s, %s) finished in time" % [scene_id, spawn_id])
-	return state["ok"]
-
-
-func _door_cells(map_path: String) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	var markers: Dictionary = AsciiMap.load_file(map_path).get_markers()
-	for name: String in markers:
-		if name.begins_with("door:"):
-			out.append_array(markers[name])
-	return out
-
-
-func _assert_beside_player(router: SceneRouterScript, puppy: PlaceholderPuppy, map_path: String, expected: Vector2i) -> void:
-	var world: Node = router.get_world()
-	var grid: WorldGrid = world.call("get_grid")
-	var player_cell: Vector2i = (router.get_player() as PlayerController).get_mover().cell
-	var cell: Vector2i = puppy.get_mover().cell
-	assert_eq(puppy.get_parent(), world.get_node("Actors"), "puppy in the new world's Actors")
-	assert_true(puppy.get_mover().get_grid() == grid, "puppy on the new grid")
-	assert_eq(grid.get_occupant(cell), puppy, "registered in the new grid")
-	assert_true(TrailFollow.is_adjacent(cell, player_cell), "next to the player's spawn %s (puppy %s)" % [player_cell, cell])
-	assert_false(cell in _door_cells(map_path), "not on a door")
-	assert_eq(cell, expected)
-	assert_eq(puppy.position, WorldGrid.cell_to_world(cell), "snapped to its cell")
-
-
-func test_puppy_survives_scene_changes_and_keeps_following() -> void:
-	var host := Node2D.new()
-	host.name = "TrailTestWorldHost"
-	var router: SceneRouterScript = _router(host)
-	var player: PlayerController = router.get_player() as PlayerController
-	var puppy: PlaceholderPuppy = PuppyScene.instantiate()
-	puppy.get_mover().step_time = STEP
-	assert_false(puppy.attach_to_player(router), "no world yet: joins on the first swap")
-	assert_eq(router.get_persistent_actors(), [puppy] as Array[Node])
-
-	assert_true(await _go(router, "house", "start"))
-	# start faces down: behind is up.
-	_assert_beside_player(router, puppy, HOUSE_MAP, Vector2i(5, 4))
-
-	var old_world: Node = router.get_world()
-	var old_grid: WorldGrid = old_world.call("get_grid")
-	assert_true(await _go(router, "neighborhood", "from_house"))
-	assert_true(is_instance_valid(puppy), "puppy survived the swap")
-	assert_false(old_grid.has_actor(puppy), "released from the old grid")
-	# from_house faces down with the door behind: first free side (left).
-	_assert_beside_player(router, puppy, NEIGHBORHOOD_MAP, Vector2i(4, 6))
-	await _tree().process_frame
-	assert_false(is_instance_valid(old_world), "old world freed, puppy not with it")
-	assert_true(is_instance_valid(puppy))
-
-	# Still follows: down, then back up past the puppy (swap) and through the door.
-	assert_true(player.try_move(D), "player steps down")
-	assert_true(await _wait_until(func() -> bool: return _settled(player.get_mover(), puppy.get_mover(), puppy.follow)))
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 6), "puppy took the cell the player left")
-	assert_true(player.try_move(U), "player walks back into the puppy: swap")
-	assert_eq(puppy.get_mover().cell, Vector2i(5, 7), "puppy swapped to the player's old cell")
-	assert_true(await _wait_until(func() -> bool: return not player.get_mover().is_moving() and not puppy.get_mover().is_moving()))
-	assert_true(player.try_move(U), "onto the house door")
-	assert_true(await _wait_until(func() -> bool:
-		return router.get_current_scene_id() == "house" and not router.is_transitioning()), "door led inside")
-	# from_outside faces up with the door behind: first free side (left).
-	_assert_beside_player(router, puppy, HOUSE_MAP, Vector2i(5, 8))
-	assert_false(GameState.is_input_locked(), "router released its lock")
-
-	puppy.detach_from_player()
-	assert_eq(router.get_persistent_actors(), [] as Array[Node])
-	host.queue_free()
-	router.queue_free()
-	await _tree().process_frame
-	assert_false(is_instance_valid(puppy), "freed with its world once detached")

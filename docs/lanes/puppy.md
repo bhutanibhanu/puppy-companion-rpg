@@ -26,6 +26,41 @@ this file points at them.
   leashed NPC dogs). No existing name or meaning changed; existing TrailFollow tests unchanged.
 - **Tests:** `tests/puppy/test_trail_follow.gd` (`test_bridge_*`).
 
+### puppy-m1: Main boots the dog controller (listed core change, no behavior change)
+
+- **File:** `scripts/core/main.gd` (core contract, lanes.md §4).
+- **Exact change:** `PUPPY_SCENE_PATH` `"res://scenes/actors/dog/placeholder_puppy.tscn"` →
+  `"res://scenes/actors/dog/dog.tscn"`; `const PlaceholderPuppy := preload(".../placeholder_puppy.gd")`
+  → `const DogController := preload("res://scripts/puppy/dog_controller.gd")`; the type hints
+  follow (`var _puppy: DogController`, `get_puppy() -> DogController`, the `instantiate() as
+  DogController` cast); header step 4 now names the DogController (D-024, D-031). The calls are
+  unchanged: `refresh_color(db)`, `attach_to_player(r)`, `_overlay.puppy = _puppy`.
+- **Why:** the dog controller (puppy-m1 T4-T6) replaces the foundation's placeholder puppy and
+  keeps its API (design.md item 9). `scripts/puppy/placeholder_puppy.gd` and
+  `scenes/actors/dog/placeholder_puppy.tscn` are deleted; their tests live on as the dog's in
+  `tests/puppy/test_dog_controller.gd`.
+- **Lanes affected:** opening (owns `main.gd` `_ready()` next): the two puppy calls it inherits
+  are the same names and arguments, now on a DogController (which also reads the puppy's name
+  and temperament in `refresh_color()`). Anyone holding `get_puppy()` gets a DogController; its
+  `get_mover()`, `follow`, `attach_to_player()`, `detach_from_player()`, `setup_follow()`,
+  `follow_player()`, `refresh_color()`, `door_cells()` and `Body` / `GridMover` nodes match the
+  placeholder's.
+- **Tests:** `tests/core/test_main_boot.gd`, below.
+
+### puppy-m1: `tests/core/test_main_boot.gd` follows the switch (integrator-owned test)
+
+- **File:** `tests/core/test_main_boot.gd` (core test, integrator-owned).
+- **Change:** preloads `DogController` (and `PuppyBrain`) instead of `PlaceholderPuppy`; every
+  existing check kept. Added boot checks: Main instanced `dog.tscn`, the puppy is a
+  DogController with `auto_tick` on (the real boot, no manual ticking), and `refresh_color(db)`
+  set its name and the curious flavor. Each walk step still asserts the exact "puppy took the
+  cell the player left". Only the two checks after a pause (the wall bump, and a new check after
+  the dialogue) also accept a puppy whose brain went IDLE and sniffed one tile off its spot
+  (curious idle flavor: needs 0.5 s + 2.0 s still, more after a reaction). A probe run showed
+  the brain never reaches IDLE in the ~1.3 s walkthrough, so this only guards slow machines.
+- **Why:** the boot test drove the placeholder by type; the dog has idle behavior the
+  placeholder lacked.
+
 ## Assumptions
 
 ## Notes for other lanes

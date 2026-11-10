@@ -14,8 +14,8 @@
 ##     (the puppy then shows its gray placeholder), never a crash.
 ##  2. GameState.new_game(profile, puppy).
 ##  3. A `World` Node2D child, handed to the router with set_world_parent() (D-023).
-##  4. The placeholder puppy (D-024): instanced, refresh_color(), attach_to_player(router). It
-##     joins the house on the first swap.
+##  4. The puppy (DogController, puppy-m1; D-024, D-031): instanced, refresh_color(),
+##     attach_to_player(router). It joins the house on the first swap.
 ##  5. The F3 debug overlay (scripts/core/debug_overlay.gd), hidden until F3.
 ##  6. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
 ##
@@ -28,10 +28,10 @@ const ContentDB := preload("res://scripts/core/content_db.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
-const PlaceholderPuppy := preload("res://scripts/puppy/placeholder_puppy.gd")
+const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 
-const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/placeholder_puppy.tscn"
+const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 ## Debug default player name. Not "Alex": spec 03 has a pedestrian NPC named Alex (D-013).
 const PLAYER_NAME: String = "Sam"
 const PUPPY_NAME: String = "Biscuit"
@@ -46,7 +46,7 @@ signal booted(ok: bool)
 var router: SceneRouterScript = null
 
 var _world: Node2D = null
-var _puppy: PlaceholderPuppy = null
+var _puppy: DogController = null
 var _overlay: DebugOverlay = null
 var _booted: bool = false
 
@@ -62,7 +62,7 @@ func _ready() -> void:
 	add_child(_world)
 	r.set_world_parent(_world)
 
-	_puppy = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as PlaceholderPuppy
+	_puppy = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as DogController
 	_puppy.refresh_color(db)
 	_puppy.attach_to_player(r)
 
@@ -95,7 +95,7 @@ func get_world_host() -> Node2D:
 	return _world
 
 
-func get_puppy() -> PlaceholderPuppy:
+func get_puppy() -> DogController:
 	return _puppy if is_instance_valid(_puppy) else null
 
 
