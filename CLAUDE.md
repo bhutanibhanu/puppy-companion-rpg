@@ -66,6 +66,81 @@ Don't leave Godot processes running.
 - `scripts/core/` is shared contract. Change it only through the contract-change protocol in
   `docs/workflow/lanes.md`, never in passing.
 
+## Pipeline in this project (owner's standing instructions)
+
+These project rules sit on top of the user-level `/pipeline`, `/build` and `/ship` skills. Where
+a skill asks for approval that these rules already give, these rules win. The skills
+themselves are unchanged.
+
+**One chat per lane, start to finish.**
+- Start a lane from the main checkout (`~/dev/puppy-companion-rpg`, on `main`) with
+  `/pipeline <slug>`. Resume a lane from its own worktree with `/pipeline` (no slug).
+- **No duplicate worktrees.** Before Scope creates anything, run `git worktree list` and
+  `git show-ref --verify refs/heads/feat/<slug>`. If the lane's worktree already exists,
+  don't create one: enter it and resume from its `state.json`. If the branch exists without a
+  worktree, stop and ask.
+- Before creating the worktree, run `git pull --ff-only origin main` in the main checkout.
+  Create it at `../puppy-companion-rpg-<slug>` on `feat/<slug>`, branched from `main`.
+- **Right after `git worktree add`, switch this session into the worktree** with the
+  `EnterWorktree` tool (`path` = the new worktree's absolute path; load it with ToolSearch
+  `select:EnterWorktree` if it's deferred). Check `pwd` and `git branch --show-current`
+  before writing anything. **Never write or commit a lane's files in the main checkout.** If
+  `EnterWorktree` fails, stop and tell the owner to run
+  `cd ../puppy-companion-rpg-<slug> && claude`, then `/pipeline`.
+- When Scope's handoff says "run `/pipeline` again from that worktree", don't stop. You're
+  already in it, so continue in this chat.
+
+**Milestone mode: uninterrupted after plan approval.** Owner checkpoints:
+1. Approve `design.md`.
+2. Approve the plan (`progress.md`).
+3. Review the PR.
+4. Merge it. Only the owner merges.
+
+Between checkpoint 2 and the PR, don't ask for approval:
+- **Build:** commit each task once it's verified. The coordinator reruns the suite (plus the
+  boot smoke when scenes or boot code changed) on green, one commit per task. Post one
+  progress line per task.
+- **Verify + QA:** run it automatically, with both reviewers every round (below).
+- **If both say SHIP with no blockers:** set `approved` and run `/ship`. It pushes the branch
+  and opens the PR. Post the PR body after opening, and the owner reviews it on GitHub.
+  Then stop.
+- **If there are blockers:** when they're inside the lane's scope and need no design
+  decision, add fix tasks to `progress.md`, build them, and rerun QA. At most 2 fix rounds.
+
+**Stop and ask** when any of these happens:
+- A task is ambiguous or blocked.
+- Tests stay red after 2 fix attempts.
+- A change is needed outside the approved plan: a `scripts/core/` or cross-lane seam change
+  that isn't listed, or another lane's paths.
+- A gameplay decision is reserved for the design team (spec 01 §8). Record a reversible
+  assumption plus an open question instead.
+- The gitleaks hook fires.
+- Codex or another tool fails.
+- QA is still not SHIP after 2 fix rounds.
+- The tree is dirty at a phase boundary, or a step is destructive.
+
+**QA reviewers (both, in parallel, every round):**
+- **Verifier:** an Agent tool subagent with `model: sonnet`, using the skill's verifier
+  prompt. Review only.
+- **Codex:** run the skill's prompt with this working invocation (verified 2026-11-09). Write
+  the output to a scratch file, then assemble `qa.md` with the newest round on top:
+  `NODE_OPTIONS=--max-old-space-size=4096 codex exec -m gpt-6-sol "<prompt>" < /dev/null > <scratch>/codex.md 2> <scratch>/codex.err`
+  - `< /dev/null` is required, because otherwise `codex exec` waits on stdin forever.
+  - `-m gpt-6-sol` is required, because the configured default isn't available on this
+    ChatGPT account.
+  - The `NODE_OPTIONS` override works around a stale `--require` from the terminal wrapper.
+  - If Codex fails, stop and report the stderr tail.
+
+**Pausing and resuming:** state lives in the lane's committed `state.json` and `progress.md`,
+so a lane can stop at any point. Resume with `cd ../puppy-companion-rpg-<slug> && claude`,
+then `/pipeline`. Use `/checkpoint` only when stopping mid-task with uncommitted work.
+Cross-lane "later" items go in `REMINDERS.md` via `/reminder` (untracked, main checkout).
+
+**Seeing the game:** headless runs render nothing. To look at frames, use movie mode:
+`--write-movie <scratch>/f.png --fixed-fps 30 --max-fps 30`, with an `extends SceneTree`
+probe script for scripted input via `Input.parse_input_event`. `--max-fps` keeps real-time
+speed.
+
 ## Sync docs (GitHub ↔ design conversation)
 
 The owner syncs a separate game-design conversation through these files on GitHub `main`.

@@ -35,3 +35,7 @@ secrets*.json
 Thumbs.db
 *~
 *.log
+
+# Session notes (local only; /build commits with git add -A)
+HANDOFF.md
+REMINDERS.md

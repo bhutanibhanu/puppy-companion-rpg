@@ -6,7 +6,7 @@ copy-paste chat prompts are in [`lane-prompts.md`](lane-prompts.md)._
 
 A **lane** is an ownership area worked on by one Claude chat at a time. Each **milestone** in
 a lane is one `/pipeline` feature on `feat/<slug>` in its own worktree
-(`../puppy-companion-rpg-<slug>`), with one approved commit per task (D-005,
+(`../puppy-companion-rpg-<slug>`), with one verified commit per task (D-005, D-029,
 [ADR-0004](../adr/0004-lanes-and-worktrees.md)). Lanes code against the shared contracts the
 foundation built (`scripts/core/` plus the cross-lane seams listed below).
 
@@ -15,13 +15,15 @@ foundation built (`scripts/core/` plus the cross-lane seams listed below).
 - **Short-lived worktrees, long-lived lanes.** One worktree per milestone, merged as soon as
   it is approved. Don't keep a long-lived lane branch: it drifts and `.tscn` merges get
   painful. Aim to merge every 2–4 days.
-- **A fresh chat per milestone.** Paste the shared preamble plus the lane prompt from
-  `lane-prompts.md`. That keeps context small.
-- **At most three lane chats at once.** Review is the bottleneck: every `/build` task waits
-  for the owner's approval.
-- **Nothing is committed without the owner's approval** (`/build` is approval-gated).
-  `/ship` pushes the branch and opens the PR, and the owner merges it on GitHub (D-009,
-  `CLAUDE.md` "Git and GitHub").
+- **A fresh chat per milestone, start to finish.** Start it in the main checkout, paste the
+  shared preamble plus the lane prompt from `lane-prompts.md`, and run `/pipeline <slug>`. It
+  creates the worktree and moves the chat into it (`CLAUDE.md` "Pipeline in this project").
+  That keeps context small.
+- **At most three lane chats at once.** The owner reviews each lane's design, plan and PR.
+- **Milestone mode (D-029):** the owner approves the design and the plan. Then verified tasks
+  are committed without per-task approval, both QA reviewers run, and `/ship` pushes the
+  branch and opens the PR. The owner reviews and merges it on GitHub (D-009, `CLAUDE.md` "Git
+  and GitHub"). Stop conditions are listed in `CLAUDE.md`.
 
 ## 2. Milestones and order
 

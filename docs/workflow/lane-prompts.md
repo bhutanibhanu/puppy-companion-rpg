@@ -18,12 +18,14 @@ are running.
 ```
 Project: Puppy Companion RPG, Godot 4.7.2, GDScript only. Repo: ~/dev/puppy-companion-rpg
 (main checkout). Run `/pipeline <slug>` from there with the slug below. It creates the
-worktree ../puppy-companion-rpg-<slug> on branch feat/<slug>; work only in that worktree.
+worktree ../puppy-companion-rpg-<slug> on branch feat/<slug> and moves this chat into it
+(CLAUDE.md "Pipeline in this project"). Work only in that worktree. Never create a second one.
 Godot binary: /Applications/Godot.app/Contents/MacOS/Godot
 
 Before anything, read: CLAUDE.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
 docs/DECISIONS.md, docs/OPEN_QUESTIONS.md, docs/technical-design.md (§3 module map), the specs
-named in your lane prompt (always docs/specs/01-technical-handoff.md), and
+named in your lane prompt (always docs/specs/01-technical-handoff.md and
+docs/specs/04-owner-decisions-2026-11-09.md), and
 docs/lanes/<lane>.md if it exists (notes from earlier milestones in your lane).
 
 Rules:
@@ -49,8 +51,10 @@ Rules:
   lanes (map markers, dialogue ids). They feed DECISIONS.md at merge.
 - Art: placeholders only (the art lane excepted). Anything real must be strictly free (CC0
   preferred, CC-BY credited) and follow the sprite-sheet contract in docs/visual-direction.md.
-- Nothing is committed without my approval (/build asks per task). Finish with /ship, which
-  opens the PR. I merge it.
+- Milestone mode (CLAUDE.md "Pipeline in this project"): I approve the design and then the
+  plan. After that, commit each verified task without asking, run both QA reviewers, and
+  /ship opens the PR when both say SHIP. Stop on the listed stop conditions. I review the PR
+  and merge it.
 ```
 
 ## 1. World lane
@@ -92,7 +96,8 @@ Depends on: foundation. Relevant: D-020, D-022, D-023, D-025, A-006, OQ-D7, OQ-G
 
 ```
 <preamble>
-Lane: puppy. Slug: puppy-m1. Specs: 01 (§2B, §2C, §5), 02 (§9, §11), 03 (§10, §14).
+Lane: puppy. Slug: puppy-m1. Specs: 01 (§2B, §2C, §5), 02 (§9, §11), 03 (§10, §14), 04 (§5:
+exact stat balancing stays provisional).
 Owns: scripts/puppy/, scenes/actors/dog/, data/puppy/ (breeds.json, temperaments.json),
 data/balance/puppy.json (the `follow` section; `stats` numbers only on design-team input),
 tests/puppy/.
@@ -119,16 +124,18 @@ Done when: FSM transitions are unit-tested, the puppy idles when the player stop
 through both maps and doors, no PuppyState contract change without the protocol, and the suite
 and boot smoke pass.
 Depends on: foundation. Relevant: D-012, D-014, D-019, D-024, A-002, A-007, OQ-D9, OQ-D10,
-OQ-D12, OQ-G1, OQ-G8.
+OQ-D12, OQ-G1, OQ-G8, OQ-G14 (leash carried or attached).
 ```
 
 ## 3. Dialogue lane
 
 ```
 <preamble>
-Lane: dialogue. Slug: dialogue-m1. Specs: 01 (§3 steps 4–6, §4), 02 (§3, §12), 03 (§8).
+Lane: dialogue. Slug: dialogue-m1. Specs: 01 (§3 steps 4–7, §4), 02 (§3, §12), 03 (§8), 04.
 Owns: scripts/dialogue/, scenes/ui/, data/dialogue/, tests/dialogue/.
-Goal: a data-driven, handcrafted dialogue system. No LLM (OQ-G2).
+Goal: a data-driven, handcrafted, branching, personality-driven dialogue system. No LLM
+(spec 04 §1). Natural lines with optional questions, contextual observations, and room for
+future NPC memory (04 §2).
 - JSON dialogue graphs in data/dialogue/: nodes with speaker, text, choices, conditions on
   GameState (puppy stats, flags) and effects (PuppyState.apply, GameState.set_flag). Loader
   follows D-027 (validate first, get_errors()).
@@ -141,7 +148,11 @@ Goal: a data-driven, handcrafted dialogue system. No LLM (OQ-G2).
   the dialogue_box.gd method set ui.gd calls (show_line, hide_line, show_choices, set_cursor,
   hide_choices). Readability and font: OQ-D8.
 - Content: placeholder dialogue for the home objects (feeding required and applies provisional
-  effects; play and rest optional), keyed by the world Interactables' ids (house.food_bowl,
+  effects; play, rest and everything else optional, 04 §4). Day 1 soft gate (04 §3, A-008):
+  the food bowl sets flag `day1.fed_puppy` and the leash sets `day1.has_leash` (effects via
+  GameState.set_flag), and the front-door hint dialogue `house.front_door.hint` has variants
+  for food missing, leash missing and both missing (wording open, OQ-G13). The gate itself is
+  opening-flow's. keyed by the world Interactables' ids (house.food_bowl,
   ...). You never edit world scenes: the world lane sets dialogue_id = interaction_id (lanes.md
   §5). List any ids you need in docs/lanes/dialogue.md. Also the first puppy interaction (kneel
   / call / give space, slight temperament variation).
@@ -149,9 +160,11 @@ Goal: a data-driven, handcrafted dialogue system. No LLM (OQ-G2).
   priority order is open (OQ-G9): don't hard-code one.
 - NPCs (actors, proximity bubbles) belong to the npc lane, not this one.
 Done when: runner tests cover branching, conditions, effects and flags; a branching sample plays
-from data; the home objects talk through the handler once world-m1's ids are on main; the suite
-and boot smoke pass.
-Depends on: foundation. Relevant: D-003, D-025, D-027, A-005, OQ-D8, OQ-G2, OQ-G9.
+from data; the food bowl and sign (the Interactables already on main) talk through the handler;
+the leash, other home objects and door hints exist as data, keyed by ids listed in
+docs/lanes/dialogue.md for world-m1 / opening-flow to wire; the suite and boot smoke pass.
+Depends on: foundation. Relevant: D-003, D-025, D-027, A-005, A-008, OQ-D8, OQ-G9, OQ-G13,
+OQ-G14.
 ```
 
 ## 4. NPC lane
@@ -245,7 +258,7 @@ OQ-D1, OQ-D7, OQ-D10, OQ-G1, OQ-G5.
 
 ```
 <preamble>
-Lane: opening. Slug: opening-flow. Specs: 01 (§2A, §2B, §3 steps 1–7, §6 Task E).
+Lane: opening. Slug: opening-flow. Specs: 01 (§2A, §2B, §3 steps 1–7, §6 Task E), 04 (§3–4).
 Owns: scripts/menus/, scenes/menus/ (new), scenes/main/, the _ready() boot body of
 scripts/core/main.gd, data/player/, tests/opening/.
 Goal: replace main.gd's debug quick-start _ready() (D-026) with the opening sequence.
@@ -259,8 +272,9 @@ Goal: replace main.gd's debug quick-start _ready() (D-026) with the opening sequ
 - Write GameState.new_game(profile, puppy), then SceneRouter.go_to into the home arrival, then
   arrival, the first puppy interaction and home exploration with feeding and leash (01 §3 steps
   4–7) using the dialogue lane's data.
-- Leaving home: whether feeding and the leash gate the front door is open (OQ-G12). Keep the
-  assumption reversible (A-006).
+- Leaving home, Day 1 soft story gating (spec 04 §3, A-008): the front door opens only once
+  `day1.fed_puppy` and `day1.has_leash` are set. Otherwise it plays the dialogue lane's
+  `house.front_door.hint` instead of `go_to`. Other home activities stay optional (04 §4).
 - Keep Main thin, and keep its injectable router and the booted signal, or update
   tests/core/test_main_boot.gd on your branch and list it under "Contract changes". Keep a
   quick way for tests and debugging to start straight in the house.
@@ -268,7 +282,7 @@ Done when: New Game reaches the neighborhood through the opening steps, choices 
 GameState.player / GameState.puppy, the menus are tested headless, and the suite and boot
 smoke pass.
 Depends on: world-m1, puppy-m1, dialogue-m1. Relevant: D-008, D-013, D-019, D-026, D-028,
-A-006, OQ-G4, OQ-G6, OQ-G12.
+A-006, A-008, OQ-G4, OQ-G6, OQ-G13, OQ-G14.
 ```
 
 ## 7. Art lane
