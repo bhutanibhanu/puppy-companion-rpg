@@ -6,8 +6,8 @@ change) is green._
 
 ## Task list
 - [x] T1 (49cbbe9) — DialogueRules: condition/effect registry and built-ins
-- [>] T2 — DialogueDB: loader and validation (D-027)
-- [ ] T3 — DialogueRunner: UI-free graph walker
+- [x] T2 (4cdd315) — DialogueDB: loader and validation (D-027)
+- [>] T3 — DialogueRunner: UI-free graph walker
 - [ ] T4 — DialogueDirector: presenter on the UI handler seam
 - [ ] T5 — Boot: Main installs the director (contract change)
 - [ ] T6 — Home content: bowl, leash, toy basket, bed, door hint
