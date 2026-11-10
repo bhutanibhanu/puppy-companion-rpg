@@ -4,8 +4,8 @@ _Plan generated 2026-11-09 from design.md · 8 tasks · milestone mode (D-029): 
 the design and the plan on 2026-11-09. Each verified task is committed without per-task approval._
 
 ## Task list
-- [ ] T1: TrailFollow `bridge_lost_trail` (additive seam change)
-- [ ] T2: Behavior data (`behavior.json`, loader, temperament flavor keys)
+- [x] T1 (1d9f1b7): TrailFollow `bridge_lost_trail` (additive seam change)
+- [x] T2: Behavior data (`behavior.json`, loader, temperament flavor keys)
 - [ ] T3: PuppyBrain pure FSM
 - [ ] T4: DogController + `dog.tscn`: follow wiring and idle execution
 - [ ] T5: Hooks, NPC-dog mode and `describe()`
