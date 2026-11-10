@@ -26,6 +26,31 @@ from `data/npcs/` at runtime, so no world scene is edited.
    world-m1 merges, use reversible assumptions and fixture-map tests, and flag the integration
    dependency in the PR.
 
+## Owner clarifications (2026-11-10, design approved)
+
+The owner approved the design, the additive Main contract change and A-015 to A-018. These
+clarifications override anything below that disagrees.
+
+1. **Proximity is nonblocking.** When approached, Emma may stop, face the player and show a
+   short bubble. Only the player starts a conversation, with E. A full dialogue never launches
+   automatically. NOTICING never locks input and never calls `UI.play_dialogue`.
+2. **A greeting fires once per approach.** It's armed at spawn and disarmed when the bubble
+   shows. It re-arms only after both of these happen: the player has left `notice_radius`, and
+   the cooldown that started when the notice ended has run out. A player who stays nearby never
+   gets the bubble again, however long they wait. The cooldown only gates proximity greetings
+   and the NOTICING stop. It never disables player-initiated interaction: E works in every
+   state, including COOLDOWN and mid-route. Once a conversation starts, Emma stays still
+   (INTERACTING) until it finishes.
+3. **Spawning is safe.** These cases get regression tests:
+   - No duplicates: one live instance per NPC id per world, including on re-entry and repeated
+     `scene_changed`.
+   - No blocked, door, spawn or invalid cells.
+   - Entering and re-entering the neighborhood.
+   - Cleanup: NPCs are freed with the old world and vacate its grid.
+   - Grid restoration after a failed transition (OQ-D13).
+4. **Markers:** the proposed names are accepted. world-m1 owns the final coordinates, and the
+   npc lane adapts its data to the shared marker contract. It never edits world scenes.
+
 ## In scope
 
 ### 1. NPC data and loader (`data/npcs/*.json`, `scripts/npc/npc_db.gd`)
