@@ -3,6 +3,89 @@
 Newest round on top. Both reviewers run every round: the verifier (an Agent subagent on Sonnet)
 and Codex (`gpt-6-sol`), per `CLAUDE.md` "Pipeline in this project".
 
+## Round 2 (2026-11-09): verifier SHIP, Codex NO_SHIP. Fix round 2 = G1–G2 in progress.md
+
+Both reviewers confirmed the round-1 blockers are resolved: the release walk-back (F1),
+`describe()` accuracy (F2), HELD across scene changes (F3) and DEV_STATUS (F4). Suite 302/0,
+boot smoke clean.
+
+### Codex (gpt-6-sol): NO_SHIP
+
+#### Blockers
+- A playful dog keeps hopping after `hold()` or leader movement changes its brain state. Those
+  transitions clear the idle activity, but the controller leaves the hop tween running, so the dog
+  still moves autonomously while HELD and `describe()` can say it is held or following while it
+  visibly hops. Stop the tween on those transitions (`scripts/puppy/dog_controller.gd:473`,
+  `:453`, `:602`).
+
+#### Non-blocking issues
+- `docs/DEV_STATUS.md:24` says QA passed and the PR is in review while round 2 is still underway.
+- `tests/puppy/test_trail_follow.gd:384` checks source text rather than behavior.
+- Emote legibility at 480×270 remains a manual check. The capture covered the curious emote only.
+
+#### Suggested tests
+- Start a hop, then call `hold()` mid-tween: Body and FacingIndicator return to rest and
+  `describe()` matches HELD.
+- Start a hop, then move the leader: the hop stops as the dog returns to FOLLOW.
+- Inspect `!` and `...` in a rendered 480×270 frame.
+
+#### Reasoning
+The round 1 fixes are present, the suite passes 302 tests and the boot smoke exits cleanly. The
+mid-hop transition still violates the design's overriding HELD and visible-description
+requirements.
+
+### Verifier (Sonnet subagent): SHIP
+
+#### Blockers
+- None. Each round-1 blocker was re-checked against the code and tests and is resolved. No ADR
+  violated, and no security or data-handling concerns.
+
+#### Non-blocking issues
+- D-030 says NPC dogs keep today's behavior unless they opt in, but `DogController._init` turns
+  `bridge_lost_trail` on for every dog. Step 3 of the lane note is stale.
+- DEV_STATUS overclaims ("QA passed, PR in review"), and "Test files (12)" is stale.
+- D-024 / D-027 still name `PlaceholderPuppy` (a pointer would help).
+- The BFS can still snap a dog within the leash when every path is longer than `leash_max + 1`.
+  That is the documented fallback, but "within the leash always walks back" is worded too
+  strongly.
+- A held scene change with no free cell leaves the dog unplaced until `release()`, which places
+  it. This is documented.
+- The sniff-step invariant (TrailFollow treats the dog's own steps as swaps) needs a comment for
+  future states.
+- `BehaviorData.load_default()` runs per instance (deferred).
+- A hop in progress when `hold()` is called keeps animating (cosmetic). This is the same as the
+  Codex blocker.
+- The source-text scan test (pre-existing).
+
+#### Coverage gaps
+- `hold()` during an in-flight sniff step, then release beyond the leash.
+- A leader swap into a sniffing dog.
+- `react` / `hold` during an arrival or notice reaction at controller level.
+- Release with no bridge path at controller level.
+- `choose_sniff_cell` beside a real door.
+- A sniff at distance 2 or 3 after a release.
+- A held scene change with no free adjacent cell.
+- `approach()` onto the dog's own cell at controller level.
+
+### Coordinator triage (round 2, the last allowed fix round)
+
+- **G1 (Codex blocker, verifier cosmetic note):** `hold()`, a successful `react()` and leaving
+  IDLE stop a running hop at once. New test
+  `test_hold_react_or_leader_movement_stops_a_hop_at_once` covers all three interrupts. A
+  mutation check (hop-stop calls removed) makes it fail. The sniff-step invariant comment was
+  added at `_own_try_step`.
+- **G2 (docs):**
+  - D-030 now says every DogController has the bridge on, a bare pair doesn't, and the walk-back
+    needs a path within the leash.
+  - Lane note step 3 fixed. The lanes.md §10 wording is softened.
+  - D-024 has a pointer to D-031.
+  - The DEV_STATUS status is "in QA" until ship. The test-file count is fixed.
+
+Left as non-blocking (lane notes / later milestones): the source-scan test; caching
+BehaviorData; the controller-level coverage gaps above, since their behavior is covered at
+TrailFollow or brain level; the 480×270 legibility check of `!` and `...` (owner's manual check,
+OQ-D8).
+
 ## Round 1 (2026-11-09): verifier SHIP, Codex NO_SHIP. Fix round 1 = F1–F4 in progress.md
 
 ### Codex (gpt-6-sol): NO_SHIP
