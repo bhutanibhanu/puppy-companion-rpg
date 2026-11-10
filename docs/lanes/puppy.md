@@ -86,7 +86,7 @@ this file points at them.
 
 ## Assumptions
 
-All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
+All in `docs/DECISIONS.md` (`active` since the PR #3 merge, 2026-11-10):
 
 - **D-032:** TrailFollow `bridge_lost_trail` (contract change above).
 - **D-033:** a pure brain plus a thin controller. HELD beats autonomous behavior, and REACT is an overlay.
@@ -161,3 +161,14 @@ All in `docs/DECISIONS.md`, status `planned (puppy-m1)`:
   - Not tested yet (wired by opening-flow): the notice reaction when the target is the puppy
     itself (`puppy.first_meeting`; the turn is a no-op, it only emotes), and a door scene change
     while a dialogue lock is held.
+
+## Status after merge (2026-11-10)
+
+- puppy-m1 merged to `main` in PR #3 (`16fe0f0`). D-032 and D-033 are `active`. Suite 412 passed,
+  boot smoke clean on the merged `main`.
+- Open follow-ups for the next puppy milestone: the owner's play check (idle feel, hop, emote
+  legibility at 3×, OQ-D8, OQ-D9); whether the dog should stay still while a dialogue is open
+  (see the dialogue / opening note above); the first-meeting notice and door-under-lock cases
+  (opening-flow); caching `BehaviorData.load_default()`; the pre-existing source-text test in
+  `test_trail_follow.gd`; the controller-level coverage gaps in `docs/features/puppy-m1/qa.md`;
+  capping the sniff at `leash_max` if a leash of 1 is ever wanted.

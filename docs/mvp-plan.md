@@ -58,7 +58,7 @@ foundation
 - **Done:** maps validate and every spawn reaches every walkable cell (existing map tests).
   Markers are named for the npc and encounter lanes. Camera helper tested.
 
-### 3. puppy-m1
+### 3. puppy-m1 (done, merged to `main` in PR #3, 2026-11-10)
 - **Goal:** a lightweight puppy FSM with Follow and Idle and one or two simple context
   reactions (01 §5). Temperament shows through behavior, not success odds (01 §2C, 02 §11).
   Externally drivable dogs (NPC dogs reuse the same movers and trail-follow).

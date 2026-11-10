@@ -1,9 +1,8 @@
 # Dev status
 
-_Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`) and
-`dialogue-m1` (PR #2, `6113f91`) merged, plus `puppy-m1` on `feat/puppy-m1` (PR #3, in review,
-integrated with that `main`). Items marked **dialogue-m1** came with PR #2; items marked
-**puppy-m1** are on the feature branch until PR #3 merges._
+_Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+`dialogue-m1` (PR #2, `6113f91`) and `puppy-m1` (PR #3, `16fe0f0`) merged. Items marked
+**dialogue-m1** came with PR #2, items marked **puppy-m1** with PR #3._
 
 ## Summary
 
@@ -11,19 +10,19 @@ integrated with that `main`). Items marked **dialogue-m1** came with PR #2; item
   (code T1–T12, docs T13–T14, QA fixes T15–T16). QA round 3 passed (Codex and verifier both
   SHIP). The owner signed off on the controls in a play-test.
 - **Playable build:** the graybox on `main`. You boot into the house and can walk
-  outside and back with the puppy following. No real art, no menus, no NPCs or encounters yet.
+  outside and back with the puppy following, idling by temperament when you stop. No real art, no menus, no NPCs or encounters yet.
 - **dialogue-m1:** merged to `main` (PR #2, 2026-11-10). It adds data-driven branching
   dialogue (JSON in `data/dialogue/`, conditions and effects, a UI-free runner, a director on the UI seam that
   Main installs) and the Day 1 home content. 8 tasks, one commit each. QA round 1: verifier and
   Codex both SHIP. In play nothing changes yet: the data dialogues start once world-m1 and
   opening-flow wire the ids (see `docs/lanes/dialogue.md`).
-- **puppy-m1:** PR #3 in review (`feat/puppy-m1`, integrated with `main` after dialogue-m1 on
-  2026-11-10). The dog controller and behavior FSM replace the placeholder puppy: idle flavor by
+- **puppy-m1:** merged to `main` (PR #3, 2026-11-10, integrated with dialogue-m1 first). The dog controller and behavior FSM replace the placeholder puppy: idle flavor by
   temperament, emotes, notice and arrival reactions, `describe()`, NPC-dog mode, and the
   `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
-  round 3: verifier and Codex both SHIP.
-- **Tests:** 307 headless tests pass on `main`, and 412 on `feat/puppy-m1` integrated with that
-  `main`. The boot smoke exits 0 with no `ERROR` lines on both (2026-11-10).
+  rounds 3 and 4 (integration): verifier and Codex both SHIP. The owner's play check of the feel
+  is still to come (OQ-D8, OQ-D9).
+- **Tests:** 412 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
+  2026-11-10 on the merged `main`).
 
 ## Milestones
 
@@ -34,10 +33,10 @@ early December 2026.
 |-----------|--------|--------|-------|
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
-| puppy-m1 | `feat/puppy-m1` | **built, QA passed, PR #3 in review (integrated with main after dialogue-m1)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032, D-033, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
+| puppy-m1 | `feat/puppy-m1` | **merged (PR #3, 2026-11-10)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032 and D-033 active, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
 | world-m1 | — | not started | Unblocked: can run in parallel. |
 | npc-m1, npc-m2 (spec 03 M1–M2) | — | not started; npc-m1 is next | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). |
-| encounter-emma-cooper | — | not started | After puppy-m1 + dialogue-m1 + npc-m2. |
+| encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
 | day-flow integration → exports → playtest | — | not started | |
@@ -53,7 +52,7 @@ early December 2026.
   bright yellow object tiles block. A blocked step only turns the player. Actors never
   overlap (D-020).
 - **Puppy:** a 16×16 placeholder in its fur color trail-follows the player and snaps back
-  if more than 3 cells behind (provisional). **puppy-m1 (in review):** the dog controller
+  if more than 3 cells behind (provisional). **puppy-m1:** the dog controller
   (`dog_controller.gd` + `puppy_brain.gd`) adds idle behavior per temperament after the player
   stops (curious sniffs one tile out and back, cautious faces you, playful hops), timed emotes
   (`?` `!` `...`), turning toward what you press E on, a reaction on arriving in a new area, and a
@@ -197,7 +196,7 @@ overlaps.
    - The fade out and back looks right.
    - The F3 overlay's 8 px text is readable and doesn't cover the dialogue panel. It dims
      during fades because it sits under the fade layer.
-10. **Puppy behavior (puppy-m1, in review):**
+10. **Puppy behavior (puppy-m1):**
     - Stand still for about 3 s. The curious puppy (the debug default) steps one tile aside, sniffs
       and steps back, with a `?` on every second sniff. A movie-mode capture on 2026-11-09 showed
       the sniff and the `?`.
@@ -226,8 +225,7 @@ overlaps.
   (dialogue-m1) are on `main`, but nothing in play uses them until world-m1 sets the
   `dialogue_id`s. Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
   lane's (OQ-D8).
-- **Not built (lane work):** puppy FSM and reactions (built in puppy-m1, in review; no
-  stat-driven reactions, no off-leash behavior, OQ-G15), observe (Q) and contextual actions
+- **Not built (lane work):** stat-driven puppy reactions and off-leash behavior (puppy-m1 built the FSM; off-leash is post-MVP, OQ-G15), observe (Q) and contextual actions
   (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character
   or puppy creation (Main is a debug quick-start), save files (A-004), real maps, art, audio.
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,
