@@ -1,0 +1,20 @@
+{
+	"_note": "npc-m1 T7 fixture registry (tests/npc/test_npc_director.gd). Scenes a and other are both the plain NPC fixture world (contract_map.json, spawn:test (7, 4)); only a has an NPC (tests/fixtures/npc/director/walker.json). Scene claimed is the same map with SpawnClaimer, which occupies spawn:test on _ready, so go_to(\"claimed\", \"test\") fails the player's setup and rolls back.",
+	"scenes": {
+		"a": {
+			"path": "res://tests/fixtures/npc/fixture_world.tscn",
+			"spawns": {"test": {"facing": "down"}},
+			"doors": []
+		},
+		"other": {
+			"path": "res://tests/fixtures/npc/fixture_world.tscn",
+			"spawns": {"test": {"facing": "up"}},
+			"doors": []
+		},
+		"claimed": {
+			"path": "res://tests/fixtures/npc/reentry_claimed_spawn_world.tscn",
+			"spawns": {"test": {"facing": "left"}},
+			"doors": []
+		}
+	}
+}

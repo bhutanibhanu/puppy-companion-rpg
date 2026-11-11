@@ -1,0 +1,15 @@
+{
+	"_note": "npc-m1 T7 fixture NPC for tests/npc/test_npc_director.gd, in fixture scene a (contract_map.json: waypoint:a (1, 1), waypoint:b (4, 1), waypoint:c (8, 1)). Long waits and a radius-1 notice keep it standing on its spawn cell for the whole test.",
+	"id": "walker",
+	"name": "Walker",
+	"scene": "a",
+	"color": "#336699",
+	"lines": ["Hello."],
+	"notice_bubble": "Hi!",
+	"route": [
+		{"marker": "waypoint:a", "wait_s": 30.0, "activity": "stand", "face": "right"},
+		{"marker": "waypoint:b", "wait_s": 30.0},
+		{"marker": "waypoint:c", "wait_s": 30.0, "face": "up"}
+	],
+	"routine": {"notice_radius": 1}
+}

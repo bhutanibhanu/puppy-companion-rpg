@@ -1,0 +1,214 @@
+## The NPC spawner (npc-m1 T7; design.md §5, owner clarification 3; progress.md T7 and owner
+## clarifications on plan approval item 4). A thin Node: on its router's scene swap it spawns
+## every NPC whose def `scene` is the new scene id into the new world's `Actors`, on the first
+## free valid cell of its route, watching the player. Not an autoload (D-004): T8 has Main
+## install it. Reference it as `const NpcDirector := preload("res://scripts/npc/npc_director.gd")`
+## (D-017).
+##
+## Injection (set before the first swap):
+##   router  the SceneRouter whose swaps it follows (null = the `SceneRouter` autoload).
+##           get_router() returns the one in use.
+##   ui      the UI facade handed to every spawned NPC (npc.ui; null = the NPC falls back to the
+##           `UI` autoload).
+##   db      an NpcDB (scripts/npc/npc_db.gd). null = NpcDB.load_default(), loaded lazily on
+##           first use; get_db() returns the one in use.
+##
+## Signals: _enter_tree connects Events.scene_changed, _exit_tree disconnects it.
+## _on_scene_changed(scene_id): acts only while get_router().is_transitioning() (SceneRouter emits
+##   scene_changed during its own transition, after placing the player and before the fade-in),
+##   so another router's swap (a fresh test router, or the autoload while a test router runs) is
+##   ignored. It then calls spawn_for(scene_id, get_router().get_world()). A failed transition
+##   emits nothing, so a rollback spawns nothing: the old world's NPCs re-register themselves
+##   (NpcActor re-entry, T6, D-035).
+##
+## spawn_for(scene_id, world) -> Array: the NPCs spawned by THIS call (possibly empty). For each
+## def in db.list_for_scene(scene_id), in id order:
+##  1. Duplicate guard: if `world`'s Actors already has a live (valid, not queued for deletion)
+##     NpcActor child with that npc id, it is skipped silently. The Actors children are scanned,
+##     not this director's bookkeeping, so a repeated scene_changed, a second spawn_for or a
+##     second director on the same world never makes a second instance.
+##  2. NpcDB.resolve_route(def, world); not ok -> error, skipped.
+##  3. avoid = NpcActor.reserved_cells(world) (the door:* / spawn:* cells).
+##  4. Spawn cell: the first resolved waypoint, in route order, whose cell is not blocked on the
+##     world's grid (solid or occupied: the player is already placed when scene_changed fires, so
+##     its cell counts) and not in `avoid` (resolve_route already drops those; checked again).
+##     start_index = that waypoint's index in the resolved route. None free -> error, skipped
+##     (nothing spawned for that NPC).
+##  5. Instance res://scenes/actors/npc/npc.tscn, configure(def, waypoints, avoid, start_index),
+##     set its ui, add it to the world's Actors, place_on(grid, cell, facing). Facing = the
+##     waypoint's "face" (up/down/left/right) when set, else DOWN. place_on fails -> the instance
+##     is freed (the one case the director frees an NPC), error, skipped.
+##  6. watch(the player's GridMover) when `world` is the router's current world (its player
+##     exists then; get_player() is never called otherwise, so no player is created). Otherwise
+##     the NPC watches nothing.
+## A world that is null or has no get_grid() / get_markers() / `Actors` is one error, nothing
+## spawned. Every spawned NPC is remembered for get_npcs().
+##
+## Lifetime: NPCs live under the world and are freed with it on the next swap (freeing vacates
+## their grid cells, D-020). Re-entering a scene spawns them again at their route start
+## (spec 03 §6 off-screen repositioning; no routine memory across scenes in M1, A-017). The
+## director never frees an NPC except after a failed place_on.
+##
+## Queries:
+##   get_npcs() -> Array        the live NPCs this director spawned (freed or queued-for-deletion
+##                              ones dropped), in spawn order.
+##   get_npc(id) -> Node        the most recently spawned live one with that id, or null.
+##   get_errors() -> PackedStringArray  every spawn problem, in order (also push_error'ed as
+##                              "NpcDirector: npc '<id>' in scene '<scene>': <problem>").
+## Deterministic: no RNG; the def order (id), the route order and the grid decide everything.
+extends Node
+
+const NpcDB := preload("res://scripts/npc/npc_db.gd")
+const NpcActor := preload("res://scripts/npc/npc_actor.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
+
+const NPC_SCENE_PATH: String = "res://scenes/actors/npc/npc.tscn"
+const FACINGS: Dictionary[String, Vector2i] = {
+	"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT,
+}
+
+## The SceneRouter to follow (null = the `SceneRouter` autoload).
+var router: Node = null
+## The UI facade for every spawned NPC (null = each NPC uses the `UI` autoload).
+var ui: Node = null
+## The NPC data (null = NpcDB.load_default() on first use).
+var db: NpcDB = null
+
+var _npcs: Array = []  # every NPC spawned (pruned of freed ones by get_npcs())
+var _errors: PackedStringArray = []
+
+
+func _enter_tree() -> void:
+	if not Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.connect(_on_scene_changed)
+
+
+func _exit_tree() -> void:
+	if Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.disconnect(_on_scene_changed)
+
+
+## The router in use: the injected one, else the `SceneRouter` autoload.
+func get_router() -> Node:
+	return router if router != null and is_instance_valid(router) else SceneRouter
+
+
+## The NpcDB in use, loading the default data on first call when none was injected.
+func get_db() -> NpcDB:
+	if db == null:
+		db = NpcDB.load_default()
+	return db
+
+
+func _on_scene_changed(scene_id: String) -> void:
+	var r: Node = get_router()
+	if not r.call("is_transitioning"):
+		return  # another router's swap
+	spawn_for(scene_id, r.call("get_world"))
+
+
+## Spawns the NPCs of `scene_id` into `world` (see the header). Returns the ones spawned now.
+func spawn_for(scene_id: String, world: Node) -> Array:
+	var spawned: Array = []
+	if world == null or not is_instance_valid(world) or not world.has_method("get_grid") \
+			or not world.has_method("get_markers") or world.get_node_or_null("Actors") == null:
+		_error("", scene_id, "no world with get_grid(), get_markers() and an Actors node; nothing spawned")
+		return spawned
+	var actors: Node = world.get_node("Actors")
+	var grid: WorldGrid = world.call("get_grid")
+	var watched: Node = _player_mover_for(world)
+	for def: Dictionary in get_db().list_for_scene(scene_id):
+		var npc_id: String = str(def.get("id", ""))
+		if _has_live_npc(actors, npc_id):
+			continue  # one live instance per id per world
+		var route: Dictionary = NpcDB.resolve_route(def, world)
+		if not route["ok"]:
+			_error(npc_id, scene_id, "route not usable (%s); not spawned" % "; ".join(route["errors"]))
+			continue
+		var waypoints: Array[Dictionary] = route["waypoints"]
+		var avoid: Array[Vector2i] = NpcActor.reserved_cells(world)
+		var start_index: int = _first_free_waypoint(waypoints, grid, avoid)
+		if start_index < 0:
+			_error(npc_id, scene_id, "no route cell is free (all blocked, occupied or reserved); not spawned")
+			continue
+		var wp: Dictionary = waypoints[start_index]
+		var cell: Vector2i = wp["cell"]
+		var facing: Vector2i = FACINGS.get(str(wp.get("face", "")), Vector2i.DOWN)
+		var npc: NpcActor = (load(NPC_SCENE_PATH) as PackedScene).instantiate() as NpcActor
+		npc.configure(def, waypoints, avoid, start_index)
+		npc.ui = ui
+		actors.add_child(npc)
+		if not npc.place_on(grid, cell, facing):
+			actors.remove_child(npc)
+			npc.free()
+			_error(npc_id, scene_id, "place_on failed at cell %s; not spawned" % [cell])
+			continue
+		if watched != null:
+			npc.watch(watched)
+		_npcs.append(npc)
+		spawned.append(npc)
+	return spawned
+
+
+## The live NPCs this director spawned, in spawn order.
+func get_npcs() -> Array:
+	var live: Array = []
+	for npc: Variant in _npcs:
+		if is_instance_valid(npc) and not (npc as Node).is_queued_for_deletion():
+			live.append(npc)
+	_npcs = live
+	return live.duplicate()
+
+
+## The most recently spawned live NPC with `npc_id`, or null.
+func get_npc(npc_id: String) -> Node:
+	var live: Array = get_npcs()
+	for i: int in range(live.size() - 1, -1, -1):
+		if live[i].call("get_npc_id") == npc_id:
+			return live[i]
+	return null
+
+
+## Every spawn problem so far, in order.
+func get_errors() -> PackedStringArray:
+	return _errors.duplicate()
+
+
+# --- Internals ---------------------------------------------------------------------------------
+
+## True if `actors` has a live NpcActor child whose npc id is `npc_id`.
+static func _has_live_npc(actors: Node, npc_id: String) -> bool:
+	for child: Node in actors.get_children():
+		if child.get_script() == NpcActor and not child.is_queued_for_deletion() \
+				and child.call("get_npc_id") == npc_id:
+			return true
+	return false
+
+
+## The index of the first waypoint whose cell is free and not reserved, or -1.
+static func _first_free_waypoint(waypoints: Array[Dictionary], grid: WorldGrid,
+		avoid: Array[Vector2i]) -> int:
+	for i: int in waypoints.size():
+		var cell: Vector2i = waypoints[i]["cell"]
+		if not grid.is_blocked(cell) and not cell in avoid:
+			return i
+	return -1
+
+
+## The player's GridMover when `world` is the router's current world, else null.
+func _player_mover_for(world: Node) -> Node:
+	var r: Node = get_router()
+	if r == null or r.call("get_world") != world:
+		return null
+	var player: Node = r.call("get_player")
+	if player == null or not player.has_method("get_mover"):
+		return null
+	return player.call("get_mover")
+
+
+func _error(npc_id: String, scene_id: String, problem: String) -> void:
+	var who: String = "npc '%s' in scene '%s'" % [npc_id, scene_id] if not npc_id.is_empty() \
+			else "scene '%s'" % scene_id
+	var message: String = "NpcDirector: %s: %s" % [who, problem]
+	_errors.append(message)
+	push_error(message)
