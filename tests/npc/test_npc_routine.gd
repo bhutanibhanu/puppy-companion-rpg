@@ -34,6 +34,16 @@ class FakeMover:
 	var attempts: Array[Vector2i] = []
 	## Contract violations seen (bad action shapes, a step while moving, ...).
 	var bad: Array[String] = []
+	## The player's cell fed to the routine (NO_CELL = none). It also blocks steps.
+	var player: Vector2i = WorldGrid.NO_CELL
+	## Fed to the routine as ctx.interacting.
+	var interacting: bool = false
+	## Ticks applied so far (advance() counts them).
+	var now: int = 0
+	## Every bubble action as [tick, text].
+	var bubbles: Array = []
+	## Every action key seen.
+	var keys_seen: Dictionary = {}
 
 	func _init(g: WorldGrid, start: Vector2i) -> void:
 		grid = g
@@ -41,15 +51,29 @@ class FakeMover:
 		visited.append(start)
 
 	func ctx() -> Dictionary:
-		return {"cell": cell, "moving": moving_left > 0, "facing": facing}
+		return {"cell": cell, "moving": moving_left > 0, "facing": facing, "player_cell": player,
+				"interacting": interacting}
 
 	func apply(actions: Array[Dictionary], routine: RefCounted) -> void:
-		if actions.size() > 1:
-			bad.append("more than one action in a tick: %s" % [actions])
+		var moves: int = 0
+		var bubble_count: int = 0
 		for action: Dictionary in actions:
+			for key: Variant in action:
+				keys_seen[key] = true
+			if action.size() == 1 and action.has("bubble"):
+				bubble_count += 1
+				if not action["bubble"] is String or (action["bubble"] as String).is_empty():
+					bad.append("bad bubble %s" % [action])
+				if interacting or moving_left > 0:
+					bad.append("bubble while interacting or moving: %s" % [action])
+				bubbles.append([now, action["bubble"]])
+				continue
+			moves += 1
 			if action.size() != 1 or not (action.has("step") or action.has("face")):
 				bad.append("unknown action %s" % [action])
 				continue
+			if action.has("step") and interacting:
+				bad.append("step while interacting: %s" % [action])
 			var dir: Variant = action.values()[0]
 			if not dir is Vector2i or not dir in WorldGrid.DIRECTIONS_4:
 				bad.append("not a unit direction: %s" % [action])
@@ -62,15 +86,18 @@ class FakeMover:
 			var target: Vector2i = cell + dir
 			attempts.append(target)
 			facing = dir
-			if not grid.in_bounds(target) or grid.is_solid(target) or target in occupied:
+			if not grid.in_bounds(target) or grid.is_solid(target) or target in occupied or target == player:
 				routine.step_result(false)
 				continue
 			cell = target
 			visited.append(target)
 			moving_left = step_ticks
 			routine.step_result(true)
+		if moves > 1 or bubble_count > 1:
+			bad.append("too many actions in a tick: %s" % [actions])
 
 	func advance() -> void:
+		now += 1
 		if moving_left > 0:
 			moving_left -= 1
 
@@ -80,9 +107,9 @@ func _wp(cell: Vector2i, wait_s: float = 0.0, activity: String = "idle", face: S
 
 
 func _routine(waypoints: Array[Dictionary], grid: WorldGrid, routine: Dictionary = RETRY,
-		avoid: Array[Vector2i] = [], start_index: int = 0) -> NpcRoutine:
+		avoid: Array[Vector2i] = [], start_index: int = 0, bubble: String = "") -> NpcRoutine:
 	var r: NpcRoutine = NpcRoutine.new()
-	assert_true(r.setup(waypoints, routine, grid, avoid, start_index), "setup ok")
+	assert_true(r.setup(waypoints, routine, grid, avoid, start_index, bubble), "setup ok")
 	return r
 
 
@@ -466,3 +493,270 @@ func test_same_inputs_give_the_same_outputs() -> void:
 	assert_eq((first[1] as FakeMover).attempts, (second[1] as FakeMover).attempts)
 	assert_eq((first[1] as FakeMover).visited, (second[1] as FakeMover).visited)
 	assert_true(log_a.size() == 60 and (first[1] as FakeMover).attempts.size() > 10, "non-trivial run")
+
+
+# === T4: player-aware states ===================================================================
+
+const NOTICING: int = NpcRoutine.State.NOTICING_PLAYER
+const INTERACTING: int = NpcRoutine.State.INTERACTING
+const RETURNING: int = NpcRoutine.State.RETURNING_TO_ROUTINE
+const NO_CELL: Vector2i = NpcRoutine.NO_CELL
+const BUBBLE: String = "Oh, hello!"
+## dt 0.25: notice_max 8 ticks, cooldown 8 ticks, resume delay 2 ticks, retry 2 ticks.
+const PLAYER_RT: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 4, "notice_radius": 2,
+		"notice_max_s": 2.0, "cooldown_s": 2.0, "resume_delay_s": 0.5}
+const FAR: Vector2i = Vector2i(0, 7)
+
+
+## A route along y = 1 on OPEN: (6,1) then (0,1), starting at (0,1) walking right.
+func _lane_routine(bubble: String = BUBBLE) -> NpcRoutine:
+	return _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 1))] as Array[Dictionary],
+			WorldGrid.from_cells(OPEN), PLAYER_RT, [], 0, bubble)
+
+
+## One tick with the given player inputs.
+func _tick_with(r: NpcRoutine, m: FakeMover, player: Vector2i, interacting: bool = false) -> Dictionary:
+	m.player = player
+	m.interacting = interacting
+	return _run(r, m, 1)[0]
+
+
+func test_face_toward_uses_the_dominant_axis_and_ties_go_horizontal() -> void:
+	assert_eq(NpcRoutine.face_toward(Vector2i(0, 0), Vector2i(2, 1)), Vector2i.RIGHT)
+	assert_eq(NpcRoutine.face_toward(Vector2i(0, 0), Vector2i(1, -2)), Vector2i.UP)
+	assert_eq(NpcRoutine.face_toward(Vector2i(0, 0), Vector2i(-1, 1)), Vector2i.LEFT, "tie")
+	assert_eq(NpcRoutine.face_toward(Vector2i(3, 3), Vector2i(3, 3)), Vector2i.ZERO)
+
+
+func test_notice_bubble_once_then_cooldown_then_rearm() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(OPEN)
+	var r: NpcRoutine = _routine([_wp(Vector2i(9, 1)), _wp(Vector2i(0, 1))] as Array[Dictionary],
+			grid, PLAYER_RT, [], 0, BUBBLE)
+	var m := FakeMover.new(grid, Vector2i(0, 1))
+	assert_true(r.is_greeting_armed(), "armed at setup")
+	# Player at (2,3): 4 and 3 away at t0 and t1, 2 away once the NPC reaches (2,1).
+	var players: Array[Vector2i] = [
+		Vector2i(2, 3), Vector2i(2, 3), Vector2i(2, 3),  # t0..t2: walk, walk, notice
+		Vector2i(3, 2), Vector2i(3, 2),                  # t3, t4: the player moves; face follows
+		FAR, FAR, FAR,                                   # t5 leaves -> RETURNING, t7 resumes
+		Vector2i(4, 2), Vector2i(4, 2), Vector2i(4, 2),  # t8..t10: back near, but on cooldown
+		FAR, FAR, FAR,                                   # t11, t12 away; t13 cooldown over
+		Vector2i(9, 3),                                  # t14: near again at (9,1)
+	]
+	var log: Array[Dictionary] = []
+	var cooldown: Array[bool] = []
+	var armed: Array[bool] = []
+	for player: Vector2i in players:
+		log.append(_tick_with(r, m, player))
+		cooldown.append(r.is_on_cooldown())
+		armed.append(r.is_greeting_armed())
+	assert_eq(_states(log) as Array[int], [MOVING, MOVING, NOTICING, NOTICING, NOTICING, RETURNING,
+			RETURNING, MOVING, MOVING, MOVING, MOVING, MOVING, MOVING, MOVING, NOTICING] as Array[int])
+	assert_eq(log[2]["actions"], [{"face": Vector2i.DOWN}, {"bubble": BUBBLE}] as Array[Dictionary])
+	assert_eq(log[3]["actions"], [{"face": Vector2i.RIGHT}] as Array[Dictionary], "face follows the player")
+	assert_eq(log[4]["actions"], [] as Array[Dictionary], "no repeated face")
+	assert_eq(log[5]["actions"], [] as Array[Dictionary])
+	assert_eq(log[7]["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary], "resumed the same leg")
+	for i in range(8, 11):
+		assert_eq(log[i]["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary], "t%d keeps walking" % i)
+	assert_eq(cooldown, [false, false, false, false, false, true, true, true, true, true, true, true,
+			true, false, false] as Array[bool])
+	assert_eq(armed, [true, true, false, false, false, false, false, false, false, false, false, false,
+			false, true, false] as Array[bool], "re-armed when the cooldown ended with the player away")
+	assert_eq(log[14]["actions"], [{"face": Vector2i.DOWN}, {"bubble": BUBBLE}] as Array[Dictionary])
+	assert_eq(m.bubbles, [[2, BUBBLE], [14, BUBBLE]])
+	assert_eq(log[14]["index"], 0)
+	assert_eq(m.bad, [] as Array[String])
+	_assert_single_cell_moves(m)
+
+
+func test_player_staying_near_gets_one_bubble_and_the_routine_resumes() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(OPEN)
+	var r: NpcRoutine = _routine([_wp(Vector2i(1, 1)), _wp(Vector2i(8, 1))] as Array[Dictionary],
+			grid, PLAYER_RT, [], 0, BUBBLE)
+	var m := FakeMover.new(grid, Vector2i(1, 1))
+	var log: Array[Dictionary] = []
+	for i in 120:
+		log.append(_tick_with(r, m, m.cell + Vector2i.DOWN))  # the player follows, one cell below
+	assert_eq(_states(log.slice(0, 12)) as Array[int], [NOTICING, NOTICING, NOTICING, NOTICING,
+			NOTICING, NOTICING, NOTICING, NOTICING, RETURNING, RETURNING, IDLE, MOVING] as Array[int],
+			"notice_max_s (2 s) ends it, then 0.5 s resume delay")
+	assert_eq(m.bubbles, [[0, BUBBLE]], "one bubble, however long the player stays")
+	for i in range(10, log.size()):
+		assert_false(log[i]["state"] == NOTICING, "t%d not noticing again" % i)
+	assert_true(Vector2i(8, 1) in m.visited, "walked its route meanwhile")
+	assert_false(r.is_greeting_armed())
+	assert_false(r.is_on_cooldown())
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_notice_waits_for_the_step_in_flight() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	m.step_ticks = 3
+	var log: Array[Dictionary] = [_tick_with(r, m, FAR)]  # t0: step to (1,1)
+	for i in 3:
+		log.append(_tick_with(r, m, Vector2i(1, 3)))  # 2 below (1,1)
+	assert_eq(_actions(log), [[{"step": Vector2i.RIGHT}], [], [],
+			[{"face": Vector2i.DOWN}, {"bubble": BUBBLE}]])
+	assert_eq(_states(log) as Array[int], [MOVING, MOVING, MOVING, NOTICING] as Array[int])
+	assert_eq(m.bubbles, [[3, BUBBLE]])
+
+
+func test_empty_bubble_text_still_notices_without_a_bubble() -> void:
+	var r: NpcRoutine = _lane_routine("")
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	var e: Dictionary = _tick_with(r, m, Vector2i(1, 1))
+	assert_eq(e["actions"], [{"face": Vector2i.RIGHT}] as Array[Dictionary])
+	assert_eq(e["state"], NOTICING)
+	assert_false(r.is_greeting_armed())
+
+
+func test_interacting_mid_route_finishes_the_step_then_faces_the_player() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	m.step_ticks = 2
+	var log: Array[Dictionary] = [_tick_with(r, m, FAR)]  # t0: step to (1,1), moving at t1
+	log.append(_tick_with(r, m, Vector2i(1, 2), true))   # t1: talk starts mid-step
+	log.append(_tick_with(r, m, Vector2i(1, 2), true))   # t2: step done -> face
+	for i in 8:
+		log.append(_tick_with(r, m, Vector2i(1, 2), true))  # t3..t10
+	log.append(_tick_with(r, m, Vector2i(0, 1), true))   # t11: the player walks behind
+	assert_eq(log[1]["actions"], [] as Array[Dictionary], "nothing while the step finishes")
+	assert_eq(log[2]["actions"], [{"face": Vector2i.DOWN}] as Array[Dictionary])
+	for i in range(3, 11):
+		assert_eq(log[i]["actions"], [] as Array[Dictionary], "t%d still" % i)
+	assert_eq(log[11]["actions"], [{"face": Vector2i.LEFT}] as Array[Dictionary])
+	for i in range(1, 12):
+		assert_eq(log[i]["state"], INTERACTING, "t%d" % i)
+	assert_eq(m.cell, Vector2i(1, 1), "stayed put for the whole talk")
+	assert_eq(m.bubbles, [], "a talk is not a notice")
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_resume_after_interacting_walks_on_with_the_cooldown_on() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	_tick_with(r, m, FAR)  # t0: step to (1,1)
+	var beside := Vector2i(1, 2)
+	for i in 4:
+		_tick_with(r, m, beside, true)  # t1..t4: talking (the talk disarms the greeting)
+	assert_false(r.is_greeting_armed())
+	var log: Array[Dictionary] = []
+	for i in 3:
+		log.append(_tick_with(r, m, beside))  # t5 talk over, t6 waiting, t7 resume
+	assert_eq(_states(log) as Array[int], [RETURNING, RETURNING, MOVING] as Array[int])
+	assert_eq(_actions(log), [[], [], [{"step": Vector2i.RIGHT}]])
+	assert_eq(log[2]["index"], 0, "the same waypoint")
+	assert_eq(r.get_current_target(), Vector2i(6, 1))
+	assert_true(r.is_on_cooldown())
+	# The player follows right beside her: on cooldown and disarmed, she never stops again.
+	for i in 30:
+		var e: Dictionary = _tick_with(r, m, m.cell + Vector2i.DOWN)
+		assert_false(e["state"] == NOTICING, "t%d" % (8 + i))
+	assert_eq(m.bubbles, [])
+	assert_true(Vector2i(6, 1) in m.visited, "walked off to her waypoint")
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_interacting_mid_cooldown() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	_tick_with(r, m, Vector2i(0, 3))  # t0: notice (already facing down: bubble only)
+	assert_eq(m.bubbles, [[0, BUBBLE]])
+	_tick_with(r, m, FAR)  # t1: leaves -> RETURNING, cooldown
+	_tick_with(r, m, FAR)  # t2
+	var e: Dictionary = _tick_with(r, m, FAR)  # t3: resume, step to (1,1)
+	assert_eq(e["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary])
+	assert_true(r.is_on_cooldown())
+	e = _tick_with(r, m, Vector2i(1, 2), true)  # t4: talk during the cooldown
+	assert_eq(e["state"], INTERACTING, "the cooldown never blocks interacting")
+	assert_eq(e["actions"], [{"face": Vector2i.DOWN}] as Array[Dictionary])
+	e = _tick_with(r, m, Vector2i(1, 2), true)
+	assert_eq(e["actions"], [] as Array[Dictionary])
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_interacting_during_noticing() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	var e: Dictionary = _tick_with(r, m, Vector2i(1, 1))  # t0: notice, face right + bubble
+	assert_eq(e["actions"], [{"face": Vector2i.RIGHT}, {"bubble": BUBBLE}] as Array[Dictionary])
+	e = _tick_with(r, m, Vector2i(1, 1), true)  # t1: the player presses E
+	assert_eq(e["state"], INTERACTING)
+	assert_eq(e["actions"], [] as Array[Dictionary], "already facing the player")
+	e = _tick_with(r, m, Vector2i(0, 2), true)  # t2: the player moves below
+	assert_eq(e["actions"], [{"face": Vector2i.DOWN}] as Array[Dictionary])
+	for i in 20:
+		e = _tick_with(r, m, Vector2i(0, 2), true)
+		assert_eq(e["actions"], [] as Array[Dictionary])
+		assert_eq(e["state"], INTERACTING)
+	e = _tick_with(r, m, Vector2i(0, 2))  # talk over
+	assert_eq(e["state"], RETURNING)
+	assert_true(r.is_on_cooldown())
+	assert_eq(m.bubbles, [[0, BUBBLE]])
+	assert_eq(m.cell, Vector2i(0, 1))
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_dwell_time_is_preserved_across_an_interruption() -> void:
+	for talk: bool in [false, true]:
+		var label: String = "talk" if talk else "notice"
+		var grid: WorldGrid = WorldGrid.from_cells(OPEN)
+		var r: NpcRoutine = _routine([_wp(Vector2i(1, 1), 1.0, "sit", "down"), _wp(Vector2i(1, 4))] as Array[Dictionary],
+				grid, PLAYER_RT, [], 0, BUBBLE)
+		var m := FakeMover.new(grid, Vector2i(1, 1))
+		m.player = Vector2i(8, 7)
+		var log: Array[Dictionary] = _run(r, m, 3)  # t0 arrive (face down), t1, t2: 0.5 s left
+		assert_eq(log[0]["actions"], [{"face": Vector2i.DOWN}] as Array[Dictionary], label)
+		assert_eq(r.get_wait_left(), 0.5, label)
+		var e: Dictionary = _tick_with(r, m, Vector2i(2, 1), talk)  # t3: interrupted, faces right
+		assert_eq(e["state"], INTERACTING if talk else NOTICING, label)
+		assert_eq(e["actions"][0], {"face": Vector2i.RIGHT}, label)
+		_tick_with(r, m, Vector2i(2, 1), talk)  # t4
+		assert_eq(r.get_wait_left(), 0.5, "%s: paused" % label)
+		log = []
+		for i in 5:
+			log.append(_tick_with(r, m, Vector2i(8, 7)))  # t5 RETURNING, t6, t7 resume, t8, t9
+		assert_eq(_states(log) as Array[int], [RETURNING, RETURNING, AMBIENT, AMBIENT, MOVING] as Array[int], label)
+		assert_eq(_actions(log), [[], [], [{"face": Vector2i.DOWN}], [], [{"step": Vector2i.DOWN}]],
+				"%s: the dwell facing is restored and the remaining 0.5 s run out" % label)
+		assert_eq(log[4]["index"], 1, label)
+		assert_eq(m.bad, [] as Array[String], label)
+
+
+## A long run with a moving player and talks switching on and off.
+func _busy_run() -> Array:
+	var grid: WorldGrid = WorldGrid.from_cells(OPEN, [Vector2i(4, 2), Vector2i(4, 3)])
+	var route: Array[Dictionary] = [_wp(Vector2i(1, 1), 1.0, "look_around"), _wp(Vector2i(7, 4), 0.5, "sit", "left"),
+			_wp(Vector2i(2, 6), 0.0)]
+	var r: NpcRoutine = _routine(route, grid, PLAYER_RT, [], 0, BUBBLE)
+	var m := FakeMover.new(grid, Vector2i(1, 1))
+	m.step_ticks = 1
+	var spots: Array[Vector2i] = [FAR, Vector2i(3, 1), Vector2i(6, 4), NO_CELL, Vector2i(2, 5), Vector2i(9, 0)]
+	var log: Array[Dictionary] = []
+	for i in 400:
+		var player: Vector2i = spots[(i / 7) % spots.size()]
+		if player == m.cell:
+			player = FAR
+		log.append(_tick_with(r, m, player, (i / 23) % 4 == 1))
+	return [log, m]
+
+
+func test_only_step_face_and_bubble_actions_ever_appear() -> void:
+	var run: Array = _busy_run()
+	var m: FakeMover = run[1]
+	var keys: Array = m.keys_seen.keys()
+	keys.sort()
+	assert_eq(keys, ["bubble", "face", "step"], "no dialogue / talk / place action")
+	assert_true(m.bubbles.size() >= 2, "noticed more than once over the run")
+	assert_eq(m.bad, [] as Array[String])
+	_assert_single_cell_moves(m)
+
+
+func test_same_player_inputs_give_the_same_outputs() -> void:
+	var a: Array = _busy_run()
+	var b: Array = _busy_run()
+	assert_eq(a[0], b[0])
+	assert_eq((a[1] as FakeMover).visited, (b[1] as FakeMover).visited)
+	assert_eq((a[1] as FakeMover).bubbles, (b[1] as FakeMover).bubbles)

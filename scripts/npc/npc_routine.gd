@@ -1,51 +1,96 @@
-## The NPC routine FSM (npc-m1 T3; design.md §3, owner clarifications on plan approval 1; spec 03
-## §6). A pure, deterministic RefCounted: no node, no timers, no autoloads, no RNG. Time passes
-## only through tick(dt, ctx). It decides; the NPC actor carries the decisions out on its
-## GridMover and owns all movement and facing. It never moves the NPC itself.
+## The NPC routine FSM (npc-m1 T3 + T4; design.md §3 and owner clarifications 1-2, owner
+## clarifications on plan approval 1 and 3; spec 03 §6). A pure, deterministic RefCounted: no
+## node, no timers, no autoloads, no UI, no RNG. Time passes only through tick(dt, ctx). It
+## decides; the NPC actor carries the decisions out on its GridMover and owns all movement,
+## facing and bubbles. It never moves the NPC itself and never starts a dialogue.
 ## Reference it as `const NpcRoutine := preload("res://scripts/npc/npc_routine.gd")` (D-017).
 ##
-## setup(waypoints, routine, grid, avoid = [], start_index = 0) -> bool
-##   waypoints    resolved route (NpcDB.resolve_route()["waypoints"]): each a Dictionary with
-##                "cell": Vector2i (required), and optional "wait_s" (default 0.0), "activity"
-##                (default "idle") and "face" (default "", one of FACE_DIRS' keys).
-##   routine      an NpcDB routine block. Missing keys take NpcDB.ROUTINE_DEFAULTS; unknown keys
-##                are ignored. T3 reads blocked_retry_s and blocked_retries.
-##   grid         the world's WorldGrid (static solidity for planning; occupancy is never read).
-##   avoid        cells no path may cross (the world's door:* / spawn:* cells), target exempt.
-##   start_index  the waypoint the routine walks to first.
+## setup(waypoints, routine, grid, avoid = [], start_index = 0, notice_bubble = "") -> bool
+##   waypoints     resolved route (NpcDB.resolve_route()["waypoints"]): each a Dictionary with
+##                 "cell": Vector2i (required), and optional "wait_s" (default 0.0), "activity"
+##                 (default "idle") and "face" (default "", one of FACE_DIRS' keys).
+##   routine       an NpcDB routine block. Missing keys take NpcDB.ROUTINE_DEFAULTS; unknown keys
+##                 are ignored.
+##   grid          the world's WorldGrid (static solidity for planning; occupancy is never read).
+##   avoid         cells no path may cross (the world's door:* / spawn:* cells), target exempt.
+##   start_index   the waypoint the routine walks to first.
+##   notice_bubble the def's notice_bubble text. "" = NOTICING still happens, with no bubble.
 ## Validates everything before changing anything (D-027): no grid, no waypoints, a waypoint
 ## without a Vector2i "cell", or a start_index out of range push_errors and returns false, and
-## the routine keeps its previous setup (a never set up routine's tick() returns []).
+## the routine keeps its previous setup (a never set up routine's tick() returns []). A
+## successful setup starts fresh: START phase, greeting armed, no cooldown.
 ##
-## tick(dt, ctx) -> Array[Dictionary]. ctx keys:
-##   "cell": Vector2i   the mover's cell (mid-step it is the step's target). Missing: no action.
-##   "moving": bool     the mover is mid-step (missing = false).
-##   "facing": Vector2i the mover's facing (optional; not read in T3).
-##   Reserved for T4 (read with .get defaults, so T3 callers may omit them): "player_cell",
-##   "interacting".
-## Returned actions (a fresh array, at most ONE action per tick, usually empty):
-##   {"step": Vector2i}  try GridMover.try_step(dir) with this unit direction, then report its
-##                       return value with step_result(started) before the next tick.
-##   {"face": Vector2i}  turn to this unit direction (no grid movement).
-##   (T4 adds {"bubble": String}.) Nothing else, ever: no place, teleport, swap or push.
+## tick(dt, ctx) -> Array[Dictionary]. ctx keys (all optional):
+##   "cell": Vector2i         the mover's cell (mid-step it is the step's target). Missing: the
+##                            routine and the player checks do nothing (the cooldown still runs).
+##   "moving": bool           the mover is mid-step (default false).
+##   "facing": Vector2i       the mover's facing. When given, it decides whether a face toward
+##                            the player is needed; otherwise the direction of the last step or
+##                            face this routine emitted is used.
+##   "player_cell": Vector2i  the player's cell (default NO_CELL = no player).
+##   "interacting": bool      the NPC's Interactable is busy: a dialogue is running (default
+##                            false).
+## Returned actions (a fresh array, usually empty): at most ONE step-or-face action per tick,
+## plus at most one bubble, which only comes on the tick NOTICING begins (after its face):
+##   {"step": Vector2i}   try GridMover.try_step(dir) with this unit direction, then report its
+##                        return value with step_result(started) before the next tick.
+##   {"face": Vector2i}   turn to this unit direction (no grid movement).
+##   {"bubble": String}   show this non-blocking speech bubble (UI.bubble). Never a dialogue.
+## Nothing else, ever: no place, teleport, swap, push, input lock or dialogue / talk action.
 ## step_result(started): answers the last "step" action. true = the step started (resets the
 ##   consecutive failure count). false = blocked (the mover only turned). Ignored when no step
 ##   is outstanding.
 ##
-## States (spec 03 §6 names): IDLE, MOVING_TO_WAYPOINT, AMBIENT_ACTIVITY, NOTICING_PLAYER,
-## INTERACTING, RETURNING_TO_ROUTINE. T3 uses only the first three; the last three are declared
-## for T4 and are never entered here. COOLDOWN is deliberately not a state (design §3 table): in
-## T4 it is a flag (is_on_cooldown()) that suppresses noticing while the routine keeps walking.
-## The routine's own progress is a Phase (get_phase()) that get_state() is derived from, so T4
-## can suspend the routine in a player-aware state and resume the same phase/waypoint later.
+## States (spec 03 §6 names), reported by get_state():
+##   IDLE, MOVING_TO_WAYPOINT, AMBIENT_ACTIVITY: the routine states, derived from the Phase.
+##   NOTICING_PLAYER, INTERACTING, RETURNING_TO_ROUTINE: the player-aware states. They suspend
+##       the routine: its Phase, waypoint index and dwell / stuck timers are kept and don't run.
+## COOLDOWN is deliberately not a state (design §3 table): it is a flag, is_on_cooldown(). While
+## it runs, the routine walks normally and get_state() reports the routine state. Only noticing
+## (and so the bubble) is suppressed. It never affects INTERACTING.
+## The routine's own progress is a Phase (get_phase()):
 ##   START -> IDLE        set up, not ticked yet. The first tick begins the leg to the start
 ##                        waypoint (arrives at once if already there).
 ##   WALK  -> MOVING_TO_WAYPOINT
 ##   DWELL -> AMBIENT_ACTIVITY when the waypoint's activity != "idle", else IDLE
 ##   STUCK -> IDLE        no path to the current waypoint; waiting to skip it.
 ##
-## Rules:
-##  - While ctx.moving is true: nothing happens. No action, and no timer runs (a step always
+## One tick, in order: (1) the cooldown counts down by dt (always, also while moving or
+## interacting); (2) the greeting re-arms if due; (3) "interacting" is handled; (4) the current
+## state's handler runs.
+##
+## Player-aware rules (owner clarifications 1-2; plan clarification 3):
+##  - Near: player_cell is set and Manhattan(player_cell, cell) <= notice_radius.
+##  - Greeting: armed at setup. Disarmed when NOTICING begins (the bubble is emitted then) and
+##    when INTERACTING begins (a talk uses up the approach too). It re-arms on the first tick, in
+##    a routine or RETURNING state, on which the cooldown has run out AND the player isn't near
+##    (left the radius, or no player). A player who stays near never gets a second bubble.
+##  - NOTICING_PLAYER: entered from a routine state when the player is near, not on cooldown,
+##    the greeting is armed and not interacting. While ctx.moving it waits for the step to end
+##    (nothing is emitted while moving), then enters. On entry: face toward the player (unless
+##    already facing that way), then {"bubble": notice_bubble} (unless it's ""). While noticing:
+##    no steps, routine timers paused, a face only when the direction toward the player changes.
+##    It ends when the player isn't near, or once notice_max_s has passed (counted from the tick
+##    after entry): -> RETURNING_TO_ROUTINE, and the cooldown (cooldown_s) starts. It never locks
+##    input and never starts a dialogue (owner clarification 1).
+##  - INTERACTING: whenever ctx.interacting is true, from ANY state (a routine state, NOTICING,
+##    RETURNING), whatever the cooldown or greeting. No steps and no routine timers. A step in
+##    flight is finished by the mover, and nothing is emitted while ctx.moving. Otherwise it
+##    faces the player whenever player_cell is known and it isn't already facing them. When
+##    interacting turns false: -> RETURNING_TO_ROUTINE, and the cooldown starts, so it walks off
+##    instead of re-noticing the player it just talked to. That tick emits nothing.
+##  - RETURNING_TO_ROUTINE: waits resume_delay_s (counted from the tick after it began; paused
+##    while moving), then continues where the routine left off, at the same waypoint index:
+##      DWELL and still on the waypoint cell: the dwell continues with its remaining wait, and
+##        the dwell facing is restored (the waypoint's face, or the current look_around turn).
+##      anything else (WALK, START, STUCK, or moved off the waypoint): a fresh leg to the current
+##        waypoint (_begin_leg): re-planned from ctx.cell, blocked-retry counters and leg avoid
+##        cells reset, arriving at once if already there.
+##  - face_toward(from, to): the dominant axis of to - from; on a tie (|dx| == |dy|) the
+##    horizontal axis wins. ZERO when from == to (no face is emitted then).
+##
+## Routine rules (T3):
+##  - While ctx.moving is true: no routine action, and no routine timer runs (a step always
 ##    finishes before the routine decides anything).
 ##  - Leg: walking to the current waypoint. Beginning a leg resets the leg state (failure count,
 ##    re-plan flag, leg avoid cells). If ctx.cell is the target the NPC arrives at once;
@@ -82,7 +127,8 @@
 ## Queries: get_state(), get_phase(), state_name(s), get_waypoint_index(), get_waypoint_count(),
 ## get_current_target(), get_current_waypoint(), get_planned_path() (a copy; named so it never
 ## reads like Node.get_path()), get_failure_count(), has_replanned(), get_leg_avoid(),
-## is_waiting_to_retry(), get_wait_left(), get_routine().
+## is_waiting_to_retry(), get_wait_left(), get_routine(), is_on_cooldown(),
+## get_cooldown_left(), is_greeting_armed(), get_notice_bubble(), static face_toward(from, to).
 extends RefCounted
 
 const Self := preload("res://scripts/npc/npc_routine.gd")
@@ -90,7 +136,7 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const GridPath := preload("res://scripts/npc/grid_path.gd")
 const NpcDB := preload("res://scripts/npc/npc_db.gd")
 
-## Spec 03 §6 state names. The last three are entered only by T4 (player-aware states).
+## Spec 03 §6 state names. The first three are routine states, the last three player-aware.
 enum State { IDLE, MOVING_TO_WAYPOINT, AMBIENT_ACTIVITY, NOTICING_PLAYER, INTERACTING, RETURNING_TO_ROUTINE }
 ## The routine's own progress (see the header).
 enum Phase { START, WALK, DWELL, STUCK }
@@ -114,11 +160,14 @@ var _waypoints: Array[Dictionary] = []
 var _routine: Dictionary = {}
 var _grid: WorldGrid = null
 var _avoid: Array[Vector2i] = []
+var _notice_bubble: String = ""
 
 var _state: State = State.IDLE
 var _phase: Phase = Phase.START
 var _index: int = 0
 var _path: Array[Vector2i] = []
+## Direction of the last step or face this routine emitted (ZERO = none yet).
+var _last_dir: Vector2i = Vector2i.ZERO
 
 # DWELL
 var _wait_left: float = 0.0
@@ -137,10 +186,16 @@ var _retry_left: float = 0.0
 var _blocked_cell: Vector2i = NO_CELL
 var _pending_cell: Vector2i = NO_CELL  # target of the outstanding step action
 
+# Player-aware (T4)
+var _armed: bool = true
+var _cooldown_left: float = 0.0
+var _notice_elapsed: float = 0.0
+var _resume_left: float = 0.0
+
 
 ## Configures the routine (see the header). Returns false, changing nothing, when invalid.
 func setup(waypoints: Array[Dictionary], routine: Dictionary, grid: WorldGrid,
-		avoid: Array[Vector2i] = [], start_index: int = 0) -> bool:
+		avoid: Array[Vector2i] = [], start_index: int = 0, notice_bubble: String = "") -> bool:
 	if grid == null:
 		push_error("NpcRoutine.setup: no grid")
 		return false
@@ -162,12 +217,18 @@ func setup(waypoints: Array[Dictionary], routine: Dictionary, grid: WorldGrid,
 			_routine[key] = routine[key]
 	_grid = grid
 	_avoid = avoid.duplicate()
+	_notice_bubble = notice_bubble
 	_index = start_index
 	_path.clear()
+	_last_dir = Vector2i.ZERO
 	_wait_left = 0.0
 	_dwell_elapsed = 0.0
 	_look_step = -1
 	_stuck_left = 0.0
+	_armed = true
+	_cooldown_left = 0.0
+	_notice_elapsed = 0.0
+	_resume_left = 0.0
 	_reset_leg()
 	_set_phase(Phase.START)
 	return true
@@ -179,11 +240,40 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 	if _waypoints.is_empty():
 		return out
 	dt = maxf(dt, 0.0)
-	# T4: the player-aware states (INTERACTING, NOTICING_PLAYER, RETURNING_TO_ROUTINE) are
-	# checked and dispatched here, before the routine, each with its own handler.
+	var cell: Vector2i = _ctx_vec(ctx, "cell", NO_CELL)
+	var player: Vector2i = _ctx_vec(ctx, "player_cell", NO_CELL)
+	var moving: bool = ctx.get("moving", false) == true
+	var facing: Vector2i = _ctx_vec(ctx, "facing", _last_dir)
+	# (1) The cooldown always runs.
+	if _cooldown_left > 0.0:
+		_cooldown_left -= dt
+		if _cooldown_left <= EPSILON:
+			_cooldown_left = 0.0
+	# (2) Re-arm: the cooldown is over AND the player isn't near.
+	if not _armed and cell != NO_CELL and not is_on_cooldown() and not _is_near(cell, player) \
+			and _state != State.NOTICING_PLAYER and _state != State.INTERACTING:
+		_armed = true
+	# (3) Interacting wins over everything, in any state.
+	if ctx.get("interacting", false) == true:
+		if _state != State.INTERACTING:
+			_state = State.INTERACTING
+			_armed = false
+		if not moving:
+			_face_player(cell, player, facing, out)
+		return out
+	# (4) The current state's handler.
 	match _state:
-		State.IDLE, State.MOVING_TO_WAYPOINT, State.AMBIENT_ACTIVITY:
-			_tick_routine(dt, ctx, out)
+		State.INTERACTING:
+			_start_returning()  # the talk just ended; emits nothing this tick
+		State.NOTICING_PLAYER:
+			_tick_noticing(dt, cell, player, moving, facing, out)
+		State.RETURNING_TO_ROUTINE:
+			_tick_returning(dt, cell, moving, out)
+		_:
+			if not moving and _can_notice(cell, player):
+				_enter_noticing(cell, player, facing, out)
+			else:
+				_tick_routine(dt, cell, moving, out)
 	return out
 
 
@@ -199,6 +289,17 @@ func step_result(started: bool) -> void:
 		_retrying = true
 		_retry_left = _retry_s()
 	_pending_cell = NO_CELL
+
+
+## The unit direction from `from` toward `to` along the dominant axis (ties: horizontal), or
+## Vector2i.ZERO when the cells are equal.
+static func face_toward(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d: Vector2i = to - from
+	if d == Vector2i.ZERO:
+		return Vector2i.ZERO
+	if absi(d.x) >= absi(d.y):
+		return Vector2i(signi(d.x), 0)
+	return Vector2i(0, signi(d.y))
 
 
 # --- Queries -----------------------------------------------------------------------------------
@@ -263,7 +364,8 @@ func is_waiting_to_retry() -> bool:
 	return _retrying
 
 
-## Seconds of dwell left at the current waypoint (0 outside DWELL).
+## Seconds of dwell left at the current waypoint (0 outside the DWELL phase). Kept, not
+## running, while a player-aware state suspends the dwell.
 func get_wait_left() -> float:
 	return maxf(_wait_left, 0.0) if _phase == Phase.DWELL else 0.0
 
@@ -273,15 +375,92 @@ func get_routine() -> Dictionary:
 	return _routine.duplicate(true)
 
 
+## True while the post-notice / post-talk cooldown runs (noticing suppressed).
+func is_on_cooldown() -> bool:
+	return _cooldown_left > EPSILON
+
+
+func get_cooldown_left() -> float:
+	return _cooldown_left
+
+
+## True when the next qualifying approach will be noticed with a bubble.
+func is_greeting_armed() -> bool:
+	return _armed
+
+
+func get_notice_bubble() -> String:
+	return _notice_bubble
+
+
+# --- Player-aware handlers (T4) ----------------------------------------------------------------
+
+func _can_notice(cell: Vector2i, player: Vector2i) -> bool:
+	return _armed and not is_on_cooldown() and _is_near(cell, player)
+
+
+func _is_near(cell: Vector2i, player: Vector2i) -> bool:
+	if cell == NO_CELL or player == NO_CELL:
+		return false
+	return WorldGrid.manhattan(cell, player) <= int(_routine["notice_radius"])
+
+
+func _enter_noticing(cell: Vector2i, player: Vector2i, facing: Vector2i, out: Array[Dictionary]) -> void:
+	_state = State.NOTICING_PLAYER
+	_armed = false
+	_notice_elapsed = 0.0
+	_face_player(cell, player, facing, out)
+	if not _notice_bubble.is_empty():
+		out.append({"bubble": _notice_bubble})
+
+
+func _tick_noticing(dt: float, cell: Vector2i, player: Vector2i, moving: bool, facing: Vector2i,
+		out: Array[Dictionary]) -> void:
+	if moving:
+		return
+	_notice_elapsed += dt
+	if not _is_near(cell, player) or _notice_elapsed >= float(_routine["notice_max_s"]) - EPSILON:
+		_start_returning()
+		return
+	_face_player(cell, player, facing, out)
+
+
+func _tick_returning(dt: float, cell: Vector2i, moving: bool, out: Array[Dictionary]) -> void:
+	if moving or cell == NO_CELL:
+		return
+	_resume_left -= dt
+	if _resume_left > EPSILON:
+		return
+	_resume_left = 0.0
+	if _phase == Phase.DWELL and cell == get_current_target():
+		_set_phase(Phase.DWELL)  # the remaining wait and look_around step are kept
+		_emit_dwell_face(out)
+	else:
+		_begin_leg(cell, out)
+
+
+## Leaves NOTICING or INTERACTING: RETURNING_TO_ROUTINE, and the cooldown starts.
+func _start_returning() -> void:
+	_state = State.RETURNING_TO_ROUTINE
+	_resume_left = maxf(float(_routine["resume_delay_s"]), 0.0)
+	_cooldown_left = maxf(float(_routine["cooldown_s"]), 0.0)
+
+
+## Emits a face toward the player when it is known and the NPC isn't already facing them.
+func _face_player(cell: Vector2i, player: Vector2i, facing: Vector2i, out: Array[Dictionary]) -> void:
+	if cell == NO_CELL or player == NO_CELL:
+		return
+	var dir: Vector2i = face_toward(cell, player)
+	if dir == Vector2i.ZERO or dir == facing:
+		return
+	_emit_face(dir, out)
+
+
 # --- Routine handlers (one per phase) ----------------------------------------------------------
 
-func _tick_routine(dt: float, ctx: Dictionary, out: Array[Dictionary]) -> void:
-	if ctx.get("moving", false) == true:
+func _tick_routine(dt: float, cell: Vector2i, moving: bool, out: Array[Dictionary]) -> void:
+	if moving or cell == NO_CELL:
 		return
-	var cell_value: Variant = ctx.get("cell", NO_CELL)
-	if not cell_value is Vector2i or cell_value == NO_CELL:
-		return
-	var cell: Vector2i = cell_value
 	match _phase:
 		Phase.START:
 			_begin_leg(cell, out)
@@ -330,7 +509,7 @@ func _tick_dwell(dt: float, cell: Vector2i, out: Array[Dictionary]) -> void:
 	var k: int = mini(int((_dwell_elapsed + EPSILON) / interval), turns - 1)
 	if k > _look_step:
 		_look_step = k
-		out.append({"face": LOOK_AROUND_SEQUENCE[k]})
+		_emit_face(LOOK_AROUND_SEQUENCE[k], out)
 
 
 func _tick_stuck(dt: float, cell: Vector2i, out: Array[Dictionary]) -> void:
@@ -365,18 +544,22 @@ func _skip(cell: Vector2i, out: Array[Dictionary]) -> void:
 func _arrive(out: Array[Dictionary]) -> void:
 	_reset_leg()
 	_path.clear()
-	var wp: Dictionary = _waypoints[_index]
-	_wait_left = _wait_s(wp)
+	_wait_left = _wait_s(_waypoints[_index])
 	_dwell_elapsed = 0.0
-	_look_step = -1
+	_look_step = 0 if _activity(_waypoints[_index]) == ACTIVITY_LOOK_AROUND else -1
 	_set_phase(Phase.DWELL)
+	_emit_dwell_face(out)
+
+
+## The dwell's facing: the current look_around turn, else the waypoint's face (if any).
+func _emit_dwell_face(out: Array[Dictionary]) -> void:
+	var wp: Dictionary = _waypoints[_index]
 	if _activity(wp) == ACTIVITY_LOOK_AROUND:
-		_look_step = 0
-		out.append({"face": LOOK_AROUND_SEQUENCE[0]})
+		_emit_face(LOOK_AROUND_SEQUENCE[maxi(_look_step, 0)], out)
 		return
 	var face: String = str(wp.get("face", ""))
 	if FACE_DIRS.has(face):
-		out.append({"face": FACE_DIRS[face]})
+		_emit_face(FACE_DIRS[face], out)
 
 
 func _become_stuck() -> void:
@@ -396,7 +579,13 @@ func _emit_step(cell: Vector2i, out: Array[Dictionary]) -> void:
 			_become_stuck()
 			return
 	_pending_cell = _path[0]
-	out.append({"step": _path[0] - cell})
+	_last_dir = _path[0] - cell
+	out.append({"step": _last_dir})
+
+
+func _emit_face(dir: Vector2i, out: Array[Dictionary]) -> void:
+	_last_dir = dir
+	out.append({"face": dir})
 
 
 ## Plans from `cell` to the current waypoint, avoiding the setup avoid cells plus this leg's.
@@ -417,6 +606,7 @@ func _reset_leg() -> void:
 	_pending_cell = NO_CELL
 
 
+## Sets the routine phase and the routine state that goes with it.
 func _set_phase(p: Phase) -> void:
 	_phase = p
 	match p:
@@ -432,11 +622,16 @@ func _set_phase(p: Phase) -> void:
 # --- Helpers -----------------------------------------------------------------------------------
 
 func _retry_s() -> float:
-	return maxf(float(_routine.get("blocked_retry_s", NpcDB.ROUTINE_DEFAULTS["blocked_retry_s"])), 0.0)
+	return maxf(float(_routine["blocked_retry_s"]), 0.0)
 
 
 func _retries() -> int:
-	return maxi(int(_routine.get("blocked_retries", NpcDB.ROUTINE_DEFAULTS["blocked_retries"])), 1)
+	return maxi(int(_routine["blocked_retries"]), 1)
+
+
+static func _ctx_vec(ctx: Dictionary, key: String, fallback: Vector2i) -> Vector2i:
+	var value: Variant = ctx.get(key, fallback)
+	return value if value is Vector2i else fallback
 
 
 static func _wait_s(wp: Dictionary) -> float:
