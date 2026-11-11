@@ -12,7 +12,7 @@ without per-task approval._
 - [x] T5 (4d8c44c): NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)
 - [x] T6 (0c68feb): Re-entry re-placement (OQ-D13)
 - [x] T7 (6a8ad9b): NpcDirector spawner (enter, re-enter, no duplicates, cleanup, rollback)
-- [x] T8 (e84cc17): Main installs the NPC director (contract change D-034)
+- [x] T8 (e84cc17): Main installs the NPC director (contract change D-037)
 - [x] T9 (d8473d3): Movie-mode visual check
 - [x] T10 (37ecb99): Lane notes and sync docs
 
@@ -245,7 +245,7 @@ GameState.
 - **Files (expected):**
   - `scripts/core/main.gd`
   - `tests/core/test_main_boot.gd` (a new test)
-  - `docs/DECISIONS.md` (D-034 `planned (npc-m1)`)
+  - `docs/DECISIONS.md` (D-037 `planned (npc-m1)`)
   - `docs/workflow/lanes.md` §10
   - `docs/technical-design.md` §3
   - `docs/lanes/npc.md` (Contract changes)

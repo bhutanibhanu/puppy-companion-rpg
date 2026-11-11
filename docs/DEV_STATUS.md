@@ -1,8 +1,9 @@
 # Dev status
 
-_Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
-`dialogue-m1` (PR #2, `6113f91`) and `puppy-m1` (PR #3, `16fe0f0`) merged. Items marked
-**dialogue-m1** came with PR #2, items marked **puppy-m1** with PR #3. Items marked
+_Last updated: 2026-11-11 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+`dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`) and `world-m1` (PR #4, `b6ea4d3`)
+merged. Items marked **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with
+PR #4. Items marked
 **npc-m1** are on `feat/npc-m1` (PR open, not merged yet)._
 
 ## Summary
@@ -22,17 +23,23 @@ _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57a
   `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
   rounds 3 and 4 (integration): verifier and Codex both SHIP. The owner's play check of the feel
   is still to come (OQ-D8, OQ-D9).
+- **world-m1:** merged to `main` (PR #4, 2026-11-11, squash merge). The first real layouts: a cozy 14×10
+  home with four Interactables wired to the dialogue data, a 48×28 neighborhood (4 houses,
+  road with crosswalks, fenced park with path loop, bench and pond, an 18×10 encounter meadow),
+  the 8 `waypoint:` markers agreed with npc-m1 (D-035), per-prop tiles (D-034) and an encounter
+  camera focus helper (D-036). 8 tasks, one commit each. QA round 1: verifier and Codex both
+  SHIP. The owner approved the layouts as the initial playable version; their visual feel is
+  reviewed in playtesting and refined in the art pass.
 - **npc-m1 (PR open):** spec 03 M1. Emma walks a short waypoint route in the neighborhood
-  (park bench → path loop → park entrance → sidewalk), idles and does placeholder ambient
-  activities, pauses and retries when blocked (re-plans around blockers, never pushes or
-  teleports), stops and greets with one nonblocking bubble when approached, stops for the whole
-  conversation (E), and resumes. Spawned at runtime from `data/npcs/` by an `NpcDirector` that
-  Main installs (contract change D-034); NPCs put themselves back on the grid after a failed
-  transition (D-035, resolves OQ-D13). 10 tasks, one commit each, plus one T9 follow-up fix.
-  Waypoints use world-m1's `waypoint:*` markers once they're on `main`, graybox cells until
-  then (A-015).
-- **Tests:** 412 headless tests pass on `main`; 535 on `feat/npc-m1`. The boot smoke exits 0 with no `ERROR` lines (run
-  2026-11-10 on the merged `main`).
+  (park bench → path loop → park entrance → sidewalk), on world-m1's `waypoint:*` markers
+  (D-035), idles and does placeholder ambient activities, pauses and retries when blocked
+  (re-plans around blockers, never pushes or teleports), stops and greets with one nonblocking
+  bubble when approached, stops for the whole conversation (E), and resumes. Spawned at runtime
+  from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-037); NPCs put
+  themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
+  T9 follow-up and one QA fix round, one commit each. Integrated with world-m1's `main`.
+- **Tests:** 453 headless tests pass on `main`; 576 on `feat/npc-m1` integrated with it. The boot smoke exits 0 with no `ERROR` lines (run
+  2026-11-11 on the merged `main`).
 
 ## Milestones
 
@@ -44,9 +51,9 @@ early December 2026.
 | foundation | `feat/foundation` | **merged (PR #1, 2026-11-09)** | T1–T16 done (T15–T16 = QA fixes). Spec 03 contract reservations included (D-012). Lane workflow in `docs/workflow/`. |
 | dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
 | puppy-m1 | `feat/puppy-m1` | **merged (PR #3, 2026-11-10)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032 and D-033 active, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
-| world-m1 | — | not started | Unblocked: can run in parallel. |
-| npc-m1 (spec 03 M1) | `feat/npc-m1` | **PR open (2026-11-10)** | Emma on a waypoint routine, spawned from `data/npcs/` (D-034, D-035, A-015–A-018). Integration dependency: world-m1's `waypoint:*` markers (`docs/lanes/npc.md`). |
-| npc-m2 (spec 03 M2) | — | not started | After npc-m1. Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Drop the graybox waypoint fallbacks once world-m1's markers are on `main` (A-015). |
+| world-m1 | `feat/world-m1` | **merged (PR #4, 2026-11-11)** | T1–T8 done. D-034 (per-prop tiles), D-035 (waypoint contract), D-036 (camera focus) active. Listed test edits: `tests/core/test_interactable.gd`, `tests/core/test_scene_router.gd`, `tests/dialogue/test_scene_dialogue.gd` (owner-approved). Markers, cells, npc/encounter contracts and QA follow-ups: `docs/lanes/world.md`. |
+| npc-m1 (spec 03 M1) | `feat/npc-m1` | **PR open** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` (D-037, D-038, A-015–A-018). Integrated with `main` after world-m1. |
+| npc-m2 (spec 03 M2) | — | not started | After npc-m1. Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Drop the graybox `cell` fallbacks in `data/npcs/emma.json` (unused since world-m1's markers, A-015). |
 | encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
@@ -60,7 +67,8 @@ early December 2026.
 - **Movement:** four-direction grid steps (0.15 s tween) with WASD or the arrow keys. A
   held key walks continuously. With several keys held, the most recent wins (D-021).
 - **Collision:** walls, furniture, trees, fences, house walls, the bench, plants and the
-  bright yellow object tiles block. A blocked step only turns the player. Actors never
+  bright prop tiles block (**world-m1:** one gold/amber tile per prop, plus counters, tables,
+  couch, houseplants, windows and the pond). A blocked step only turns the player. Actors never
   overlap (D-020).
 - **Puppy:** a 16×16 placeholder in its fur color trail-follows the player and snaps back
   if more than 3 cells behind (provisional). **puppy-m1:** the dog controller
@@ -72,20 +80,26 @@ early December 2026.
   player, never on a door (its trail can still cross one). Walking back into it swaps places, so it can't trap the player
   (D-024).
 - **Interaction:** face the food bowl (house) or the sign (neighborhood) and press E. A
-  dialogue panel opens with a speaker name. E or Enter advances. It closes after the last
+  dialogue panel opens with a speaker name. **world-m1:** the house also has the toy basket,
+  bed and leash, and all five Interactables set `dialogue_id = interaction_id`, so in play they
+  run the dialogue lane's data (menus, flags `day1.fed_puppy` / `day1.has_leash`, stat effects)
+  through the DialogueDirector. The front door stays ungated (A-008, opening-flow). E or Enter advances. It closes after the last
   line. Input is locked while it's open, and closing never re-opens it (D-025).
 - **Scene transitions:** stepping on the house's front door fades to the neighborhood at
   `spawn:from_house` (facing down). The player-house door leads back to `spawn:from_outside`
   (facing up). Input is locked during the fade (D-023).
 - **Camera:** follows the player with no lag or smoothing. It centers the small house map and
-  clamps to the neighborhood's edges (D-023).
+  clamps to the neighborhood's edges (D-023). **world-m1:** `scripts/world/camera_focus.gd`
+  frames several targets at an integer zoom for encounters and hands the camera back (D-036);
+  nothing uses it in play yet (encounter lane).
 - **UI facade:** `say`, `say_lines`, `choose` (1–4 or arrows + Enter, optional Esc cancel),
   non-blocking `bubble` (tracks its node) and `toast`, and a dialogue-lane handler seam
   (D-025). Only `say_lines` is used by the graybox so far. The rest is covered by tests.
 - **F3 debug overlay:** scene id, player cell and facing, input-lock reasons,
   dialogue/choice state, puppy identity, stats, health and cell. Works during dialogue (D-026).
 - **Data-driven content:** 3 breeds × 2 furs, 3 temperaments, 4 player presets + 8 clothing
-  colors, provisional puppy balance, 2 ASCII maps, a scene registry. Everything is validated
+  colors, provisional puppy balance, 2 ASCII maps (**world-m1:** house 14×10, neighborhood
+  48×28 with `area:encounter` and 8 `waypoint:` markers), a scene registry. Everything is validated
   on load (D-003, D-019, D-022, D-023).
 - **Dialogue (dialogue-m1):** dialogue is JSON graphs in `data/dialogue/` (`house.json`,
   `puppy.json`, `neighborhood.json`), validated on load. Conditions on flags, puppy stats and
@@ -95,9 +109,9 @@ early December 2026.
   `DialogueDirector` that answers `UI.play_dialogue` for any id in the data (D-030, D-031).
   Content: food bowl (sets `day1.fed_puppy`), leash (`day1.has_leash`), toy basket and bed
   (optional, rewards once), front-door hint variants, first puppy meeting (by temperament,
-  sets `day1.met_puppy`), sign. **In play** the bowl and sign still show their placeholder
-  lines until world-m1 sets their `dialogue_id`. The leash, basket, bed, door hint and first
-  meeting are data only until world-m1 / opening-flow wire them. Tests prove the real scenes
+  sets `day1.met_puppy`), sign. **In play** (since world-m1) the bowl, basket, bed, leash and
+  sign run this data. The door hint and first meeting stay data only until opening-flow wires
+  them. Tests prove the real scenes
   talk through the director once the id is set.
 - **NPC routines (npc-m1):** going outside spawns Emma (placeholder 16×32 pink body) at the
   park bench. She walks her route one cell per step, sits / stands / looks around at her stops,
@@ -124,7 +138,7 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
   persistent player + camera, persistent actors, doors. `go_to` refuses a spawn that is off
   the map or solid before changing anything, and rolls back to the old world if the player
-  can't be placed. Only the player and persistent actors are re-placed; NPCs re-place themselves, D-035), `UI` (dialogue/choice/bubble/toast
+  can't be placed. Only the player and persistent actors are re-placed; NPCs re-place themselves, D-038), `UI` (dialogue/choice/bubble/toast
   facade). `SceneRouter` and `UI` are idle until first use.
 - **Core (`scripts/core/`):** RefCounted logic (`PuppyState`, `PlayerProfile`, `ContentDB`,
   `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,
@@ -159,12 +173,13 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 Test files, not counting the `tests/test_case.gd` base (19 on `main`, 26 on `feat/puppy-m1`): `tests/core/` (project config, puppy state, game state, content DB, world
 grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy/`
 (trail-follow; puppy-m1 adds puppy brain, behavior data, dog controller, hooks, reactions,
-release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII maps, tiles, world scenes).
+release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII maps, tiles, world scenes;
+world-m1 adds world Interactables, waypoints, door round trip, camera framing and camera focus).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
 npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
-`test_main_boot.gd` (D-034).
+`test_main_boot.gd` (D-037).
 Conventions: see `technical-design.md` §7 and D-027.
 
 ## How to run
@@ -195,12 +210,14 @@ overlaps.
 2. **Walk:** WASD and arrows each move one cell per press, and holding walks smoothly without
    stutter or stops between cells. Holding two directions follows the most recent key.
    Pixels stay crisp (no blur) (OQ-D9).
-3. **Collide:** walls, furniture and yellow object tiles block. Pressing into them only turns
+3. **Collide:** walls, furniture and the bright prop tiles block. Pressing into them only turns
    the facing indicator.
 4. **Puppy follows:** it walks the player's path, never overlaps the player, catches up when
    the player stops, and swaps places if the player walks back into it in a narrow spot.
-5. **Dialogue:** face the food bowl (top right of the room) and press E. The panel opens with
-   "Food bowl". E or Enter advances. It closes after the last line and doesn't re-open on the
+5. **Dialogue:** face the food bowl (top right of the room) and press E. It plays the data dialogue
+   ("Biscuit's bowl is empty...", then a Fill / Not yet menu; a second visit takes the
+   already-fed line). The toy basket and bed (bottom left) and the leash (beside the door) talk
+   the same way. E or Enter advances. It closes after the last line and doesn't re-open on the
    same press. The player can't move while it's open.
 6. **Door out:** step onto the teal door at the bottom wall. Fade to the neighborhood, player
    just outside the house facing down, puppy beside it (not on the door). The camera
@@ -243,14 +260,13 @@ overlaps.
   puppy outline.
 - **Numbers:** all stat start values, bounds, temperament flavor and `leash_max` are
   provisional (A-002, OQ-G1).
-- **Dialogue:** on `main`, placeholder lines on two Interactables (food bowl, sign). The toy
-  basket, bed and leash have map markers but no Interactable yet. The dialogue system and data
-  (dialogue-m1) are on `main`, but nothing in play uses them until world-m1 sets the
-  `dialogue_id`s. Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
+- **Dialogue:** the five world Interactables (food bowl, toy basket, bed, leash, sign) play the
+  dialogue-m1 data in the game (world-m1). The front door is still ungated (A-008, opening-flow). Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
   lane's (OQ-D8).
 - **Not built (lane work):** stat-driven puppy reactions and off-leash behavior (puppy-m1 built the FSM; off-leash is post-MVP, OQ-G15), observe (Q) and contextual actions
   (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character
-  or puppy creation (Main is a debug quick-start), save files (A-004), real maps, art, audio.
+  or puppy creation (Main is a debug quick-start), save files (A-004), art, audio. (world-m1
+  replaces the graybox maps with the first real layouts, still placeholder tiles.)
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,
   OQ-G12). The player can swap with its puppy (A-007, OQ-D10).
 - **Environment:** no export templates installed yet (OQ-D3). No CI (OQ-D5).

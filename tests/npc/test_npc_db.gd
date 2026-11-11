@@ -116,12 +116,14 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["lines"], ["Oh, hi there! Lovely day for a walk."] as Array[String])
 	assert_eq(emma["notice_bubble"], "Oh, hello!")
 	assert_eq(emma["route"].size(), 5)
-	assert_eq(emma["route"][0], {"marker": "waypoint:park_bench", "cell": Vector2i(8, 14),
+	# Markers only: the graybox cell fallbacks were dropped once world-m1's markers merged (A-015).
+	assert_eq(emma["route"][0], {"marker": "waypoint:park_bench", "cell": WorldGrid.NO_CELL,
 			"wait_s": 4.0, "activity": "sit", "face": "down"})
-	assert_eq(emma["route"][1], {"marker": "waypoint:path_loop_1", "cell": Vector2i(3, 14),
+	assert_eq(emma["route"][1], {"marker": "waypoint:path_loop_1", "cell": WorldGrid.NO_CELL,
 			"wait_s": 0.0, "activity": "idle", "face": ""})
 	assert_eq(emma["route"][3]["activity"], "look_around")
-	assert_eq(emma["route"][4]["cell"], Vector2i(12, 11))
+	for wp: Dictionary in emma["route"]:
+		assert_eq(wp["cell"], WorldGrid.NO_CELL, "no fallback cell on %s" % wp["marker"])
 	assert_eq(emma["routine"], {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
 			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2})
 	assert_eq(db.get_source("emma"), "res://data/npcs/emma.json")
@@ -129,7 +131,9 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(db.list_for_scene("house").size(), 0)
 
 
-func test_emma_fallback_cells_are_walkable_on_the_real_neighborhood_map() -> void:
+## world-m1's neighborhood is a marker-contract map (D-035): every marker Emma names exists with
+## exactly one walkable cell that is not a door or spawn cell (the cells in the world lane notes).
+func test_emma_markers_are_single_walkable_cells_on_the_real_neighborhood_map() -> void:
 	var map: AsciiMap = AsciiMap.load_file(NEIGHBORHOOD_MAP)
 	assert_eq(map.get_errors(), PackedStringArray())
 	var reserved: Dictionary = {}
@@ -139,22 +143,26 @@ func test_emma_fallback_cells_are_walkable_on_the_real_neighborhood_map() -> voi
 				reserved[cell] = true
 	var emma: Dictionary = NpcDB.load_default().get_def("emma")
 	for wp: Dictionary in emma["route"]:
-		var cell: Vector2i = wp["cell"]
-		assert_true(map.is_walkable(cell), "%s is walkable" % cell)
-		assert_false(reserved.has(cell), "%s is not a door or spawn cell" % cell)
+		var cells: Array[Vector2i] = map.get_marker_cells(wp["marker"])
+		assert_eq(cells.size(), 1, "%s has one cell" % wp["marker"])
+		if cells.size() != 1:
+			continue
+		assert_true(map.is_walkable(cells[0]), "%s %s is walkable" % [wp["marker"], cells[0]])
+		assert_false(reserved.has(cells[0]), "%s is not a door or spawn cell" % wp["marker"])
 
 
-func test_emma_resolves_on_the_real_neighborhood_with_fallbacks() -> void:
+func test_emma_resolves_on_the_real_neighborhood_by_markers() -> void:
 	var world: Node = NeighborhoodScene.instantiate()
 	var emma: Dictionary = NpcDB.load_default().get_def("emma")
 	var result: Dictionary = NpcDB.resolve_route(emma, world)
 	assert_eq(result["errors"], PackedStringArray())
 	assert_eq(result["ok"], true)
 	assert_eq(result["waypoints"].size(), 5)
-	assert_eq(_sources(result["waypoints"]), ["fallback", "fallback", "fallback", "fallback",
-			"fallback"] as Array[String])
-	assert_eq(_cells(result["waypoints"]), [Vector2i(8, 14), Vector2i(3, 14), Vector2i(3, 20),
-			Vector2i(9, 13), Vector2i(12, 11)] as Array[Vector2i])
+	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "marker", "marker",
+			"marker"] as Array[String])
+	# bench, loop NW, loop SW, park entrance, sidewalk (the world lane's waypoint table)
+	assert_eq(_cells(result["waypoints"]), [Vector2i(14, 16), Vector2i(4, 16), Vector2i(4, 23),
+			Vector2i(10, 14), Vector2i(12, 12)] as Array[Vector2i])
 	world.free()
 
 

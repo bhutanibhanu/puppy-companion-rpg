@@ -35,7 +35,7 @@ The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them
 
 ### Contract changes
 
-- **`scripts/core/main.gd`: Main installs the NPC director (D-034, approved by the owner
+- **`scripts/core/main.gd`: Main installs the NPC director (D-037, approved by the owner
   2026-11-10).**
   - **Added:** `_install_npcs()` (idempotent) adds an `NpcDirector` child named `NpcDirector`,
     bound to `get_router()`. `_ready()` calls it right after `_install_dialogue()`, before the
@@ -55,7 +55,19 @@ The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them
 
 A-015 to A-018: see `docs/features/npc-m1/design.md` and `DECISIONS.md`.
 
-### Integration dependencies (flag in the PR)
+### Integration with world-m1 (done 2026-11-11)
+
+world-m1 merged first (PR #4) with exactly the proposed marker names (its D-035). This branch
+merged `main`:
+- Renumbered its rows: Main installs the NPC director is D-037 (was D-034), NPC re-entry
+  re-registration is D-038 (was D-035).
+- Dropped the graybox `cell` fallbacks from `data/npcs/emma.json` (A-015).
+- Pointed the real-map tests at the marker cells: bench (14,16), loop NW (4,16), loop SW
+  (4,23), park entrance (10,14), sidewalk (12,12).
+- A headless route probe on the new map showed her walking the route with no jumps and no
+  errors.
+
+### Integration dependencies (as written before world-m1 merged)
 
 - **world-m1 markers:** `data/npcs/emma.json` names the marker contract above.
   - Today it runs on the graybox fallback cells, because no `waypoint:*` markers exist on `main`.
@@ -67,15 +79,15 @@ A-015 to A-018: see `docs/features/npc-m1/design.md` and `DECISIONS.md`.
     1. Check her five markers resolve.
     2. Adjust the names in `emma.json` if world-m1 renamed any.
     3. Drop the `cell` fallbacks in npc-m2.
-- **opening-flow:** keep calling `Main._install_npcs()` (D-034).
+- **opening-flow:** keep calling `Main._install_npcs()` (D-037).
 - **Integrator:** the `scripts/core/scene_router.gd` header still describes OQ-D13 as an open
-  limit. It's resolved in the npc lane by D-035 with no core change. lanes.md §10 is updated;
+  limit. It's resolved in the npc lane by D-038 with no core change. lanes.md §10 is updated;
   the core header comment is left for the integrator.
 
 ### Decisions on this branch
 
-- **D-034:** Main installs the NPC director.
-- **D-035:** NPCs re-register on their grid when they re-enter the tree (resolves OQ-D13).
+- **D-037:** Main installs the NPC director.
+- **D-038:** NPCs re-register on their grid when they re-enter the tree (resolves OQ-D13).
 - **A-015:** marker-first waypoints with graybox fallbacks.
 - **A-016:** provisional routine tuning. It was retuned after the T9 visual check: blocked retry
   0.5 s × 2, up to 2 re-plans per leg avoiding every blocker seen on that leg.
@@ -111,7 +123,7 @@ already accepted for the art pass.
 ### QA round 1 follow-ups
 
 - **Fix round 1:**
-  - F1: synchronous re-registration on re-entry, D-035 amended.
+  - F1: synchronous re-registration on re-entry, D-038 amended.
   - F2: the director forwards NpcDB errors and reports a route whose consecutive waypoints have
     no static path (she still spawns); a real-DogController blocker regression test.
 - **Deferred:**

@@ -55,7 +55,7 @@
 ## talk runs the Interactable is busy, which the routine turns into INTERACTING (stand still,
 ## face the player) until it ends.
 ##
-## Re-entry re-placement (npc-m1 T6 + QA fix F1, D-035, resolves OQ-D13 without a SceneRouter
+## Re-entry re-placement (npc-m1 T6 + QA fix F1, D-038, resolves OQ-D13 without a SceneRouter
 ## change):
 ##  - place_on() remembers the grid (get_grid()), and the NPC remembers its last cell and facing
 ##    (get_last_cell(), get_last_facing(): set by place_on() and recorded on leaving the tree;

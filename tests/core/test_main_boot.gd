@@ -240,7 +240,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	puppy.get_mover().step_time = STEP
 	var overlay: DebugOverlay = main.get_overlay()
 	overlay.ui = ui
-	main.get_npc_director().ui = ui  # NPCs spawned outside talk and bubble through the fresh UI (D-034)
+	main.get_npc_director().ui = ui  # NPCs spawned outside talk and bubble through the fresh UI (D-037)
 	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
 	await _run_walkthrough(main, router, player, puppy, overlay, ui)
 
@@ -323,7 +323,7 @@ func test_main_installs_the_dialogue_director_while_it_lives() -> void:
 	assert_false(GameState.is_input_locked())
 
 
-## D-034 (npc-m1): Main installs the npc lane's NpcDirector, bound to Main's injected router,
+## D-037 (npc-m1): Main installs the npc lane's NpcDirector, bound to Main's injected router,
 ## before the first go_to. The house has no NPCs; going outside spawns exactly one Emma
 ## (data/npcs/emma.json) into the neighborhood's Actors. The director is idempotent and freed
 ## with Main. The DialogueDirector and the puppy are installed as before.

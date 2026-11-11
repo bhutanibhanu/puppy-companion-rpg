@@ -1,4 +1,4 @@
-## npc-m1 T6: re-entry re-placement (OQ-D13, D-035). An NPC whose world leaves the tree is off
+## npc-m1 T6: re-entry re-placement (OQ-D13, D-038). An NPC whose world leaves the tree is off
 ## the grid (GridMover releases); when it comes back it re-registers SYNCHRONOUSLY at its last
 ## cell when that is free (QA fix F1), or DEFERRED at the nearest free cell when it is taken,
 ## keeping its routine. Covers detach / reattach (also mid-step; both on the grid with zero frames

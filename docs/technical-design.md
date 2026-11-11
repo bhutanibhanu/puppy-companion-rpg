@@ -1,7 +1,8 @@
 # Technical design
 
-_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows) and
-puppy-m1 (PR #3: the dog controller, brain and behavior data rows). Last updated 2026-11-10._
+_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows),
+puppy-m1 (PR #3: the dog controller, brain and behavior data rows) and world-m1 (PR #4: the
+layouts, markers, Interactables and camera focus rows). Last updated 2026-11-11._
 
 Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
 (`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`
@@ -81,7 +82,7 @@ owner (see the note at the top).
 | `player_controller.gd` | Node2D (player root) | Polls `move_*` every `_process`, honours the lock, chains held steps, handles the `interact` key event. | `setup(grid, cell, facing)`, `get_mover()`, `try_move(held)`, `try_interact() -> Node`, `poll_input()`, static `should_step`, `indicator_center`. Emits `Events.player_moved`, `Events.interaction_requested`. | core |
 | `follow_camera.gd` | Camera2D | World camera, a child of the followed node, clamped by Camera2D limits (D-023). | `follow(target)`, `get_target()`, `set_map_rect(rect)`, `refresh()` (call after changing `zoom`), `get_view_size()`, static `compute_limits`, `compute_position`, `map_rect`. | core (zoom use: world/encounter) |
 | `interactable.gd` | Node | Something to face and press E on. Plays its dialogue through the UI facade (D-025). | Exports `interaction_id`, `dialogue_id`, `speaker`, `lines`, `marker`, `cells`, `follow_owner_cell`. `ui` (injectable), `get_cells()`, `has_cell`, `get_dialogue_key`, `is_busy`, `interact()`, static `world_of(node)`, `find_at(world, cell)`. Group `interactables`. | core |
-| `main.gd` | Node (`Main` root) | Debug quick-start boot (D-026). | `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`, `PLAYER_NAME` "Sam", `PUPPY_NAME` "Biscuit", `TEMPERAMENT_ID` "curious", `START_SCENE` "house", `START_SPAWN` "start", `get_dialogue_director()`, `get_npc_director()`. `_ready()` installs the dialogue lane's `DialogueDirector` child via `_install_dialogue()` (D-031) and the npc lane's `NpcDirector` child via `_install_npcs()` (D-034), both before the first `go_to`. | opening lane replaces `_ready()` (keeps `_install_dialogue()` and `_install_npcs()`) |
+| `main.gd` | Node (`Main` root) | Debug quick-start boot (D-026). | `router` (injectable), signal `booted(ok)`, `get_router`, `get_world_host`, `get_puppy`, `get_overlay`, `is_booted`, static `build_defaults(db)`, `PLAYER_NAME` "Sam", `PUPPY_NAME` "Biscuit", `TEMPERAMENT_ID` "curious", `START_SCENE` "house", `START_SPAWN` "start", `get_dialogue_director()`, `get_npc_director()`. `_ready()` installs the dialogue lane's `DialogueDirector` child via `_install_dialogue()` (D-031) and the npc lane's `NpcDirector` child via `_install_npcs()` (D-037), both before the first `go_to`. | opening lane replaces `_ready()` (keeps `_install_dialogue()` and `_install_npcs()`) |
 | `debug_overlay.gd` | CanvasLayer (layer 50) | F3 overlay: scene, player cell/facing, locks, dialogue/choice state, puppy identity/stats/cell (D-026). | `router`, `puppy`, `ui` (injectable), `toggle()`, `refresh()`, `get_text()`, `snapshot()`, static `build_text(snap)`, `facing_name(dir)`. | core |
 
 ### 3.3 Lane modules
@@ -92,6 +93,8 @@ owner (see the note at the top).
 | `scripts/world/ascii_map.gd` | RefCounted | Parses + validates `data/maps/*.json` (legend + rows) and fills a TileMapLayer. | `load_file`, `from_data`, `get_errors`, `is_valid`, `get_size`, `get_rect`, `get_rows`, `has_cell`, `get_char`, `get_tile_id`, `is_solid`, `is_walkable`, `get_legend`, `get_cells_by_char`, `get_marker_cells`, `get_marker_cell`, `has_marker`, `get_markers`, `apply_to(layer)`. | world |
 | `scripts/world/placeholder_tileset.gd` | RefCounted (static) | The one tile table (`TILES`: id, area, color, solid) and the runtime TileSet builder. | `TILES`, `SOURCE_ID` 0, `tile_ids`, `has_tile`, `atlas_coords`, `tile_id_at`, `is_solid`, `color_of`, `make_atlas_image`, `build()`. | world now. Art replaces it. |
 | `scripts/world/door.gd` | Node (group `doors`) | Door cells → `router.go_to(to_scene, to_spawn)`. Created only by SceneRouter from `data/scenes.json` (D-023). | `marker`, `cells`, `to_scene`, `to_spawn`, `trigger` (`step`/`interact`), `router`, `is_interact_trigger`, `has_cell`, `can_fire`, `open`, `TRIGGERS`. | world |
+| `scripts/world/camera_framing.gd` | RefCounted (static) | Pure framing math for the encounter camera (world-m1 T7, D-036). | `MAX_ZOOM` (3), `bounds_of(points)`, `center_of(points)` (bounding-box center, `Vector2.round()`), `is_valid_zoom(z)` (int 1..3 only), `fits(points, view, zoom, margin)`, `best_zoom(points, view, max_zoom, margin)`. | world |
+| `scripts/world/camera_focus.gd` | Node (added by the encounter lane to its own nodes) | Frames several targets with an optional integer zoom and hands the camera back (world-m1 T8, D-036). Drives the core FollowCamera through `follow` / `zoom` / `refresh()`. | `router` (injectable, null = autoload), `focus(targets, zoom = 1) -> bool` (Node2D targets tracked live and/or Vector2 points; zoom a Variant so 2.0 is refused), `release()` (idempotent; also on `Events.scene_changed` and `_exit_tree`), `is_focused`, `get_zoom`, `get_center`, `get_anchor`, `ANCHOR_NAME`. The anchor is a `top_level` child of the persistent player. | world (used by encounter) |
 | `scripts/puppy/trail_follow.gd` | RefCounted | Generic leader/follower trail-follow with leash snap and swap (D-024). Knows nothing of the player. | `bind(leader, follower)`, `unbind`, `is_bound`, `get_leader`, `get_follower`, `get_trail`, `reset`, `leader_anchor`, `is_follower_placed`, `update`, `place_near_leader`, `leash_max`, `excluded_cells`, `bridge_lost_trail` (opt-in walk-back to a lost trail). Static `record_step`, `clean_trail`, `trail_target`, `is_trail_lost`, `bridge_cell`, `bridge_path`, `needs_snap`, `adjacent_order`, `choose_adjacent`, `choose_nearby`, `distance`, `is_adjacent`. | puppy (npc lane reuses it for dogs on leash) |
 | `scripts/puppy/dog_controller.gd` | Node2D (dog root, `scenes/actors/dog/dog.tscn`) | The dog actor (puppy-m1, D-033): wires TrailFollow (`bridge_lost_trail` on) to a leader, runs the PuppyBrain each frame and carries out its actions (sniff step, turn, hop, emote). The player's puppy reads `GameState.puppy`; an NPC dog uses `configure()` and never touches GameState. Externally drivable hooks for the encounter/npc lanes. Notice and arrival reactions (A-013). | `follow` (TrailFollow), `brain`, `data`, `dog_name`, `npc_mode`, `auto_tick`, signal `behavior_changed(old, new)`, `attach_to_player(router)`, `detach_from_player`, `follow_player`, `setup_follow(leader, grid, cell, facing)`, `refresh_color(db)` (also name + temperament), `apply_temperament(id, db)`, `configure(name, temperament_id, color, db)`, `tick(dt)`, `get_state`, `get_emote_text`, `describe()`, hooks `hold`, `is_held`, `approach(cell)`, `retreat(cell)`, `release`, `react(kind)`, `get_mover`, `get_body`, static `read_leash_max`, `fur_color`, `door_cells`, `facing_toward`, `target_cells`. | puppy |
 | `scripts/puppy/puppy_brain.gd` | RefCounted | Pure deterministic behavior FSM (D-033): base FOLLOW / IDLE / HELD plus a timed REACT overlay. `tick(dt, ctx)` returns actions. HELD beats every autonomous behavior. One handler per base state. | `State`, `configure(flavor, data)`, `tick(dt, ctx)`, `get_state`, `get_base_state`, signal `state_changed`, `sniff_result`, `react`, `hold`, `release`, `set_held_action`, `is_held`, `get_emote_kind`, `end_activity`, `get_activity`, `describe_key`, static `choose_sniff_cell`, `state_name`. | puppy |
@@ -104,8 +107,8 @@ owner (see the note at the top).
 | `scripts/npc/grid_path.gd` | RefCounted (static) | Deterministic 4-direction BFS over a WorldGrid's static solidity with avoid cells (npc-m1). | `find_path(grid, from, to, avoid) -> Array[Vector2i]`, `is_walkable`. | npc |
 | `scripts/npc/npc_db.gd` | RefCounted (D-027 loader) | Loads and validates `data/npcs/*.json`; resolves a route against a world marker-first (A-015). | `load_default`, `load_dir`, `load_files`, `from_data`, `get_errors`, `has`, `get_def`, `list_ids`, `list_for_scene`, static `resolve_route(def, world)`, `ROUTINE_DEFAULTS`. | npc |
 | `scripts/npc/npc_routine.gd` | RefCounted (pure FSM) | Spec 03 §6 routine: IDLE / MOVING_TO_WAYPOINT / AMBIENT_ACTIVITY / NOTICING_PLAYER / INTERACTING / RETURNING_TO_ROUTINE, cooldown flag, greeting arming, blocked retry / re-plan / skip. | `setup(...)`, `tick(dt, ctx) -> actions` (`step` / `face` / `bubble`), `step_result(started)`, `get_state`, `is_on_cooldown`, `is_greeting_armed`. | npc |
-| `scripts/npc/npc_actor.gd` (`scenes/actors/npc/npc.tscn`) | Node2D | Thin NPC actor: GridMover + Body + FacingIndicator + `follow_owner_cell` Interactable; runs the routine; re-registers on its grid after re-entering the tree (D-035, OQ-D13). | `configure(def, waypoints, avoid, start_index)`, `place_on(grid, cell, facing)`, `watch(player_mover)`, `ui`, `auto_tick` + `tick(dt)`, static `reserved_cells(world)`, `nearest_free_cell(...)`. | npc |
-| `scripts/npc/npc_director.gd` | Node (child of Main) | Spawns `data/npcs/` NPCs into the current world's `Actors` on its router's `scene_changed`; no duplicates, refuses blocked / door / spawn cells; installed by Main (D-034). | `router`, `ui`, `db` (injectable), `spawn_for(scene_id, world)`, `get_npcs`, `get_npc(id)`, `get_errors`. | npc |
+| `scripts/npc/npc_actor.gd` (`scenes/actors/npc/npc.tscn`) | Node2D | Thin NPC actor: GridMover + Body + FacingIndicator + `follow_owner_cell` Interactable; runs the routine; re-registers on its grid after re-entering the tree (D-038, OQ-D13). | `configure(def, waypoints, avoid, start_index)`, `place_on(grid, cell, facing)`, `watch(player_mover)`, `ui`, `auto_tick` + `tick(dt)`, static `reserved_cells(world)`, `nearest_free_cell(...)`. | npc |
+| `scripts/npc/npc_director.gd` | Node (child of Main) | Spawns `data/npcs/` NPCs into the current world's `Actors` on its router's `scene_changed`; no duplicates, refuses blocked / door / spawn cells; installed by Main (D-037). | `router`, `ui`, `db` (injectable), `spawn_for(scene_id, world)`, `get_npcs`, `get_npc(id)`, `get_errors`. | npc |
 | `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
 
 Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/menus/`,
@@ -117,8 +120,8 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 | Scene | Root (script) | Children | Lane |
 |---|---|---|---|
 | `scenes/main/main.tscn` | `Main` Node (`main.gd`) | none in the file. `World`, `DebugOverlay`, `DialogueDirector` and `NpcDirector` are added at runtime. | opening |
-| `scenes/world/house.tscn` | `House` Node2D (`world_map.gd`, `scene_id="house"`, map `data/maps/house.json`) | `Tiles` (TileMapLayer), `Actors` (Node2D, `y_sort_enabled`), `FoodBowl` (Interactable on `object:food_bowl`) | world |
-| `scenes/world/neighborhood.tscn` | `Neighborhood` Node2D (`world_map.gd`, map `data/maps/neighborhood.json`) | `Tiles`, `Actors` (y-sorted), `Sign` (Interactable on `object:sign`) | world |
+| `scenes/world/house.tscn` | `House` Node2D (`world_map.gd`, `scene_id="house"`, map `data/maps/house.json`) | `Tiles` (TileMapLayer), `Actors` (Node2D, `y_sort_enabled`), `FoodBowl`, `ToyBasket`, `Bed`, `Leash` (Interactables on their `object:*` markers, `dialogue_id = interaction_id`, world-m1) | world |
+| `scenes/world/neighborhood.tscn` | `Neighborhood` Node2D (`world_map.gd`, map `data/maps/neighborhood.json`) | `Tiles`, `Actors` (y-sorted), `Sign` (Interactable on `object:sign`, `dialogue_id = interaction_id`). No NPC nodes: NPCs spawn at runtime from `waypoint:` markers (D-035) | world |
 | `scenes/actors/player/player.tscn` | `Player` Node2D (`player_controller.gd`) | `GridMover`, `Body` (ColorRect 16×32 at (-8, -24)), `FacingIndicator` (4×4 ColorRect) | core. Art lane swaps the visual. |
 | `scenes/actors/dog/dog.tscn` | `Dog` Node2D (`dog_controller.gd`) | `GridMover`, `Body` (ColorRect 16×16 at (-8, -8)), `FacingIndicator`, `Emote` (Label above the body, hidden until an emote) | puppy. Art lane swaps the visual. |
 | `scenes/ui/dialogue_box.tscn` | `DialogueBox` Control (`dialogue_box.gd`, full rect, mouse ignore) | `LinePanel` (Margin/VBox/Speaker, Body. `Hint`), `ChoicePanel` (Margin/Options) | dialogue |
@@ -132,13 +135,15 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 | `data/puppy/temperaments.json` | `temperaments[{id, label, description, flavor{...}}]`. curious/cautious/playful. Flavor (provisional, presentational): `idle_look_around_interval_s`, `investigate_range_cells`, `preferred_follow_distance_cells`, `excitement_display`, `idle_action` (`sniff`/`stay_close`/`hop`), `reaction_emote` (`curious`/`uneasy`/`excited`). | ContentDB, `PuppyBrain` via `DogController.apply_temperament` | puppy |
 | `data/puppy/behavior.json` | `timing{idle_delay_s, react_s, sniff_s, hop_px}`, `emotes{curious, excited, uneasy}`, `describe{follow, idle*, react_*, held*}` (`{name}` templates). `_provisional: true` (A-012). | `BehaviorData` | puppy |
 | `data/player/presets.json` | `presets[{id, label, body_type, skin_color, top_color, bottom_color}]` ×4, `clothing_palette[{id, label, color}]` ×8 | ContentDB | opening |
-| `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 40×24. | AsciiMap via world_map | world |
+| `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 48×28. | AsciiMap via world_map | world |
 | `data/scenes.json` | `scenes.{id}.{path, spawns.{id}.{facing}, doors[{marker, to_scene, to_spawn, trigger}]}` | SceneRouter | world |
 
 Map markers in use: `spawn:start`, `spawn:from_outside`, `door:front`, `object:food_bowl`,
 `object:toy_basket`, `object:bed`, `object:leash` (house). `spawn:from_house`,
-`door:player_house`, `object:sign`, `area:encounter` (neighborhood). Only the food bowl and
-the sign have Interactables so far.
+`door:player_house`, `object:sign`, `area:encounter`, and the 8 npc routine waypoints
+`waypoint:park_bench`, `waypoint:park_entrance`, `waypoint:porch_plants`,
+`waypoint:path_loop_1`..`4`, `waypoint:sidewalk_park` (neighborhood, D-035). Every `object:*`
+marker has its Interactable (world-m1). Exact cells: `docs/lanes/world.md`.
 
 ### 3.6 Spec 01 §6 Task B modules → where they are
 
@@ -177,10 +182,13 @@ root (Window)
    │     ├─ Actors        Node2D, origin, y_sort_enabled
    │     │  ├─ Player     router-owned, persistent across swaps
    │     │  │  ├─ GridMover, Body, FacingIndicator
-   │     │  │  └─ FollowCamera   Camera2D, router-owned, child of the player
+   │     │  │  ├─ FollowCamera   Camera2D, router-owned, child of the player
+   │     │  │  └─ CameraFocusAnchor  only while an encounter's camera_focus.gd is focused;
+   │     │  │                        the camera then sits under it (D-036)
    │     │  └─ Dog        the puppy (dog_controller.gd), persistent actor (add_persistent_actor)
    │     │     └─ GridMover, Body, FacingIndicator, Emote
-   │     ├─ FoodBowl      Interactable (authored in house.tscn)
+   │     ├─ FoodBowl, ToyBasket, Bed, Leash   Interactables (authored in house.tscn;
+   │     │                the neighborhood has Sign), dialogue_id = interaction_id
    │     └─ Door_<marker> door.gd, created by the router from data/scenes.json
    └─ DebugOverlay        CanvasLayer, layer 50, hidden until F3
 ```

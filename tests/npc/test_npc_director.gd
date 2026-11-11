@@ -48,7 +48,7 @@ const DOOR: Vector2i = Vector2i(6, 3)
 const SPAWN: Vector2i = Vector2i(7, 4)  # spawn:test, the player's cell in scene a
 ## The real neighborhood (data/maps/neighborhood.json, data/npcs/emma.json).
 const HOOD_FROM_HOUSE: Vector2i = Vector2i(5, 6)
-const EMMA_BENCH: Vector2i = Vector2i(8, 14)
+const EMMA_BENCH: Vector2i = Vector2i(14, 16)  # waypoint:park_bench (world-m1)
 
 
 func _tree() -> SceneTree:
@@ -497,7 +497,7 @@ func test_the_real_neighborhood_spawns_one_emma_on_every_entry() -> void:
 			break
 		var emma: NpcActor = found[0]
 		var grid: WorldGrid = hood.call("get_grid")
-		assert_eq(grid.get_cell(emma), EMMA_BENCH, "%s: on her first fallback waypoint" % label)
+		assert_eq(grid.get_cell(emma), EMMA_BENCH, "%s: on her first waypoint (waypoint:park_bench)" % label)
 		assert_eq(emma.get_start_index(), 0, "%s: start_index 0" % label)
 		assert_eq(emma.get_mover().facing, Vector2i.DOWN, "%s: facing down (her face)" % label)
 		assert_true(emma.get_watched() == pm, "%s: watching the player" % label)

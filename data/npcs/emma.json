@@ -1,5 +1,5 @@
 {
-	"_note": "PLACEHOLDER NPC data (npc-m1, design §1). Emma alone, without Cooper (A-018); her lines and bubble are placeholder text, and dialogue_id is reserved for the dialogue lane (01 §8). Each waypoint resolves marker-first on a map with waypoint:* markers (world-m1's marker contract) and uses its graybox cell only on a map with no waypoint:* markers (A-015). Routine numbers are provisional tuning (A-016). Routes restart from the first free waypoint on each scene entry (A-017).",
+	"_note": "PLACEHOLDER NPC data (npc-m1, design §1). Emma alone, without Cooper (A-018); her lines and bubble are placeholder text, and dialogue_id is reserved for the dialogue lane (01 §8). Waypoints are world-m1's waypoint:* markers (D-035, docs/lanes/world.md); the graybox cell fallbacks were dropped when world-m1 merged (A-015). Routine numbers are provisional tuning (A-016). Routes restart from the first free waypoint on each scene entry (A-017).",
 	"id": "emma",
 	"name": "Emma",
 	"scene": "neighborhood",
@@ -8,11 +8,11 @@
 	"lines": ["Oh, hi there! Lovely day for a walk."],
 	"notice_bubble": "Oh, hello!",
 	"route": [
-		{"marker": "waypoint:park_bench", "cell": [8, 14], "wait_s": 4.0, "activity": "sit", "face": "down"},
-		{"marker": "waypoint:path_loop_1", "cell": [3, 14]},
-		{"marker": "waypoint:path_loop_4", "cell": [3, 20]},
-		{"marker": "waypoint:park_entrance", "cell": [9, 13], "wait_s": 1.5, "activity": "look_around"},
-		{"marker": "waypoint:sidewalk_park", "cell": [12, 11], "wait_s": 3.0, "activity": "stand", "face": "down"}
+		{"marker": "waypoint:park_bench", "wait_s": 4.0, "activity": "sit", "face": "down"},
+		{"marker": "waypoint:path_loop_1"},
+		{"marker": "waypoint:path_loop_4"},
+		{"marker": "waypoint:park_entrance", "wait_s": 1.5, "activity": "look_around"},
+		{"marker": "waypoint:sidewalk_park", "wait_s": 3.0, "activity": "stand", "face": "down"}
 	],
 	"routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
 				"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}

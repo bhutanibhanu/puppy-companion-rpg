@@ -51,6 +51,17 @@ clarifications override anything below that disagrees.
 4. **Markers:** the proposed names are accepted. world-m1 owns the final coordinates, and the
    npc lane adapts its data to the shared marker contract. It never edits world scenes.
 
+## Integration with world-m1 (2026-11-11)
+
+world-m1 merged to `main` first, using exactly the marker names below (its D-035). This branch
+merged `main`:
+- Its decision rows were renumbered: D-034 → D-037 (Main installs the NPC director) and D-035 →
+  D-038 (NPC re-entry).
+- `data/npcs/emma.json` dropped the graybox `cell` fallbacks, which no real map uses any more
+  (A-015).
+
+The JSON example in §1 still shows the fallback cells as they were designed.
+
 ## In scope
 
 ### 1. NPC data and loader (`data/npcs/*.json`, `scripts/npc/npc_db.gd`)
@@ -203,7 +214,7 @@ eye, and the result is noted in the handoff.
   walkthrough must stay green: Emma's route is in the park, away from the
   `spawn:from_house` walk.
 - **Docs:** lanes.md §10 (Main row and a new "NPC" table), the `technical-design.md` §3 row, a
-  DECISIONS row `D-034 planned (npc-m1)`, and a "Contract changes" section in `docs/lanes/npc.md`
+  DECISIONS row `D-037 planned (npc-m1)`, and a "Contract changes" section in `docs/lanes/npc.md`
   and the PR. **opening-flow must keep calling `_install_npcs()`** when it replaces the
   quick-start `_ready()`.
 

@@ -48,7 +48,7 @@ a test before ship.
   - the four autoloads are unchanged
   - loaders validate first
   - test awaits are budgeted, with a fresh UI and router and GameState restored
-- Ownership: only npc-lane paths, plus D-034 and the sync docs.
+- Ownership: only npc-lane paths, plus D-037 and the sync docs.
 - No security or data-handling risk.
 
 #### Non-blocking issues

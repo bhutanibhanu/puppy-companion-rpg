@@ -23,7 +23,7 @@
 ##   so another router's swap (a fresh test router, or the autoload while a test router runs) is
 ##   ignored. It then calls spawn_for(scene_id, get_router().get_world()). A failed transition
 ##   emits nothing, so a rollback spawns nothing: the old world's NPCs re-register themselves
-##   (NpcActor re-entry, T6, D-035).
+##   (NpcActor re-entry, T6, D-038).
 ##
 ## spawn_for(scene_id, world) -> Array: the NPCs spawned by THIS call (possibly empty). For each
 ## def in db.list_for_scene(scene_id), in id order:

@@ -40,7 +40,7 @@ She's spawned at runtime from `data/npcs/` without editing any world scene (spec
 **Ownership:** every path is npc-lane-owned (`scripts/npc/`, `data/npcs/`,
 `scenes/actors/npc/`, `tests/npc/`, `tests/fixtures/npc/`, `docs/lanes/npc.md`,
 `docs/features/npc-m1/`), apart from these:
-- The approved contract change D-034 (`scripts/core/main.gd`, plus one new test and one-line UI
+- The approved contract change D-037 (`scripts/core/main.gd`, plus one new test and one-line UI
   injection in `tests/core/test_main_boot.gd`).
 - The lane's sync-doc rows (DECISIONS, OPEN_QUESTIONS, DEV_STATUS, technical-design §3,
   lanes.md §10).
@@ -50,21 +50,21 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
 
 ## How to run
 - Tests: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`
-  gives 535 passed, 0 failed. The NPC tests alone: add `-- tests/npc`.
+  gives 576 passed, 0 failed on the branch integrated with `main` after world-m1. The NPC tests alone: add `-- tests/npc`.
 - Boot smoke: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300`
   exits 0 with zero `ERROR` lines.
 - Play: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
   1. Walk out of the house's front door.
-  2. Go down to the park entrance (the gap in the fence south of the road).
-  3. Emma (the pink 16×32 block) starts at the bench.
+  2. Cross the road at the west crosswalk to the park gate.
+  3. Emma (the pink 16×32 block) starts on `waypoint:park_bench` (14,16), in front of the bench.
 
 ## Expected behavior
 - **Spawning:** on entering the neighborhood, exactly one Emma spawns at her first free route
   waypoint, during the fade. She's never placed on the player's cell, a door or spawn cell, or a
   solid or occupied cell. Leaving frees her with the world, and re-entering spawns her once more
   at her route start (A-017).
-- **Route:** bench (sit, 4 s) → path-loop corners → park entrance (look around) → sidewalk
-  (stand) → repeat. Every move is one grid step, with no teleporting.
+- **Route:** on world-m1's markers (D-035): bench (14,16, sit 4 s) → loop NW (4,16) → loop SW
+  (4,23) → park entrance (10,14, look around) → sidewalk by the gate (12,12, stand) → repeat. Every move is one grid step, with no teleporting.
 - **Blocked:** after a blocked step she waits 0.5 s and tries once more. After 2 failed attempts
   in a row (`blocked_retries`, counted as failures before a re-plan), she re-plans avoiding every blocker seen
   on that leg, up to 2 re-plans. After that, or with no path, she skips to the next waypoint. She
@@ -81,10 +81,10 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   - She stays still for the whole dialogue. Afterwards she waits 0.5 s, walks on, and doesn't
     re-greet the adjacent player.
 - **Failed transitions:** NPCs in a world that comes back after a failed transition re-register
-  on its grid (D-035, OQ-D13 resolved).
+  on its grid (D-038, OQ-D13 resolved).
 
 ## Test plan
-- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535).
+- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch).
   - Path planner: shortest, tie-break, avoid cells, unreachable.
   - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
     and the real `emma.json` against the real neighborhood.
@@ -107,11 +107,13 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
 - **Still worth a human check:** whether her timings feel right in play (A-016 is provisional).
 
 ## Known risks
-- **world-m1 markers (integration dependency):** today Emma runs on graybox fallback cells. Once
-  any `waypoint:*` marker exists on the map, her markers become mandatory. A missing or renamed
-  marker drops that waypoint with an error, and fewer than 2 valid waypoints means she doesn't
-  spawn. After world-m1 merges, check `emma.json` against `docs/lanes/world.md` (see
-  `docs/lanes/npc.md`).
+- **world-m1 markers (integrated):** world-m1 merged first with the agreed names. This branch
+  merged `main` and dropped Emma's graybox `cell` fallbacks, so she uses markers only (A-015).
+  A renamed or removed marker on a later map change drops that waypoint with a clear error, and
+  fewer than 2 valid waypoints means she doesn't spawn. `tests/npc/test_npc_db.gd` pins her five
+  marker cells and `tests/world/test_waypoints.gd` (world lane) pins the map side.
+- **Decision ids renumbered at integration:** world-m1 took D-034 to D-036, so this branch's rows
+  are D-037 (Main installs the NPC director) and D-038 (NPC re-entry, OQ-D13).
 - **Event ordering:** the NPC director and the puppy both place things on `scene_changed`, in
   connection order (the director first, connected at boot). Each avoids occupied cells, so they
   can't overlap. A different order only changes who picks a cell first.
@@ -124,10 +126,10 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   `npc_director.gd` (spawning).
 
 ## Open questions
-- **Resolved here:** OQ-D13, by D-035 in the npc lane. The `scene_router.gd` header comment
+- **Resolved here:** OQ-D13, by D-038 in the npc lane. The `scene_router.gd` header comment
   still calls it an open limit; that's left for the integrator, since it's core.
 - **Assumptions to revisit:**
-  - A-015: drop the fallbacks after world-m1.
+  - A-015: done at integration (markers only).
   - A-016: tuning.
   - A-017: route progress across scenes, in npc-m2.
   - A-018: Emma's placeholder lines.
