@@ -17,7 +17,7 @@ without per-task approval._
 - [x] T10 (37ecb99): Lane notes and sync docs
 
 ### Fix round 1 (QA round 1, see qa.md)
-- [ ] F1: synchronous re-registration on re-entry when the last cell is free. The fallback is
+- [x] F1: synchronous re-registration on re-entry when the last cell is free. The fallback is
   deferred. Test: occupied right after a failed `go_to()` returns.
 - [ ] F2: QA round 1 non-blocking items:
   - the director forwards NpcDB errors and warns on an unreachable waypoint pair

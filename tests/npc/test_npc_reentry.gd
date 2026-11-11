@@ -1,10 +1,12 @@
 ## npc-m1 T6: re-entry re-placement (OQ-D13, D-035). An NPC whose world leaves the tree is off
-## the grid (GridMover releases); when it comes back it re-registers deferred at its last cell,
-## or at the nearest free cell when that one is taken, keeping its routine. Covers detach /
-## reattach (also mid-step), a taken cell (exact deterministic cell), no free cell (error, stays
-## off), first entry and another world (no re-registration), a real fresh-SceneRouter rollback
-## (fixture registry tests/fixtures/npc/reentry_scenes.json, scene b claims its spawn on _ready),
-## the pure nearest_free_cell search, and vacate on free.
+## the grid (GridMover releases); when it comes back it re-registers SYNCHRONOUSLY at its last
+## cell when that is free (QA fix F1), or DEFERRED at the nearest free cell when it is taken,
+## keeping its routine. Covers detach / reattach (also mid-step; both on the grid with zero frames
+## awaited), a taken cell (deferred, exact deterministic cell), no free cell (error, stays off),
+## first entry and another world (no re-registration), a real fresh-SceneRouter rollback
+## (fixture registry tests/fixtures/npc/reentry_scenes.json, scene b claims its spawn on _ready;
+## the NPC is on the grid the moment go_to returns false), the pure nearest_free_cell search,
+## and vacate on free (also a pending deferred re-entry dropped).
 ## NPCs have auto_tick = false and fast steps; the test ticks by DT and waits (budgeted) for each
 ## step. A FRESH ui.gd is injected into every NPC (its Interactable). The router test uses a
 ## fresh SceneRouter with a tiny fade and its own world parent, and restores GameState.
@@ -151,10 +153,15 @@ func _tick_until(npc: NpcActor, cond: Callable, each: Callable = Callable()) -> 
 
 
 ## Runs router.go_to with a time budget. Returns its result (false on timeout, plus a failure).
-func _go(router: SceneRouterScript, scene_id: String, spawn_id: String) -> bool:
+## `probe` (optional) runs in the same synchronous continuation, right after go_to returns and
+## before any further frame or deferred-call flush; its return value goes to `probed["value"]`.
+func _go(router: SceneRouterScript, scene_id: String, spawn_id: String,
+		probe: Callable = Callable(), probed: Dictionary = {}) -> bool:
 	var state: Dictionary = {"done": false, "ok": false}
 	var run := func() -> void:
 		state["ok"] = await router.go_to(scene_id, spawn_id)
+		if probe.is_valid():
+			probed["value"] = probe.call()
 		state["done"] = true
 	run.call()
 	assert_true(await _wait_until(func() -> bool: return state["done"]),
@@ -214,11 +221,12 @@ func test_detach_and_reattach_puts_it_back_at_its_last_cell_and_the_routine_cont
 	npc.tick(DT)
 	assert_false(npc.is_placed(), "tick does nothing off the grid")
 	_tree().root.add_child(world)
-	assert_true(npc.is_reentry_pending(), "re-registration is deferred")
-	assert_false(npc.is_placed(), "not synchronously on entering the tree")
-	assert_true(await _wait_until(func() -> bool: return npc.is_placed()), "back on the grid in time")
-	assert_false(npc.is_reentry_pending())
+	# Its last cell is free: back on the grid inside add_child, zero frames awaited.
+	assert_false(npc.is_reentry_pending(), "the synchronous path: nothing deferred")
+	assert_true(npc.is_placed(), "synchronously on entering the tree")
+	assert_true(grid.has_actor(npc))
 	assert_eq(grid.get_cell(npc), MID, "at its last cell")
+	assert_eq(npc.get_mover().get_grid(), grid)
 	assert_eq(npc.get_mover().cell, MID)
 	assert_eq(npc.get_mover().facing, facing, "same facing")
 	assert_eq(npc.position, WorldGrid.cell_to_world(MID))
@@ -239,10 +247,14 @@ func test_detach_mid_step_comes_back_on_the_step_target() -> void:
 	assert_true(npc.get_mover().is_moving())
 	_tree().root.remove_child(world)
 	assert_false(npc.get_mover().is_moving(), "the step tween was cancelled")
+	assert_eq(npc.get_last_cell(), Vector2i(2, 1), "the last cell is the step's target")
 	_tree().root.add_child(world)
-	assert_true(await _wait_until(func() -> bool: return npc.is_placed()), "back on the grid in time")
+	# The target is free: synchronous, zero frames awaited.
+	assert_false(npc.is_reentry_pending(), "the synchronous path: nothing deferred")
+	assert_true(npc.is_placed(), "back on the grid inside add_child")
 	assert_eq(grid.get_cell(npc), Vector2i(2, 1), "on the cell the step had reserved")
 	assert_eq(npc.position, WorldGrid.cell_to_world(Vector2i(2, 1)), "snapped onto it")
+	assert_false(npc.get_mover().is_moving(), "a snap, not a step")
 	assert_true(await _tick_until(npc, func() -> bool: return npc.get_mover().cell == C), "continues to C")
 	_free([world, ui])
 
@@ -258,7 +270,12 @@ func test_reattach_with_its_cell_taken_uses_the_nearest_free_cell() -> void:
 	_tree().root.remove_child(world)
 	var taker: Node2D = _actor(_tree().root, grid, MID, "Taker")  # claims the cell meanwhile
 	_tree().root.add_child(world)
+	# Its last cell is taken: the deferred path, nothing on the grid until the call runs.
+	assert_true(npc.is_reentry_pending(), "re-registration is deferred")
+	assert_false(npc.is_placed(), "not synchronously on entering the tree")
+	assert_false(grid.has_actor(npc))
 	assert_true(await _wait_until(func() -> bool: return npc.is_placed()), "back on the grid in time")
+	assert_false(npc.is_reentry_pending())
 	# neighbors4 from (3, 1): up (3, 0) is wall, down (3, 2) is free.
 	assert_eq(grid.get_cell(npc), Vector2i(3, 2), "the deterministic nearest free cell")
 	assert_eq(npc.get_last_cell(), Vector2i(3, 2))
@@ -362,10 +379,34 @@ func test_router_rollback_brings_the_npc_back_on_the_old_grid() -> void:
 	await _tick(npc)
 	await _tick(npc)
 	assert_eq(npc.get_mover().cell, MID)
-	var ok: bool = await _go(router, "b", "test")
+	# Snapshot taken the moment go_to returns false, before any frame or deferred flush.
+	var probed: Dictionary = {}
+	var probe := func() -> Dictionary:
+		return {
+			"world_is_a": router.get_world() == world_a,
+			"npc_grid_is_a": npc.get_mover().get_grid() == grid,
+			"npc_on_grid": grid.has_actor(npc),
+			"npc_cell": grid.get_cell(npc) if grid.has_actor(npc) else NO_CELL,
+			"pending": npc.is_reentry_pending(),
+			"player_cell": grid.get_cell(player) if grid.has_actor(player) else NO_CELL,
+			"locked": GameState.is_input_locked(),
+			"transitioning": router.is_transitioning(),
+		}
+	var ok: bool = await _go(router, "b", "test", probe, probed)
 	assert_false(ok, "scene b's claimed spawn rolls the transition back")
+	assert_true(probed.has("value"), "the probe ran right after go_to returned")
+	var now: Dictionary = probed.get("value", {})
+	assert_eq(now.get("world_is_a"), true, "at return: back in scene a")
+	assert_eq(now.get("npc_grid_is_a"), true, "at return: the NPC is on scene a's grid")
+	assert_eq(now.get("npc_on_grid"), true, "at return: registered on the grid")
+	assert_eq(now.get("npc_cell"), MID, "at return: at its last cell")
+	assert_eq(now.get("pending"), false, "at return: nothing deferred")
+	assert_eq(now.get("player_cell"), SPAWN, "at return: the player is back on its cell")
+	assert_true(now.get("npc_cell") != now.get("player_cell"), "at return: distinct cells")
+	assert_eq(now.get("locked"), false, "at return: the input lock is popped")
+	assert_eq(now.get("transitioning"), false, "at return: the transition is over")
 	assert_true(router.get_world() == world_a, "back in scene a")
-	assert_true(await _wait_until(func() -> bool: return npc.is_placed()), "the NPC is back on the grid in time")
+	assert_true(npc.is_placed(), "the NPC is on the grid")
 	assert_eq(npc.get_mover().get_grid(), grid, "on scene a's grid")
 	assert_eq(grid.get_cell(npc), MID, "at its last cell")
 	assert_eq(player_mover.get_grid(), grid)
@@ -400,13 +441,21 @@ func test_freeing_the_npc_vacates_its_cell() -> void:
 	queued.queue_free()
 	assert_true(await _wait_until(func() -> bool: return not is_instance_id_valid(queued_id)), "queue_free ran")
 	assert_eq(grid.get_occupant(SW), null, "queue_free(): its cell is empty")
-	# Freed while a re-entry is still pending: the deferred call is dropped, nothing re-registers.
+	# Freed while a re-entry is still pending (its cell was taken, so it is deferred): the
+	# deferred call is dropped, nothing re-registers.
 	var pending: NpcActor = _npc(world, ui, SE, 2)
 	_tree().root.remove_child(world)
+	var blocker := Node.new()
+	assert_true(grid.occupy(blocker, SE), "SE taken while detached")
+	var would: Vector2i = NpcActor.nearest_free_cell(grid, SE, pending.get_avoid(), pending)
+	assert_true(would != NO_CELL and would != SE, "a nearest free cell exists")
 	_tree().root.add_child(world)
 	assert_true(pending.is_reentry_pending())
+	assert_false(pending.is_placed())
 	pending.free()
 	await _frames(3)
-	assert_eq(grid.get_occupant(SE), null, "freed before re-registering: still empty")
+	assert_eq(grid.get_occupant(SE), blocker, "the blocker keeps SE")
+	assert_eq(grid.get_occupant(would), null, "freed before re-registering: the nearest cell is still empty")
 	assert_eq(grid.get_occupant(A), null)
-	_free([world, ui])
+	grid.vacate(blocker)
+	_free([world, blocker, ui])

@@ -55,27 +55,38 @@
 ## talk runs the Interactable is busy, which the routine turns into INTERACTING (stand still,
 ## face the player) until it ends.
 ##
-## Re-entry re-placement (npc-m1 T6, D-035, resolves OQ-D13 without a SceneRouter change):
+## Re-entry re-placement (npc-m1 T6 + QA fix F1, D-035, resolves OQ-D13 without a SceneRouter
+## change):
 ##  - place_on() remembers the grid (get_grid()), and the NPC remembers its last cell and facing
 ##    (get_last_cell(), get_last_facing(): set by place_on() and recorded on leaving the tree;
 ##    GridMover.release() keeps mover.cell / facing).
 ##  - Leaving the tree releases the mover (it vacates the grid, D-020), so a detached world's
-##    NPC is off the grid. When the NPC enters the tree again, it re-registers DEFERRED
-##    (call_deferred, run when the engine flushes deferred calls after the current synchronous
-##    code). SceneRouter's rollback (_swap) re-adds the old world, then re-places the player and
-##    the persistent actors in the same synchronous call, so by the time the NPC re-registers
-##    the player is back on its cell and the NPC can't take it.
-##  - It acts only if, when the deferred call runs, the NPC is still in the tree, was placed
-##    before (has a grid), its mover is off the grid, and its world (Interactable.world_of)
-##    is the world whose grid it was placed on. So a freshly instanced NPC entering the tree
-##    for the first time, an NPC placed again meanwhile, or one moved into another world does
-##    nothing. A freed NPC's pending call is dropped by the engine.
-##  - Cell: the last cell when it isn't blocked, else nearest_free_cell(grid, last cell, avoid,
-##    self). The mover is set up there with the last facing (GridMover.setup: a snap, not a step;
-##    it only happens while a failed transition has the screen black). The routine is KEPT, so
-##    it continues. On a moved-to cell the routine's displacement rules re-plan (a WALK path that
-##    doesn't continue from the new cell is re-planned; a dwell finishes its wait and then walks
-##    from the new cell; RETURNING re-plans its leg).
+##    NPC is off the grid. It re-registers when it enters the tree again, only if it was placed
+##    before (has a grid), its mover is off the grid, and its world (Interactable.world_of) is the
+##    world whose grid it was placed on. So a freshly instanced NPC entering the tree for the
+##    first time, an NPC placed again meanwhile, or one moved into another world does nothing.
+##  - Synchronous path (the normal case): when the last cell isn't blocked for this NPC, it
+##    re-registers there inside _enter_tree (GridMover.setup with the last facing; GridMover has
+##    no _enter_tree/_ready, so the child entering after its parent resets nothing). So when
+##    SceneRouter's rollback (_swap) re-adds the old world, the NPC is back on the grid before
+##    the router re-places the player and the persistent actors, and before go_to() returns
+##    false: the failed transition is complete with no NPC missing from the grid. This can't
+##    take the player's cell: just before the detach the NPC, the player and the persistent
+##    actors were all on that grid on distinct cells, every mover released during the detach,
+##    and nothing else registers on the old grid until the router re-places them.
+##  - Deferred path (last cell taken: something claimed it while the world was out of the tree):
+##    is_reentry_pending() turns true and it re-registers DEFERRED (call_deferred, run when the
+##    engine flushes deferred calls after the current synchronous code, so after a rollback has
+##    re-placed the player), on nearest_free_cell(grid, last cell, avoid, self). The deferred
+##    call re-checks the conditions above (still in the tree, mover still off the grid, same
+##    world); a freed NPC's pending call is dropped by the engine. Any entry that doesn't take
+##    the synchronous path (also a first entry with a grid, or another world) goes through it.
+##  - Either path sets the mover up with the last facing (GridMover.setup: a snap, not a step; a
+##    rollback only happens while a failed transition has the screen black). Detached mid-step,
+##    the last cell is the step's target. The routine is KEPT, so it continues. On a moved-to
+##    cell the routine's displacement rules re-plan (a WALK path that doesn't continue from the
+##    new cell is re-planned; a dwell finishes its wait and then walks from the new cell;
+##    RETURNING re-plans its leg).
 ##  - Nothing free within RELOCATE_MAX_STEPS: push_error naming the NPC, and it stays off the
 ##    grid (tick() does nothing then). get_reentry_errors() keeps those messages.
 ## static nearest_free_cell(grid, from, avoid = [], actor = null, max_steps = RELOCATE_MAX_STEPS)
@@ -144,7 +155,9 @@ func _ready() -> void:
 
 
 func _enter_tree() -> void:
-	if _grid != null and not _reentry_pending:
+	if _grid == null or _reenter_now():
+		return
+	if not _reentry_pending:
 		_reentry_pending = true
 		_reenter.call_deferred()
 
@@ -371,7 +384,8 @@ func get_last_facing() -> Vector2i:
 	return _last_facing
 
 
-## True between entering the tree again and the deferred re-registration.
+## True between entering the tree again and the deferred re-registration (only on the deferred
+## path: the last cell was taken; see the header).
 func is_reentry_pending() -> bool:
 	return _reentry_pending
 
@@ -388,15 +402,30 @@ static func indicator_center(dir: Vector2i) -> Vector2:
 
 # --- Internals ---------------------------------------------------------------------------------
 
-## The deferred re-registration after re-entering the tree (see the header).
+## True when re-entry should re-register: placed before, the mover off the grid, and in the
+## world whose grid it was placed on (see the header).
+func _should_reenter() -> bool:
+	if not is_inside_tree() or _grid == null or get_mover().get_grid() != null:
+		return false
+	var world: Node = Interactable.world_of(self)
+	return world != null and world.call("get_grid") == _grid
+
+
+## The synchronous re-registration in _enter_tree: only when the last cell is free. Returns true
+## when the NPC is back on the grid.
+func _reenter_now() -> bool:
+	if not _should_reenter() or _grid.is_blocked(_last_cell, self):
+		return false
+	return get_mover().setup(_grid, _last_cell, _last_facing)
+
+
+## The deferred re-registration after re-entering the tree with the last cell taken (see the
+## header).
 func _reenter() -> void:
 	_reentry_pending = false
-	var mover: GridMover = get_mover()
-	if not is_inside_tree() or _grid == null or mover.get_grid() != null:
+	if not _should_reenter():
 		return
-	var world: Node = Interactable.world_of(self)
-	if world == null or world.call("get_grid") != _grid:
-		return  # not the world it was placed in
+	var mover: GridMover = get_mover()
 	var cell: Vector2i = nearest_free_cell(_grid, _last_cell, _avoid, self)
 	if cell == NO_CELL or not mover.setup(_grid, cell, _last_facing):
 		var message: String = "NpcActor: npc '%s' re-entered the tree but no cell within %d steps of %s is free; it stays off the grid" % [
