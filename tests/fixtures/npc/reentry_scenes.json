@@ -1,0 +1,15 @@
+{
+	"_note": "npc-m1 T6 fixture registry (tests/npc/test_npc_reentry.gd). Scene a is the plain NPC fixture world. Scene b is the same map with SpawnClaimer, which occupies spawn:test on _ready: the documented content bug that makes the player's setup fail, so go_to(\"b\", \"test\") rolls back to a.",
+	"scenes": {
+		"a": {
+			"path": "res://tests/fixtures/npc/fixture_world.tscn",
+			"spawns": {"test": {"facing": "down"}},
+			"doors": []
+		},
+		"b": {
+			"path": "res://tests/fixtures/npc/reentry_claimed_spawn_world.tscn",
+			"spawns": {"test": {"facing": "left"}},
+			"doors": []
+		}
+	}
+}

@@ -54,10 +54,43 @@
 ## the player starts a talk, with E, through the Interactable (owner clarification 1). While a
 ## talk runs the Interactable is busy, which the routine turns into INTERACTING (stand still,
 ## face the player) until it ends.
+##
+## Re-entry re-placement (npc-m1 T6, D-035, resolves OQ-D13 without a SceneRouter change):
+##  - place_on() remembers the grid (get_grid()), and the NPC remembers its last cell and facing
+##    (get_last_cell(), get_last_facing(): set by place_on() and recorded on leaving the tree;
+##    GridMover.release() keeps mover.cell / facing).
+##  - Leaving the tree releases the mover (it vacates the grid, D-020), so a detached world's
+##    NPC is off the grid. When the NPC enters the tree again, it re-registers DEFERRED
+##    (call_deferred, run when the engine flushes deferred calls after the current synchronous
+##    code). SceneRouter's rollback (_swap) re-adds the old world, then re-places the player and
+##    the persistent actors in the same synchronous call, so by the time the NPC re-registers
+##    the player is back on its cell and the NPC can't take it.
+##  - It acts only if, when the deferred call runs, the NPC is still in the tree, was placed
+##    before (has a grid), its mover is off the grid, and its world (Interactable.world_of)
+##    is the world whose grid it was placed on. So a freshly instanced NPC entering the tree
+##    for the first time, an NPC placed again meanwhile, or one moved into another world does
+##    nothing. A freed NPC's pending call is dropped by the engine.
+##  - Cell: the last cell when it isn't blocked, else nearest_free_cell(grid, last cell, avoid,
+##    self). The mover is set up there with the last facing (GridMover.setup: a snap, not a step;
+##    it only happens while a failed transition has the screen black). The routine is KEPT, so
+##    it continues. On a moved-to cell the routine's displacement rules re-plan (a WALK path that
+##    doesn't continue from the new cell is re-planned; a dwell finishes its wait and then walks
+##    from the new cell; RETURNING re-plans its leg).
+##  - Nothing free within RELOCATE_MAX_STEPS: push_error naming the NPC, and it stays off the
+##    grid (tick() does nothing then). get_reentry_errors() keeps those messages.
+## static nearest_free_cell(grid, from, avoid = [], actor = null, max_steps = RELOCATE_MAX_STEPS)
+##   -> Vector2i: `from` when it isn't blocked for `actor`; else a BFS from `from` over in-bounds,
+##   non-solid cells (actors don't stop the search, walls do) in WorldGrid.neighbors4 order
+##   (up, down, left, right), at most max_steps steps out, returning the first cell found that
+##   isn't blocked for `actor` and isn't in `avoid`. Deterministic. NO_CELL when there is none
+##   (or no grid, or `from` out of bounds).
+## Freed = vacated: freeing the NPC in the tree runs GridMover.release() on exit (D-020).
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
-## is_placed(), static indicator_center(dir).
+## is_placed(), get_grid(), get_last_cell(), get_last_facing(), is_reentry_pending(),
+## get_reentry_errors(), static indicator_center(dir).
 extends Node2D
 
 const Self := preload("res://scripts/npc/npc_actor.gd")
@@ -73,6 +106,8 @@ const INTERACTION_PREFIX: String = "npc."
 ## 16x32 body, pushed toward the facing side (the player's geometry).
 const BODY_CENTER: Vector2 = Vector2(0, -8)
 const INDICATOR_OFFSET: float = 6.0
+## How far (BFS steps) re-entry looks for a free cell when the last one is taken.
+const RELOCATE_MAX_STEPS: int = 8
 
 ## When true, _process ticks the routine with the frame delta. Tests turn it off and call tick().
 @export var auto_tick: bool = true
@@ -92,6 +127,12 @@ var _avoid: Array[Vector2i] = []
 var _start_index: int = 0
 var _configured: bool = false
 var _watched: GridMover = null
+# Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
+var _grid: WorldGrid = null
+var _last_cell: Vector2i = NO_CELL
+var _last_facing: Vector2i = Vector2i.DOWN
+var _reentry_pending: bool = false
+var _reentry_errors: PackedStringArray = []
 
 
 func _ready() -> void:
@@ -100,6 +141,19 @@ func _ready() -> void:
 		mover.facing_changed.connect(_update_indicator)
 	_update_indicator(mover.facing)
 	_apply_ui()
+
+
+func _enter_tree() -> void:
+	if _grid != null and not _reentry_pending:
+		_reentry_pending = true
+		_reenter.call_deferred()
+
+
+func _exit_tree() -> void:
+	if _grid != null:
+		var mover: GridMover = get_mover()
+		_last_cell = mover.cell
+		_last_facing = mover.facing
 
 
 func _process(delta: float) -> void:
@@ -176,7 +230,35 @@ func place_on(grid: WorldGrid, cell: Vector2i, facing: Vector2i = Vector2i.DOWN)
 	if not get_mover().setup(grid, cell, facing):
 		return false  # GridMover.setup warned
 	routine = fresh
+	_grid = grid
+	_last_cell = cell
+	_last_facing = facing
 	return true
+
+
+## The nearest cell to `from` that `actor` may stand on (see the header).
+static func nearest_free_cell(grid: WorldGrid, from: Vector2i, avoid: Array[Vector2i] = [],
+		actor: Object = null, max_steps: int = RELOCATE_MAX_STEPS) -> Vector2i:
+	if grid == null or not grid.in_bounds(from):
+		return NO_CELL
+	if not grid.is_blocked(from, actor):
+		return from
+	var depth: Dictionary = {from: 0}
+	var queue: Array[Vector2i] = [from]
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		if int(depth[cell]) >= max_steps:
+			continue
+		for next: Vector2i in WorldGrid.neighbors4(cell):
+			if depth.has(next) or not grid.in_bounds(next) or grid.is_solid(next):
+				continue
+			depth[next] = int(depth[cell]) + 1
+			if not grid.is_blocked(next, actor) and not next in avoid:
+				return next
+			queue.append(next)
+	return NO_CELL
 
 
 ## Watches `player_mover` (a GridMover; null stops watching).
@@ -275,12 +357,54 @@ func is_placed() -> bool:
 	return get_mover().get_grid() != null
 
 
+## The grid place_on() last put the NPC on (kept while it is off the tree), or null.
+func get_grid() -> WorldGrid:
+	return _grid
+
+
+## Where the NPC stood when it was placed or last left the tree (NO_CELL before place_on()).
+func get_last_cell() -> Vector2i:
+	return _last_cell
+
+
+func get_last_facing() -> Vector2i:
+	return _last_facing
+
+
+## True between entering the tree again and the deferred re-registration.
+func is_reentry_pending() -> bool:
+	return _reentry_pending
+
+
+## Re-entries that found no free cell (also push_error'ed). A copy.
+func get_reentry_errors() -> PackedStringArray:
+	return _reentry_errors.duplicate()
+
+
 ## Where the facing indicator's center goes for `dir`.
 static func indicator_center(dir: Vector2i) -> Vector2:
 	return BODY_CENTER + Vector2(dir) * INDICATOR_OFFSET
 
 
 # --- Internals ---------------------------------------------------------------------------------
+
+## The deferred re-registration after re-entering the tree (see the header).
+func _reenter() -> void:
+	_reentry_pending = false
+	var mover: GridMover = get_mover()
+	if not is_inside_tree() or _grid == null or mover.get_grid() != null:
+		return
+	var world: Node = Interactable.world_of(self)
+	if world == null or world.call("get_grid") != _grid:
+		return  # not the world it was placed in
+	var cell: Vector2i = nearest_free_cell(_grid, _last_cell, _avoid, self)
+	if cell == NO_CELL or not mover.setup(_grid, cell, _last_facing):
+		var message: String = "NpcActor: npc '%s' re-entered the tree but no cell within %d steps of %s is free; it stays off the grid" % [
+				get_npc_id(), RELOCATE_MAX_STEPS, _last_cell]
+		_reentry_errors.append(message)
+		push_error(message)
+		return
+	_last_cell = cell
 
 ## Turns in place (no grid move, no animation). Ignored mid-step or for a non-unit direction.
 func _turn(dir: Vector2i) -> void:
