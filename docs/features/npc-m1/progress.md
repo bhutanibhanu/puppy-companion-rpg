@@ -8,8 +8,8 @@ without per-task approval._
 - [x] T1 (72ea1ba): Grid path planner (`grid_path.gd`)
 - [x] T2 (93693fb): NPC data, loader and route resolution (`npc_db.gd`, `emma.json`)
 - [x] T3 (8d74c16): Routine FSM, part 1: route walking, waits, blocked retry / re-plan / skip
-- [x] T4: Routine FSM, part 2: notice, greeting arming, cooldown, interacting, returning
-- [ ] T5: NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)
+- [x] T4 (848e4e9): Routine FSM, part 2: notice, greeting arming, cooldown, interacting, returning
+- [x] T5: NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)
 - [ ] T6: Re-entry re-placement (OQ-D13)
 - [ ] T7: NpcDirector spawner (enter, re-enter, no duplicates, cleanup, rollback)
 - [ ] T8: Main installs the NPC director (contract change D-034)
