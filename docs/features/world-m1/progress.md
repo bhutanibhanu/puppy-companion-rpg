@@ -12,7 +12,7 @@ when scenes or boot code change)._
 - [x] T5 — Waypoint markers, guarantees and world lane notes (601cdd4)
 - [x] T6 — Door round trip and registry reciprocity tests (96adeb2)
 - [x] T7 — Camera framing math (ee2c822)
-- [>] T8 — Camera focus helper
+- [x] T8 — Camera focus helper (282c7ba)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -211,4 +211,4 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
     warning and change nothing.
 - **Tests:** the scenarios above with a fresh SceneRouter and the real neighborhood, frame
   budgets on every await, all nodes freed, GameState untouched or restored.
-- **Status:** todo
+- **Status:** done (282c7ba). zoom is a Variant, not int, so 2.5 is refused instead of truncated (D-036).
