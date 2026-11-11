@@ -3,6 +3,97 @@
 Newest round on top. Both reviewers run every round: a Sonnet verifier subagent and Codex
 (`codex exec -m gpt-6-sol`, CLAUDE.md "QA reviewers").
 
+## Round 2 (2026-11-11, at `e6086e5`, after fix round 1 and the world-m1 integration): verifier SHIP, Codex NO_SHIP
+
+### Codex
+
+#### Blockers
+- `scripts/npc/npc_db.gd:229` accepts a cell-only waypoint on a map with `waypoint:*` markers.
+  The approved design (`design.md:92`) requires a marker on such maps and permits cell fallbacks
+  only when the map has no waypoint markers. The test (`tests/npc/test_npc_db.gd:472`) currently
+  asserts the conflicting behavior. Reject and report markerless waypoints on marker-contract
+  maps.
+
+#### Non-blocking issues
+- The handoff's diff inventory is slightly stale: it reports 137 lines for itself and 7,001
+  insertions, while the reviewed diff has 140 lines and 7,004 insertions.
+- The deferred re-entry path still leaves an NPC off the grid until a later engine flush if
+  another actor claims its last cell (`npc_actor.gd:157`). The normal rollback path is restored
+  synchronously. No security or sensitive-data handling issue was found.
+
+#### Suggested tests
+- Replace the cell-only contract-map expectation with a test that the waypoint is dropped and an
+  error is reported; retain a test that cell fallbacks work on markerless maps.
+- Test a failed router transition where another actor claims Emma's last cell during re-entry,
+  checking grid occupancy immediately when `go_to()` returns.
+
+#### Verdict
+NO_SHIP
+
+#### Reasoning
+The round 1 blocker is resolved for the normal rollback: the test checks occupancy immediately
+after `go_to()` returns, and Codex reproduced the 576 passing tests and a clean boot smoke.
+Emma's five marker names and cells match the neighborhood map and the world-lane notes, and the
+NPC diff leaves world-lane paths untouched. The remaining marker-contract violation conflicts with
+an explicit approved rule and needs correction before ship.
+
+### Verifier
+
+#### Blockers
+- None. 576 passed, 0 failed.
+- The round 1 rollback blocker is resolved: `_enter_tree` → `_reenter_now()` re-registers before
+  `go_to()` returns, and `test_npc_reentry.gd:357` asserts it in the same continuation.
+- Integration is checked:
+  - Emma's five markers and cells match the map and `docs/lanes/world.md`.
+  - Every npc reference is D-037 or D-038, and world-m1's D-034–D-036 are untouched.
+  - The npc diff has no world-lane edits.
+  - There are no ADR or convention violations and no security issues.
+
+#### Non-blocking issues
+- `OPEN_QUESTIONS.md`, OQ-D13 Resolved row: it still says "deferred" (stale after F1).
+- `DECISIONS.md` A-015: the head and the Revisit column still describe the fallbacks as current.
+- A marker-less waypoint on a contract map is accepted. This is the same finding as Codex's
+  blocker.
+- `design.md` §3 / §4 signatures are stale (`configure(def, cells)`, `place`). The shipped docs are
+  right.
+- The `NpcDB.ROUTINE_DEFAULTS` comment says "failed retries per round". It should say "failures
+  before a re-plan".
+- DEV_STATUS says "PR open" before `/ship`. Check the wording at ship time.
+- The `scene_router.gd` header still calls OQ-D13 open. That's core and is flagged for the
+  integrator.
+- The unreachable-leg warning is a `push_error`. Make sure it can't fire on the shipped map; the
+  real-map test covers that today.
+
+#### Coverage gaps
+- The real-puppy test uses a HELD puppy. An idle FOLLOW puppy moving out of the way mid-wait isn't
+  tested.
+- A rollback while Emma is mid-step.
+- A rollback through the deferred path (taken cell plus a real router).
+- The production `ui == null` path.
+- Deferred to later lanes:
+  - a corridor or two NPCs head-on
+  - a partial contract
+  - a large `dt`
+  - the world freed mid-dialogue
+  - director vs. puppy ordering
+
+#### Verdict
+SHIP
+
+### Decision (milestone mode)
+
+The Codex blocker is in scope and matches the owner's plan-approval clarification 2 ("fallback
+cells apply only to the existing graybox map"). Fix round 2 (the last one allowed):
+- **G1:** on a marker-contract map, a waypoint without a `marker` is an error and is dropped.
+  Fixtures and tests move their cell-only waypoints to real markers or to marker-less maps. Also
+  fix the `ROUTINE_DEFAULTS` comment.
+- **G2:** doc nits: the OQ-D13 row, A-015's head and tail, the stale design signatures, and a fresh
+  handoff stat.
+
+Codex's deferred-path note stays as is. That path runs only when something claimed the NPC's cell
+while its world was out of the tree, which the router never does, and it resolves on the same
+frame's deferred flush. It's recorded in the lane notes.
+
 ## Round 1 (2026-11-10, at `16f05e5`): verifier SHIP, Codex NO_SHIP
 
 ### Codex

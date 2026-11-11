@@ -17,12 +17,26 @@ without per-task approval._
 - [x] T10 (37ecb99): Lane notes and sync docs
 
 ### Fix round 1 (QA round 1, see qa.md)
-- [x] F1: synchronous re-registration on re-entry when the last cell is free. The fallback is
-  deferred. Test: occupied right after a failed `go_to()` returns.
-- [x] F2: QA round 1 non-blocking items:
+- [x] F1 (41912a7): synchronous re-registration on re-entry when the last cell is free. The
+  fallback is deferred. Test: occupied right after a failed `go_to()` returns.
+- [x] F2 (c1bceb8): QA round 1 non-blocking items:
   - the director forwards NpcDB errors and warns on an unreachable waypoint pair
   - a real-`DogController` blocker regression test
   - doc wording (the map-wide marker rule, failures before re-plan, the handoff file count)
+- [x] Integration (865df30): merged `main` after world-m1 (PR #4).
+  - Renumbered the decision rows: D-034 → D-037, D-035 → D-038.
+  - `emma.json` uses markers only.
+  - The real-map tests now assert the marker cells.
+
+### Fix round 2 (QA round 2, see qa.md)
+- [ ] G1: on a marker-contract map, a waypoint with no `marker` is an error and is dropped
+  (owner plan clarification 2). Fixtures and tests move their cell-only waypoints to real markers
+  or to marker-less maps. Also fix the `ROUTINE_DEFAULTS` comment wording.
+- [ ] G2: doc nits:
+  - the OQ-D13 Resolved row (synchronous)
+  - A-015's head and tail
+  - the design §3 / §4 signatures
+  - a refreshed handoff stat
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
