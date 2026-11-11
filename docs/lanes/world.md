@@ -115,6 +115,25 @@ from hard-coded coordinates. Need a named cell (a start spot for Emma, Cooper or
 retreat point)? Ask for a marker in `docs/lanes/<lane>.md` "Requests to other lanes", and the world
 lane adds it.
 
+## Camera focus for the encounter lane
+
+`scripts/world/camera_focus.gd` (D-036; full contract in its header). Add one as a child of your
+encounter node. Inject `router` in tests (null means the SceneRouter autoload).
+
+- `focus([cooper, puppy, emma], 2)` frames the targets. Node2D targets are tracked every frame
+  and freed ones are dropped. `Vector2` global points stay fixed. Zoom is an int 1..3 only (OQ-D7).
+  It returns `false` and changes nothing on a bad zoom, no valid target, or no world loaded.
+- Call `focus` again to reframe. `release()` puts the camera back on the player at the old zoom.
+  It runs by itself on a scene change and when the helper leaves the tree, and a second call does
+  nothing. You never call `FollowCamera.refresh()` yourself: the helper does after every zoom change.
+- Use `CameraFraming.best_zoom(points, camera.get_view_size(), 2, margin)` to pick the largest
+  zoom that still fits everyone. At 480×270, zoom 2 shows 15×8.4 tiles.
+- The map limits still clamp the view near map edges. At zoom 2 the view center stays within
+  x 120–648 and y 68–380 px (the 768×448 map). That covers the middle of `area:encounter`
+  (about (592,320) px), but framing near its east edge (x 41–45) gets shifted.
+- The anchor is a `top_level` child of the player named `CameraFocusAnchor`. Don't free it
+  yourself: `release()` does.
+
 ## Integration requirements for the npc lane
 
 - **Names.** The 8 `waypoint:` names above were agreed with npc-m1 (owner-relayed 2026-11-10).
