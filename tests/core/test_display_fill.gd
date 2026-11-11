@@ -88,6 +88,18 @@ func test_plan_leaves_chosen_sizes_and_tiny_screens_alone() -> void:
 	assert_eq(WindowFit.plan(configured, configured, Vector2i(1920, 1080), Vector2i(0, 270)), 0, "bad base")
 
 
+func test_plan_lands_on_whole_real_pixels() -> void:
+	var configured := Vector2i(1440, 810)
+	# A 1x 1080p monitor beside a 2x MacBook reports 3840x2160 units (measured 2026-11-10).
+	var ext_usable := Vector2i(3840, 2100)
+	assert_eq(WindowFit.best_scale(BASE, ext_usable), 7, "7x in units would be 3.5 real pixels")
+	assert_eq(WindowFit.plan(configured, configured, ext_usable, BASE, 2), 6, "rounded to 6x = 3 real pixels")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(3024, 1754), BASE, 1), 5, "Retina screen unchanged")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(1200, 700), BASE, 2), 2, "smallest whole step")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(900, 600), BASE, 2), 0, "can't hold 1 real px per art px")
+	assert_eq(WindowFit.plan(configured, configured, ext_usable, BASE, 0), 7, "a bad ratio counts as 1")
+
+
 func test_fit_skips_headless_and_null() -> void:
 	var before: Vector2i = _tree().root.size
 	assert_eq(WindowFit.fit(null), 0, "null window")

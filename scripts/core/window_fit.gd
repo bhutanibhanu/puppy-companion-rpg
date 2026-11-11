@@ -1,6 +1,8 @@
 ## Boot-time window sizing (display-fill, DECISIONS D-037). The game renders at the 480×270 base
-## (D-006) and scales by whole numbers only. The fixed 1440×810 window override is in screen
-## pixels, so on a 2× (Retina) screen it showed at half size. fit() resizes the windowed game to
+## (D-006) and scales by whole numbers only. Godot on macOS measures every screen in units of
+## the highest-scale screen attached (`screen_get_max_scale()`): with a 2× MacBook screen, a 1×
+## 1080p monitor reports 3840×2160. The fixed 1440×810 override is in those units, so it showed
+## at half size on both screens (measured 2026-11-10). fit() resizes the windowed game to
 ## the largest whole multiple of the base that fits FRACTION of the current screen's usable area,
 ## and centers it there. Fullscreen and resizing are left to the engine: `aspect="expand"` with
 ## integer scaling fills the extra space with more world instead of black bars (D-037).
@@ -9,8 +11,13 @@
 ##   <= usable * fraction on both axes, else 1.
 ## - plan(current, configured, usable, base) is pure (tested): the scale fit() would apply, or 0
 ##   to leave the window alone. 0 when the window is not at the project's configured size
-##   (someone chose a size: `--resolution`, the editor's run settings) or when the usable area
-##   can't hold even the 1x base (the OS keeps its own clamp).
+##   (someone chose a size: `--resolution`, the editor's run settings; `--resolution 1440x810`
+##   looks like a default launch and is fitted) or when the usable area
+##   can't hold even the 1x base (the OS keeps its own clamp). `units_per_pixel` is how many
+##   Godot units one real screen pixel spans (max scale / that screen's scale: 1 on the Retina
+##   screen, 2 on a 1× monitor next to it). The scale is rounded down to a multiple of it, so each
+##   art pixel covers whole real pixels (7× in units on the 1080p monitor would be 3.5 real
+##   pixels; 6× gives exactly 3).
 ## - fit(window) returns the scale it applied, or 0 when it skipped: plan() said 0, a headless
 ##   display, a game embedded in the editor, a movie capture (--write-movie keeps its fixed
 ##   size), a window that is not in windowed mode, or a null window. `--position` alone is not
@@ -46,12 +53,24 @@ static func configured_size() -> Vector2i:
 	return base_size()
 
 
-static func plan(current: Vector2i, configured: Vector2i, usable: Vector2i, base: Vector2i) -> int:
+static func plan(current: Vector2i, configured: Vector2i, usable: Vector2i, base: Vector2i,
+		units_per_pixel: int = 1) -> int:
 	if current != configured:
 		return 0
-	if base.x <= 0 or base.y <= 0 or usable.x < base.x or usable.y < base.y:
+	var step: int = maxi(units_per_pixel, 1)
+	if base.x <= 0 or base.y <= 0 or usable.x < base.x * step or usable.y < base.y * step:
 		return 0
-	return best_scale(base, usable)
+	var k: int = best_scale(base, usable)
+	k -= k % step
+	return maxi(k, step)
+
+
+## Godot units per real pixel on `screen` (macOS: max scale / screen scale; 1 elsewhere).
+static func units_per_pixel(screen: int) -> int:
+	var own: float = DisplayServer.screen_get_scale(screen)
+	if own <= 0.0:
+		return 1
+	return maxi(roundi(DisplayServer.screen_get_max_scale() / own), 1)
 
 
 static func fit(window: Window) -> int:
@@ -66,7 +85,7 @@ static func fit(window: Window) -> int:
 	if usable.size.x <= 0 or usable.size.y <= 0:
 		return 0
 	var base: Vector2i = base_size()
-	var k: int = plan(window.size, configured_size(), usable.size, base)
+	var k: int = plan(window.size, configured_size(), usable.size, base, units_per_pixel(screen))
 	if k == 0:
 		return 0
 	var size: Vector2i = base * k

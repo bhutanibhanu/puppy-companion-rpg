@@ -31,7 +31,7 @@ away from it. Rejected options and trade-offs: [ADR-0001](adr/0001-engine-godot-
 
 **Project settings that matter** (`project.godot`, enforced by `tests/core/test_project_config.gd`):
 viewport 480×270, window override 1440×810, `stretch/mode="viewport"`,
-`stretch/scale_mode="integer"`, `default_texture_filter=0` (Nearest), 2D transform and
+`stretch/aspect="expand"` (the view can grow past 480×270, D-037), `stretch/scale_mode="integer"`, `default_texture_filter=0` (Nearest), 2D transform and
 vertex snapping on, `rendering_method` (and `.mobile`) `gl_compatibility`,
 `run/main_scene="res://scenes/main/main.tscn"` (D-006, D-007, D-008). Input actions:
 `move_up/down/left/right` (WASD + arrows), `interact` (E), `observe` (Q), `actions` (Space),

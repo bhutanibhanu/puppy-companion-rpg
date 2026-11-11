@@ -15,7 +15,7 @@ Task C): cozy, charming, readable, classic top-down RPG (FireRed/LeafGreen).
 | Base (game) resolution | **480×270** | `display/window/size/viewport_width/height` |
 | Window override | **1440×810** (3×): the launch size. `WindowFit` only resizes a window still at this size, so a run that sets its own (`--resolution`) keeps it | `window_width/height_override` |
 | Stretch | mode `viewport`, aspect `expand`, scale mode `integer` (D-037) | `display/window/stretch/*` |
-| Boot window (D-037) | the largest whole multiple of 480×270 that fits 90% of the screen: 2400×1350 (5×) on a 2× MacBook screen, 1440×810 (3×) on 1080p | `scripts/core/window_fit.gd` |
+| Boot window (D-037) | the largest whole multiple of 480×270 that fits 90% of the screen: 2400×1350 (5×) on a 2× MacBook screen, 1440×810 real pixels (3×) on a 1080p monitor (whole real pixels per art pixel, D-037) | `scripts/core/window_fit.gd` |
 | Fullscreen 1920×1080 | 4× (exact) | follows from integer scaling |
 | Other shapes | `expand` grows the view on the roomier axis (16:10 1920×1200: 480×300; MacBook fullscreen, measured 3024×1898 below the notch: 480×301 at 6×). Bars smaller than one scale step remain. Very wide screens can be wider than a map (3440×1440 gives 645×270 at 5×, the neighborhood is 640 px), and the camera then centers the map on that axis. | D-037 |
 | Visible area | at least 30×16.875 tiles (480/16 × 270/16); taller or wider screens show more | |
