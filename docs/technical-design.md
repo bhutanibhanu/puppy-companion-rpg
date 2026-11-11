@@ -1,7 +1,8 @@
 # Technical design
 
-_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows) and
-puppy-m1 (PR #3: the dog controller, brain and behavior data rows). Last updated 2026-11-10._
+_Describes `main`: foundation (PR #1) plus dialogue-m1 (PR #2, §3 dialogue rows),
+puppy-m1 (PR #3: the dog controller, brain and behavior data rows) and world-m1 (PR #4: the
+layouts, markers, Interactables and camera focus rows). Last updated 2026-11-11._
 
 Spec 01 §9 deliverable 1. It describes the code as it is. Decisions are cited by id
 (`D-0xx`, `A-00x`) from [`DECISIONS.md`](DECISIONS.md), and spec sections as `01 §6`
@@ -176,10 +177,13 @@ root (Window)
    │     ├─ Actors        Node2D, origin, y_sort_enabled
    │     │  ├─ Player     router-owned, persistent across swaps
    │     │  │  ├─ GridMover, Body, FacingIndicator
-   │     │  │  └─ FollowCamera   Camera2D, router-owned, child of the player
+   │     │  │  ├─ FollowCamera   Camera2D, router-owned, child of the player
+   │     │  │  └─ CameraFocusAnchor  only while an encounter's camera_focus.gd is focused;
+   │     │  │                        the camera then sits under it (D-036)
    │     │  └─ Dog        the puppy (dog_controller.gd), persistent actor (add_persistent_actor)
    │     │     └─ GridMover, Body, FacingIndicator, Emote
-   │     ├─ FoodBowl      Interactable (authored in house.tscn)
+   │     ├─ FoodBowl, ToyBasket, Bed, Leash   Interactables (authored in house.tscn;
+   │     │                the neighborhood has Sign), dialogue_id = interaction_id
    │     └─ Door_<marker> door.gd, created by the router from data/scenes.json
    └─ DebugOverlay        CanvasLayer, layer 50, hidden until F3
 ```

@@ -1,6 +1,6 @@
 # MVP implementation plan
 
-_Last updated: 2026-11-10. Spec 01 §9 deliverable 3._
+_Last updated: 2026-11-11. Spec 01 §9 deliverable 3._
 
 **MVP target:** one complete first day, about 15–20 minutes of play (01 §1), due **early
 December 2026**. Opening → home → walk with dog-owner encounters → return home (01 §3).
@@ -48,7 +48,7 @@ foundation
 - **Done:** suite + boot smoke green. Manual play checklist passes (DEV_STATUS). Docs + ADRs
   + lanes/prompts written. Merged to `main` by the owner.
 
-### 2. world-m1
+### 2. world-m1 (done, merged to `main` in PR #4, 2026-11-11)
 - **Goal:** the first real layouts of the home and neighborhood (01 §2D), routine locations
   for spec 03 (bench, park entrance, porch with plants, walking-path loop, 03 §2) as map
   markers, interactable markers for the toy basket, bed and leash, and a camera focus/zoom
@@ -57,6 +57,12 @@ foundation
 - **Depends on:** foundation.
 - **Done:** maps validate and every spawn reaches every walkable cell (existing map tests).
   Markers are named for the npc and encounter lanes. Camera helper tested.
+- **Merged:** a cozy 14×10 home with all four props as Interactables (`dialogue_id =
+  interaction_id`), a 48×28 neighborhood with a park and `area:encounter` Rect2i(28,15,18,10),
+  the 8 `waypoint:` markers agreed with npc-m1 (D-035), per-prop tiles (D-034) and the encounter
+  camera focus helper (D-036). The owner approved the layouts as the initial playable version;
+  their visual feel is reviewed in playtesting and refined in art-pass-1. Contracts and cells:
+  `docs/lanes/world.md`.
 
 ### 3. puppy-m1 (done, merged to `main` in PR #3, 2026-11-10)
 - **Goal:** a lightweight puppy FSM with Follow and Idle and one or two simple context
@@ -89,7 +95,8 @@ foundation
 - **Goal:** one NPC with a short waypoint route, idle and walking states, collision handling
   (pause/retry, never push), and pause/resume when approached (03 §6, §7).
 - **Owns:** `scripts/npc/`, `data/npcs/`, `tests/npc/`.
-- **Depends on:** dialogue-m1 (D-016). It uses world-m1 markers if available.
+- **Depends on:** dialogue-m1 (D-016). Uses world-m1's `waypoint:` markers (on `main` since
+  PR #4, D-035).
 - **Done:** the NPC walks its route without visible teleporting or getting stuck, stops while
   talking, and resumes. Routine FSM unit-tested.
 

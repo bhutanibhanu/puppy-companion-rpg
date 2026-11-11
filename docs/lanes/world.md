@@ -1,6 +1,6 @@
 # Lane notes: world
 
-_Lane: world. Milestone: world-m1 (branch `feat/world-m1`, in progress). Running notes for the
+_Lane: world. Milestone: world-m1 (merged to `main` in PR #4, 2026-11-11). Running notes for the
 integrator, the other lanes and the next milestone's chat. Append, don't rewrite
 (`docs/workflow/lanes.md` §7)._
 
@@ -162,10 +162,20 @@ encounter node. Inject `router` in tests (null means the SceneRouter autoload).
 
 None outstanding.
 
+## Status after merge (2026-11-11)
+
+- world-m1 merged in PR #4 (`b6ea4d3`, squash merge). D-034, D-035 and D-036 are `active`.
+  Suite 453 passed, 0 failed, and the boot smoke is clean on the merged `main`.
+- **Owner, 2026-11-11:** the house and neighborhood layouts are approved as the initial playable
+  version. Their visual feel is reviewed during playtesting and refined in the art pass
+  (art-pass-1). The approval covers the extra `tests/core/test_scene_router.gd` edit.
+- The waypoint contract is also summarized in `docs/workflow/lanes.md` §10 ("Map markers").
+
 ## Follow-ups (QA round 1, non-blocking, both reviewers SHIP)
 
-For the next world milestone, or for the encounter lane when it first uses the camera helper.
-None of these is reached by anything in play today.
+**Carry these into the encounter integration** (encounter-emma-cooper is the first user of
+`camera_focus.gd`), or into the next world milestone if it comes first. Nothing in play reaches
+them today.
 - **`camera_focus.gd` hardening:**
   - Treat a valid Node2D target that has left the tree like a freed one, so it is never read
     through `global_position` while detached.
