@@ -16,6 +16,7 @@ y_sort_enabled = true
 [node name="Sign" type="Node" parent="."]
 script = ExtResource("2_interactable")
 interaction_id = "neighborhood.sign"
+dialogue_id = "neighborhood.sign"
 speaker = "Sign"
 lines = PackedStringArray("NEIGHBORHOOD SIGN (placeholder text).")
 marker = "object:sign"

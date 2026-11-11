@@ -27,22 +27,37 @@ const NO_COORDS: Vector2i = Vector2i(-1, -1)
 ## PLACEHOLDER colors (not art direction). The home is warmer and richer than outdoors (spec 01
 ## §2D): honey floor, rose rug, walnut furniture. Outdoors is muted. Solid tiles are drawn with a
 ## darker 1px border so walls and obstacles read at a glance. `door` (teal) and `object` (bright
-## yellow, "press E here") are shared by both maps.
+## yellow) are shared by both maps. Interactable props each have their own solid tile id in one
+## bright gold/amber "press E here" family (world-m1, D-034), so the art lane can swap a bowl, a
+## basket, a bed, a leash hook and a sign separately. `object` stays for fixtures and generic use.
 ## Each entry: id (used by map legends), area (house / outside / shared, for documentation and
 ## tests), color (#rrggbb), solid (WorldGrid blocks it).
 const TILES: Array[Dictionary] = [
 	# House (warm).
 	{"id": "floor", "area": "house", "color": "#d9a66c", "solid": false},
 	{"id": "rug", "area": "house", "color": "#b8475c", "solid": false},
+	{"id": "doormat", "area": "house", "color": "#a86f35", "solid": false},
 	{"id": "wall", "area": "house", "color": "#3d2a22", "solid": true},
+	{"id": "window", "area": "house", "color": "#9fd3e6", "solid": true},
 	{"id": "furniture", "area": "house", "color": "#7b5236", "solid": true},
+	{"id": "counter", "area": "house", "color": "#9a5b3c", "solid": true},
+	{"id": "table", "area": "house", "color": "#a8804f", "solid": true},
+	{"id": "couch", "area": "house", "color": "#6e3a6b", "solid": true},
+	{"id": "houseplant", "area": "house", "color": "#3f8f3a", "solid": true},
 	# Shared.
 	{"id": "door", "area": "shared", "color": "#3fa7a9", "solid": false},
 	{"id": "object", "area": "shared", "color": "#ffd23f", "solid": true},
+	# Interactable props ("press E here": bright gold/amber, each distinct).
+	{"id": "food_bowl", "area": "house", "color": "#ff9f1c", "solid": true},
+	{"id": "toy_basket", "area": "house", "color": "#ffe14d", "solid": true},
+	{"id": "pet_bed", "area": "house", "color": "#ffbe3d", "solid": true},
+	{"id": "leash_hook", "area": "house", "color": "#e6a800", "solid": true},
+	{"id": "sign", "area": "outside", "color": "#fff27a", "solid": true},
 	# Outside (muted).
 	{"id": "grass", "area": "outside", "color": "#6f9a5a", "solid": false},
 	{"id": "sidewalk", "area": "outside", "color": "#b4b4aa", "solid": false},
 	{"id": "road", "area": "outside", "color": "#56565e", "solid": false},
+	{"id": "crosswalk", "area": "outside", "color": "#d4cc94", "solid": false},
 	{"id": "path", "area": "outside", "color": "#b39b6c", "solid": false},
 	{"id": "porch", "area": "outside", "color": "#9c7a5a", "solid": false},
 	{"id": "house_wall", "area": "outside", "color": "#8e8294", "solid": true},
@@ -50,6 +65,7 @@ const TILES: Array[Dictionary] = [
 	{"id": "fence", "area": "outside", "color": "#e8e2d0", "solid": true},
 	{"id": "bench", "area": "outside", "color": "#6b4a2e", "solid": true},
 	{"id": "plants", "area": "outside", "color": "#c45f8f", "solid": true},
+	{"id": "water", "area": "outside", "color": "#4f7f9e", "solid": true},
 ]
 
 
