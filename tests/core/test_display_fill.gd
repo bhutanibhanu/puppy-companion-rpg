@@ -75,6 +75,19 @@ func test_best_scale_table() -> void:
 	assert_eq(WindowFit.best_scale(Vector2i(0, 270), Vector2i(1920, 1080)), 1, "bad base returns 1")
 
 
+func test_plan_leaves_chosen_sizes_and_tiny_screens_alone() -> void:
+	var configured := Vector2i(1440, 810)
+	assert_eq(WindowFit.configured_size(), configured, "project override")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(3024, 1754), BASE), 5, "default launch on a 2x MacBook")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(1920, 1050), BASE), 3, "default launch on 1080p")
+	assert_eq(WindowFit.plan(Vector2i(960, 540), configured, Vector2i(3024, 1754), BASE), 0,
+			"--resolution 960x540 is kept")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(479, 900), BASE), 0, "too narrow for 1x")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(900, 269), BASE), 0, "too short for 1x")
+	assert_eq(WindowFit.plan(configured, configured, BASE, BASE), 1, "exactly 1x still fits")
+	assert_eq(WindowFit.plan(configured, configured, Vector2i(1920, 1080), Vector2i(0, 270)), 0, "bad base")
+
+
 func test_fit_skips_headless_and_null() -> void:
 	var before: Vector2i = _tree().root.size
 	assert_eq(WindowFit.fit(null), 0, "null window")
@@ -143,6 +156,22 @@ func test_resize_before_a_map_is_a_no_op() -> void:
 	var before: Rect2i = _limits(camera)
 	_host.size = Vector2i(480, 311)
 	assert_eq(_limits(camera), before, "no map rect: limits untouched")
+	await _cleanup()
+
+
+func test_entering_a_differently_sized_viewport_recomputes_limits() -> void:
+	var camera: FollowCamera = _camera_in_viewport(BASE)
+	camera.set_map_rect(HOUSE_PX)
+	assert_eq(_limits(camera), FollowCamera.compute_limits(HOUSE_PX, Vector2(BASE)), "first viewport")
+	var other := SubViewport.new()
+	other.size = Vector2i(480, 311)
+	_tree().root.add_child(other)
+	var target := Node2D.new()
+	other.add_child(target)
+	camera.follow(target)
+	assert_eq(_limits(camera), FollowCamera.compute_limits(HOUSE_PX, Vector2(480, 311)),
+			"limits match the new viewport at once, without a resize")
+	other.queue_free()
 	await _cleanup()
 
 

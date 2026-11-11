@@ -124,6 +124,8 @@ func _enter_tree() -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
 		vp.size_changed.connect(_on_viewport_size_changed)
+	# A new parent can sit in a viewport of another size: match it now, not on the next resize.
+	_on_viewport_size_changed()
 
 
 func _exit_tree() -> void:
@@ -132,8 +134,9 @@ func _exit_tree() -> void:
 		vp.size_changed.disconnect(_on_viewport_size_changed)
 
 
-# Recomputes the limits for the new view size. Unlike refresh(), it never makes this camera
-# current, so a resize can't take the view from another camera.
+# Recomputes the limits for the current view size (on resize and on tree entry). Unlike
+# refresh(), it never makes this camera current, so a resize can't take the view from another
+# camera.
 func _on_viewport_size_changed() -> void:
 	if not map_rect.has_area():
 		return

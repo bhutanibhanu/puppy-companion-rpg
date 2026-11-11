@@ -7,9 +7,14 @@
 ##
 ## - best_scale(base, usable, fraction) is pure (tested): the largest k >= 1 with base * k
 ##   <= usable * fraction on both axes, else 1.
-## - fit(window) returns the scale it applied, or 0 when it skipped: a headless display, a game
-##   embedded in the editor, a movie capture (--write-movie keeps its fixed size), a window that
-##   is not in windowed mode, or a null window.
+## - plan(current, configured, usable, base) is pure (tested): the scale fit() would apply, or 0
+##   to leave the window alone. 0 when the window is not at the project's configured size
+##   (someone chose a size: `--resolution`, the editor's run settings) or when the usable area
+##   can't hold even the 1x base (the OS keeps its own clamp).
+## - fit(window) returns the scale it applied, or 0 when it skipped: plan() said 0, a headless
+##   display, a game embedded in the editor, a movie capture (--write-movie keeps its fixed
+##   size), a window that is not in windowed mode, or a null window. `--position` alone is not
+##   detectable and is overridden by the centering.
 ## Main calls fit() once at the start of _ready (opening-flow: keep that call when you replace
 ## the quick-start body). Reference it as
 ## `const WindowFit := preload("res://scripts/core/window_fit.gd")` (D-017).
@@ -32,6 +37,23 @@ static func base_size() -> Vector2i:
 			ProjectSettings.get_setting("display/window/size/viewport_height"))
 
 
+## The window size the project asks for (the override, else the base).
+static func configured_size() -> Vector2i:
+	var w: int = ProjectSettings.get_setting("display/window/size/window_width_override", 0)
+	var h: int = ProjectSettings.get_setting("display/window/size/window_height_override", 0)
+	if w > 0 and h > 0:
+		return Vector2i(w, h)
+	return base_size()
+
+
+static func plan(current: Vector2i, configured: Vector2i, usable: Vector2i, base: Vector2i) -> int:
+	if current != configured:
+		return 0
+	if base.x <= 0 or base.y <= 0 or usable.x < base.x or usable.y < base.y:
+		return 0
+	return best_scale(base, usable)
+
+
 static func fit(window: Window) -> int:
 	if window == null or DisplayServer.get_name() == "headless":
 		return 0
@@ -44,7 +66,9 @@ static func fit(window: Window) -> int:
 	if usable.size.x <= 0 or usable.size.y <= 0:
 		return 0
 	var base: Vector2i = base_size()
-	var k: int = best_scale(base, usable.size)
+	var k: int = plan(window.size, configured_size(), usable.size, base)
+	if k == 0:
+		return 0
 	var size: Vector2i = base * k
 	window.size = size
 	window.position = usable.position + (usable.size - size) / 2
