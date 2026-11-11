@@ -29,12 +29,12 @@ PR #4._
   camera focus helper (D-036). 8 tasks, one commit each. QA round 1: verifier and Codex both
   SHIP. The owner approved the layouts as the initial playable version; their visual feel is
   reviewed in playtesting and refined in the art pass.
-- **display-fill:** branch `feat/display-fill`, PR pending review (owner request 2026-11-10, D-037).
+- **display-fill:** merged to `main` (PR #6, 2026-11-10, merge commit; owner request, D-037).
   Fullscreen and other screen shapes fill with more world instead of black bars (crisp
   whole-number scaling kept), the window opens at the largest whole multiple that fits the
   screen (2400×1350 on a 2× MacBook screen instead of a half-size 1440×810; 1440×810 real pixels
   on a 1080p monitor), and the camera keeps the map edges right while resizing.
-- **Tests:** 453 headless tests pass on `main` (467 on `feat/display-fill`). The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 467 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
 ## Milestones
@@ -48,8 +48,8 @@ early December 2026.
 | dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
 | puppy-m1 | `feat/puppy-m1` | **merged (PR #3, 2026-11-10)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032 and D-033 active, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
 | world-m1 | `feat/world-m1` | **merged (PR #4, 2026-11-11)** | T1–T8 done. D-034 (per-prop tiles), D-035 (waypoint contract), D-036 (camera focus) active. Listed test edits: `tests/core/test_interactable.gd`, `tests/core/test_scene_router.gd`, `tests/dialogue/test_scene_dialogue.gd` (owner-approved). Markers, cells, npc/encounter contracts and QA follow-ups: `docs/lanes/world.md`. |
-| display-fill (owner request) | `feat/display-fill` | **PR pending review** | Aspect expand + boot window fit + resize-aware camera (D-037, planned). Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
-| npc-m1, npc-m2 (spec 03 M1–M2) | `feat/npc-m1` | npc-m1 in progress (own worktree); npc-m2 not started | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). The 8 `waypoint:` markers npc-m1 agreed with world-m1 are on `main` (D-035). When npc-m1 merges, check its waypoint names against `docs/lanes/world.md`. |
+| display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
+| npc-m1, npc-m2 (spec 03 M1–M2) | `feat/npc-m1` | npc-m1 in progress (own worktree); npc-m2 not started | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). The 8 `waypoint:` markers npc-m1 agreed with world-m1 are on `main` (D-035). When npc-m1 merges, check its waypoint names against `docs/lanes/world.md`. npc-m1 (PR #5) also edits `main.gd` `_ready()`: merge `main` into it first and keep display-fill's `WindowFit.fit` call as step 0 (D-037). |
 | encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
@@ -87,7 +87,7 @@ early December 2026.
 - **Camera:** follows the player with no lag or smoothing. It centers the small house map and
   clamps to the neighborhood's edges (D-023). **world-m1:** `scripts/world/camera_focus.gd`
   frames several targets at an integer zoom for encounters and hands the camera back (D-036);
-  nothing uses it in play yet (encounter lane). On `feat/display-fill` the camera also
+  nothing uses it in play yet (encounter lane). The camera also
   re-clamps when the window is resized or goes fullscreen (D-037).
 - **UI facade:** `say`, `say_lines`, `choose` (1–4 or arrows + Enter, optional Esc cancel),
   non-blocking `bubble` (tracks its node) and `toast`, and a dialogue-lane handler seam
@@ -121,8 +121,8 @@ Full module map, scene tree and data flow: [`technical-design.md`](technical-des
 Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [`adr/`](adr/).
 
 - **Engine:** Godot 4.7.2, GDScript only, GL Compatibility renderer. 480×270 base, integer
-  scaling, Nearest filtering, pixel snap (D-001, D-006, D-007). 1440×810 window override; on
-  `feat/display-fill` the boot fit resizes it to the largest whole multiple that fits the screen,
+  scaling, Nearest filtering, pixel snap (D-001, D-006, D-007). 1440×810 window override; the
+  boot fit resizes it to the largest whole multiple that fits the screen,
   and aspect `expand` grows the view to the window's shape (D-037).
 - **Autoloads (exactly four, in order, test-enforced, D-004):** `Events` (signal bus),
   `GameState` (player, puppy, flags, encounters, `npcs`, `world_phase`, input-lock reason
@@ -155,7 +155,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
