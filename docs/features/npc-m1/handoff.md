@@ -7,37 +7,37 @@ pauses with a nonblocking greeting when the player approaches, stops while talki
 She's spawned at runtime from `data/npcs/` without editing any world scene (spec 03 §13 M1).
 
 ## Files changed
-_`git diff --stat main..HEAD` after integrating world-m1 (PR #4)._
+_`git diff --stat main..HEAD` after fix round 2 (this file's own line is from just before its last edit)._
 ```
  data/npcs/emma.json                                 |  19 +
  docs/DECISIONS.md                                   |   6 +
  docs/DEV_STATUS.md                                  |  34 +-
  docs/OPEN_QUESTIONS.md                              |   2 +-
- docs/features/npc-m1/design.md                      | 279 +++++++++
- docs/features/npc-m1/handoff.md                     | 137 +++++
- docs/features/npc-m1/progress.md                    | 294 ++++++++++
- docs/features/npc-m1/qa.md                          | 105 ++++
+ docs/features/npc-m1/design.md                      | 282 +++++++++
+ docs/features/npc-m1/handoff.md                     | 140 +++++
+ docs/features/npc-m1/progress.md                    | 308 ++++++++++
+ docs/features/npc-m1/qa.md                          | 196 +++++++
  docs/features/npc-m1/state.json                     |   7 +
- docs/lanes/npc.md                                   | 138 +++++
+ docs/lanes/npc.md                                   | 150 +++++
  docs/technical-design.md                            |   9 +-
  docs/workflow/lanes.md                              |  14 +-
  scenes/actors/npc/npc.tscn                          |  31 +
  scripts/core/main.gd                                |  32 +-
  scripts/npc/grid_path.gd                            |  70 +++
  scripts/npc/npc_actor.gd                            | 458 +++++++++++++++
- scripts/npc/npc_db.gd                               | 470 +++++++++++++++
+ scripts/npc/npc_db.gd                               | 478 +++++++++++++++
  scripts/npc/npc_director.gd                         | 275 +++++++++
  scripts/npc/npc_routine.gd                          | 658 +++++++++++++++++++++
  tests/core/test_main_boot.gd                        |  84 +++
  tests/npc/test_grid_path.gd                         | 167 ++++++
- tests/npc/test_npc_actor.gd                         | 625 ++++++++++++++++++++
- tests/npc/test_npc_db.gd                            | 655 +++++++++++++++++++++
- tests/npc/test_npc_director.gd                      | 625 ++++++++++++++++++++
- tests/npc/test_npc_dog_blocker.gd                   | 196 +++++++
+ tests/npc/test_npc_actor.gd                         | 626 ++++++++++++++++++++
+ tests/npc/test_npc_db.gd                            | 721 +++++++++++++++++++++++
+ tests/npc/test_npc_director.gd                      | 633 ++++++++++++++++++++
+ tests/npc/test_npc_dog_blocker.gd                   | 197 +++++++
  tests/npc/test_npc_reentry.gd                       | 461 +++++++++++++++
- tests/npc/test_npc_routine.gd                       | 926 ++++++++++++++++++++++++++++++
+ tests/npc/test_npc_routine.gd                       | 927 ++++++++++++++++++++++++++++++
  tests/fixtures/npc/... (21 fixture files)
- 48 files changed, 7001 insertions(+), 13 deletions(-)
+ 48 files changed, 7211 insertions(+), 13 deletions(-)
 ```
 
 **Ownership:** every path is npc-lane-owned (`scripts/npc/`, `data/npcs/`,
