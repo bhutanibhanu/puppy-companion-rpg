@@ -7,12 +7,12 @@ when scenes or boot code change)._
 ## Task list
 - [x] T1 — Tile table: per-prop and decor tiles, regenerated reference PNG (91e61e7)
 - [x] T2 — Home room layout (ac7e2a4)
-- [>] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits)
-- [>] T4 — Neighborhood layout
-- [ ] T5 — Waypoint markers, guarantees and world lane notes
-- [ ] T6 — Door round trip and registry reciprocity tests
+- [x] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits) (4ef2519)
+- [x] T4 — Neighborhood layout (6f6ce60)
+- [>] T5 — Waypoint markers, guarantees and world lane notes
+- [>] T6 — Door round trip and registry reciprocity tests
 - [x] T7 — Camera framing math (ee2c822)
-- [ ] T8 — Camera focus helper
+- [>] T8 — Camera focus helper
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -107,7 +107,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
     change in this task).
 - **Tests:** the new world interactables test (set, markers, ids, director run per prop); the two
   edited files. Suite plus boot smoke.
-- **Status:** todo
+- **Status:** done (4ef2519)
 
 ### T4 — Neighborhood layout
 - **Goal:** Redraw `data/maps/neighborhood.json` at about 48×28: 4 houses, road with crosswalk and
@@ -127,7 +127,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
   - Every spawn SHALL reach every walkable cell. The grid SHALL match the map.
 - **Tests:** neighborhood layout test rewritten for the above (house blob count 4, road rows,
   gate width, encounter rectangle). Spot checks updated to the new cells. Suite plus boot smoke.
-- **Status:** todo
+- **Status:** done (6f6ce60). Also needed the listed tests/core/test_scene_router.gd map-size edit (see docs/lanes/world.md).
 
 ### T5 — Waypoint markers, guarantees and world lane notes
 - **Goal:** Add the 8 agreed `waypoint:` markers to the neighborhood, test their guarantees, and
