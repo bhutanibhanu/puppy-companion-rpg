@@ -1,0 +1,25 @@
+{
+	"_note": "Test fixture for tests/npc/test_npc_db.gd (npc-m1 T2): a marker-contract map (it has waypoint:* markers). waypoint:a/b/c (1, 1) (4, 1) (8, 1) and waypoint:se/sw (8, 5) (1, 5) are valid single walkable cells. waypoint:multi has 2 cells (invalid), waypoint:on_wall sits on a solid wall (invalid). door:test and spawn:test are floor cells that no waypoint may use. Layout is fixture-only, never world-m1's map.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"a": {"tile": "floor", "marker": "waypoint:a"},
+		"b": {"tile": "floor", "marker": "waypoint:b"},
+		"c": {"tile": "floor", "marker": "waypoint:c"},
+		"e": {"tile": "floor", "marker": "waypoint:se"},
+		"w": {"tile": "floor", "marker": "waypoint:sw"},
+		"m": {"tile": "floor", "marker": "waypoint:multi"},
+		"W": {"tile": "wall", "marker": "waypoint:on_wall"},
+		"d": {"tile": "floor", "marker": "door:test"},
+		"s": {"tile": "floor", "marker": "spawn:test"}
+	},
+	"rows": [
+		"##########",
+		"#a..b...c#",
+		"#.W......#",
+		"#.mm..d..#",
+		"#......s.#",
+		"#w......e#",
+		"##########"
+	]
+}

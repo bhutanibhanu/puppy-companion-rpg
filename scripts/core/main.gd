@@ -27,13 +27,21 @@
 ##     handler when it leaves the tree with Main. Idempotent.
 ##     opening-flow: keep calling _install_dialogue() before the first dialogue can play when you
 ##     replace this quick-start _ready() body (contract change D-031, docs/lanes/dialogue.md).
-##  7. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+##  7. _install_npcs(): an `NpcDirector` child (the npc lane's spawner,
+##     scripts/npc/npc_director.gd, D-039) bound to this Main's router (get_router()). On that
+##     router's Events.scene_changed it spawns the NPCs of data/npcs/ whose `scene` matches into
+##     the new world's `Actors` (spec 03 M1: Emma in the neighborhood). It reads nothing at boot
+##     (its NpcDB loads lazily on the first scene change) and is freed with Main. Idempotent.
+##     opening-flow: keep calling _install_npcs() before the first go_to when you replace this
+##     quick-start _ready() body (contract change D-039, docs/lanes/npc.md).
+##  8. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
 ##
 ## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
 ## fresh router instance BEFORE adding Main to the tree, so the autoload stays idle.
 ## The director always uses the `UI` and `GameState` autoloads: its handler lives on the UI
 ## autoload only while Main is in the tree. `get_dialogue_director()` returns it (null before
-## _ready).
+## _ready). `get_npc_director()` returns the NPC director (null before _ready); its `ui` is null
+## (NPCs use the `UI` autoload) unless a test injects one.
 ## Reference it as `const Main := preload("res://scripts/core/main.gd")` (D-017).
 extends Node
 
@@ -44,6 +52,7 @@ const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
+const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
@@ -64,6 +73,7 @@ var _world: Node2D = null
 var _puppy: DogController = null
 var _overlay: DebugOverlay = null
 var _dialogue_director: DialogueDirector = null
+var _npc_director: NpcDirector = null
 var _booted: bool = false
 
 
@@ -90,6 +100,7 @@ func _ready() -> void:
 	add_child(_overlay)
 
 	_install_dialogue()
+	_install_npcs()
 
 	var ok: bool = await r.go_to(START_SCENE, START_SPAWN)
 	if not ok:
@@ -137,6 +148,23 @@ func _install_dialogue() -> void:
 	_dialogue_director = DialogueDirector.new()
 	_dialogue_director.name = "DialogueDirector"
 	add_child(_dialogue_director)
+
+
+## The NpcDirector child added by _install_npcs() (null before it ran).
+func get_npc_director() -> NpcDirector:
+	return _npc_director if is_instance_valid(_npc_director) else null
+
+
+## Adds the `NpcDirector` child, bound to get_router(), which spawns data/npcs/ NPCs into each
+## world its router swaps in (D-039). Does nothing if it is already installed. opening-flow: keep
+## calling this from _ready() before the first go_to.
+func _install_npcs() -> void:
+	if get_npc_director() != null:
+		return
+	_npc_director = NpcDirector.new()
+	_npc_director.name = "NpcDirector"
+	_npc_director.router = get_router()
+	add_child(_npc_director)
 
 
 ## True once the first go_to has finished (successfully or not).

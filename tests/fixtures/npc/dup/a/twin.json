@@ -1,0 +1,7 @@
+{
+	"_note": "Test fixture (npc-m1 T2): the same id in two directories (duplicate). This one loads first.",
+	"id": "twin",
+	"name": "Twin A",
+	"scene": "npc_fixture",
+	"route": [{"cell": [1, 1]}, {"cell": [2, 1]}]
+}

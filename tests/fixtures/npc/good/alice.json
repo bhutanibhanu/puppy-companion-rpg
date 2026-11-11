@@ -1,0 +1,17 @@
+{
+	"_note": "Test fixture (npc-m1 T2): a fully specified valid NPC.",
+	"id": "alice",
+	"name": "Alice",
+	"scene": "npc_fixture",
+	"color": "#112233",
+	"dialogue_id": "npc.alice",
+	"lines": ["Hello.", "Nice day."],
+	"notice_bubble": "Hi!",
+	"route": [
+		{"marker": "waypoint:a", "cell": [1, 1], "wait_s": 2.5, "activity": "sit", "face": "down", "_c": "comment"},
+		{"marker": "waypoint:b", "cell": [4, 1], "activity": "look_around"},
+		{"cell": [8, 5], "wait_s": 0, "activity": "stand", "face": "left"}
+	],
+	"routine": {"notice_radius": 3, "notice_max_s": 5, "cooldown_s": 7.5, "resume_delay_s": 0.25,
+				"blocked_retry_s": 1, "blocked_retries": 2}
+}

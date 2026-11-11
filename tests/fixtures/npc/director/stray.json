@@ -1,0 +1,10 @@
+{
+	"_note": "npc-m1 T7 fixture NPC for tests/npc/test_npc_director.gd: its scene is not one the tests enter, so it is never spawned (only defs whose scene matches spawn).",
+	"id": "stray",
+	"name": "Stray",
+	"scene": "nowhere",
+	"route": [
+		{"marker": "waypoint:a"},
+		{"marker": "waypoint:c"}
+	]
+}

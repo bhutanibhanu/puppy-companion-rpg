@@ -1,0 +1,6 @@
+{
+	"_note": "npc-m1 F2 fixture (tests/npc/test_npc_director.gd): the one bad file of this dir. It has no \"name\", so NpcDB rejects it and the director forwards that load error.",
+	"id": "broken",
+	"scene": "a",
+	"route": [{"marker": "waypoint:a"}, {"marker": "waypoint:b"}]
+}

@@ -1,0 +1,11 @@
+{
+	"_note": "npc-m1 F2 fixture (tests/npc/test_npc_director.gd): the valid NPC next to broken.json. Scene a (contract_map.json), long waits so it stands still.",
+	"id": "fine",
+	"name": "Fine",
+	"scene": "a",
+	"route": [
+		{"marker": "waypoint:a", "wait_s": 30.0},
+		{"marker": "waypoint:b", "wait_s": 30.0}
+	],
+	"routine": {"notice_radius": 1}
+}

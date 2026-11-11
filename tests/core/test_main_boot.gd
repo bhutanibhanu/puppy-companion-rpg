@@ -32,6 +32,7 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
+const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -239,6 +240,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	puppy.get_mover().step_time = STEP
 	var overlay: DebugOverlay = main.get_overlay()
 	overlay.ui = ui
+	main.get_npc_director().ui = ui  # NPCs spawned outside talk and bubble through the fresh UI (D-039)
 	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
 	await _run_walkthrough(main, router, player, puppy, overlay, ui)
 
@@ -319,6 +321,88 @@ func test_main_installs_the_dialogue_director_while_it_lives() -> void:
 	GameState.new_game()
 	GameState.from_dict(saved_state)
 	assert_false(GameState.is_input_locked())
+
+
+## D-039 (npc-m1): Main installs the npc lane's NpcDirector, bound to Main's injected router,
+## before the first go_to. The house has no NPCs; going outside spawns exactly one Emma
+## (data/npcs/emma.json) into the neighborhood's Actors. The director is idempotent and freed
+## with Main. The DialogueDirector and the puppy are installed as before.
+func test_main_installs_the_npc_director_while_it_lives() -> void:
+	var saved_state: Dictionary = GameState.to_dict()
+	var autoload_ui_built: bool = UI.is_built()
+
+	var router: SceneRouterScript = SceneRouterScript.new()
+	router.name = "BootTestRouter"
+	router.fade_time = FADE
+	_tree().root.add_child(router)
+	var player: PlayerController = PlayerScene.instantiate()
+	player.get_mover().step_time = STEP
+	router.set_player(player)
+	var ui: UIScript = UIScript.new()
+	ui.name = "BootTestUI"
+	_tree().root.add_child(ui)
+
+	# Records whether the NPC director was in the tree when each swap announced its scene.
+	var director_at_swap: Array[bool] = []
+	var main: Main = MainScene.instantiate()
+	var on_scene_changed := func(_scene_id: String) -> void:
+		var d: Node = main.get_npc_director()
+		director_at_swap.append(d != null and d.is_inside_tree())
+	Events.scene_changed.connect(on_scene_changed)
+
+	main.router = router
+	_tree().root.add_child(main)  # _ready: ... _install_dialogue(), _install_npcs(), go_to("house")
+	main.get_overlay().ui = ui
+	var director: Node = main.get_npc_director()
+	assert_true(director != null, "installed during _ready")
+	director.set("ui", ui)
+	assert_true(main.get_dialogue_director() != null, "the DialogueDirector is still installed")
+	assert_true(main.get_puppy() != null, "the puppy is still created")
+	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
+	_inject_ui(router, ui)
+	assert_eq(director_at_swap, [true] as Array[bool], "installed before the first go_to swapped")
+
+	assert_true(director == main.get_npc_director(), "the getter keeps returning it")
+	assert_eq(director.get_script(), NpcDirector)
+	assert_eq(director.get_parent(), main, "a child of Main")
+	assert_eq(director.name, &"NpcDirector")
+	assert_true(director.call("get_router") == router, "bound to Main's injected router")
+	assert_eq(director.call("get_npcs"), [], "no NPCs in the house")
+	main.call("_install_npcs")
+	assert_true(main.get_npc_director() == director, "_install_npcs is idempotent")
+	assert_eq(main.get_children().filter(func(n: Node) -> bool: return n.get_script() == NpcDirector).size(), 1,
+			"one director")
+
+	# Outside: exactly one Emma, spawned by Main's director into the neighborhood's Actors.
+	assert_true(await router.go_to("neighborhood", "from_house"), "went outside")
+	_inject_ui(router, ui)
+	var npcs: Array = director.call("get_npcs")
+	assert_eq(npcs.size(), 1, "one NPC outside")
+	var emma: Node = npcs[0]
+	assert_eq(emma.call("get_npc_id"), "emma")
+	assert_eq(emma.get_parent(), router.get_world().get_node("Actors"))
+	assert_true(main.get_puppy().is_inside_tree(), "the puppy came outside too")
+	Events.scene_changed.disconnect(on_scene_changed)
+
+	main.queue_free()
+	router.queue_free()
+	ui.queue_free()
+	await _frames(1)
+	assert_false(is_instance_valid(director), "freed with Main")
+	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload untouched")
+	GameState.new_game()
+	GameState.from_dict(saved_state)
+	assert_false(GameState.is_input_locked())
+
+
+## Points every Interactable in the router's current world at `ui` (keeps the UI autoload idle).
+func _inject_ui(router: SceneRouterScript, ui: UIScript) -> void:
+	var world: Node = router.get_world()
+	if world == null:
+		return
+	for node: Node in _tree().get_nodes_in_group(Interactable.GROUP):
+		if world.is_ancestor_of(node):
+			node.set("ui", ui)
 
 
 func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerController,

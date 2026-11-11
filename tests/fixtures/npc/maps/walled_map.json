@@ -1,0 +1,20 @@
+{
+	"_note": "npc-m1 F2 fixture (tests/npc/test_npc_director.gd): a marker-contract map whose waypoint:c (7, 4) sits in a walled-off pocket, so its waypoint:* markers are NOT 4-connected (the marker contract forbids that). waypoint:a (1, 1) and waypoint:b (4, 1) are in the open room. spawn:test (2, 4) is a reserved floor cell. Fixture-only layout.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"a": {"tile": "floor", "marker": "waypoint:a"},
+		"b": {"tile": "floor", "marker": "waypoint:b"},
+		"c": {"tile": "floor", "marker": "waypoint:c"},
+		"s": {"tile": "floor", "marker": "spawn:test"}
+	},
+	"rows": [
+		"##########",
+		"#a..b....#",
+		"#........#",
+		"#.....####",
+		"#.s...#c.#",
+		"#.....####",
+		"##########"
+	]
+}
