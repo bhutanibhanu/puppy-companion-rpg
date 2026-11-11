@@ -18,6 +18,10 @@
 ## `set_map_rect()` snaps (`reset_smoothing()` + `force_update_scroll()`), so a swap never pans
 ## from the old scene. Pixel snapping comes from project settings (D-006).
 ##
+## Resize: the project stretches with aspect "expand" (D-037), so the visible size changes with the
+## window (fullscreen, a 16:10 screen, a dragged edge). The camera listens to its viewport's
+## `size_changed` and recomputes the limits for the new size without making itself current.
+##
 ## Zoom: the view size is the viewport's visible size divided by `zoom`. Spec 02 §2 allows a
 ## slight zoom during encounters later: whoever changes `zoom` must call `refresh()` so the
 ## limits are recomputed. Retargeting (`follow(other)`) reparents the camera, so an encounter
@@ -112,6 +116,35 @@ func get_view_size() -> Vector2:
 func _ready() -> void:
 	position_smoothing_enabled = false
 	limit_smoothed = false
+
+
+# The view grows and shrinks with the window (aspect "expand", D-037), so the limits follow the
+# viewport's size. Connected per tree entry because follow() reparents the camera.
+func _enter_tree() -> void:
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.connect(_on_viewport_size_changed)
+
+
+func _exit_tree() -> void:
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.disconnect(_on_viewport_size_changed)
+
+
+# Recomputes the limits for the new view size. Unlike refresh(), it never makes this camera
+# current, so a resize can't take the view from another camera.
+func _on_viewport_size_changed() -> void:
+	if not map_rect.has_area():
+		return
+	var limits: Rect2i = compute_limits(map_rect, get_view_size())
+	limit_left = limits.position.x
+	limit_top = limits.position.y
+	limit_right = limits.end.x
+	limit_bottom = limits.end.y
+	if is_inside_tree():
+		reset_smoothing()
+		force_update_scroll()
 
 
 func _snap() -> void:

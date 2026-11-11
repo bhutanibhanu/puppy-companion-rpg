@@ -21,7 +21,11 @@ _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57a
   `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
   rounds 3 and 4 (integration): verifier and Codex both SHIP. The owner's play check of the feel
   is still to come (OQ-D8, OQ-D9).
-- **Tests:** 412 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
+- **display-fill:** PR open (owner request 2026-11-10, D-037). Fullscreen and other screen shapes
+  fill with more world instead of black bars (crisp whole-number scaling kept), the window opens
+  at the largest whole multiple that fits the screen (2400×1350 on a 2× MacBook screen instead of
+  a half-size 1440×810), and the camera keeps the map edges right while resizing.
+- **Tests:** 412 headless tests pass on `main` (421 on `feat/display-fill`). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-10 on the merged `main`).
 
 ## Milestones
@@ -67,7 +71,8 @@ early December 2026.
   `spawn:from_house` (facing down). The player-house door leads back to `spawn:from_outside`
   (facing up). Input is locked during the fade (D-023).
 - **Camera:** follows the player with no lag or smoothing. It centers the small house map and
-  clamps to the neighborhood's edges (D-023).
+  clamps to the neighborhood's edges (D-023). On `feat/display-fill` it also re-clamps when the
+  window is resized or goes fullscreen (D-037).
 - **UI facade:** `say`, `say_lines`, `choose` (1–4 or arrows + Enter, optional Esc cancel),
   non-blocking `bubble` (tracks its node) and `toast`, and a dialogue-lane handler seam
   (D-025). Only `say_lines` is used by the graybox so far. The rest is covered by tests.
@@ -131,7 +136,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **421 passed, 0 failed** on `feat/display-fill`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |

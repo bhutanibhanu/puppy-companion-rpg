@@ -38,6 +38,12 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	# The headless root window is a 64x64 square, and the project's aspect "expand" (D-037) would
+	# grow the view to 480x480 there. Tests are written against the 480x270 base view, so the
+	# runner pins its own root to "keep". Expand itself is tested on SubViewports
+	# (tests/core/test_display_fill.gd), and real play is unaffected.
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	await process_frame
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
 	var files: PackedStringArray = []
 	_collect(TESTS_DIR, files)
