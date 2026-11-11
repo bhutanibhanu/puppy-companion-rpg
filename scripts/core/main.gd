@@ -7,6 +7,9 @@
 ## on. Keep it thin: it only wires the pieces the other modules already provide.
 ##
 ## _ready():
+##  0. WindowFit.fit(get_window()) (D-037): sizes the windowed game to the largest whole multiple
+##     of the 480×270 base that fits the screen. It skips headless, editor-embedded and movie
+##     runs. opening-flow: keep this call first when you replace the quick-start _ready() body.
 ##  1. Defaults from ContentDB (never hard-coded ids): build_defaults(). Player = the first preset
 ##     (its id and default top/bottom colors), name PLAYER_NAME ("Sam", D-013). Puppy =
 ##     PuppyState.from_balance() with the first breed, that breed's first fur, temperament
@@ -41,6 +44,7 @@ const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
+const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 ## Debug default player name. Not "Alex": spec 03 has a pedestrian NPC named Alex (D-013).
@@ -64,6 +68,7 @@ var _booted: bool = false
 
 
 func _ready() -> void:
+	WindowFit.fit(get_window())
 	var r: SceneRouterScript = get_router()
 	var db: ContentDB = ContentDB.load_default()
 	var defaults: Dictionary = build_defaults(db)
