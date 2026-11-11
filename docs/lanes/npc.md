@@ -171,3 +171,35 @@ already accepted for the art pass.
 - **Still open for the owner:** a play check of the provisional timings (A-016).
 - **npc-m2** is next in this lane. Start it with `/pipeline npc-m2` from the main checkout; the
   follow-ups above are its backlog.
+
+## Owner playtest of npc-m1 on merged main (2026-11-11): backlog for npc-m2
+
+1. **Emma walks too fast.**
+   - Today she uses GridMover's default `step_time` of 0.15 s per tile, the same as the player.
+   - Follow-up: an NPC-specific step time, data-driven per NPC (for example `step_time_s` in
+     `data/npcs/*.json`), comparing 0.25–0.30 s per tile against 0.15 s.
+   - The final speed needs another owner play check.
+2. **The notice distance feels good.** Keep `notice_radius` 2; that part of A-016 is confirmed.
+3. **The greeting cooldown didn't feel like 8 s.** Verify it in npc-m2, then report it in plain
+   language and fix whatever doesn't match.
+   - **How the code is written (`npc_routine.gd`; not yet checked in play):**
+     - The 8 s cooldown starts when the notice ends, not when the bubble appears. A notice ends
+       when the player leaves the 2-cell radius, or after the 6 s notice timeout.
+     - A talk with E starts the cooldown when the dialogue closes. It also uses up the greeting.
+     - The next greeting needs both conditions: the player has been outside the radius, and the
+       cooldown has run out. A player who stays nearby never gets a second bubble.
+     - So standing next to Emma gives up to 6 s of notice plus 8 s of cooldown, about 14 s from
+       the bubble, before a greeting is even possible again.
+     - The docs say "8 s cooldown", which reads as 8 s from the greeting. That's the likely
+       mismatch.
+   - **Check these cases:**
+     - leaving and returning before the cooldown runs out
+     - returning after it runs out
+     - staying nearby
+     - talking with E
+   - **Then:** either change when the timer starts, or reword the docs and A-016. Ask the owner
+     which feel is intended.
+4. **The single placeholder line is fine for M1** (A-018).
+5. **Camera shake (not an npc issue).** Outdoors in fullscreen, the screen shook while the player
+   moved down near the south end of the neighborhood as Emma came out of the park gate. It's
+   recorded for the separate camera-fix lane (`REMINDERS.md`).
