@@ -74,7 +74,7 @@ One file per NPC. M1 ships `data/npcs/emma.json`:
     {"marker": "waypoint:sidewalk_park", "cell": [12, 11], "wait_s": 3.0, "activity": "stand", "face": "down"}
   ],
   "routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
-              "blocked_retry_s": 0.5, "blocked_retries": 4}
+              "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
 }
 ```
 
@@ -121,11 +121,16 @@ Determinism: no RNG anywhere. `tick(dt, ctx)` takes explicit inputs (`cell`, `mo
 `face` dir, `bubble` text). Every transition is unit-tested without nodes or timing.
 
 **Collisions (03 §6, D-012, D-020):** if a step comes back blocked (the mover only turned), the
-NPC waits `blocked_retry_s` and retries. After `blocked_retries` failures it re-plans once with
-the blocking cell added to `avoid`. If there's still no path, it waits and starts over. After
-the second round of failures it skips to the next waypoint. It never pushes, swaps or
-teleports: it moves only with `try_step`. The one exception is `place()` at spawn, which happens
-while the screen is black.
+NPC waits `blocked_retry_s` and retries. After each round of `blocked_retries` failed retries it
+re-plans, avoiding every blocking cell seen on this leg (plus the static door/spawn avoid set).
+The leg's blockers accumulate, so a re-plan never routes back through an earlier blocker and
+can't go back and forth. It re-plans at most `blocked_replans` times per leg. A successful step
+resets the failure count but not the leg's re-plan count, so the work per leg stays bounded. If
+the leg's avoid set leaves no path, or the budget is used up and the retries fail again, it
+skips to the next waypoint. A new leg resets everything, including the leg's blockers. (Tuned
+after the T9 visual check, A-016: one re-plan with 4 retries left Emma standing about 4 s
+before a skip.) It never pushes, swaps or teleports: it moves only with `try_step`. The one
+exception is `place()` at spawn, which happens while the screen is black.
 
 ### 4. NPC actor (`scenes/actors/npc/npc.tscn`, `scripts/npc/npc_actor.gd`)
 
@@ -229,7 +234,9 @@ markers. They never use world-m1's maps.
 - **A-015:** route waypoints resolve marker-first with explicit graybox-cell fallbacks. Drop the
   fallbacks once world-m1's markers are on `main` (npc-m2).
 - **A-016:** the notice radius is 2 (Manhattan) with a 6 s notice cap, an 8 s cooldown, a 0.5 s
-  resume delay and a 0.5 s × 4 retry. All are provisional numbers in data.
+  resume delay, a 0.5 s × 2 blocked retry and up to 2 re-plans per leg. All are provisional
+  numbers in data. The blocked numbers were tuned after the T9 visual check (previously
+  0.5 s × 4 with one re-plan).
 - **A-017:** entering a scene restarts each NPC's route from its first free waypoint (off-screen
   during the fade). No routine progress is kept across scene changes in M1.
 - **A-018:** the M1 NPC is Emma, alone. Cooper joins in npc-m3. Her lines and bubble are

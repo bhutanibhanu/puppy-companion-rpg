@@ -12,7 +12,7 @@ without per-task approval._
 - [x] T5 (4d8c44c): NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)
 - [x] T6 (0c68feb): Re-entry re-placement (OQ-D13)
 - [x] T7 (6a8ad9b): NpcDirector spawner (enter, re-enter, no duplicates, cleanup, rollback)
-- [x] T8: Main installs the NPC director (contract change D-034)
+- [x] T8 (e84cc17): Main installs the NPC director (contract change D-034)
 - [ ] T9: Movie-mode visual check
 - [ ] T10: Lane notes and sync docs
 

@@ -123,7 +123,7 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["route"][3]["activity"], "look_around")
 	assert_eq(emma["route"][4]["cell"], Vector2i(12, 11))
 	assert_eq(emma["routine"], {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
-			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 4})
+			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2})
 	assert_eq(db.get_source("emma"), "res://data/npcs/emma.json")
 	assert_eq(db.list_for_scene("neighborhood").size(), 1)
 	assert_eq(db.list_for_scene("house").size(), 0)
@@ -173,7 +173,8 @@ func test_load_dir_loads_valid_files_sorted_and_ignores_other_names() -> void:
 	assert_eq(alice["route"][2], {"marker": "", "cell": Vector2i(8, 5), "wait_s": 0.0,
 			"activity": "stand", "face": "left"})
 	assert_eq(alice["routine"], {"notice_radius": 3, "notice_max_s": 5.0, "cooldown_s": 7.5,
-			"resume_delay_s": 0.25, "blocked_retry_s": 1.0, "blocked_retries": 2})
+			"resume_delay_s": 0.25, "blocked_retry_s": 1.0, "blocked_retries": 2,
+			"blocked_replans": 2}, "blocked_replans is not in the file: default")
 	assert_false(alice.has("_note"))
 
 
@@ -199,6 +200,25 @@ func test_partial_routine_keeps_defaults_for_missing_keys() -> void:
 	var expected: Dictionary = NpcDB.ROUTINE_DEFAULTS.duplicate(true)
 	expected["cooldown_s"] = 3.0
 	assert_eq(db.get_def("bad")["routine"], expected)
+
+
+func test_routine_defaults_are_the_a016_tuning() -> void:
+	assert_eq(NpcDB.ROUTINE_DEFAULTS, {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
+			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2})
+	assert_true(NpcDB.ROUTINE_DEFAULTS["blocked_retries"] is int)
+	assert_true(NpcDB.ROUTINE_DEFAULTS["blocked_replans"] is int)
+
+
+func test_blocked_replans_loads_as_an_int() -> void:
+	for value: Variant in [1, 3, 5.0]:
+		var d: Dictionary = _base()
+		d["routine"] = {"blocked_replans": value}
+		var db: NpcDB = NpcDB.from_data(d, SRC)
+		assert_eq(db.get_errors(), PackedStringArray(), str(value))
+		var routine: Dictionary = db.get_def("bad")["routine"]
+		assert_eq(routine["blocked_replans"], int(value), str(value))
+		assert_true(routine["blocked_replans"] is int, "%s normalizes to an int" % [value])
+		assert_eq(routine["blocked_retries"], 2, "the other keys keep their defaults")
 
 
 func test_list_for_scene_and_queries() -> void:
@@ -380,6 +400,12 @@ func test_non_positive_routine_values() -> void:
 		["notice_radius", 1.5, "routine.notice_radius must be an integer >= 1"],
 		["blocked_retries", 0, "routine.blocked_retries must be an integer >= 1"],
 		["blocked_retries", -2, "routine.blocked_retries must be an integer >= 1"],
+		["blocked_replans", 0, "routine.blocked_replans must be an integer >= 1"],
+		["blocked_replans", -1, "routine.blocked_replans must be an integer >= 1"],
+		["blocked_replans", 1.5, "routine.blocked_replans must be an integer >= 1"],
+		["blocked_replans", "2", "routine.blocked_replans must be an integer >= 1"],
+		["blocked_replans", true, "routine.blocked_replans must be an integer >= 1"],
+		["blocked_replans", null, "routine.blocked_replans must be an integer >= 1"],
 		["notice_max_s", 0, "routine.notice_max_s must be a number > 0"],
 		["cooldown_s", 0.0, "routine.cooldown_s must be a number > 0"],
 		["resume_delay_s", -1, "routine.resume_delay_s must be a number > 0"],

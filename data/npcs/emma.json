@@ -15,5 +15,5 @@
 		{"marker": "waypoint:sidewalk_park", "cell": [12, 11], "wait_s": 3.0, "activity": "stand", "face": "down"}
 	],
 	"routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
-				"blocked_retry_s": 0.5, "blocked_retries": 4}
+				"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
 }

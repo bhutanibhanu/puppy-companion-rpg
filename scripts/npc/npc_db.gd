@@ -25,14 +25,16 @@
 ##   routine       Object of ROUTINE_DEFAULTS keys, each optional (default filled in)
 ## A waypoint is {marker?: non-empty String, cell?: [int x, int y], wait_s?: number >= 0,
 ## activity?: one of ACTIVITIES, face?: one of FACINGS}. It needs a marker, a cell, or both.
-## Routine values: notice_radius and blocked_retries are ints >= 1, the *_s timings are numbers > 0.
+## Routine values: notice_radius, blocked_retries and blocked_replans are ints >= 1 (an integral
+## float such as 2.0 counts), the *_s timings are numbers > 0.
 ##
 ## Normalized def (what get_def / list_for_scene return, deep copies, no comment keys):
 ##   {id, name, scene, color, dialogue_id, lines: Array[String], notice_bubble,
 ##    route: [{marker: String ("" if absent), cell: Vector2i (WorldGrid.NO_CELL if absent),
 ##             wait_s: float, activity: String ("idle" if absent), face: String ("" if absent)}],
 ##    routine: {notice_radius: int, notice_max_s: float, cooldown_s: float,
-##              resume_delay_s: float, blocked_retry_s: float, blocked_retries: int}}
+##              resume_delay_s: float, blocked_retry_s: float, blocked_retries: int,
+##              blocked_replans: int}}
 ##
 ## Validation (D-027): every problem is push_error'ed and recorded in get_errors() as
 ##   "<file>: npc '<id>': <problem>" (or "npc <file>" when the id is missing or not a string).
@@ -70,14 +72,17 @@ const DEFAULT_COLOR: String = "#a0a0a0"
 const DEFAULT_ACTIVITY: String = "idle"
 const ACTIVITIES: Array[String] = ["idle", "stand", "sit", "look_around"]
 const FACINGS: Array[String] = ["up", "down", "left", "right"]
-## Provisional tuning numbers (A-016). Ints stay ints, seconds are floats.
+## Provisional tuning numbers (A-016, blocked_* tuned after the T9 visual check). Ints stay ints,
+## seconds are floats. blocked_retries: failed retries per round before a re-plan;
+## blocked_replans: the most re-plans per leg (NpcRoutine header).
 const ROUTINE_DEFAULTS: Dictionary = {
 	"notice_radius": 2,
 	"notice_max_s": 6.0,
 	"cooldown_s": 8.0,
 	"resume_delay_s": 0.5,
 	"blocked_retry_s": 0.5,
-	"blocked_retries": 4,
+	"blocked_retries": 2,
+	"blocked_replans": 2,
 }
 const REQUIRED_KEYS: Array[String] = ["id", "name", "scene", "route"]
 const NPC_KEYS: Array[String] = ["id", "name", "scene", "color", "dialogue_id", "lines",

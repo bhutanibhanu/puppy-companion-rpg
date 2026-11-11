@@ -84,8 +84,8 @@
 ##      DWELL and still on the waypoint cell: the dwell continues with its remaining wait, and
 ##        the dwell facing is restored (the waypoint's face, or the current look_around turn).
 ##      anything else (WALK, START, STUCK, or moved off the waypoint): a fresh leg to the current
-##        waypoint (_begin_leg): re-planned from ctx.cell, blocked-retry counters and leg avoid
-##        cells reset, arriving at once if already there.
+##        waypoint (_begin_leg): re-planned from ctx.cell, failure and re-plan counts and leg
+##        avoid cells reset, arriving at once if already there.
 ##  - face_toward(from, to): the dominant axis of to - from; on a tie (|dx| == |dy|) the
 ##    horizontal axis wins. ZERO when from == to (no face is emitted then).
 ##
@@ -93,30 +93,35 @@
 ##  - While ctx.moving is true: no routine action, and no routine timer runs (a step always
 ##    finishes before the routine decides anything).
 ##  - Leg: walking to the current waypoint. Beginning a leg resets the leg state (failure count,
-##    re-plan flag, leg avoid cells). If ctx.cell is the target the NPC arrives at once;
+##    re-plan count, leg avoid cells). If ctx.cell is the target the NPC arrives at once;
 ##    otherwise it plans with GridPath.find_path(grid, cell, target, avoid + leg avoid).
 ##  - WALK, each tick (not moving): arrived when ctx.cell == target. Otherwise the planned path
 ##    is trimmed up to and including ctx.cell, and if the next path cell is not 4-adjacent to
-##    ctx.cell (displaced, or the path ran out) it re-plans from ctx.cell (this does not use up
-##    the blocked re-plan). Then it emits one step toward the next path cell.
+##    ctx.cell (displaced, or the path ran out) it re-plans from ctx.cell (this does not count
+##    as a blocked re-plan). Then it emits one step toward the next path cell.
 ##  - Arrival: DWELL for the waypoint's wait_s, counted from the tick after arrival (wait_s 0
 ##    advances on the next tick). sit / stand / idle with a non-empty "face" emit one face action
 ##    on the arrival tick. look_around emits LOOK_AROUND_SEQUENCE[0] on arrival, then turn k at
 ##    dwell time >= k * wait_s / 4 (the wait split evenly), so the whole sequence shows for any
 ##    wait_s > 0; at most one turn per tick, a large dt jumps to the latest turn. When the wait
 ##    has elapsed it advances the index (wrapping) and begins the next leg in the same tick.
-##  - Blocked (owner clarification 1; design §3 Collisions): step_result(false) counts one
-##    consecutive failure and remembers the blocking cell (the cell the step targeted). Each
-##    failure waits blocked_retry_s, then:
+##  - Blocked (owner clarification 1; design §3 Collisions; A-016 tuned after the T9 visual
+##    check): step_result(false) counts one consecutive failure and remembers the blocking cell
+##    (the cell the step targeted). Each failure waits blocked_retry_s, then:
 ##      failures < blocked_retries: retry the same step.
-##      failures == blocked_retries, not yet re-planned this leg: re-plan ONCE for this leg with
-##        the blocking cell added to the leg's avoid cells (failures reset to 0) and step along
-##        the new path. If the re-plan finds no path, skip the waypoint.
-##      failures == blocked_retries, already re-planned this leg: skip the waypoint.
-##    The re-plan is once per leg: a successful step resets the failure count, not the re-plan
-##    flag. So the work per leg is bounded, and runtime occupancy is respected without pushing,
-##    overlapping or teleporting. A blocking cell that is the target itself is still targeted by
-##    the re-plan (GridPath waives avoid for the target), so a taken waypoint ends in a skip.
+##      failures == blocked_retries, fewer than blocked_replans re-plans this leg: add the
+##        blocking cell to the leg's avoid cells and re-plan, avoiding EVERY blocking cell seen
+##        on this leg plus the setup avoid cells. The avoid set only grows during a leg, so a
+##        re-plan never routes back through an earlier blocker (no back-and-forth). Failures
+##        reset to 0, the re-plan count goes up by one, and it steps along the new path. If the
+##        leg's avoid set leaves no path, skip the waypoint.
+##      failures == blocked_retries, blocked_replans re-plans already used this leg: skip.
+##    So each round of blocked_retries failed retries earns one re-plan, up to blocked_replans
+##    per leg. A successful step resets the failure count, not the leg's re-plan count, so the
+##    work per leg is bounded (at most (blocked_replans + 1) * blocked_retries blocked steps),
+##    and runtime occupancy is respected without pushing, overlapping or teleporting. A blocking
+##    cell that is the target itself is still targeted by the re-plan (GridPath waives avoid for
+##    the target), so a taken waypoint ends in a skip once the budget is used.
 ##  - Skip: advance the index (wrapping) and begin the next leg in the same tick.
 ##  - Unreachable (no path when a leg begins or re-plans after displacement): STUCK (IDLE) with
 ##    no action for blocked_retry_s, then skip. When no waypoint is reachable it stays IDLE and
@@ -126,7 +131,8 @@
 ##    the same actions and states. EPSILON absorbs float drift in timer comparisons.
 ## Queries: get_state(), get_phase(), state_name(s), get_waypoint_index(), get_waypoint_count(),
 ## get_current_target(), get_current_waypoint(), get_planned_path() (a copy; named so it never
-## reads like Node.get_path()), get_failure_count(), has_replanned(), get_leg_avoid(),
+## reads like Node.get_path()), get_failure_count(), get_replan_count(), has_replanned()
+## (get_replan_count() > 0), get_leg_avoid(),
 ## is_waiting_to_retry(), get_wait_left(), get_routine(), is_on_cooldown(),
 ## get_cooldown_left(), is_greeting_armed(), get_notice_bubble(), static face_toward(from, to).
 extends RefCounted
@@ -180,7 +186,7 @@ var _stuck_left: float = 0.0
 # The current leg (walking to the current waypoint). Reset by _reset_leg().
 var _leg_avoid: Array[Vector2i] = []
 var _fail_count: int = 0
-var _replanned: bool = false
+var _replans: int = 0  # blocked re-plans used on this leg
 var _retrying: bool = false
 var _retry_left: float = 0.0
 var _blocked_cell: Vector2i = NO_CELL
@@ -349,12 +355,18 @@ func get_failure_count() -> int:
 	return _fail_count
 
 
-## True once the current leg has used its one blocked re-plan.
+## Blocked re-plans used on the current leg (0..blocked_replans).
+func get_replan_count() -> int:
+	return _replans
+
+
+## True once the current leg has used at least one blocked re-plan.
 func has_replanned() -> bool:
-	return _replanned
+	return _replans > 0
 
 
-## A copy of the current leg's extra avoid cells (blocking cells added by the re-plan).
+## A copy of the current leg's extra avoid cells: every blocking cell its re-plans have added,
+## in order ([] on a fresh leg).
 func get_leg_avoid() -> Array[Vector2i]:
 	return _leg_avoid.duplicate()
 
@@ -483,12 +495,12 @@ func _tick_walk(dt: float, cell: Vector2i, out: Array[Dictionary]) -> void:
 		_retrying = false
 		_retry_left = 0.0
 		if _fail_count >= _retries():
-			if _replanned:
+			if _replans >= _max_replans():
 				_skip(cell, out)
 				return
-			_replanned = true
+			_replans += 1
 			_fail_count = 0
-			if not _blocked_cell in _leg_avoid:
+			if not _blocked_cell in _leg_avoid:  # the leg's blockers accumulate
 				_leg_avoid.append(_blocked_cell)
 			if not _plan(cell):
 				_skip(cell, out)
@@ -599,7 +611,7 @@ func _plan(cell: Vector2i) -> bool:
 func _reset_leg() -> void:
 	_leg_avoid.clear()
 	_fail_count = 0
-	_replanned = false
+	_replans = 0
 	_retrying = false
 	_retry_left = 0.0
 	_blocked_cell = NO_CELL
@@ -627,6 +639,10 @@ func _retry_s() -> float:
 
 func _retries() -> int:
 	return maxi(int(_routine["blocked_retries"]), 1)
+
+
+func _max_replans() -> int:
+	return maxi(int(_routine["blocked_replans"]), 1)
 
 
 static func _ctx_vec(ctx: Dictionary, key: String, fallback: Vector2i) -> Vector2i:

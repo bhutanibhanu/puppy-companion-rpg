@@ -12,7 +12,8 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const IDLE: int = NpcRoutine.State.IDLE
 const MOVING: int = NpcRoutine.State.MOVING_TO_WAYPOINT
 const AMBIENT: int = NpcRoutine.State.AMBIENT_ACTIVITY
-const RETRY: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 4}
+## The default blocked tuning (A-016): 0.5 s x 2 retries per round, up to 2 re-plans per leg.
+const RETRY: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
 const OPEN: Rect2i = Rect2i(0, 0, 10, 8)
 ## 7 x 3: three lanes y = 0..2.
 const LANES: Rect2i = Rect2i(0, 0, 7, 3)
@@ -182,8 +183,10 @@ func test_setup_rejects_invalid_input_and_stays_inert() -> void:
 func test_setup_fills_routine_defaults() -> void:
 	var grid: WorldGrid = WorldGrid.from_cells(OPEN)
 	var r: NpcRoutine = _routine([_wp(Vector2i(1, 1)), _wp(Vector2i(3, 1))] as Array[Dictionary], grid, {})
-	assert_eq(r.get_routine()["blocked_retries"], 4)
+	assert_eq(r.get_routine()["blocked_retries"], 2)
+	assert_eq(r.get_routine()["blocked_replans"], 2)
 	assert_eq(r.get_routine()["blocked_retry_s"], 0.5)
+	assert_eq(r.get_routine(), NpcRoutine.NpcDB.ROUTINE_DEFAULTS)
 	assert_eq(r.get_state(), IDLE)
 	assert_eq(r.get_phase(), NpcRoutine.Phase.START)
 	assert_eq(r.get_waypoint_index(), 0)
@@ -350,18 +353,20 @@ func test_displaced_npc_replans_from_its_new_cell() -> void:
 	var log: Array[Dictionary] = _run(r, m, 1)
 	assert_eq(log[0]["actions"], [{"step": Vector2i.UP}] as Array[Dictionary])
 	assert_eq(r.get_planned_path()[0], Vector2i(2, 2))
-	assert_false(r.has_replanned(), "a displacement re-plan isn't the blocked re-plan")
+	assert_false(r.has_replanned(), "a displacement re-plan isn't a blocked re-plan")
+	assert_eq(r.get_replan_count(), 0)
 
 
 # --- Blocked steps -----------------------------------------------------------------------------
 
-## LANES grid, route (6,1) then (0,0), start (0,1). (3,1) and (3,0) are occupied, so the first
-## path is blocked at (3,1) and the re-planned path (via (2,0), (3,0)) at (3,0).
+## LANES grid, route (6,1) then (0,0), start (0,1). The whole x = 3 column is occupied (a wall
+## of actors), so the first path is blocked at (3,1), the first re-planned path (via (2,0)) at
+## (3,0), and the second (avoiding both, via (2,2)) at (3,2). With both re-plans used she skips.
 func _blocked_scenario() -> Array:
 	var grid: WorldGrid = WorldGrid.from_cells(LANES)
 	var r: NpcRoutine = _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 0))] as Array[Dictionary], grid)
 	var m := FakeMover.new(grid, Vector2i(0, 1))
-	m.occupied = [Vector2i(3, 1), Vector2i(3, 0)] as Array[Vector2i]
+	m.occupied = [Vector2i(3, 1), Vector2i(3, 0), Vector2i(3, 2)] as Array[Vector2i]
 	return [r, m]
 
 
@@ -369,42 +374,200 @@ func test_blocked_retry_replan_then_skip() -> void:
 	var s: Array = _blocked_scenario()
 	var r: NpcRoutine = s[0]
 	var m: FakeMover = s[1]
-	var log: Array[Dictionary] = _run(r, m, 9)
-	# t0, t1 step on; t2, t4, t6, t8 hit (3,1), each failure waiting 0.5 s (2 ticks).
-	assert_eq(_ticks_of_step_into(log, Vector2i(3, 1)), [2, 4, 6, 8] as Array[int])
-	assert_eq(r.get_failure_count(), 4)
+	var log: Array[Dictionary] = _run(r, m, 5)
+	# t0, t1 step on; t2, t4 hit (3,1), each failure waiting 0.5 s (2 ticks).
+	assert_eq(_ticks_of_step_into(log, Vector2i(3, 1)), [2, 4] as Array[int])
+	assert_eq(r.get_failure_count(), 2)
 	assert_true(r.is_waiting_to_retry())
 	assert_false(r.has_replanned())
 	assert_eq(r.get_state(), MOVING, "still en route while waiting")
-	log.append_array(_run(r, m, 1))  # t9: waiting
-	assert_eq(log[9]["actions"], [] as Array[Dictionary])
-	log.append_array(_run(r, m, 1))  # t10: re-plan once, avoiding (3,1)
-	assert_eq(log[10]["actions"], [{"step": Vector2i.UP}] as Array[Dictionary])
+	log.append_array(_run(r, m, 1))  # t5: waiting
+	assert_eq(log[5]["actions"], [] as Array[Dictionary])
+	log.append_array(_run(r, m, 1))  # t6: re-plan 1, avoiding (3,1)
+	assert_eq(log[6]["actions"], [{"step": Vector2i.UP}] as Array[Dictionary])
+	assert_eq(r.get_replan_count(), 1)
 	assert_true(r.has_replanned())
 	assert_eq(r.get_leg_avoid(), [Vector2i(3, 1)] as Array[Vector2i])
 	assert_eq(r.get_failure_count(), 0, "the successful step reset the failures")
-	log.append_array(_run(r, m, 9))  # t11..t19
-	assert_eq(_ticks_of_step_into(log, Vector2i(3, 0)), [11, 13, 15, 17] as Array[int])
-	assert_eq(log[18]["actions"], [] as Array[Dictionary])
-	# t19: the new path failed blocked_retries times too: skip to waypoint 1.
-	assert_eq(log[19]["actions"], [{"step": Vector2i.LEFT}] as Array[Dictionary])
-	assert_eq(log[19]["index"], 1)
-	assert_false(r.has_replanned(), "a new leg")
+	log.append_array(_run(r, m, 5))  # t7..t11
+	assert_eq(_ticks_of_step_into(log, Vector2i(3, 0)), [7, 9] as Array[int])
+	assert_eq(log[10]["actions"], [] as Array[Dictionary])
+	# t11: re-plan 2, avoiding both blockers seen on this leg: down and round via (3,2).
+	assert_eq(log[11]["actions"], [{"step": Vector2i.DOWN}] as Array[Dictionary])
+	assert_eq(r.get_replan_count(), 2)
+	assert_eq(r.get_leg_avoid(), [Vector2i(3, 1), Vector2i(3, 0)] as Array[Vector2i])
+	assert_eq(r.get_planned_path(), [Vector2i(2, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+			Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 1)] as Array[Vector2i])
+	log.append_array(_run(r, m, 6))  # t12..t17
+	assert_eq(log[12]["actions"], [{"step": Vector2i.DOWN}] as Array[Dictionary])
+	assert_eq(_ticks_of_step_into(log, Vector2i(3, 2)), [13, 15] as Array[int])
+	assert_eq(_ticks_of_step_into(log, Vector2i(3, 1)), [2, 4] as Array[int], "no return to (3,1)")
+	assert_eq(log[16]["actions"], [] as Array[Dictionary])
+	# t17: both re-plans used and the retries failed again: skip to waypoint 1.
+	assert_eq(log[17]["actions"], [{"step": Vector2i.UP}] as Array[Dictionary])
+	assert_eq(log[17]["index"], 1)
+	assert_eq(r.get_replan_count(), 0, "a new leg")
+	assert_false(r.has_replanned())
 	assert_eq(r.get_leg_avoid(), [] as Array[Vector2i])
-	log.append_array(_run(r, m, 2))  # t20 step, t21 arrive at (0,0)
+	log.append_array(_run(r, m, 4))  # t18..t20 step, t21 arrive at (0,0)
 	assert_eq(m.cell, Vector2i(0, 0))
 	assert_eq(log[21]["state"], IDLE)
+	assert_eq(log[21]["index"], 1)
 	assert_eq(m.attempts, [
 		Vector2i(1, 1), Vector2i(2, 1),
-		Vector2i(3, 1), Vector2i(3, 1), Vector2i(3, 1), Vector2i(3, 1),
+		Vector2i(3, 1), Vector2i(3, 1),
 		Vector2i(2, 0),
-		Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0),
-		Vector2i(1, 0), Vector2i(0, 0),
+		Vector2i(3, 0), Vector2i(3, 0),
+		Vector2i(2, 1), Vector2i(2, 2),
+		Vector2i(3, 2), Vector2i(3, 2),
+		Vector2i(2, 1), Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0),
 	] as Array[Vector2i])
 	for cell: Vector2i in m.occupied:
 		assert_false(cell in m.visited, "never entered blocking cell %s" % [cell])
 	_assert_single_cell_moves(m)
 	assert_eq(m.bad, [] as Array[String])
+
+
+## The T9 visual-check case: re-plan 1 goes around a first blocker (the player at (3,1), who
+## stays), then a second blocker (the puppy) stops on the new path at (4,1). Re-plan 2 goes
+## around it and she reaches the waypoint without skipping.
+func test_second_blocker_on_the_new_path_is_walked_around() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(LANES)
+	var target := Vector2i(6, 1)
+	var first := Vector2i(3, 1)
+	var second := Vector2i(4, 1)
+	var r: NpcRoutine = _routine([_wp(target), _wp(Vector2i(0, 0))] as Array[Dictionary], grid)
+	var m := FakeMover.new(grid, Vector2i(0, 1))
+	m.occupied = [first] as Array[Vector2i]
+	var log: Array[Dictionary] = _run(r, m, 7)  # t0..t6
+	assert_eq(_ticks_of_step_into(log, first), [2, 4] as Array[int])
+	assert_eq(r.get_replan_count(), 1, "t6: re-plan 1")
+	assert_eq(r.get_planned_path(), [Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), second,
+			Vector2i(5, 1), target] as Array[Vector2i])
+	m.occupied.append(second)  # the puppy stops on the new path
+	log.append_array(_run(r, m, 2))  # t7, t8 step on along y = 0
+	assert_eq(m.cell, Vector2i(4, 0))
+	assert_eq(r.get_replan_count(), 1, "successful steps keep the leg's re-plan count")
+	assert_eq(r.get_failure_count(), 0)
+	log.append_array(_run(r, m, 5))  # t9..t13
+	assert_eq(_ticks_of_step_into(log, second), [9, 11] as Array[int])
+	# t13: re-plan 2, avoiding the player and the puppy.
+	assert_eq(log[13]["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary])
+	assert_eq(r.get_replan_count(), 2)
+	assert_eq(r.get_leg_avoid(), [first, second] as Array[Vector2i])
+	assert_eq(r.get_planned_path(), [Vector2i(5, 0), Vector2i(5, 1), target] as Array[Vector2i])
+	log.append_array(_run(r, m, 3))  # t14, t15 step, t16 arrive
+	assert_eq(m.cell, target)
+	assert_eq(log[16]["state"], IDLE, "arrived (wait 0)")
+	for e: Dictionary in log:
+		assert_eq(e["index"], 0, "tick %d: never skipped" % e["i"])
+	assert_eq(m.attempts, [
+		Vector2i(1, 1), Vector2i(2, 1), first, first,
+		Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), second, second,
+		Vector2i(5, 0), Vector2i(5, 1), target,
+	] as Array[Vector2i])
+	assert_false(first in m.visited, "never entered the first blocker's cell")
+	assert_false(second in m.visited, "never entered the second blocker's cell")
+	_assert_single_cell_moves(m)
+	assert_eq(m.bad, [] as Array[String])
+
+
+## No back-and-forth: the first blocker (3,1) stays put, and after re-plan 1 a second one stops
+## at (3,0) on the new path. Re-plan 2 avoids both, so it goes round below via (3,2) and never
+## back through (3,1). She arrives without skipping.
+func test_replan_never_routes_back_through_an_earlier_blocker() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(LANES)
+	var target := Vector2i(6, 1)
+	var first := Vector2i(3, 1)
+	var second := Vector2i(3, 0)
+	var r: NpcRoutine = _routine([_wp(target), _wp(Vector2i(0, 0))] as Array[Dictionary], grid)
+	var m := FakeMover.new(grid, Vector2i(0, 1))
+	m.occupied = [first] as Array[Vector2i]
+	var log: Array[Dictionary] = _run(r, m, 7)  # t0..t6, re-plan 1 at t6
+	assert_eq(r.get_replan_count(), 1)
+	assert_eq(m.cell, Vector2i(2, 0))
+	m.occupied.append(second)  # the first blocker stays, a second one appears
+	log.append_array(_run(r, m, 5))  # t7..t11
+	assert_eq(_ticks_of_step_into(log, second), [7, 9] as Array[int])
+	assert_eq(r.get_replan_count(), 2, "t11: re-plan 2")
+	assert_eq(r.get_leg_avoid(), [first, second] as Array[Vector2i])
+	var replanned: Array[Vector2i] = r.get_planned_path()
+	assert_eq(replanned, [Vector2i(2, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+			Vector2i(4, 1), Vector2i(5, 1), target] as Array[Vector2i])
+	assert_false(first in replanned, "re-plan 2 avoids the first blocker's cell")
+	assert_false(second in replanned)
+	log.append_array(_run(r, m, 7))  # t12..t17 walk round, t18 arrive
+	assert_eq(m.cell, target)
+	assert_eq(log[18]["state"], IDLE, "arrived (wait 0)")
+	for e: Dictionary in log:
+		assert_eq(e["index"], 0, "tick %d: never skipped" % e["i"])
+	assert_eq(_ticks_of_step_into(log, first), [2, 4] as Array[int], "never tried (3,1) again")
+	assert_eq(_count(m.attempts, first), 2)
+	assert_false(first in m.visited)
+	assert_false(second in m.visited)
+	_assert_single_cell_moves(m)
+	assert_eq(m.bad, [] as Array[String])
+
+
+## Runs a leg to (6,1) on OPEN from (0,1), first blocked at (3,1), where blockers keep
+## appearing: after every re-plan a new one stops on the cell after her next step, and every
+## blocker stays. Returns [routine, mover, ticks of each re-plan, ticks of each blocked step,
+## per-tick waypoint index].
+func _chased_leg(routine: Dictionary, ticks: int) -> Array:
+	var grid: WorldGrid = WorldGrid.from_cells(OPEN)
+	var r: NpcRoutine = _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 7))] as Array[Dictionary], grid, routine)
+	var m := FakeMover.new(grid, Vector2i(0, 1))
+	m.occupied = [Vector2i(3, 1)] as Array[Vector2i]
+	var replan_ticks: Array[int] = []
+	var blocked_ticks: Array[int] = []
+	var indices: Array[int] = []
+	var seen: int = 0
+	for i in ticks:
+		var tried: int = m.attempts.size()
+		var entered: int = m.visited.size()
+		_run(r, m, 1)
+		if m.attempts.size() > tried and m.visited.size() == entered:
+			blocked_ticks.append(i)
+		if r.get_replan_count() > seen:
+			replan_ticks.append(i)
+			var path: Array[Vector2i] = r.get_planned_path()
+			assert_true(path.size() >= 3, "tick %d: room to block the path" % i)
+			m.occupied.append(path[1])  # the cell after the one she just entered
+		seen = r.get_replan_count()
+		indices.append(r.get_waypoint_index())
+	return [r, m, replan_ticks, blocked_ticks, indices]
+
+
+## Blockers keep appearing on every new path: she re-plans blocked_replans times, then skips.
+func test_replans_per_leg_are_bounded() -> void:
+	var s: Array = _chased_leg(RETRY, 17)  # t0..t16
+	var r: NpcRoutine = s[0]
+	var m: FakeMover = s[1]
+	var indices: Array[int] = s[4]
+	assert_eq(s[2], [6, 11] as Array[int], "a re-plan after each round of 2 failed retries")
+	assert_eq(m.occupied, [Vector2i(3, 1), Vector2i(3, 0), Vector2i(2, 2)] as Array[Vector2i])
+	assert_eq((s[3] as Array[int]).filter(func(t: int) -> bool: return t < 16),
+			[2, 4, 7, 9, 12, 14], "(blocked_replans + 1) * blocked_retries blocked steps")
+	assert_eq(indices.slice(0, 16), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as Array[int])
+	assert_eq(indices[16], 1, "t16: both re-plans used, the retries failed again: skipped")
+	assert_eq(r.get_replan_count(), 0, "a new leg")
+	assert_false(Vector2i(6, 1) in m.visited)
+	for blocker: Vector2i in m.occupied:
+		assert_false(blocker in m.visited, "never entered %s" % [blocker])
+	_assert_single_cell_moves(m)
+	assert_eq(m.bad, [] as Array[String])
+	# A budget of 3 earns one more re-plan in the same situation, and is just as bounded.
+	var wide: Dictionary = RETRY.duplicate()
+	wide["blocked_replans"] = 3
+	var s3: Array = _chased_leg(wide, 22)  # t0..t21
+	var m3: FakeMover = s3[1]
+	var indices3: Array[int] = s3[4]
+	assert_eq(s3[2], [6, 11, 16] as Array[int])
+	assert_eq((s3[3] as Array[int]).filter(func(t: int) -> bool: return t < 21),
+			[2, 4, 7, 9, 12, 14, 17, 19])
+	assert_eq(indices3[20], 0)
+	assert_eq(indices3[21], 1, "t21: skipped")
+	assert_eq(m3.bad, [] as Array[String])
 
 
 func test_replan_without_a_path_skips_the_waypoint() -> void:
@@ -417,11 +580,12 @@ func test_replan_without_a_path_skips_the_waypoint() -> void:
 	var r: NpcRoutine = _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 1))] as Array[Dictionary], grid)
 	var m := FakeMover.new(grid, Vector2i(0, 1))
 	m.occupied = [Vector2i(3, 1)] as Array[Vector2i]
-	var log: Array[Dictionary] = _run(r, m, 11)
-	assert_eq(_ticks_of_step_into(log, Vector2i(3, 1)), [2, 4, 6, 8] as Array[int])
-	assert_eq(log[10]["actions"], [{"step": Vector2i.LEFT}] as Array[Dictionary], "skipped to (0,1)")
-	assert_eq(log[10]["index"], 1)
-	assert_eq(_count(m.attempts, Vector2i(3, 1)), 4)
+	var log: Array[Dictionary] = _run(r, m, 7)
+	assert_eq(_ticks_of_step_into(log, Vector2i(3, 1)), [2, 4] as Array[int])
+	assert_eq(log[5]["index"], 0)
+	assert_eq(log[6]["actions"], [{"step": Vector2i.LEFT}] as Array[Dictionary], "skipped to (0,1)")
+	assert_eq(log[6]["index"], 1)
+	assert_eq(_count(m.attempts, Vector2i(3, 1)), 2)
 	assert_false(Vector2i(3, 1) in m.visited)
 	assert_eq(m.bad, [] as Array[String])
 
@@ -431,10 +595,10 @@ func test_blocked_then_freed_resumes_the_same_step() -> void:
 	var r: NpcRoutine = _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 1))] as Array[Dictionary], grid)
 	var m := FakeMover.new(grid, Vector2i(0, 1))
 	m.occupied = [Vector2i(3, 1)] as Array[Vector2i]
-	_run(r, m, 5)  # fails at t2 and t4
-	assert_eq(r.get_failure_count(), 2)
+	_run(r, m, 3)  # fails at t2
+	assert_eq(r.get_failure_count(), 1)
 	m.occupied.clear()  # the blocker walks away
-	var log: Array[Dictionary] = _run(r, m, 2)  # t5 wait, t6 retry succeeds
+	var log: Array[Dictionary] = _run(r, m, 2)  # t3 wait, t4 retry succeeds
 	assert_eq(_actions(log), [[], [{"step": Vector2i.RIGHT}]])
 	assert_eq(m.cell, Vector2i(3, 1))
 	assert_eq(r.get_failure_count(), 0)
@@ -503,7 +667,7 @@ const RETURNING: int = NpcRoutine.State.RETURNING_TO_ROUTINE
 const NO_CELL: Vector2i = NpcRoutine.NO_CELL
 const BUBBLE: String = "Oh, hello!"
 ## dt 0.25: notice_max 8 ticks, cooldown 8 ticks, resume delay 2 ticks, retry 2 ticks.
-const PLAYER_RT: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 4, "notice_radius": 2,
+const PLAYER_RT: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 2, "notice_radius": 2,
 		"notice_max_s": 2.0, "cooldown_s": 2.0, "resume_delay_s": 0.5}
 const FAR: Vector2i = Vector2i(0, 7)
 
