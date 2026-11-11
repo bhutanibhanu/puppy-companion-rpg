@@ -14,6 +14,8 @@ focus/release helper for encounters. There is no gameplay logic and there are no
  docs/DECISIONS.md                       |   3 +
  docs/DEV_STATUS.md                      | (milestone row, what works, play checklist)
  docs/features/world-m1/design.md        | 191 ++++++++++++++
+ docs/features/world-m1/handoff.md       | (this file)
+ docs/features/world-m1/qa.md            | (QA verdicts)
  docs/features/world-m1/progress.md      | 214 +++++++++++++++
  docs/features/world-m1/state.json       |   7 +
  docs/lanes/world.md                     | 163 ++++++++++++

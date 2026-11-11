@@ -123,6 +123,10 @@ listed below. Marker names follow the approved npc-m1 design (item 3).
   dialogue_id plays the placeholder" tests clear `dialogue_id` on their instance first. No
   dialogue data or code changes. The alternative (leave the scenes without ids) contradicts the
   dialogue lane's own request.
+- **`tests/core/test_scene_router.gd`** (integrator-owned, added during T4 and not in the approved
+  list): its engine camera test pinned the real neighborhood at 640×384 px. It now uses a new
+  `NEIGHBORHOOD_MAP_PX` (768×448) constant. The same kind of layout pin as `test_interactable`.
+  Listed in `docs/lanes/world.md` and flagged in the PR for the owner's explicit OK.
 - **`tests/core/test_main_boot.gd`**: no change expected (pinned cells kept). If the dialogue id
   on the bowl changes the walkthrough (it injects a fresh UI with no handler, so the placeholder
   lines should still play), the fix is listed here.

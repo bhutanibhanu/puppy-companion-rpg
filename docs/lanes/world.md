@@ -161,3 +161,29 @@ encounter node. Inject `router` in tests (null means the SceneRouter autoload).
 ## Requests to other lanes
 
 None outstanding.
+
+## Follow-ups (QA round 1, non-blocking, both reviewers SHIP)
+
+For the next world milestone, or for the encounter lane when it first uses the camera helper.
+None of these is reached by anything in play today.
+- **`camera_focus.gd` hardening:**
+  - Treat a valid Node2D target that has left the tree like a freed one, so it is never read
+    through `global_position` while detached.
+  - Reject non-finite `Vector2` points (NaN, INF).
+  - Document "one helper at a time", or skip saving state when the camera already sits on a
+    `CameraFocusAnchor`. As it is, two overlapping helpers that release out of order leave the
+    camera at the inner zoom.
+- **Rollback while focused:** if a helper sits inside the old world, a failed `go_to` rollback
+  (no `scene_changed`) still releases the focus, because detaching the world runs its
+  `_exit_tree`. The camera returns to the player at zoom 1. The encounter lane should keep the
+  helper outside the world, or refocus after a failed swap.
+- **Anchor tracking reads targets in `_process`,** which runs before GridMover's step tween, so
+  it can lag one frame (the effect D-023 describes for a copying camera). Framing a bounding-box
+  center halves the motion, so expect at most 1–2 px. Check it in movie mode when the encounter
+  uses it.
+- **Untested paths:** the player or camera freed mid-focus (the `_process` release branch),
+  release when the saved follow target was freed (the player fallback), and a paused tree.
+- **Integrator:**
+  - The `docs/workflow/lanes.md` marker-prefix list and §10 summary don't mention `waypoint:`
+    or the camera helper yet. That file is integrator-owned.
+  - After npc-m1 merges, check its `data/npcs/` waypoint names against the table above.

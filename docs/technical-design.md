@@ -134,8 +134,10 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 
 Map markers in use: `spawn:start`, `spawn:from_outside`, `door:front`, `object:food_bowl`,
 `object:toy_basket`, `object:bed`, `object:leash` (house). `spawn:from_house`,
-`door:player_house`, `object:sign`, `area:encounter` (neighborhood). Only the food bowl and
-the sign have Interactables so far.
+`door:player_house`, `object:sign`, `area:encounter`, and the 8 npc routine waypoints
+`waypoint:park_bench`, `waypoint:park_entrance`, `waypoint:porch_plants`,
+`waypoint:path_loop_1`..`4`, `waypoint:sidewalk_park` (neighborhood, D-035). Every `object:*`
+marker has its Interactable (world-m1). Exact cells: `docs/lanes/world.md`.
 
 ### 3.6 Spec 01 §6 Task B modules → where they are
 
