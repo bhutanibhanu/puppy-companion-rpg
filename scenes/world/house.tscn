@@ -16,6 +16,31 @@ y_sort_enabled = true
 [node name="FoodBowl" type="Node" parent="."]
 script = ExtResource("2_interactable")
 interaction_id = "house.food_bowl"
+dialogue_id = "house.food_bowl"
 speaker = "Food bowl"
 lines = PackedStringArray("It's the puppy's food bowl. It's empty right now.", "(Placeholder text. The dialogue lane replaces it.)")
 marker = "object:food_bowl"
+
+[node name="ToyBasket" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "house.toy_basket"
+dialogue_id = "house.toy_basket"
+speaker = "Toy basket"
+lines = PackedStringArray("A basket of puppy toys.", "(Placeholder text. The dialogue lane replaces it.)")
+marker = "object:toy_basket"
+
+[node name="Bed" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "house.bed"
+dialogue_id = "house.bed"
+speaker = "Puppy bed"
+lines = PackedStringArray("The puppy's bed, soft and round.", "(Placeholder text. The dialogue lane replaces it.)")
+marker = "object:bed"
+
+[node name="Leash" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "house.leash"
+dialogue_id = "house.leash"
+speaker = "Leash hook"
+lines = PackedStringArray("The leash hangs on its hook by the door.", "(Placeholder text. The dialogue lane replaces it.)")
+marker = "object:leash"

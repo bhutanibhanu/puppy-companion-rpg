@@ -102,24 +102,42 @@ func _key_e(echo: bool = false) -> InputEventKey:
 
 # --- Cells ---------------------------------------------------------------------------------
 
-func test_each_graybox_scene_has_one_placeholder_interactable_on_its_marker() -> void:
+func test_each_world_scene_has_its_interactables_on_their_markers() -> void:
+	# Per scene: [interaction_id (= dialogue_id), marker], in tree order (FoodBowl stays first).
 	var cases: Array = [
-		[HouseScene, "res://data/maps/house.json", "object:food_bowl", "house.food_bowl"],
-		[NeighborhoodScene, "res://data/maps/neighborhood.json", "object:sign", "neighborhood.sign"],
+		[HouseScene, "res://data/maps/house.json", [
+			["house.food_bowl", "object:food_bowl"],
+			["house.toy_basket", "object:toy_basket"],
+			["house.bed", "object:bed"],
+			["house.leash", "object:leash"],
+		]],
+		[NeighborhoodScene, "res://data/maps/neighborhood.json", [
+			["neighborhood.sign", "object:sign"],
+		]],
 	]
 	for c: Array in cases:
 		var world: Node = (c[0] as PackedScene).instantiate()
+		var map: AsciiMap = AsciiMap.load_file(c[1])
+		var expected: Array = c[2]
 		var found: Array[Node] = _interactables(world)
-		assert_eq(found.size(), 1, "one Interactable in %s" % c[3])
-		if found.size() == 1:
-			var it: Interactable = found[0]
-			assert_eq(it.interaction_id, c[3])
-			assert_eq(it.marker, c[2])
-			assert_eq(it.dialogue_id, "", "placeholder only: no dialogue id yet")
-			assert_false(it.speaker.is_empty(), "has a placeholder speaker")
-			assert_true(it.lines.size() >= 1 and it.lines.size() <= 3, "1-3 placeholder lines")
-			assert_eq(it.get_cells(), AsciiMap.load_file(c[1]).get_marker_cells(c[2]), "cells from the map marker")
-			assert_eq(it.get_dialogue_key(), c[3], "no dialogue_id: the interaction id")
+		var ids: Array = []
+		for node: Node in found:
+			ids.append((node as Interactable).interaction_id)
+		var want_ids: Array = []
+		for e: Array in expected:
+			want_ids.append(e[0])
+		assert_eq(ids, want_ids, "the Interactables in %s" % c[1])
+		for i: int in mini(found.size(), expected.size()):
+			var it: Interactable = found[i]
+			var id: String = expected[i][0]
+			var marker: String = expected[i][1]
+			assert_eq(it.marker, marker, "%s marker" % id)
+			assert_eq(it.dialogue_id, id, "%s: dialogue_id = interaction_id" % id)
+			assert_eq(it.get_dialogue_key(), id, "%s dialogue key" % id)
+			assert_false(it.speaker.is_empty(), "%s has a placeholder speaker" % id)
+			assert_true(it.lines.size() >= 1 and it.lines.size() <= 3, "%s: 1-3 placeholder lines" % id)
+			assert_false(map.get_marker_cells(marker).is_empty(), "%s: the map has %s" % [id, marker])
+			assert_eq(it.get_cells(), map.get_marker_cells(marker), "%s: cells from the map marker" % id)
 		world.free()
 
 

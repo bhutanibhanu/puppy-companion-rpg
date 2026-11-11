@@ -1,7 +1,7 @@
 ## dialogue-m1 T7, design §7 seam 2 option (a): the REAL house.tscn / neighborhood.tscn
 ## Interactables talk through the DialogueDirector once `dialogue_id` is set on the instanced
-## node (world-m1 sets it in the scenes later; the scenes are not edited here), and still play
-## their placeholder `lines` without it (as on `main`).
+## node (world-m1 now sets it in the scenes: dialogue_id = interaction_id), and still play
+## their placeholder `lines` without it (the placeholder tests clear it on their instance).
 ## Worlds are real scene instances under the tree root, as in tests/core/test_interactable.gd (no
 ## router: the Interactable flow needs none). A FRESH ui.gd instance is injected into every
 ## Interactable in the world, and the director is registered on that fresh UI with the real
@@ -119,10 +119,13 @@ func _teardown(env: Dictionary) -> void:
 
 func _only(env: Dictionary, interaction_id: String) -> Interactable:
 	var found: Array[Interactable] = env["interactables"]
-	assert_eq(found.size(), 1, "one Interactable in the world")
-	var it: Interactable = found[0] if found.size() > 0 else null
-	assert_true(it != null and it.interaction_id == interaction_id, "it is %s" % interaction_id)
-	assert_eq(it.dialogue_id if it != null else "?", "", "no dialogue_id in the scene (as on main)")
+	var it: Interactable = null
+	for node: Interactable in found:
+		if node.interaction_id == interaction_id:
+			it = node
+			break
+	assert_true(it != null, "the world has %s" % interaction_id)
+	assert_eq(it.dialogue_id if it != null else "?", interaction_id, "the scene sets dialogue_id = interaction_id")
 	return it
 
 
@@ -223,6 +226,7 @@ func test_house_bowl_without_dialogue_id_plays_the_placeholder_lines() -> void:
 	if bowl == null:
 		await _teardown(env)
 		return
+	bowl.dialogue_id = ""  # the scene sets it; clear it for the placeholder path
 	assert_true(bowl.lines.size() >= 1, "the scene has placeholder lines")
 	var log: Array = []
 	var handlers: Array[Callable] = _record(log)
@@ -292,6 +296,7 @@ func test_neighborhood_sign_without_dialogue_id_plays_the_placeholder() -> void:
 	if sign == null:
 		await _teardown(env)
 		return
+	sign.dialogue_id = ""  # the scene sets it; clear it for the placeholder path
 	var st: Dictionary = _start(sign.interact)
 	assert_false(d.is_running(), "the director was not consulted")
 	assert_eq(ui.get_current_line(), {"speaker": sign.speaker, "text": sign.lines[0], "id": "neighborhood.sign"})
