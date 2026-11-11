@@ -127,7 +127,7 @@ Empty lane folders (`.gitkeep`): `scripts/npc/`, `scripts/encounter/`, `scripts/
 | `data/puppy/temperaments.json` | `temperaments[{id, label, description, flavor{...}}]`. curious/cautious/playful. Flavor (provisional, presentational): `idle_look_around_interval_s`, `investigate_range_cells`, `preferred_follow_distance_cells`, `excitement_display`, `idle_action` (`sniff`/`stay_close`/`hop`), `reaction_emote` (`curious`/`uneasy`/`excited`). | ContentDB, `PuppyBrain` via `DogController.apply_temperament` | puppy |
 | `data/puppy/behavior.json` | `timing{idle_delay_s, react_s, sniff_s, hop_px}`, `emotes{curious, excited, uneasy}`, `describe{follow, idle*, react_*, held*}` (`{name}` templates). `_provisional: true` (A-012). | `BehaviorData` | puppy |
 | `data/player/presets.json` | `presets[{id, label, body_type, skin_color, top_color, bottom_color}]` ×4, `clothing_palette[{id, label, color}]` ×8 | ContentDB | opening |
-| `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 40×24. | AsciiMap via world_map | world |
+| `data/maps/house.json`, `neighborhood.json` | `{legend: {char: {tile, marker?}}, rows: [...]}`. House 14×10, neighborhood 48×28. | AsciiMap via world_map | world |
 | `data/scenes.json` | `scenes.{id}.{path, spawns.{id}.{facing}, doors[{marker, to_scene, to_spawn, trigger}]}` | SceneRouter | world |
 
 Map markers in use: `spawn:start`, `spawn:from_outside`, `door:front`, `object:food_bowl`,

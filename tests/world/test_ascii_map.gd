@@ -45,6 +45,14 @@ const HOUSE_PROP_TILES: Dictionary = {"object:food_bowl": "food_bowl", "object:t
 	"object:bed": "pet_bed", "object:leash": "leash_hook"}
 const HOUSE_SPAWN_DOORS: Dictionary = {"spawn:start": "door:front", "spawn:from_outside": "door:front"}
 const NEIGHBORHOOD_SPAWN_DOORS: Dictionary = {"spawn:from_house": "door:player_house"}
+## World M1 T4: the neighborhood. Tiles it must use, and the cells other tests pin (test_main_boot
+## walks D,R,U,L around the spawn then U onto the door; test_dog_controller puts the dog at (4,6)).
+const NEIGHBORHOOD_M1_TILES: Array[String] = ["grass", "sidewalk", "road", "crosswalk", "path",
+	"porch", "house_wall", "tree", "fence", "bench", "plants", "water", "door", "sign"]
+const NEIGHBORHOOD_PINNED: Dictionary = {"door:player_house": Vector2i(5, 5), "spawn:from_house": Vector2i(5, 6)}
+const NEIGHBORHOOD_WALK: Array[Vector2i] = [Vector2i(5, 7), Vector2i(6, 7), Vector2i(6, 6), Vector2i(4, 6)]
+## area:encounter: at least this many cells wide and tall (02 §5: dogs 5+ tiles apart with room).
+const ENCOUNTER_MIN: Vector2i = Vector2i(16, 10)
 
 ## A small inline map: a 5x4 room with a door, two spawns sharing one char, and an object.
 const SMALL_MAP: Dictionary = {
@@ -113,6 +121,45 @@ func _all_cells(map: AsciiMap) -> Array[Vector2i]:
 		for x in size.x:
 			out.append(Vector2i(x, y))
 	return out
+
+
+## 4-connected blobs of cells whose tile id is `tile`, each blob in row-major discovery order.
+func _blobs(map: AsciiMap, tile: String) -> Array:
+	var seen: Dictionary = {}
+	var out: Array = []
+	for cell in _all_cells(map):
+		if map.get_tile_id(cell) != tile or seen.has(cell):
+			continue
+		var blob: Array[Vector2i] = [cell]
+		seen[cell] = true
+		var i: int = 0
+		while i < blob.size():
+			for n in WorldGrid.neighbors4(blob[i]):
+				if not seen.has(n) and map.get_tile_id(n) == tile:
+					seen[n] = true
+					blob.append(n)
+			i += 1
+		out.append(blob)
+	return out
+
+
+## The smallest Rect2i holding every cell (cells non-empty).
+func _bounds(cells: Array) -> Rect2i:
+	var rect := Rect2i(cells[0], Vector2i.ONE)
+	for c: Vector2i in cells:
+		rect = rect.merge(Rect2i(c, Vector2i.ONE))
+	return rect
+
+
+## True if every cell on the border of `rect` has tile `tile`.
+func _ring_is(map: AsciiMap, rect: Rect2i, tile: String) -> bool:
+	for x in range(rect.position.x, rect.end.x):
+		if map.get_tile_id(Vector2i(x, rect.position.y)) != tile or map.get_tile_id(Vector2i(x, rect.end.y - 1)) != tile:
+			return false
+	for y in range(rect.position.y, rect.end.y):
+		if map.get_tile_id(Vector2i(rect.position.x, y)) != tile or map.get_tile_id(Vector2i(rect.end.x - 1, y)) != tile:
+			return false
+	return true
 
 
 func _has_error(errors: PackedStringArray, parts: Array[String]) -> bool:
@@ -349,7 +396,7 @@ func test_shipped_maps_are_valid_rectangular_and_fully_covered_by_their_legend()
 			assert_has(legend, map.get_char(cell), "%s %s char in legend" % [path, cell])
 			assert_true(PlaceholderTileset.has_tile(map.get_tile_id(cell)), "%s %s tile known" % [path, cell])
 	assert_eq((maps[HOUSE_PATH] as AsciiMap).get_size(), Vector2i(14, 10), "house ~14x10")
-	assert_eq((maps[NEIGHBORHOOD_PATH] as AsciiMap).get_size(), Vector2i(40, 24), "neighborhood ~40x24")
+	assert_eq((maps[NEIGHBORHOOD_PATH] as AsciiMap).get_size(), Vector2i(48, 28), "neighborhood 48x28 (world-m1 T4)")
 
 
 func test_required_markers_present() -> void:
@@ -456,42 +503,150 @@ func test_house_layout() -> void:
 
 
 func test_neighborhood_layout() -> void:
+	# World M1 T4: houses north, a road with sidewalks, a fenced park south-west, a meadow south-east.
 	var map: AsciiMap = AsciiMap.load_file(NEIGHBORHOOD_PATH)
+	var size: Vector2i = map.get_size()
 	var tiles: Dictionary = {}
 	for cell in _all_cells(map):
 		tiles[map.get_tile_id(cell)] = true
-	for id in OUTSIDE_TILES + ["bench", "plants", "porch", "path"]:
+	for id in NEIGHBORHOOD_M1_TILES:
 		assert_has(tiles, id, "neighborhood uses %s" % id)
-	# Three houses = three separate blobs of house_wall; exactly one door, set in one of them.
-	var seen: Dictionary = {}
-	var houses: int = 0
-	for cell in _all_cells(map):
-		if map.get_tile_id(cell) != "house_wall" or seen.has(cell):
-			continue
-		houses += 1
-		var queue: Array[Vector2i] = [cell]
-		seen[cell] = true
-		while not queue.is_empty():
-			var c: Vector2i = queue.pop_front()
-			for n in WorldGrid.neighbors4(c):
-				if not seen.has(n) and map.get_tile_id(n) == "house_wall":
-					seen[n] = true
-					queue.append(n)
-	assert_eq(houses, 3, "three houses")
-	assert_eq(map.get_cells_by_char("D").size(), 1, "only the player's house has a door")
+	# Pinned cells: the door, the spawn below it, and the cells the boot walkthrough and the dog use.
+	for marker: String in NEIGHBORHOOD_PINNED:
+		assert_eq(map.get_marker_cell(marker), NEIGHBORHOOD_PINNED[marker], "%s stays pinned" % marker)
 	var door: Vector2i = map.get_marker_cell("door:player_house")
-	assert_true(WorldGrid.neighbors4(door).any(func(c: Vector2i) -> bool: return map.get_tile_id(c) == "house_wall"),
-			"the door is set in a house wall")
-	assert_eq(map.get_marker_cell("spawn:from_house"), door + Vector2i.DOWN, "arrive just outside the door")
-	# An east-west road spanning the map, with sidewalk rows on both sides.
+	var spawn: Vector2i = map.get_marker_cell("spawn:from_house")
+	assert_eq(spawn, door + Vector2i.DOWN, "arrive just outside the door")
+	for cell in NEIGHBORHOOD_WALK:
+		assert_true(map.is_walkable(cell), "walkthrough cell %s is walkable" % [cell])
+	var sign: Vector2i = map.get_marker_cell("object:sign")
+	assert_eq(map.get_tile_id(sign), "sign", "the sign uses its own tile (D-034)")
+	assert_true(WorldGrid.manhattan(sign, spawn) <= 3, "the sign stands near the spawn")
+	# Roads: rows made only of road and crosswalk. Exactly two, adjacent, sidewalk rows both sides.
 	var road_rows: Array[int] = []
-	for y in map.get_size().y:
-		if range(map.get_size().x).all(func(x: int) -> bool: return map.get_tile_id(Vector2i(x, y)) == "road"):
+	for y in size.y:
+		if range(size.x).all(func(x: int) -> bool: return map.get_tile_id(Vector2i(x, y)) in ["road", "crosswalk"]):
 			road_rows.append(y)
-	assert_false(road_rows.is_empty(), "a full-width road row")
-	for side_y in [road_rows.front() - 1, road_rows.back() + 1]:
-		assert_eq(map.get_tile_id(Vector2i(10, side_y)), "sidewalk", "sidewalk on row %d" % side_y)
-	assert_true(map.get_marker_cells("area:encounter").size() >= 100, "a sizeable open encounter area")
+	assert_eq(road_rows.size(), 2, "a two-row road: %s" % [road_rows])
+	if road_rows.size() != 2:
+		return
+	assert_eq(road_rows[1], road_rows[0] + 1, "the road rows are adjacent")
+	var north_walk: int = road_rows[0] - 1
+	var south_walk: int = road_rows[1] + 1
+	for side_y in [north_walk, south_walk]:
+		assert_true(range(size.x).all(func(x: int) -> bool: return map.get_tile_id(Vector2i(x, side_y)) == "sidewalk"),
+				"full-width sidewalk on row %d" % side_y)
+	assert_true(range(size.x).any(func(x: int) -> bool:
+		return map.get_tile_id(Vector2i(x, road_rows[0])) == "crosswalk" and map.get_tile_id(Vector2i(x, road_rows[1])) == "crosswalk"),
+		"a crosswalk column crosses both road rows")
+	# Houses: exactly 4 house_wall blobs, all north of the road; one door, set in the player's house.
+	var houses: Array = _blobs(map, "house_wall")
+	assert_eq(houses.size(), 4, "four houses")
+	var player_house: Array = []
+	for blob: Array in houses:
+		assert_true(_bounds(blob).end.y <= north_walk, "house at %s is north of the road" % [blob[0]])
+		if WorldGrid.neighbors4(door).any(func(c: Vector2i) -> bool: return c in blob):
+			player_house = blob
+	assert_eq(map.get_cells_by_char("D").size(), 1, "only the player's house has a door")
+	assert_false(player_house.is_empty(), "the door is set in a house wall")
+	# The neighbor's porch: porch tiles against another house, plants on it with open ground south.
+	var near_door := func(c: Vector2i) -> bool:
+		return c == door or c == spawn or WorldGrid.manhattan(c, door) == 1 or WorldGrid.manhattan(c, spawn) == 1
+	var porch_ok: bool = false
+	for porch: Array in _blobs(map, "porch"):
+		var on_house: bool = false
+		for c: Vector2i in porch:
+			for n in WorldGrid.neighbors4(c):
+				if map.get_tile_id(n) == "house_wall" and not (n in player_house):
+					on_house = true
+		if not on_house:
+			continue
+		for c: Vector2i in porch:
+			for n in WorldGrid.neighbors4(c):
+				var front: Vector2i = n + Vector2i.DOWN
+				if map.get_tile_id(n) == "plants" and map.is_walkable(front) and map.get_tile_id(front) != "door" \
+						and not near_door.call(front):
+					porch_ok = true
+	assert_true(porch_ok, "the neighbor's porch has plants with a free walkable cell south of them")
+	# The park: the biggest fence blob, a closed rectangle except one gate in its north side.
+	var fences: Array = _blobs(map, "fence")
+	assert_false(fences.is_empty(), "a fence")
+	if fences.is_empty():
+		return
+	fences.sort_custom(func(a: Array, b: Array) -> bool: return a.size() > b.size())
+	var park: Rect2i = _bounds(fences[0])
+	assert_true(park.position.y > south_walk and park.position.x <= 2 and park.end.x <= size.x / 2,
+			"the park %s is south-west, below the road" % [park])
+	assert_eq(park.position.y, south_walk + 1, "the park's north fence runs along the south sidewalk")
+	var gate: Array[Vector2i] = []
+	for x in range(park.position.x, park.end.x):
+		var cell := Vector2i(x, park.position.y)
+		if map.get_tile_id(cell) != "fence":
+			gate.append(cell)
+	assert_true(gate.size() >= 2, "a gate at least 2 cells wide: %s" % [gate])
+	if gate.size() < 2:
+		return
+	assert_eq(gate.back().x - gate.front().x + 1, gate.size(), "one gate (a single gap): %s" % [gate])
+	for cell in gate:
+		assert_true(map.is_walkable(cell), "gate cell %s is walkable" % [cell])
+		assert_eq(map.get_tile_id(cell + Vector2i.UP), "sidewalk", "gate %s opens off the sidewalk" % [cell])
+	for y in range(park.position.y, park.end.y):
+		assert_eq(map.get_tile_id(Vector2i(park.position.x, y)), "fence", "park west fence row %d" % y)
+		assert_eq(map.get_tile_id(Vector2i(park.end.x - 1, y)), "fence", "park east fence row %d" % y)
+	for x in range(park.position.x, park.end.x):
+		assert_eq(map.get_tile_id(Vector2i(x, park.end.y - 1)), "fence", "park south fence col %d" % x)
+	var inside: Rect2i = park.grow(-1)
+	var in_park: Dictionary = {}
+	for y in range(inside.position.y, inside.end.y):
+		for x in range(inside.position.x, inside.end.x):
+			in_park[map.get_tile_id(Vector2i(x, y))] = true
+	for id in ["bench", "water", "tree", "path", "grass"]:
+		assert_has(in_park, id, "the park has %s" % id)
+	# Bench: open ground in front (south).
+	var bench_ok: bool = false
+	for c: Vector2i in map.get_cells_by_char("n"):
+		if inside.has_point(c) and map.is_walkable(c + Vector2i.DOWN):
+			bench_ok = true
+	assert_true(bench_ok, "a park bench with a walkable cell south of it")
+	# Path loop: the biggest rectangle inside the park whose whole border is path.
+	var loop := Rect2i()
+	for y0 in range(inside.position.y, inside.end.y):
+		for x0 in range(inside.position.x, inside.end.x):
+			if map.get_tile_id(Vector2i(x0, y0)) != "path":
+				continue
+			var x1: int = x0
+			while x1 + 1 < inside.end.x and map.get_tile_id(Vector2i(x1 + 1, y0)) == "path":
+				x1 += 1
+			var y1: int = y0
+			while y1 + 1 < inside.end.y and map.get_tile_id(Vector2i(x0, y1 + 1)) == "path":
+				y1 += 1
+			for w in range(x1 - x0 + 1, 2, -1):
+				for h in range(y1 - y0 + 1, 2, -1):
+					var r := Rect2i(x0, y0, w, h)
+					if r.get_area() > loop.get_area() and _ring_is(map, r, "path"):
+						loop = r
+	assert_true(loop.size.x >= 6 and loop.size.y >= 4, "a rectangular path loop in the park: %s" % [loop])
+	var corners: Array[Vector2i] = [loop.position, Vector2i(loop.end.x - 1, loop.position.y),
+		loop.end - Vector2i.ONE, Vector2i(loop.position.x, loop.end.y - 1)]
+	for cell in gate:
+		var just_inside: Vector2i = cell + Vector2i.DOWN
+		assert_true(map.is_walkable(just_inside) and inside.has_point(just_inside), "park ground inside gate %s" % [cell])
+		assert_false(just_inside in corners, "the cell inside the gate is not a loop corner")
+	assert_true(_all_cells(map).any(func(c: Vector2i) -> bool:
+		return map.get_tile_id(c) == "sidewalk" and not near_door.call(c) \
+				and gate.any(func(g: Vector2i) -> bool: return WorldGrid.manhattan(c, g) <= 3)),
+		"a sidewalk cell near the gate")
+	# The encounter area: a full walkable rectangle, south-east, away from the park.
+	var encounter: Array[Vector2i] = map.get_marker_cells("area:encounter")
+	assert_false(encounter.is_empty(), "area:encounter")
+	if encounter.is_empty():
+		return
+	var area: Rect2i = _bounds(encounter)
+	assert_eq(encounter.size(), area.get_area(), "area:encounter fills its bounding rectangle %s" % [area])
+	assert_true(area.size.x >= ENCOUNTER_MIN.x and area.size.y >= ENCOUNTER_MIN.y, "area:encounter %s is at least 16x10" % [area])
+	assert_true(encounter.all(func(c: Vector2i) -> bool: return map.is_walkable(c)), "every encounter cell is walkable")
+	assert_false(area.intersects(park), "the encounter area is outside the park")
+	assert_true(area.position.y > south_walk and area.position.x >= size.x / 2, "the encounter area %s is south-east" % [area])
 
 
 # --- Scenes ------------------------------------------------------------------------------------
@@ -542,9 +697,15 @@ func test_scene_spot_checks_walls_block_floor_and_sidewalk_do_not() -> void:
 	var ng: WorldGrid = hood.call("get_grid")
 	assert_true(ng.is_blocked(Vector2i(0, 0)), "tree")
 	assert_true(ng.is_blocked(Vector2i(3, 2)), "house wall")
-	assert_true(ng.is_blocked(Vector2i(1, 12)), "fence")
-	assert_false(ng.is_blocked(Vector2i(0, 8)), "sidewalk")
-	assert_false(ng.is_blocked(Vector2i(0, 9)), "road")
+	assert_true(ng.is_blocked(Vector2i(1, 13)), "park fence")
+	assert_true(ng.is_blocked(Vector2i(10, 19)), "pond water")
+	assert_true(ng.is_blocked(Vector2i(14, 15)), "park bench")
+	assert_true(ng.is_blocked(Vector2i(14, 6)), "porch plants")
+	assert_false(ng.is_blocked(Vector2i(0, 9)), "sidewalk")
+	assert_false(ng.is_blocked(Vector2i(0, 10)), "road")
+	assert_false(ng.is_blocked(Vector2i(10, 10)), "crosswalk")
+	assert_false(ng.is_blocked(Vector2i(10, 13)), "park gate")
+	assert_false(ng.is_blocked(Vector2i(28, 15)), "encounter meadow corner")
 	assert_false(ng.is_blocked(ng.get_bounds().get_center()), "map center")
 	house.queue_free()
 	hood.queue_free()

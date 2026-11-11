@@ -34,7 +34,9 @@ const STEP: float = 0.02
 const WAIT_MS: int = 3000
 const VIEW: Vector2 = Vector2(480, 270)
 const HOUSE_PX: Rect2 = Rect2(0, 0, 224, 160)
-const NEIGHBORHOOD_PX: Rect2 = Rect2(0, 0, 640, 384)
+const NEIGHBORHOOD_PX: Rect2 = Rect2(0, 0, 640, 384)  # a 40x24 map for the pure camera-math cases
+## The real data/maps/neighborhood.json in pixels (48x28 since world-m1).
+const NEIGHBORHOOD_MAP_PX: Rect2 = Rect2(0, 0, 768, 448)
 const TEST_LOCK: String = "test_scene_router"
 
 var _host: Node2D = null
@@ -719,14 +721,14 @@ func test_camera_follows_player_and_engine_matches_the_math() -> void:
 	assert_true(await _go(router, "neighborhood", "from_house"))
 	assert_eq(camera.get_parent(), player, "same camera after the swap")
 	assert_true(camera.is_current())
-	assert_eq(camera.map_rect, NEIGHBORHOOD_PX, "map rect updated on swap")
+	assert_eq(camera.map_rect, NEIGHBORHOOD_MAP_PX, "map rect updated on swap")
 	assert_eq(camera.get_screen_center_position(),
-			FollowCamera.compute_position(player.global_position, NEIGHBORHOOD_PX, VIEW), "snapped on swap")
+			FollowCamera.compute_position(player.global_position, NEIGHBORHOOD_MAP_PX, VIEW), "snapped on swap")
 	for cell: Vector2i in [Vector2i(20, 12), Vector2i(38, 21), Vector2i(1, 7), Vector2i(10, 9)]:
 		assert_true(_mover(router).place(cell), "place at %s" % [cell])
 		await _frames(2)
 		assert_eq(camera.get_screen_center_position(),
-				FollowCamera.compute_position(player.global_position, NEIGHBORHOOD_PX, VIEW),
+				FollowCamera.compute_position(player.global_position, NEIGHBORHOOD_MAP_PX, VIEW),
 				"engine center matches compute_position at %s" % [cell])
 	await _cleanup(router)
 
