@@ -11,7 +11,11 @@
 ##   ui      the UI facade handed to every spawned NPC (npc.ui; null = the NPC falls back to the
 ##           `UI` autoload).
 ##   db      an NpcDB (scripts/npc/npc_db.gd). null = NpcDB.load_default(), loaded lazily on
-##           first use; get_db() returns the one in use.
+##           first use; get_db() returns the one in use. Whenever a db is set (injected, or the
+##           lazy default load), each of its load errors (NpcDB.get_errors()) is appended to this
+##           director's get_errors() as "NpcDirector: NpcDB: <its error>", once per NpcDB
+##           instance (setting the same one again adds nothing). They are not push_error'ed
+##           again: NpcDB already did.
 ##
 ## Signals: _enter_tree connects Events.scene_changed, _exit_tree disconnects it.
 ## _on_scene_changed(scene_id): acts only while get_router().is_transitioning() (SceneRouter emits
@@ -29,6 +33,13 @@
 ##     second director on the same world never makes a second instance.
 ##  2. NpcDB.resolve_route(def, world); not ok -> error, skipped.
 ##  3. avoid = NpcActor.reserved_cells(world) (the door:* / spawn:* cells).
+##     Reachability check (a warning, not a skip): for each consecutive pair of resolved
+##     waypoints, including the wrap from the last to the first, GridPath.find_path(grid, a, b,
+##     avoid) on static solidity only (actors ignored). Pairs on the same cell are skipped. If any
+##     pair has no path, ONE error names the NPC and every such pair (their resolved-route indexes,
+##     markers and cells). The NPC is still spawned: the routine skips an unreachable waypoint at
+##     runtime (STUCK, then skip). It catches a world map whose waypoint:* markers aren't
+##     4-connected (the marker contract requires they are).
 ##  4. Spawn cell: the first resolved waypoint, in route order, whose cell is not blocked on the
 ##     world's grid (solid or occupied: the player is already placed when scene_changed fires, so
 ##     its cell counts) and not in `avoid` (resolve_route already drops those; checked again).
@@ -54,12 +65,14 @@
 ##                              ones dropped), in spawn order.
 ##   get_npc(id) -> Node        the most recently spawned live one with that id, or null.
 ##   get_errors() -> PackedStringArray  every spawn problem, in order (also push_error'ed as
-##                              "NpcDirector: npc '<id>' in scene '<scene>': <problem>").
+##                              "NpcDirector: npc '<id>' in scene '<scene>': <problem>"), plus
+##                              the forwarded NpcDB load errors (see `db`; not pushed again).
 ## Deterministic: no RNG; the def order (id), the route order and the grid decide everything.
 extends Node
 
 const NpcDB := preload("res://scripts/npc/npc_db.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
+const GridPath := preload("res://scripts/npc/grid_path.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NPC_SCENE_PATH: String = "res://scenes/actors/npc/npc.tscn"
@@ -71,11 +84,16 @@ const FACINGS: Dictionary[String, Vector2i] = {
 var router: Node = null
 ## The UI facade for every spawned NPC (null = each NPC uses the `UI` autoload).
 var ui: Node = null
-## The NPC data (null = NpcDB.load_default() on first use).
-var db: NpcDB = null
+## The NPC data (null = NpcDB.load_default() on first use). Setting it forwards the new db's
+## load errors into get_errors(), once per NpcDB instance.
+var db: NpcDB = null:
+	set(value):
+		db = value
+		_forward_db_errors(value)
 
 var _npcs: Array = []  # every NPC spawned (pruned of freed ones by get_npcs())
 var _errors: PackedStringArray = []
+var _forwarded_dbs: Dictionary[int, bool] = {}  # instance ids of the NpcDBs already forwarded
 
 
 func _enter_tree() -> void:
@@ -127,6 +145,10 @@ func spawn_for(scene_id: String, world: Node) -> Array:
 			continue
 		var waypoints: Array[Dictionary] = route["waypoints"]
 		var avoid: Array[Vector2i] = NpcActor.reserved_cells(world)
+		var unreachable: PackedStringArray = _unreachable_pairs(waypoints, grid, avoid)
+		if not unreachable.is_empty():
+			_error(npc_id, scene_id, ("route has unreachable legs on the static grid (%s); spawned"
+					+ " anyway, the routine skips unreachable waypoints") % "; ".join(unreachable))
 		var start_index: int = _first_free_waypoint(waypoints, grid, avoid)
 		if start_index < 0:
 			_error(npc_id, scene_id, "no route cell is free (all blocked, occupied or reserved); not spawned")
@@ -169,7 +191,7 @@ func get_npc(npc_id: String) -> Node:
 	return null
 
 
-## Every spawn problem so far, in order.
+## Every spawn problem and forwarded NpcDB load error so far, in order.
 func get_errors() -> PackedStringArray:
 	return _errors.duplicate()
 
@@ -183,6 +205,45 @@ static func _has_live_npc(actors: Node, npc_id: String) -> bool:
 				and child.call("get_npc_id") == npc_id:
 			return true
 	return false
+
+
+## Each consecutive waypoint pair (with the wrap from last to first) that has no static path
+## (GridPath.find_path with `avoid`), as "waypoint i <marker> <cell> -> waypoint j ...". Pairs
+## on the same cell are skipped. Ignores actors.
+static func _unreachable_pairs(waypoints: Array[Dictionary], grid: WorldGrid,
+		avoid: Array[Vector2i]) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var n: int = waypoints.size()
+	if n < 2:
+		return out
+	for i: int in n:
+		var j: int = (i + 1) % n
+		var a: Vector2i = waypoints[i]["cell"]
+		var b: Vector2i = waypoints[j]["cell"]
+		if a == b or not GridPath.find_path(grid, a, b, avoid).is_empty():
+			continue
+		out.append("waypoint %s -> waypoint %s" % [_waypoint_str(waypoints, i), _waypoint_str(waypoints, j)])
+	return out
+
+
+## "<index> '<marker>' (x, y)", or "<index> (x, y)" for a waypoint without a marker.
+static func _waypoint_str(waypoints: Array[Dictionary], index: int) -> String:
+	var wp: Dictionary = waypoints[index]
+	var cell: Vector2i = wp["cell"]
+	var marker: String = str(wp.get("marker", ""))
+	if marker.is_empty():
+		return "%d (%d, %d)" % [index, cell.x, cell.y]
+	return "%d '%s' (%d, %d)" % [index, marker, cell.x, cell.y]
+
+
+## Appends `source`'s load errors to get_errors() once per NpcDB instance, without push_error
+## (NpcDB already pushed them).
+func _forward_db_errors(source: NpcDB) -> void:
+	if source == null or _forwarded_dbs.has(source.get_instance_id()):
+		return
+	_forwarded_dbs[source.get_instance_id()] = true
+	for message: String in source.get_errors():
+		_errors.append("NpcDirector: NpcDB: %s" % message)
 
 
 ## The index of the first waypoint whose cell is free and not reserved, or -1.

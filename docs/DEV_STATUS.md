@@ -31,7 +31,7 @@ _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57a
   transition (D-035, resolves OQ-D13). 10 tasks, one commit each, plus one T9 follow-up fix.
   Waypoints use world-m1's `waypoint:*` markers once they're on `main`, graybox cells until
   then (A-015).
-- **Tests:** 412 headless tests pass on `main`; 530 on `feat/npc-m1`. The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 412 headless tests pass on `main`; 535 on `feat/npc-m1`. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-10 on the merged `main`).
 
 ## Milestones
@@ -151,7 +151,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **530 passed, 0 failed** on `feat/npc-m1` (2026-11-10). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **535 passed, 0 failed** on `feat/npc-m1` (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |

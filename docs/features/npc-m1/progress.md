@@ -19,7 +19,7 @@ without per-task approval._
 ### Fix round 1 (QA round 1, see qa.md)
 - [x] F1: synchronous re-registration on re-entry when the last cell is free. The fallback is
   deferred. Test: occupied right after a failed `go_to()` returns.
-- [ ] F2: QA round 1 non-blocking items:
+- [x] F2: QA round 1 non-blocking items:
   - the director forwards NpcDB errors and warns on an unreachable waypoint pair
   - a real-`DogController` blocker regression test
   - doc wording (the map-wide marker rule, failures before re-plan, the handoff file count)

@@ -78,10 +78,16 @@ One file per NPC. M1 ships `data/npcs/emma.json`:
 }
 ```
 
-- **Waypoints resolve marker-first.** If the current world's map has the `marker`, its first
-  cell (row-major) is used. Otherwise the explicit `cell` fallback is used. That keeps npc-m1
-  playable on today's graybox map and lets world-m1's markers take over with no code change
-  after it merges (assumption A-015). An entry needs at least one of `marker` and `cell`.
+- **Waypoints resolve marker-first, decided per map** (owner clarification on plan approval,
+  item 2; it supersedes the original per-waypoint wording).
+  - A map with any `waypoint:*` marker is a marker-contract map. There, a waypoint's `marker` is
+    required: if it's missing, has a cell count other than 1, or sits on an invalid cell, that's
+    an error and the waypoint is dropped, with no fallback.
+  - Only a map with no `waypoint:*` markers at all (today's graybox) uses the explicit `cell`
+    fallbacks.
+  - That keeps npc-m1 playable now and lets world-m1's markers take over with no code change
+    after it merges (assumption A-015).
+  - An entry needs at least one of `marker` and `cell`.
 - **Validation (D-027):** first the loader checks the shape: id unique and matching the file
   name, required keys, types, a known `activity` (`idle`, `stand`, `sit`, `look_around`) and
   `face`, positive timings, a route of at least two waypoints, and unknown keys reported. Then
@@ -121,8 +127,8 @@ Determinism: no RNG anywhere. `tick(dt, ctx)` takes explicit inputs (`cell`, `mo
 `face` dir, `bubble` text). Every transition is unit-tested without nodes or timing.
 
 **Collisions (03 §6, D-012, D-020):** if a step comes back blocked (the mover only turned), the
-NPC waits `blocked_retry_s` and retries. After each round of `blocked_retries` failed retries it
-re-plans, avoiding every blocking cell seen on this leg (plus the static door/spawn avoid set).
+NPC waits `blocked_retry_s` and tries the same step again. Once `blocked_retries` attempts in a
+row have failed (with the default 2: the first attempt plus one retry), it re-plans, avoiding every blocking cell seen on this leg (plus the static door/spawn avoid set).
 The leg's blockers accumulate, so a re-plan never routes back through an earlier blocker and
 can't go back and forth. It re-plans at most `blocked_replans` times per leg. A successful step
 resets the failure count but not the leg's re-plan count, so the work per leg stays bounded. If
@@ -152,8 +158,9 @@ Behavior:
 - It carries out the routine's actions on its GridMover.
 
 **OQ-D13 (resolved in the npc lane, no core change):** an NPC that re-enters the tree after
-leaving it re-registers on its world's grid at its last cell (deferred, after the router has
-re-placed the player). If that cell is taken, it uses the nearest free cell. A scene-swap
+leaving it re-registers on its world's grid at its last cell, synchronously, so it's back before
+a failed `go_to()` returns. If that cell is taken, it defers to the nearest free cell, after the
+router has re-placed the player (fix round 1, QA round 1). A scene-swap
 rollback therefore no longer leaves it off the grid. This is tested with a fixture world that's
 detached and reattached, and with a real router rollback.
 

@@ -107,3 +107,20 @@ already accepted for the art pass.
 - Routine progress across scene changes isn't kept (A-017). Revisit it with memory if routines
   should change after encounters (03 §12).
 - OQ-D2 (a repeatable test method for first vs. repeat meetings) is ours.
+
+### QA round 1 follow-ups
+
+- **Fix round 1:**
+  - F1: synchronous re-registration on re-entry, D-035 amended.
+  - F2: the director forwards NpcDB errors and reports a route whose consecutive waypoints have
+    no static path (she still spawns); a real-DogController blocker regression test.
+- **Deferred:**
+  - The facing-name map is duplicated in `NpcRoutine` / `NpcDirector` / `NpcDB`; merge it in
+    npc-m2.
+  - `NpcDB._is_int` accepts huge integral floats; add a range clamp.
+  - A one-cell corridor and two NPCs head-on (npc-m3, when Cooper and other NPCs exist).
+  - A partial marker-contract map test once world-m1's real map exists.
+  - A large `dt` through the actor across notice, interact and return.
+  - The world freed while a dialogue with an NPC runs (likely unreachable: the locks stop doors).
+  - The production `ui == null` path (bubble on the `UI` autoload) isn't exercised by tests, which
+    keep the autoload idle. The T9 movie-mode run exercised it for real.

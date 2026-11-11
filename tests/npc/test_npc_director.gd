@@ -5,9 +5,12 @@
 ## waypoint and its start_index) or all of them (nothing, an error), door / spawn / solid cells
 ## never used, a foreign router's swap ignored, a failed transition rolled back through the
 ## director (no new NPC, the old one back on a's grid, T6), and the REAL neighborhood entered and
-## re-entered (Emma at (8, 14)).
+## re-entered (Emma at (8, 14), no errors). F2: NpcDB load errors forwarded into get_errors()
+## once (an injected db with one bad file, the lazy default), and a route with a walled-off
+## waypoint (one reachability error, still spawned).
 ## Fixtures: tests/fixtures/npc/director_scenes.json (scenes a, other, claimed) and the NPC data
-## dir tests/fixtures/npc/director/ (walker in scene a; stray in an unentered scene). Every test
+## dir tests/fixtures/npc/director/ (walker in scene a; stray in an unentered scene); F2 adds
+## tests/fixtures/npc/director_db_errors/ and tests/fixtures/npc/maps/walled_map.json. Every test
 ## uses FRESH SceneRouter(s) (tiny fade, own world parent, own player) and a fresh ui.gd set on
 ## the director (so every NPC's Interactable uses it); the real-world test also injects it into
 ## every world Interactable, so the UI autoload stays idle. GameState is restored, everything
@@ -27,6 +30,11 @@ const FixtureWorld := preload("res://tests/fixtures/npc/fixture_world.tscn")
 
 const REGISTRY: String = "res://tests/fixtures/npc/director_scenes.json"
 const NPC_DIR: String = "res://tests/fixtures/npc/director/"
+## F2: one valid NPC (fine) and one bad file (broken.json, no name).
+const DB_ERRORS_DIR: String = "res://tests/fixtures/npc/director_db_errors/"
+## F2: waypoint:c (7, 4) walled off from waypoint:a (1, 1) and waypoint:b (4, 1).
+const WALLED_MAP: String = "res://tests/fixtures/npc/maps/walled_map.json"
+const WALLED_A: Vector2i = Vector2i(1, 1)
 const STEP: float = 0.02
 const FADE: float = 0.01
 const WAIT_MS: int = 5000
@@ -505,8 +513,113 @@ func test_the_real_neighborhood_spawns_one_emma_on_every_entry() -> void:
 		assert_false(is_instance_id_valid(emma_id), "%s: Emma was freed with it" % label)
 		assert_eq(grid.get_occupant(cell), null, "%s: her cell was vacated" % label)
 		assert_eq(director.get_npcs(), [], "%s: dropped from get_npcs()" % label)
-	assert_eq(director.get_errors(), PackedStringArray(), "no spawn errors")
+	# F2: also no reachability warning (her route is 4-connected on the real map) and no
+	# forwarded NpcDB load error.
+	assert_eq(director.get_errors(), PackedStringArray(), "no spawn, reachability or NpcDB errors")
 	await _teardown([s], [director, ui])
 	GameState.new_game()
 	GameState.from_dict(saved)
 	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload untouched")
+
+
+# --- NpcDB errors forwarded (F2) ---------------------------------------------------------------
+
+func test_injected_db_load_errors_are_forwarded_once() -> void:
+	var ui: UIScript = _ui()
+	var router: SceneRouterScript = SceneRouterScript.new()
+	var world: Node2D = FixtureWorld.instantiate()
+	_tree().root.add_child(world)
+	var db: NpcDB = NpcDB.load_dir(DB_ERRORS_DIR)
+	assert_eq(db.list_ids(), PackedStringArray(["fine"]), "the valid file still loads")
+	var db_errors: PackedStringArray = db.get_errors()
+	assert_eq(db_errors.size(), 1, "the fixture dir has one bad file")
+	var director: NpcDirector = _director(router, ui, db)
+	var errors: PackedStringArray = director.get_errors()
+	assert_eq(errors.size(), 1, "injecting the db forwards its one load error")
+	if errors.size() == 1 and db_errors.size() == 1:
+		assert_eq(errors[0], "NpcDirector: NpcDB: " + db_errors[0], "prefixed as coming from the DB")
+		assert_has(errors[0], "broken.json")
+	# Using it (get_db, spawning, the same db set again) never forwards it a second time.
+	assert_true(director.get_db() == db, "get_db returns the injected db")
+	assert_eq(director.spawn_for("a", world).size(), 1, "the valid NPC spawns")
+	director.db = db
+	assert_eq(director.get_errors(), errors, "still the one forwarded error")
+	# A different db with no errors adds nothing.
+	director.db = _fixture_db()
+	assert_eq(director.get_errors(), errors, "an error-free db adds nothing")
+	world.free()
+	director.free()
+	router.free()
+	ui.free()
+
+
+func test_the_lazily_loaded_default_db_forwards_its_errors_once() -> void:
+	var router: SceneRouterScript = SceneRouterScript.new()
+	var director: NpcDirector = _director(router, null, null)
+	var db: NpcDB = director.get_db()
+	assert_true(db != null and db.has("emma"), "the default data loaded")
+	var expected: PackedStringArray = []
+	for message: String in db.get_errors():
+		expected.append("NpcDirector: NpcDB: " + message)
+	assert_eq(director.get_errors(), expected, "the default db's errors (none today), forwarded")
+	director.get_db()
+	assert_eq(director.get_errors(), expected, "once")
+	director.free()
+	router.free()
+
+
+# --- Unreachable route legs (F2) ---------------------------------------------------------------
+
+func test_a_walled_off_waypoint_is_one_error_and_the_npc_still_spawns() -> void:
+	var ui: UIScript = _ui()
+	var router: SceneRouterScript = SceneRouterScript.new()
+	var world: Node2D = FixtureWorld.instantiate()
+	world.set("map_path", WALLED_MAP)  # before the first getter builds it
+	_tree().root.add_child(world)
+	var grid: WorldGrid = world.call("get_grid")
+	assert_true(grid.is_solid(Vector2i(6, 4)), "the pocket's wall")
+	var db: NpcDB = NpcDB.from_data({"id": "lost", "name": "Lost", "scene": "a",
+			"route": [{"marker": "waypoint:a", "wait_s": 30.0}, {"marker": "waypoint:b"},
+				{"marker": "waypoint:c"}]}, "<test_npc_director>")
+	assert_eq(db.get_errors(), PackedStringArray(), "the def loads")
+	var director: NpcDirector = _director(router, ui, db)
+	var spawned: Array = director.spawn_for("a", world)
+	assert_eq(spawned.size(), 1, "still spawned")
+	if spawned.size() == 1:
+		var npc: NpcActor = spawned[0]
+		assert_eq(grid.get_cell(npc), WALLED_A, "at its route start")
+		assert_eq(npc.get_waypoints().size(), 3, "the walled-off waypoint stays in the route")
+	var errors: PackedStringArray = director.get_errors()
+	assert_eq(errors.size(), 1, "one error for the NPC")
+	if errors.size() == 1:
+		assert_has(errors[0], "npc 'lost'")
+		assert_has(errors[0], "unreachable")
+		assert_has(errors[0], "waypoint 1 'waypoint:b' (4, 1) -> waypoint 2 'waypoint:c' (7, 4)")
+		assert_has(errors[0], "waypoint 2 'waypoint:c' (7, 4) -> waypoint 0 'waypoint:a' (1, 1)")
+		assert_false(errors[0].contains("waypoint 0 'waypoint:a' (1, 1) -> waypoint 1"),
+				"the reachable pair is not listed")
+		assert_has(errors[0], "spawned anyway")
+	world.free()
+	director.free()
+	router.free()
+	ui.free()
+
+
+func test_a_connected_route_reports_no_reachability_error() -> void:
+	var ui: UIScript = _ui()
+	var router: SceneRouterScript = SceneRouterScript.new()
+	var world: Node2D = FixtureWorld.instantiate()
+	world.set("map_path", WALLED_MAP)
+	_tree().root.add_child(world)
+	# Legs a -> a (same cell: no leg), a -> b and the wrap b -> a, all in the open room.
+	var db: NpcDB = NpcDB.from_data({"id": "fine", "name": "Fine", "scene": "a",
+			"route": [{"marker": "waypoint:a", "wait_s": 30.0}, {"marker": "waypoint:a"},
+				{"marker": "waypoint:b"}]}, "<test_npc_director>")
+	assert_eq(db.get_errors(), PackedStringArray(), "the def loads")
+	var director: NpcDirector = _director(router, ui, db)
+	assert_eq(director.spawn_for("a", world).size(), 1, "spawned")
+	assert_eq(director.get_errors(), PackedStringArray(), "no error")
+	world.free()
+	director.free()
+	router.free()
+	ui.free()

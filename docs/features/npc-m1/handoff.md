@@ -33,7 +33,8 @@ She's spawned at runtime from `data/npcs/` without editing any world scene (spec
  tests/npc/test_npc_director.gd                     | 512 ++++++++++++
  tests/npc/test_npc_reentry.gd                      | 412 +++++++++
  tests/npc/test_npc_routine.gd                      | 926 +++++++++++++++++++++
- 42 files changed, 6212 insertions(+), 13 deletions(-)
+ (plus docs/features/npc-m1/handoff.md and qa.md themselves; the totals are refreshed at the
+  end of each QA round)
 ```
 
 **Ownership:** every path is npc-lane-owned (`scripts/npc/`, `data/npcs/`,
@@ -49,7 +50,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
 
 ## How to run
 - Tests: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`
-  gives 530 passed, 0 failed. The NPC tests alone: add `-- tests/npc`.
+  gives 535 passed, 0 failed. The NPC tests alone: add `-- tests/npc`.
 - Boot smoke: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300`
   exits 0 with zero `ERROR` lines.
 - Play: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
@@ -64,7 +65,8 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   at her route start (A-017).
 - **Route:** bench (sit, 4 s) → path-loop corners → park entrance (look around) → sidewalk
   (stand) → repeat. Every move is one grid step, with no teleporting.
-- **Blocked:** she waits 0.5 s and retries, twice. Then she re-plans avoiding every blocker seen
+- **Blocked:** after a blocked step she waits 0.5 s and tries once more. After 2 failed attempts
+  in a row (`blocked_retries`, counted as failures before a re-plan), she re-plans avoiding every blocker seen
   on that leg, up to 2 re-plans. After that, or with no path, she skips to the next waypoint. She
   never pushes or swaps.
 - **Approach:** within 2 cells (Manhattan) she stops after her current step, faces the player and
@@ -82,7 +84,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   on its grid (D-035, OQ-D13 resolved).
 
 ## Test plan
-- **Automated:** 117 new tests in `tests/npc/` plus 1 (412 → 530) in `tests/core/test_main_boot.gd`.
+- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535).
   - Path planner: shortest, tie-break, avoid cells, unreachable.
   - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
     and the real `emma.json` against the real neighborhood.
