@@ -14,7 +14,7 @@ without per-task approval._
 - [x] T7 (6a8ad9b): NpcDirector spawner (enter, re-enter, no duplicates, cleanup, rollback)
 - [x] T8 (e84cc17): Main installs the NPC director (contract change D-034)
 - [x] T9 (d8473d3): Movie-mode visual check
-- [x] T10: Lane notes and sync docs
+- [x] T10 (37ecb99): Lane notes and sync docs
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
