@@ -3,6 +3,73 @@
 Newest round on top. Both reviewers run every round: a Sonnet verifier subagent and Codex
 (`codex exec -m gpt-6-sol`, CLAUDE.md "QA reviewers").
 
+## Round 3 (2026-11-11, at `5987aa3`, after fix round 2): verifier SHIP, Codex SHIP
+
+### Codex
+
+#### Blockers
+- None. The round 2 marker-contract blocker is resolved.
+
+#### Non-blocking issues
+- `NpcDirector` (`npc_director.gd:142`) doesn't add dropped-waypoint errors to its `get_errors()`
+  when enough waypoints remain to spawn, although the design says every validation problem is
+  available there. `NpcDB.resolve_route()` returns and logs those errors.
+- When another actor takes Emma's last cell during re-entry, `NpcActor` (`npc_actor.gd:157`)
+  defers grid restoration, so she can remain off the grid briefly after a failed transition
+  returns.
+- The handoff said 122 NPC tests; the branch contains 125. Its diff inventory and reported suite
+  result match.
+
+#### Suggested tests
+- A failed router transition with Emma's last cell claimed, asserting occupancy immediately when
+  `go_to()` returns.
+- A usable route with one dropped waypoint exposing that error through the director's diagnostic
+  API.
+
+#### Verdict
+SHIP
+
+#### Reasoning
+Marker-contract maps now reject cell-only waypoints, while marker-less maps keep cell fallbacks,
+and the new tests exercise both behaviors. The implementation and the committed handoff claims
+otherwise align with the design, and the tests cover observable movement, interaction, spawning
+and rollback behavior. No security or UI rendering blocker. 579 passed, 0 failed, and the boot
+smoke was clean.
+
+### Verifier
+
+#### Blockers
+- None. 579 passed, 0 failed.
+- The round 2 blocker is resolved per the owner's rule: on a contract map, a waypoint with no
+  marker is dropped with an error whether or not it has a `cell`, and only marker-less maps reach
+  the fallback.
+
+#### Non-blocking issues
+- Stale doc text from before the world-m1 merge: `docs/lanes/npc.md` (the integration
+  requirement and the A-015 summary), the DEV_STATUS npc-m2 row, and the design A-015 bullet.
+  Fixed before ship.
+- DEV_STATUS "PR open" wording: flip it at ship time.
+- On a contract map, any single-cell marker name (`object:*`, `area:*`) is accepted as a
+  waypoint. Consider requiring the `waypoint:` prefix.
+
+#### Coverage gaps
+- G1 didn't weaken coverage: door, spawn, solid and out-of-bounds stay tested on both paths.
+- Untested:
+  - an out-of-bounds marker cell (stub world)
+  - a non-`waypoint:` marker on a contract map
+  - a mixed route through the director's `get_errors()`
+
+#### Verdict
+SHIP
+
+### Decision (milestone mode)
+
+Both reviewers say SHIP with no blockers, so the phase goes to `approved` and `/ship` runs. The
+stale docs and the handoff count were fixed before ship. Deferred to npc-m2 (lane notes):
+- the director surfacing dropped-waypoint errors when the route stays usable
+- requiring the `waypoint:` prefix on contract maps
+- the deferred re-entry path when another actor claimed the cell
+
 ## Round 2 (2026-11-11, at `e6086e5`, after fix round 1 and the world-m1 integration): verifier SHIP, Codex NO_SHIP
 
 ### Codex

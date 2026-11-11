@@ -87,7 +87,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   on its grid (D-038, OQ-D13 resolved).
 
 ## Test plan
-- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch, 579 after fix round 2).
+- **Automated:** 125 new tests in `tests/npc/` (after fix round 2) plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch, 579 after fix round 2).
   - Path planner: shortest, tie-break, avoid cells, unreachable.
   - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
     and the real `emma.json` against the real neighborhood.

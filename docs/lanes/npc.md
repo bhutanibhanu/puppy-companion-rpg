@@ -26,10 +26,9 @@ Rules for every `waypoint:*` marker:
 - Outside `area:encounter`.
 - All of them reachable from each other by 4-direction walking.
 
-**Integration requirement:** NPC waypoints resolve marker-first, with graybox-cell fallbacks in
-`data/npcs/emma.json` (A-015). After world-m1 merges:
-1. Check that the markers resolve to the intended cells.
-2. Drop the fallbacks in npc-m2.
+**Integration requirement (done 2026-11-11, see "Integration with world-m1" below):** world-m1
+shipped these exact markers. `data/npcs/emma.json` now uses markers only, and on a map with
+`waypoint:*` markers a waypoint without a marker is an error (A-015).
 
 The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them when pathing.
 
@@ -88,7 +87,8 @@ merged `main`:
 
 - **D-037:** Main installs the NPC director.
 - **D-038:** NPCs re-register on their grid when they re-enter the tree (resolves OQ-D13).
-- **A-015:** marker-first waypoints with graybox fallbacks.
+- **A-015:** marker-first waypoints. Graybox `cell` fallbacks only on marker-less maps; Emma
+  uses markers only since the integration.
 - **A-016:** provisional routine tuning. It was retuned after the T9 visual check: blocked retry
   0.5 s × 2, up to 2 re-plans per leg avoiding every blocker seen on that leg.
 - **A-017:** the route restarts on entering a scene.
@@ -148,3 +148,12 @@ already accepted for the art pass.
   of the tree, it re-registers on the same frame's deferred flush rather than before `go_to()`
   returns. SceneRouter never claims cells that way, so only arbitrary code could trigger it.
   Revisit if a future system registers actors on a detached world.
+
+### QA round 3 (both SHIP): deferred to npc-m2
+
+- `NpcDirector.get_errors()` should also carry the waypoint errors `resolve_route` reports when
+  the route still has 2 or more valid waypoints. Today they only reach the log via NpcDB's
+  `push_error`.
+- On a marker-contract map, require the `waypoint:` prefix for route markers. Today any
+  single-cell marker such as `object:*` is accepted.
+- Re-entry after another actor claimed the NPC's cell is deferred (see the QA round 2 note above).

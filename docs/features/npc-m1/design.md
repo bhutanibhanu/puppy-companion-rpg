@@ -252,7 +252,8 @@ markers. They never use world-m1's maps.
 
 ## Assumptions (reversible, DECISIONS rows on this branch)
 
-- **A-015:** route waypoints resolve marker-first with explicit graybox-cell fallbacks. Drop the
+- **A-015:** route waypoints resolve marker-first with explicit graybox-cell fallbacks (dropped
+  from `emma.json` at the world-m1 integration, see above). As designed: drop the
   fallbacks once world-m1's markers are on `main` (npc-m2).
 - **A-016:** the notice radius is 2 (Manhattan) with a 6 s notice cap, an 8 s cooldown, a 0.5 s
   resume delay, a 0.5 s × 2 blocked retry and up to 2 re-plans per leg. All are provisional
