@@ -407,7 +407,8 @@ func test_required_markers_present() -> void:
 			assert_true(map.has_marker(marker), "%s has %s" % [path, marker])
 		for name: String in map.get_markers():
 			assert_true(name.begins_with("spawn:") or name.begins_with("door:")
-					or name.begins_with("object:") or name.begins_with("area:"), "%s marker kind: %s" % [path, name])
+					or name.begins_with("object:") or name.begins_with("area:")
+					or name.begins_with("waypoint:"), "%s marker kind: %s" % [path, name])  # waypoint: world-m1 T5 (D-035)
 			if not name.begins_with("area:"):
 				assert_eq(map.get_marker_cells(name).size(), 1, "%s: %s is a single cell" % [path, name])
 

@@ -39,3 +39,106 @@ tiles: face one from a walkable neighbor and press E. Pinned by
 The front door stays ungated: no Interactable and no `dialogue_id` on `door:front`. The Day 1
 gate (`house.front_door.hint` while `day1.fed_puppy` or `day1.has_leash` is missing) belongs to
 opening-flow (A-008).
+
+## Markers
+
+World M1 T5. Every marker in the two shipped maps, read with `get_marker_cell(name)` (first
+cell) or `get_marker_cells(name)` (all cells, row-major) on the world scene root or its
+`AsciiMap`. Cells are `(x,y)`, with (0,0) the top-left. Every marker except `area:*` is exactly
+one cell (tested in `tests/world/test_ascii_map.gd`). Marker kinds: `spawn:`, `door:`,
+`object:`, `area:`, and since T5 `waypoint:`. `AsciiMap` accepts any marker name, so the new
+prefix needed no parser change. The one test edit for it is in `test_required_markers_present`,
+which now also accepts the `waypoint:` kind.
+
+| Map | Marker | Cells | Meaning |
+|---|---|---|---|
+| house | `spawn:start` | (5,5) | Boot spawn, on the rug |
+| house | `spawn:from_outside` | (6,8) | Arrival from the neighborhood, on the doormat just inside the door |
+| house | `door:front` | (6,9) | Front door (bottom wall). Leads to `neighborhood` / `spawn:from_house`. Ungated (A-008, opening-flow) |
+| house | `object:food_bowl` | (10,1) | `House/FoodBowl` Interactable, `food_bowl` tile |
+| house | `object:toy_basket` | (2,8) | `House/ToyBasket` Interactable, `toy_basket` tile |
+| house | `object:bed` | (1,8) | `House/Bed` Interactable, `pet_bed` tile |
+| house | `object:leash` | (7,9) | `House/Leash` Interactable, `leash_hook` tile, wall-hung beside the door |
+| neighborhood | `spawn:from_house` | (5,6) | Arrival from the house, just outside the player's door |
+| neighborhood | `door:player_house` | (5,5) | The player's front door. Leads to `house` / `spawn:from_outside` |
+| neighborhood | `object:sign` | (7,7) | `Neighborhood/Sign` Interactable, `sign` tile |
+| neighborhood | `area:encounter` | Rect2i(28,15,18,10), 180 cells | The meadow for encounters (below) |
+| neighborhood | `waypoint:park_entrance` | (10,14) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:park_bench` | (14,16) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:porch_plants` | (14,7) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:path_loop_1` | (4,16) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:path_loop_2` | (19,16) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:path_loop_3` | (19,23) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:path_loop_4` | (4,23) | NPC routine waypoint (below) |
+| neighborhood | `waypoint:sidewalk_park` | (12,12) | NPC routine waypoint (below) |
+
+### Waypoints (npc lane contract)
+
+The 8 names agreed with npc-m1 (DECISIONS D-035). Each marker is one cell on its own legend
+char, and the cell keeps the tile it had before (`path`, `grass` or `sidewalk`). The loop corners
+go **clockwise**: 1 north-west, 2 north-east, 3 south-east, 4 south-west. Consecutive corners
+(1→2→3→4→1) are joined by straight runs of `path` tiles, so walking corner to corner stays on the
+path. `tests/world/test_waypoints.gd` checks this table against the map, so the table can't
+drift from the map.
+
+| Marker | Cell | Tile | Placement | Spec 03 §2 use |
+|---|---|---|---|---|
+| `waypoint:park_bench` | (14,16) | path (`B`) | Directly south of (in front of) the bench at (14,15), on the loop's north run | Emma, Maya (bench) |
+| `waypoint:park_entrance` | (10,14) | path (`E`) | Directly inside (south of) gate cell (10,13). The gate is 2 wide: (10,13),(11,13) | Emma, Daniel (park entrance) |
+| `waypoint:porch_plants` | (14,7) | grass (`P`) | Directly south of the plants at (14,6), the west end of the neighbor's porch (house x 14–20) | Mrs. Wilson (watering plants) |
+| `waypoint:path_loop_1` | (4,16) | path (`1`) | Loop corner, north-west | Emma (park walk), Daniel (loop), Maya (walking path) |
+| `waypoint:path_loop_2` | (19,16) | path (`2`) | Loop corner, north-east | Emma (park walk), Daniel (loop), Maya (walking path) |
+| `waypoint:path_loop_3` | (19,23) | path (`3`) | Loop corner, south-east | Emma (park walk), Daniel (loop), Maya (walking path) |
+| `waypoint:path_loop_4` | (4,23) | path (`4`) | Loop corner, south-west | Emma (park walk), Daniel (loop), Maya (walking path) |
+| `waypoint:sidewalk_park` | (12,12) | sidewalk (`K`) | South sidewalk, outside the park, 2 cells from gate cell (11,13) | Emma (sidewalk leg) |
+
+**Guarantees (tested in `tests/world/test_waypoints.gd`):** exactly these 8 `waypoint:` names
+exist, and each marks one cell. Each cell is:
+- walkable;
+- reachable with four-direction moves from every spawn;
+- outside `area:encounter`;
+- not on a door or spawn cell, and not 4-adjacent to one;
+- not a chokepoint: with the waypoint blocked, every other walkable cell is still reachable from
+  `spawn:from_house`.
+
+The placement rules in the table are tested too. The house has no waypoints.
+
+### Encounter area
+
+`area:encounter` is the rectangle **Rect2i(28,15,18,10)**: x 28–45, rows 15–24, 18×10 = 180
+cells. Every cell is walkable grass (legend `,`). It sits south-east of the road, outside the park
+(the park fence and a grass strip separate them), framed by hedges of trees. It is at least 16×10
+(tested), which leaves room for dogs 5+ tiles apart (02 §5).
+
+**For the encounter lane:** take dog spawn and standing cells from `area:encounter`'s cells, not
+from hard-coded coordinates. Need a named cell (a start spot for Emma, Cooper or the player, or a
+retreat point)? Ask for a marker in `docs/lanes/<lane>.md` "Requests to other lanes", and the world
+lane adds it.
+
+## Integration requirements for the npc lane
+
+- **Names.** The 8 `waypoint:` names above were agreed with npc-m1 (owner-relayed 2026-11-10).
+  Use them exactly as written.
+- **Ownership.** World M1 owns the coordinates and the map. NPC M1 owns spawning and routines.
+- **Reading cells.** Read a cell with `world.get_marker_cell("waypoint:<id>")`. This is the
+  existing WorldMap API, with no change. `get_markers()` lists every name.
+- **Spawning.** Spawn NPC actors at runtime, under the world's `Actors` node, from npc data. Never
+  add them as nodes in world `.tscn` files: those scenes are the world lane's (lanes.md §5).
+- **Validating names.** The npc loader validates its waypoint names against the world's markers
+  (D-027). It reports each missing name through `get_errors()` (naming the file and the record)
+  and never crashes or half-applies.
+- **Keeping clear.** Keep NPCs off spawn cells and door cells (OQ-D13). No waypoint is on one or
+  next to one.
+- **Routine data.** Route order, timing, idle actions and facing live in `data/npcs/`. A waypoint
+  is only a cell to stand on.
+- **Pathing.** All 8 waypoints are in the one connected walkable component, so a BFS between any
+  two of them succeeds on the static tiles. Dynamic occupants (the player, the puppy, other NPCs)
+  can still block a step. Then pause and retry (spec 03 §6).
+- **New waypoints.** Request them in `docs/lanes/npc.md` "Requests to other lanes".
+- **Integration check.** npc-m1 was built in parallel against its own fixture map. After both
+  lanes merge, the integrator checks npc-m1's `data/npcs/` waypoint names against the table
+  above. A mismatch is a data rename, not a code change.
+
+## Requests to other lanes
+
+None outstanding.
