@@ -43,7 +43,7 @@ _`git diff --stat main..HEAD` after fix round 2 (this file's own line is from ju
 **Ownership:** every path is npc-lane-owned (`scripts/npc/`, `data/npcs/`,
 `scenes/actors/npc/`, `tests/npc/`, `tests/fixtures/npc/`, `docs/lanes/npc.md`,
 `docs/features/npc-m1/`), apart from these:
-- The approved contract change D-037 (`scripts/core/main.gd`, plus one new test and one-line UI
+- The approved contract change D-039 (`scripts/core/main.gd`, plus one new test and one-line UI
   injection in `tests/core/test_main_boot.gd`).
 - The lane's sync-doc rows (DECISIONS, OPEN_QUESTIONS, DEV_STATUS, technical-design §3,
   lanes.md §10).
@@ -53,7 +53,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
 
 ## How to run
 - Tests: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`
-  gives 579 passed, 0 failed on the branch integrated with `main` after world-m1. The NPC tests alone: add `-- tests/npc`.
+  gives 593 passed, 0 failed on the branch integrated with `main` after world-m1 and display-fill. The NPC tests alone: add `-- tests/npc`.
 - Boot smoke: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300`
   exits 0 with zero `ERROR` lines.
 - Play: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
@@ -87,7 +87,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   on its grid (D-038, OQ-D13 resolved).
 
 ## Test plan
-- **Automated:** 125 new tests in `tests/npc/` (after fix round 2) plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch, 579 after fix round 2).
+- **Automated:** 125 new tests in `tests/npc/` (after fix round 2) plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch, 579 after fix round 2, 593 with display-fill's tests after merging `main` again).
   - Path planner: shortest, tie-break, avoid cells, unreachable.
   - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
     and the real `emma.json` against the real neighborhood.
@@ -116,7 +116,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   fewer than 2 valid waypoints means she doesn't spawn. `tests/npc/test_npc_db.gd` pins her five
   marker cells and `tests/world/test_waypoints.gd` (world lane) pins the map side.
 - **Decision ids renumbered at integration:** world-m1 took D-034 to D-036, so this branch's rows
-  are D-037 (Main installs the NPC director) and D-038 (NPC re-entry, OQ-D13).
+  are D-039 (Main installs the NPC director; D-037 after world-m1, then D-039 after display-fill took D-037) and D-038 (NPC re-entry, OQ-D13).
 - **Event ordering:** the NPC director and the puppy both place things on `scene_changed`, in
   connection order (the director first, connected at boot). Each avoids occupied cells, so they
   can't overlap. A different order only changes who picks a cell first.

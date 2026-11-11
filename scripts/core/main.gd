@@ -7,6 +7,9 @@
 ## on. Keep it thin: it only wires the pieces the other modules already provide.
 ##
 ## _ready():
+##  0. WindowFit.fit(get_window()) (D-037): sizes the windowed game to the largest whole multiple
+##     of the 480×270 base that fits the screen. It skips headless, editor-embedded and movie
+##     runs. opening-flow: keep this call first when you replace the quick-start _ready() body.
 ##  1. Defaults from ContentDB (never hard-coded ids): build_defaults(). Player = the first preset
 ##     (its id and default top/bottom colors), name PLAYER_NAME ("Sam", D-013). Puppy =
 ##     PuppyState.from_balance() with the first breed, that breed's first fur, temperament
@@ -25,12 +28,12 @@
 ##     opening-flow: keep calling _install_dialogue() before the first dialogue can play when you
 ##     replace this quick-start _ready() body (contract change D-031, docs/lanes/dialogue.md).
 ##  7. _install_npcs(): an `NpcDirector` child (the npc lane's spawner,
-##     scripts/npc/npc_director.gd, D-037) bound to this Main's router (get_router()). On that
+##     scripts/npc/npc_director.gd, D-039) bound to this Main's router (get_router()). On that
 ##     router's Events.scene_changed it spawns the NPCs of data/npcs/ whose `scene` matches into
 ##     the new world's `Actors` (spec 03 M1: Emma in the neighborhood). It reads nothing at boot
 ##     (its NpcDB loads lazily on the first scene change) and is freed with Main. Idempotent.
 ##     opening-flow: keep calling _install_npcs() before the first go_to when you replace this
-##     quick-start _ready() body (contract change D-037, docs/lanes/npc.md).
+##     quick-start _ready() body (contract change D-039, docs/lanes/npc.md).
 ##  8. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
 ##
 ## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
@@ -50,6 +53,7 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
+const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 ## Debug default player name. Not "Alex": spec 03 has a pedestrian NPC named Alex (D-013).
@@ -74,6 +78,7 @@ var _booted: bool = false
 
 
 func _ready() -> void:
+	WindowFit.fit(get_window())
 	var r: SceneRouterScript = get_router()
 	var db: ContentDB = ContentDB.load_default()
 	var defaults: Dictionary = build_defaults(db)
@@ -151,7 +156,7 @@ func get_npc_director() -> NpcDirector:
 
 
 ## Adds the `NpcDirector` child, bound to get_router(), which spawns data/npcs/ NPCs into each
-## world its router swaps in (D-037). Does nothing if it is already installed. opening-flow: keep
+## world its router swaps in (D-039). Does nothing if it is already installed. opening-flow: keep
 ## calling this from _ready() before the first go_to.
 func _install_npcs() -> void:
 	if get_npc_director() != null:

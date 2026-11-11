@@ -90,6 +90,7 @@ func test_viewport_and_stretch() -> void:
 	assert_eq(ProjectSettings.get_setting("display/window/size/window_height_override"), 810)
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "viewport")
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/scale_mode"), "integer")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/aspect"), "expand", "fill with world, not bars (D-037)")
 
 
 func test_pixel_rendering() -> void:

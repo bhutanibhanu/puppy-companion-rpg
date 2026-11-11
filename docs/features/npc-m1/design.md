@@ -55,7 +55,7 @@ clarifications override anything below that disagrees.
 
 world-m1 merged to `main` first, using exactly the marker names below (its D-035). This branch
 merged `main`:
-- Its decision rows were renumbered: D-034 → D-037 (Main installs the NPC director) and D-035 →
+- Its decision rows were renumbered: D-034 → D-037 → D-039 (Main installs the NPC director; display-fill took D-037) and D-035 →
   D-038 (NPC re-entry).
 - `data/npcs/emma.json` dropped the graybox `cell` fallbacks, which no real map uses any more
   (A-015).
@@ -217,7 +217,7 @@ eye, and the result is noted in the handoff.
   walkthrough must stay green: Emma's route is in the park, away from the
   `spawn:from_house` walk.
 - **Docs:** lanes.md §10 (Main row and a new "NPC" table), the `technical-design.md` §3 row, a
-  DECISIONS row `D-037 planned (npc-m1)`, and a "Contract changes" section in `docs/lanes/npc.md`
+  DECISIONS row `D-039 planned (npc-m1)`, and a "Contract changes" section in `docs/lanes/npc.md`
   and the PR. **opening-flow must keep calling `_install_npcs()`** when it replaces the
   quick-start `_ready()`.
 

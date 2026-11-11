@@ -34,7 +34,7 @@ The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them
 
 ### Contract changes
 
-- **`scripts/core/main.gd`: Main installs the NPC director (D-037, approved by the owner
+- **`scripts/core/main.gd`: Main installs the NPC director (D-039, approved by the owner
   2026-11-10).**
   - **Added:** `_install_npcs()` (idempotent) adds an `NpcDirector` child named `NpcDirector`,
     bound to `get_router()`. `_ready()` calls it right after `_install_dialogue()`, before the
@@ -58,7 +58,7 @@ A-015 to A-018: see `docs/features/npc-m1/design.md` and `DECISIONS.md`.
 
 world-m1 merged first (PR #4) with exactly the proposed marker names (its D-035). This branch
 merged `main`:
-- Renumbered its rows: Main installs the NPC director is D-037 (was D-034), NPC re-entry
+- Renumbered its rows: Main installs the NPC director is D-039 (was D-034, then D-037 until display-fill merged), NPC re-entry
   re-registration is D-038 (was D-035).
 - Dropped the graybox `cell` fallbacks from `data/npcs/emma.json` (A-015).
 - Pointed the real-map tests at the marker cells: bench (14,16), loop NW (4,16), loop SW
@@ -78,14 +78,14 @@ merged `main`:
     1. Check her five markers resolve.
     2. Adjust the names in `emma.json` if world-m1 renamed any.
     3. Drop the `cell` fallbacks in npc-m2.
-- **opening-flow:** keep calling `Main._install_npcs()` (D-037).
+- **opening-flow:** keep calling `Main._install_npcs()` (D-039), after the `WindowFit.fit` call display-fill put first (D-037).
 - **Integrator:** the `scripts/core/scene_router.gd` header still describes OQ-D13 as an open
   limit. It's resolved in the npc lane by D-038 with no core change. lanes.md §10 is updated;
   the core header comment is left for the integrator.
 
 ### Decisions on this branch
 
-- **D-037:** Main installs the NPC director.
+- **D-039:** Main installs the NPC director.
 - **D-038:** NPCs re-register on their grid when they re-enter the tree (resolves OQ-D13).
 - **A-015:** marker-first waypoints. Graybox `cell` fallbacks only on marker-less maps; Emma
   uses markers only since the integration.

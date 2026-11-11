@@ -112,7 +112,7 @@ an explicit approved rule and needs correction before ship.
   `go_to()` returns, and `test_npc_reentry.gd:357` asserts it in the same continuation.
 - Integration is checked:
   - Emma's five markers and cells match the map and `docs/lanes/world.md`.
-  - Every npc reference is D-037 or D-038, and world-m1's D-034–D-036 are untouched.
+  - Every npc reference is D-037 (now D-039) or D-038, and world-m1's D-034–D-036 are untouched.
   - The npc diff has no world-lane edits.
   - There are no ADR or convention violations and no security issues.
 
@@ -206,7 +206,7 @@ a test before ship.
   - the four autoloads are unchanged
   - loaders validate first
   - test awaits are budgeted, with a fresh UI and router and GameState restored
-- Ownership: only npc-lane paths, plus D-037 and the sync docs.
+- Ownership: only npc-lane paths, plus D-037 (now D-039) and the sync docs.
 - No security or data-handling risk.
 
 #### Non-blocking issues
