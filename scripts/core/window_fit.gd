@@ -11,14 +11,17 @@
 ##   <= usable * fraction on both axes, else 1.
 ## - plan(current, configured, usable, base) is pure (tested): the scale fit() would apply, or 0
 ##   to leave the window alone. 0 when the window is not at the project's configured size
-##   (someone chose a size: `--resolution`, the editor's run settings; `--resolution 1440x810`
-##   looks like a default launch and is fitted) or when the usable area
+##   (someone chose a size: `--resolution`, the editor's run settings) or when the usable area
 ##   can't hold even the 1x base (the OS keeps its own clamp). `units_per_pixel` is how many
 ##   Godot units one real screen pixel spans (max scale / that screen's scale: 1 on the Retina
 ##   screen, 2 on a 1× monitor next to it). The scale is rounded down to a multiple of it, so each
 ##   art pixel covers whole real pixels (7× in units on the 1080p monitor would be 3.5 real
 ##   pixels; 6× gives exactly 3).
-## - fit(window) returns the scale it applied, or 0 when it skipped: plan() said 0, a headless
+## - opted_out(user_args) is pure (tested): true when the user args (after `--`) contain
+##   NO_FIT_ARG. Godot doesn't show engine flags to scripts, so `--resolution 1440x810` (the
+##   configured size) looks exactly like a default launch (checked in 4.7.2). To keep that size,
+##   launch with `godot --path . --resolution 1440x810 -- --no-window-fit`.
+## - fit(window) returns the scale it applied, or 0 when it skipped: the opt-out flag, plan() said 0, a headless
 ##   display, a game embedded in the editor, a movie capture (--write-movie keeps its fixed
 ##   size), a window that is not in windowed mode, or a null window. `--position` alone is not
 ##   detectable and is overridden by the centering.
@@ -29,6 +32,12 @@ extends RefCounted
 
 ## Share of the usable screen area the window may take on each axis.
 const FRACTION: float = 0.9
+## User arg (after `--`) that skips the boot fit.
+const NO_FIT_ARG: String = "--no-window-fit"
+
+
+static func opted_out(user_args: PackedStringArray) -> bool:
+	return NO_FIT_ARG in user_args
 
 
 static func best_scale(base: Vector2i, usable: Vector2i, fraction: float = FRACTION) -> int:
@@ -75,6 +84,8 @@ static func units_per_pixel(screen: int) -> int:
 
 static func fit(window: Window) -> int:
 	if window == null or DisplayServer.get_name() == "headless":
+		return 0
+	if opted_out(OS.get_cmdline_user_args()):
 		return 0
 	if Engine.is_embedded_in_editor() or Engine.get_write_movie_path() != "":
 		return 0

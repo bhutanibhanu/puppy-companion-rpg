@@ -100,6 +100,14 @@ func test_plan_lands_on_whole_real_pixels() -> void:
 	assert_eq(WindowFit.plan(configured, configured, ext_usable, BASE, 0), 7, "a bad ratio counts as 1")
 
 
+func test_opt_out_flag() -> void:
+	assert_eq(WindowFit.NO_FIT_ARG, "--no-window-fit")
+	assert_true(WindowFit.opted_out(PackedStringArray(["--no-window-fit"])), "flag alone")
+	assert_true(WindowFit.opted_out(PackedStringArray(["tests/core", "--no-window-fit"])), "among other user args")
+	assert_false(WindowFit.opted_out(PackedStringArray()), "no user args")
+	assert_false(WindowFit.opted_out(PackedStringArray(["--no-window-fitx", "no-window-fit"])), "exact match only")
+
+
 func test_fit_skips_headless_and_null() -> void:
 	var before: Vector2i = _tree().root.size
 	assert_eq(WindowFit.fit(null), 0, "null window")

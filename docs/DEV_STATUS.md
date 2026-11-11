@@ -34,7 +34,7 @@ PR #4._
   whole-number scaling kept), the window opens at the largest whole multiple that fits the
   screen (2400×1350 on a 2× MacBook screen instead of a half-size 1440×810; 1440×810 real pixels
   on a 1080p monitor), and the camera keeps the map edges right while resizing.
-- **Tests:** 453 headless tests pass on `main` (465 on `feat/display-fill`). The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 453 headless tests pass on `main` (466 on `feat/display-fill`). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
 ## Milestones
@@ -153,7 +153,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **465 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **466 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |

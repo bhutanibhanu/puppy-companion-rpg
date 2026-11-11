@@ -13,7 +13,7 @@ Task C): cozy, charming, readable, classic top-down RPG (FireRed/LeafGreen).
 | Setting | Value | Where |
 |---|---|---|
 | Base (game) resolution | **480×270** | `display/window/size/viewport_width/height` |
-| Window override | **1440×810** (3×): the launch size. `WindowFit` only resizes a window still at this size, so a run that sets its own (`--resolution`) keeps it | `window_width/height_override` |
+| Window override | **1440×810** (3×): the launch size. `WindowFit` only resizes a window still at this size, so a run that sets its own (`--resolution`) keeps it. To keep exactly 1440×810, add `-- --no-window-fit` | `window_width/height_override` |
 | Stretch | mode `viewport`, aspect `expand`, scale mode `integer` (D-037) | `display/window/stretch/*` |
 | Boot window (D-037) | the largest whole multiple of 480×270 that fits 90% of the screen: 2400×1350 (5×) on a 2× MacBook screen, 1440×810 real pixels (3×) on a 1080p monitor (whole real pixels per art pixel, D-037) | `scripts/core/window_fit.gd` |
 | Fullscreen 1920×1080 | 4× (exact) | follows from integer scaling |
