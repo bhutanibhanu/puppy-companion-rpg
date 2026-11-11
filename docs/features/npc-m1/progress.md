@@ -6,8 +6,8 @@ without per-task approval._
 
 ## Task list
 - [x] T1 (72ea1ba): Grid path planner (`grid_path.gd`)
-- [x] T2: NPC data, loader and route resolution (`npc_db.gd`, `emma.json`)
-- [ ] T3: Routine FSM, part 1: route walking, waits, blocked retry / re-plan / skip
+- [x] T2 (93693fb): NPC data, loader and route resolution (`npc_db.gd`, `emma.json`)
+- [x] T3: Routine FSM, part 1: route walking, waits, blocked retry / re-plan / skip
 - [ ] T4: Routine FSM, part 2: notice, greeting arming, cooldown, interacting, returning
 - [ ] T5: NPC actor + `npc.tscn` (executes the routine, Interactable, bubble)
 - [ ] T6: Re-entry re-placement (OQ-D13)
