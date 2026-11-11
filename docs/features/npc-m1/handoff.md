@@ -1,0 +1,133 @@
+# Feature Handoff: npc-m1
+
+## Goal
+One NPC (Emma, without Cooper) walks a short waypoint route in the neighborhood with idle,
+walking and ambient states. She handles collisions by pausing and retrying, never pushing. She
+pauses with a nonblocking greeting when the player approaches, stops while talking, and resumes.
+She's spawned at runtime from `data/npcs/` without editing any world scene (spec 03 §13 M1).
+
+## Files changed
+```
+ data/npcs/emma.json                                |  19 +
+ docs/DECISIONS.md                                  |   6 +
+ docs/DEV_STATUS.md                                 |  35 +-
+ docs/OPEN_QUESTIONS.md                             |   2 +-
+ docs/features/npc-m1/design.md                     | 261 ++++++
+ docs/features/npc-m1/progress.md                   | 286 +++++++
+ docs/features/npc-m1/state.json                    |   7 +
+ docs/lanes/npc.md                                  | 109 +++
+ docs/technical-design.md                           |   9 +-
+ docs/workflow/lanes.md                             |  14 +-
+ scenes/actors/npc/npc.tscn                         |  31 +
+ scripts/core/main.gd                               |  32 +-
+ scripts/npc/grid_path.gd                           |  70 ++
+ scripts/npc/npc_actor.gd                           | 429 ++++++++++
+ scripts/npc/npc_db.gd                              | 470 +++++++++++
+ scripts/npc/npc_director.gd                        | 214 +++++
+ scripts/npc/npc_routine.gd                         | 658 +++++++++++++++
+ tests/core/test_main_boot.gd                       |  84 ++
+ tests/fixtures/npc/... (20 fixture files)          |
+ tests/npc/test_grid_path.gd                        | 167 ++++
+ tests/npc/test_npc_actor.gd                        | 625 ++++++++++++++
+ tests/npc/test_npc_db.gd                           | 647 ++++++++++++++
+ tests/npc/test_npc_director.gd                     | 512 ++++++++++++
+ tests/npc/test_npc_reentry.gd                      | 412 +++++++++
+ tests/npc/test_npc_routine.gd                      | 926 +++++++++++++++++++++
+ 42 files changed, 6212 insertions(+), 13 deletions(-)
+```
+
+**Ownership:** every path is npc-lane-owned (`scripts/npc/`, `data/npcs/`,
+`scenes/actors/npc/`, `tests/npc/`, `tests/fixtures/npc/`, `docs/lanes/npc.md`,
+`docs/features/npc-m1/`), apart from these:
+- The approved contract change D-034 (`scripts/core/main.gd`, plus one new test and one-line UI
+  injection in `tests/core/test_main_boot.gd`).
+- The lane's sync-doc rows (DECISIONS, OPEN_QUESTIONS, DEV_STATUS, technical-design §3,
+  lanes.md §10).
+
+No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
+`docs/GAME_DESIGN.md`.
+
+## How to run
+- Tests: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`
+  gives 530 passed, 0 failed. The NPC tests alone: add `-- tests/npc`.
+- Boot smoke: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300`
+  exits 0 with zero `ERROR` lines.
+- Play: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
+  1. Walk out of the house's front door.
+  2. Go down to the park entrance (the gap in the fence south of the road).
+  3. Emma (the pink 16×32 block) starts at the bench.
+
+## Expected behavior
+- **Spawning:** on entering the neighborhood, exactly one Emma spawns at her first free route
+  waypoint, during the fade. She's never placed on the player's cell, a door or spawn cell, or a
+  solid or occupied cell. Leaving frees her with the world, and re-entering spawns her once more
+  at her route start (A-017).
+- **Route:** bench (sit, 4 s) → path-loop corners → park entrance (look around) → sidewalk
+  (stand) → repeat. Every move is one grid step, with no teleporting.
+- **Blocked:** she waits 0.5 s and retries, twice. Then she re-plans avoiding every blocker seen
+  on that leg, up to 2 re-plans. After that, or with no path, she skips to the next waypoint. She
+  never pushes or swaps.
+- **Approach:** within 2 cells (Manhattan) she stops after her current step, faces the player and
+  shows "Oh, hello!" in a bubble. That happens once per approach.
+  - The greeting comes back only after the player has left the radius and her 8 s cooldown has
+    run out.
+  - Input is never locked, and no dialogue starts by itself.
+  - She resumes after the player leaves, or after 6 s.
+- **Talk (E):**
+  - Works in any state, cooldown included. Facing her current cell (the step target mid-step)
+    opens her placeholder line.
+  - She stays still for the whole dialogue. Afterwards she waits 0.5 s, walks on, and doesn't
+    re-greet the adjacent player.
+- **Failed transitions:** NPCs in a world that comes back after a failed transition re-register
+  on its grid (D-035, OQ-D13 resolved).
+
+## Test plan
+- **Automated:** 117 new tests in `tests/npc/` plus 1 (412 → 530) in `tests/core/test_main_boot.gd`.
+  - Path planner: shortest, tie-break, avoid cells, unreachable.
+  - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
+    and the real `emma.json` against the real neighborhood.
+  - Routine FSM: walking, waits, activities, retry / re-plan / skip with exact ticks, no
+    back-and-forth, notice and greeting arming, cooldown, interacting in every state, resume,
+    determinism.
+  - Actor on a fixture world: one cell per step, blocker untouched, talk stop and resume
+    mid-route and during cooldown, one bubble with no lock.
+  - Re-entry: detach and reattach, cell taken, a real fresh-router rollback, vacate on free.
+  - Director: enter / leave / re-enter three times, duplicates, occupied cells, a foreign router,
+    rollback, and the real house → neighborhood → house → neighborhood run.
+  - Main installs the director before the first swap and Emma appears outside, with the
+    DialogueDirector and puppy unchanged.
+- **Manual / visual (T9, done):** a movie-mode capture of the real game with a scripted probe
+  (scratchpad, not committed).
+  - It showed the route, the bubble, the dialogue with Emma held still, and the resume with no
+    overlap.
+  - It found a 4 s stall (the player's idle puppy on her re-planned path). That's fixed in
+    `d8473d3` and confirmed by a second capture.
+- **Still worth a human check:** whether her timings feel right in play (A-016 is provisional).
+
+## Known risks
+- **world-m1 markers (integration dependency):** today Emma runs on graybox fallback cells. Once
+  any `waypoint:*` marker exists on the map, her markers become mandatory. A missing or renamed
+  marker drops that waypoint with an error, and fewer than 2 valid waypoints means she doesn't
+  spawn. After world-m1 merges, check `emma.json` against `docs/lanes/world.md` (see
+  `docs/lanes/npc.md`).
+- **Event ordering:** the NPC director and the puppy both place things on `scene_changed`, in
+  connection order (the director first, connected at boot). Each avoids occupied cells, so they
+  can't overlap. A different order only changes who picks a cell first.
+- **Reaching a walking NPC:** a walking NPC is only reachable by facing her current or target
+  cell. While she's on cooldown she won't stop for the player, so the player may have to step in
+  front of her. That's by design (owner clarification 2), but worth a feel check.
+- **Placeholder art:** the 16×32 player body can hide the puppy on the tile above (already known
+  and accepted).
+- **Where to look first:** `scripts/npc/npc_routine.gd` (the FSM, header contract), then
+  `npc_director.gd` (spawning).
+
+## Open questions
+- **Resolved here:** OQ-D13, by D-035 in the npc lane. The `scene_router.gd` header comment
+  still calls it an open limit; that's left for the integrator, since it's core.
+- **Assumptions to revisit:**
+  - A-015: drop the fallbacks after world-m1.
+  - A-016: tuning.
+  - A-017: route progress across scenes, in npc-m2.
+  - A-018: Emma's placeholder lines.
+- **npc-m2 items (lane notes):** memory, `npc_event_recorded`, the world-phase setter, OQ-D2.
+  Emma's real dialogue stays design-team content (01 §8).
