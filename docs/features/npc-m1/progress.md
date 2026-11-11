@@ -16,6 +16,14 @@ without per-task approval._
 - [x] T9 (d8473d3): Movie-mode visual check
 - [x] T10 (37ecb99): Lane notes and sync docs
 
+### Fix round 1 (QA round 1, see qa.md)
+- [ ] F1: synchronous re-registration on re-entry when the last cell is free. The fallback is
+  deferred. Test: occupied right after a failed `go_to()` returns.
+- [ ] F2: QA round 1 non-blocking items:
+  - the director forwards NpcDB errors and warns on an unreachable waypoint pair
+  - a real-`DogController` blocker regression test
+  - doc wording (the map-wide marker rule, failures before re-plan, the handoff file count)
+
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
 Every task: the suite is green (`N passed, 0 failed`, exit 0). T5–T9 also run the boot smoke
