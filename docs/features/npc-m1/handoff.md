@@ -53,7 +53,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
 
 ## How to run
 - Tests: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`
-  gives 576 passed, 0 failed on the branch integrated with `main` after world-m1. The NPC tests alone: add `-- tests/npc`.
+  gives 579 passed, 0 failed on the branch integrated with `main` after world-m1. The NPC tests alone: add `-- tests/npc`.
 - Boot smoke: `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300`
   exits 0 with zero `ERROR` lines.
 - Play: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
@@ -87,7 +87,7 @@ No edits to `project.godot`, `scenes/world/`, `data/maps/`, `data/dialogue/` or
   on its grid (D-038, OQ-D13 resolved).
 
 ## Test plan
-- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch).
+- **Automated:** 122 new tests in `tests/npc/` plus 1 in `tests/core/test_main_boot.gd` (412 → 535 before integration; 576 with world-m1's 41 on the merged branch, 579 after fix round 2).
   - Path planner: shortest, tie-break, avoid cells, unreachable.
   - Loader: every error class, defaults, the marker-priority rules from owner clarification 2,
     and the real `emma.json` against the real neighborhood.

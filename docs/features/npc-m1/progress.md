@@ -29,10 +29,10 @@ without per-task approval._
   - The real-map tests now assert the marker cells.
 
 ### Fix round 2 (QA round 2, see qa.md)
-- [ ] G1: on a marker-contract map, a waypoint with no `marker` is an error and is dropped
+- [x] G1 (fabe257): on a marker-contract map, a waypoint with no `marker` is an error and is dropped
   (owner plan clarification 2). Fixtures and tests move their cell-only waypoints to real markers
   or to marker-less maps. Also fix the `ROUTINE_DEFAULTS` comment wording.
-- [ ] G2: doc nits:
+- [x] G2: doc nits:
   - the OQ-D13 Resolved row (synchronous)
   - A-015's head and tail
   - the design §3 / §4 signatures

@@ -136,3 +136,15 @@ already accepted for the art pass.
   - The world freed while a dialogue with an NPC runs (likely unreachable: the locks stop doors).
   - The production `ui == null` path (bubble on the `UI` autoload) isn't exercised by tests, which
     keep the autoload idle. The T9 movie-mode run exercised it for real.
+
+### QA round 2 follow-ups (fix round 2)
+
+- **G1:** on a marker-contract map, a waypoint with no `marker` is now an error and is dropped
+  (owner plan clarification 2). Only marker-less maps use `cell`. The npc fixtures gained
+  `waypoint:se` / `waypoint:sw`; tests that check door, spawn and solid cells use the graybox
+  fixture map.
+- **G2:** doc nits: the OQ-D13 row, A-015, the design signatures.
+- **Left as is (Codex, non-blocking):** when an NPC's last cell was claimed while its world was out
+  of the tree, it re-registers on the same frame's deferred flush rather than before `go_to()`
+  returns. SceneRouter never claims cells that way, so only arbitrary code could trigger it.
+  Revisit if a future system registers actors on a detached world.

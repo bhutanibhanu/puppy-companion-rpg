@@ -38,7 +38,7 @@ PR #4. Items marked
   from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-037); NPCs put
   themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
   T9 follow-up and one QA fix round, one commit each. Integrated with world-m1's `main`.
-- **Tests:** 453 headless tests pass on `main`; 576 on `feat/npc-m1` integrated with it. The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 453 headless tests pass on `main`; 579 on `feat/npc-m1` integrated with it. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
 ## Milestones

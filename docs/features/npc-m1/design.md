@@ -147,7 +147,8 @@ the leg's avoid set leaves no path, or the budget is used up and the retries fai
 skips to the next waypoint. A new leg resets everything, including the leg's blockers. (Tuned
 after the T9 visual check, A-016: one re-plan with 4 retries left Emma standing about 4 s
 before a skip.) It never pushes, swaps or teleports: it moves only with `try_step`. The one
-exception is `place()` at spawn, which happens while the screen is black.
+exception is the spawn placement (`place_on`, via `GridMover.setup`), which happens while the
+screen is black.
 
 ### 4. NPC actor (`scenes/actors/npc/npc.tscn`, `scripts/npc/npc_actor.gd`)
 
@@ -161,7 +162,9 @@ A thin `Node2D` with these children:
   placeholder `lines`.
 
 Behavior:
-- `configure(def, cells)` applies the NPC's data and resolved route.
+- `configure(def, waypoints, avoid, start_index)` applies the NPC's data and resolved route, and
+  `place_on(grid, cell, facing)` puts it on the grid (as built; the header of `npc_actor.gd` is the
+  contract).
 - `watch(player_mover)` gives the routine the player's live cell.
 - `ui` is injectable and is passed to the Interactable and used for bubbles.
 - `auto_tick` + `tick(dt)` let tests drive time, like `DogController`.
