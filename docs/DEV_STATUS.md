@@ -2,7 +2,8 @@
 
 _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`) and `puppy-m1` (PR #3, `16fe0f0`) merged. Items marked
-**dialogue-m1** came with PR #2, items marked **puppy-m1** with PR #3._
+**dialogue-m1** came with PR #2, items marked **puppy-m1** with PR #3. Items marked
+**npc-m1** are on `feat/npc-m1` (PR open, not merged yet)._
 
 ## Summary
 
@@ -21,7 +22,16 @@ _Last updated: 2026-11-10 · Describes `main` after `foundation` (PR #1, `7dd57a
   `hold` / `approach` / `retreat` / `release` / `react` hooks. 8 tasks plus 2 QA fix rounds; QA
   rounds 3 and 4 (integration): verifier and Codex both SHIP. The owner's play check of the feel
   is still to come (OQ-D8, OQ-D9).
-- **Tests:** 412 headless tests pass on `main`. The boot smoke exits 0 with no `ERROR` lines (run
+- **npc-m1 (PR open):** spec 03 M1. Emma walks a short waypoint route in the neighborhood
+  (park bench → path loop → park entrance → sidewalk), idles and does placeholder ambient
+  activities, pauses and retries when blocked (re-plans around blockers, never pushes or
+  teleports), stops and greets with one nonblocking bubble when approached, stops for the whole
+  conversation (E), and resumes. Spawned at runtime from `data/npcs/` by an `NpcDirector` that
+  Main installs (contract change D-034); NPCs put themselves back on the grid after a failed
+  transition (D-035, resolves OQ-D13). 10 tasks, one commit each, plus one T9 follow-up fix.
+  Waypoints use world-m1's `waypoint:*` markers once they're on `main`, graybox cells until
+  then (A-015).
+- **Tests:** 412 headless tests pass on `main`; 530 on `feat/npc-m1`. The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-10 on the merged `main`).
 
 ## Milestones
@@ -35,7 +45,8 @@ early December 2026.
 | dialogue-m1 | `feat/dialogue-m1` | **merged (PR #2, 2026-11-10)** | T1–T8 done. D-030 and D-031 active. Contract change: `main.gd` installs the DialogueDirector (D-031). Requests for world-m1 / opening-flow in `docs/lanes/dialogue.md`. |
 | puppy-m1 | `feat/puppy-m1` | **merged (PR #3, 2026-11-10)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032 and D-033 active, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
 | world-m1 | — | not started | Unblocked: can run in parallel. |
-| npc-m1, npc-m2 (spec 03 M1–M2) | — | not started; npc-m1 is next | Unblocked now that dialogue-m1 has merged (D-016). npc-m2 uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). |
+| npc-m1 (spec 03 M1) | `feat/npc-m1` | **PR open (2026-11-10)** | Emma on a waypoint routine, spawned from `data/npcs/` (D-034, D-035, A-015–A-018). Integration dependency: world-m1's `waypoint:*` markers (`docs/lanes/npc.md`). |
+| npc-m2 (spec 03 M2) | — | not started | After npc-m1. Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Drop the graybox waypoint fallbacks once world-m1's markers are on `main` (A-015). |
 | encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
@@ -88,6 +99,14 @@ early December 2026.
   lines until world-m1 sets their `dialogue_id`. The leash, basket, bed, door hint and first
   meeting are data only until world-m1 / opening-flow wire them. Tests prove the real scenes
   talk through the director once the id is set.
+- **NPC routines (npc-m1):** going outside spawns Emma (placeholder 16×32 pink body) at the
+  park bench. She walks her route one cell per step, sits / stands / looks around at her stops,
+  and goes around anyone in her way after about a second. Walk within 2 cells and she stops,
+  turns to you and says "Oh, hello!" in a bubble (once per approach; it comes back only after
+  you leave and her 8 s cooldown ends; input is never locked). Face her and press E for her
+  placeholder line; she stays still until the dialogue closes, then walks on. Re-entering the
+  neighborhood restarts her route (A-017). Data: `data/npcs/emma.json`; tuning is provisional
+  (A-016).
 - **Spec 03 reservations:** `GameState.npcs`, `GameState.world_phase` (default `FIRST_EXIT`,
   serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared, not emitted),
   code-drivable `GridMover.try_step`, generic leader/follower trail-follow, and Interactables
@@ -105,7 +124,7 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
   persistent player + camera, persistent actors, doors. `go_to` refuses a spawn that is off
   the map or solid before changing anything, and rolls back to the old world if the player
-  can't be placed. Only the player and persistent actors are re-placed, OQ-D13), `UI` (dialogue/choice/bubble/toast
+  can't be placed. Only the player and persistent actors are re-placed; NPCs re-place themselves, D-035), `UI` (dialogue/choice/bubble/toast
   facade). `SceneRouter` and `UI` are idle until first use.
 - **Core (`scripts/core/`):** RefCounted logic (`PuppyState`, `PlayerProfile`, `ContentDB`,
   `WorldGrid`, `DirectionInput`) and thin nodes (`GridMover`, `player_controller`,
@@ -114,7 +133,8 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   `door`), `scripts/puppy/` (`trail_follow`; puppy-m1: `dog_controller`, `puppy_brain`,
   `behavior_data`, replacing `placeholder_puppy`), `scripts/dialogue/`
   (`dialogue_box` for presentation, plus dialogue-m1's `dialogue_rules`, `dialogue_db`,
-  `dialogue_runner` and `dialogue_director`).
+  `dialogue_runner` and `dialogue_director`), `scripts/npc/` (npc-m1: `grid_path`, `npc_db`,
+  `npc_routine`, `npc_actor` with `scenes/actors/npc/npc.tscn`, `npc_director`).
 - **Scene layout:** `Main` → `World` (router's world parent) → world scene (`Tiles`
   TileMapLayer + y-sorted `Actors` + Interactables + router-created doors). The player (with
   the camera as its child) and the puppy persist across swaps. Canvas layers: UI 10, debug 50,
@@ -131,7 +151,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **530 passed, 0 failed** on `feat/npc-m1` (2026-11-10). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -142,6 +162,9 @@ grid, grid mover, scene router, interactable, UI queue, main boot), `tests/puppy
 release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII maps, tiles, world scenes).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
+npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
+director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
+`test_main_boot.gd` (D-034).
 Conventions: see `technical-design.md` §7 and D-027.
 
 ## How to run

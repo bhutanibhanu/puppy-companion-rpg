@@ -54,3 +54,56 @@ The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them
 ### Assumptions
 
 A-015 to A-018: see `docs/features/npc-m1/design.md` and `DECISIONS.md`.
+
+### Integration dependencies (flag in the PR)
+
+- **world-m1 markers:** `data/npcs/emma.json` names the marker contract above.
+  - Today it runs on the graybox fallback cells, because no `waypoint:*` markers exist on `main`.
+  - Once world-m1 merges, any `waypoint:*` marker switches the map to marker-contract mode. Then
+    every marker Emma names must exist, have exactly one cell, and be walkable and off `door:*` /
+    `spawn:*` cells. Anything else is a clear `NpcDirector` / `NpcDB` error, and that waypoint is
+    dropped. Staying out of `area:encounter` is part of the contract but isn't checked in code.
+  - After world-m1 merges:
+    1. Check her five markers resolve.
+    2. Adjust the names in `emma.json` if world-m1 renamed any.
+    3. Drop the `cell` fallbacks in npc-m2.
+- **opening-flow:** keep calling `Main._install_npcs()` (D-034).
+- **Integrator:** the `scripts/core/scene_router.gd` header still describes OQ-D13 as an open
+  limit. It's resolved in the npc lane by D-035 with no core change. lanes.md §10 is updated;
+  the core header comment is left for the integrator.
+
+### Decisions on this branch
+
+- **D-034:** Main installs the NPC director.
+- **D-035:** NPCs re-register on their grid when they re-enter the tree (resolves OQ-D13).
+- **A-015:** marker-first waypoints with graybox fallbacks.
+- **A-016:** provisional routine tuning. It was retuned after the T9 visual check: blocked retry
+  0.5 s × 2, up to 2 re-plans per leg avoiding every blocker seen on that leg.
+- **A-017:** the route restarts on entering a scene.
+- **A-018:** Emma alone, with placeholder lines.
+
+### T9 visual check (movie mode, 2026-11-10)
+
+Seen in the real game, with 480×270 frames:
+- Emma sits at the bench, then walks the path loop, the park entrance and the sidewalk, one cell
+  per step.
+- Passing within 2 cells shows "Oh, hello!" once.
+- E while facing her opens her placeholder line, and she holds still until it closes.
+- Afterwards she pauses about 1 s beside the player, steps around, and walks on with no overlap.
+
+The first capture found a 4 s stall: the player's idling puppy stood on her re-planned path, and
+she then skipped a waypoint. The T9 follow-up fixed it (A-016).
+
+Known placeholder limit: the 16×32 player body can hide the puppy on the tile above it. This was
+already accepted for the art pass.
+
+### Notes for npc-m2
+
+- Memory goes in `GameState.npcs[id]` (record shape is ours). Emit `Events.npc_event_recorded`
+  from a helper in `scripts/npc/`, and add the world-phase setter.
+- Memory-aware dialogue uses the dialogue lane's `DialogueRules.register_condition`
+  (`docs/lanes/dialogue.md`). Emma's `dialogue_id` `npc.emma` has no dialogue data yet, so her
+  `lines` play as the placeholder.
+- Routine progress across scene changes isn't kept (A-017). Revisit it with memory if routines
+  should change after encounters (03 §12).
+- OQ-D2 (a repeatable test method for first vs. repeat meetings) is ours.
