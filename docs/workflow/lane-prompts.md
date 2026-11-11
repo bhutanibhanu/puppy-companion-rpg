@@ -278,11 +278,16 @@ Goal: replace main.gd's debug quick-start _ready() (D-026) with the opening sequ
 - Keep Main thin, and keep its injectable router and the booted signal, or update
   tests/core/test_main_boot.gd on your branch and list it under "Contract changes". Keep a
   quick way for tests and debugging to start straight in the house.
+- Keep main.gd's startup order when you replace _ready(): WindowFit.fit(get_window()) stays
+  the first call (display-fill, D-037; the -- --no-window-fit opt-out keeps working), and
+  _install_dialogue() (D-031) and _install_npcs() (D-039) both run before the first
+  SceneRouter.go_to, so the dialogue handler and the NPC spawner exist when the first world
+  loads. tests/core/test_main_boot.gd checks both installs.
 Done when: New Game reaches the neighborhood through the opening steps, choices land in
 GameState.player / GameState.puppy, the menus are tested headless, and the suite and boot
 smoke pass.
 Depends on: world-m1, puppy-m1, dialogue-m1. Relevant: D-008, D-013, D-019, D-026, D-028,
-A-006, A-008, OQ-G4, OQ-G6, OQ-G13, OQ-G14.
+D-031, D-037, D-039, A-006, A-008, OQ-G4, OQ-G6, OQ-G13, OQ-G14.
 ```
 
 ## 7. Art lane

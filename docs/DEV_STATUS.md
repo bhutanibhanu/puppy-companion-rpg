@@ -1,10 +1,10 @@
 # Dev status
 
 _Last updated: 2026-11-11 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
-`dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`) and `world-m1` (PR #4, `b6ea4d3`)
-merged. Items marked **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with
-PR #4. Items marked
-**npc-m1** are on `feat/npc-m1` (PR open, not merged yet)._
+`dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
+`display-fill` (PR #6, `80534ce`) and `npc-m1` (PR #5, `11e07df`) merged. Items marked
+**dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
+PR #5._
 
 ## Summary
 
@@ -35,7 +35,7 @@ PR #4. Items marked
   whole-number scaling kept), the window opens at the largest whole multiple that fits the
   screen (2400×1350 on a 2× MacBook screen instead of a half-size 1440×810; 1440×810 real pixels
   on a 1080p monitor), and the camera keeps the map edges right while resizing.
-- **npc-m1 (PR open):** spec 03 M1. Emma walks a short waypoint route in the neighborhood
+- **npc-m1:** merged to `main` (PR #5, 2026-11-11, merge commit). Spec 03 M1. Emma walks a short waypoint route in the neighborhood
   (park bench → path loop → park entrance → sidewalk), on world-m1's `waypoint:*` markers
   (D-035), idles and does placeholder ambient activities, pauses and retries when blocked
   (re-plans around blockers, never pushes or teleports), stops and greets with one nonblocking
@@ -43,7 +43,7 @@ PR #4. Items marked
   from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-039); NPCs put
   themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
   T9 follow-up and two QA fix rounds, one commit each. Integrated with `main` after world-m1 and display-fill.
-- **Tests:** 467 headless tests pass on `main`; 593 on `feat/npc-m1` integrated with it. The boot smoke exits 0 with no `ERROR` lines (run
+- **Tests:** 593 headless tests pass on `main` (after PR #5). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
 ## Milestones
@@ -58,8 +58,8 @@ early December 2026.
 | puppy-m1 | `feat/puppy-m1` | **merged (PR #3, 2026-11-10)** | Dog controller + behavior FSM (Follow / Idle per temperament / React overlay / Held), hooks for the npc and encounter lanes, NPC-dog mode, `describe()`, notice and arrival reactions. Replaces the placeholder puppy. D-032 and D-033 active, A-012–A-014 (renumbered from D-030/D-031, A-009–A-011 after dialogue-m1 took those). Lane notes: `docs/lanes/puppy.md`. |
 | world-m1 | `feat/world-m1` | **merged (PR #4, 2026-11-11)** | T1–T8 done. D-034 (per-prop tiles), D-035 (waypoint contract), D-036 (camera focus) active. Listed test edits: `tests/core/test_interactable.gd`, `tests/core/test_scene_router.gd`, `tests/dialogue/test_scene_dialogue.gd` (owner-approved). Markers, cells, npc/encounter contracts and QA follow-ups: `docs/lanes/world.md`. |
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
-| npc-m1 (spec 03 M1) | `feat/npc-m1` | **PR open** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` (D-038, D-039, A-015–A-018). Integrated with `main` after world-m1 and display-fill. |
-| npc-m2 (spec 03 M2) | — | not started | After npc-m1. Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
+| npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
+| npc-m2 (spec 03 M2) | — | not started; next in the npc lane | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
 | encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
 | npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
 | opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
@@ -174,7 +174,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |

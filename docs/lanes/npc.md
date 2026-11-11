@@ -157,3 +157,17 @@ already accepted for the art pass.
 - On a marker-contract map, require the `waypoint:` prefix for route markers. Today any
   single-cell marker such as `object:*` is accepted.
 - Re-entry after another actor claimed the NPC's cell is deferred (see the QA round 2 note above).
+
+## npc-m1 merged (2026-11-11)
+
+- **Merge:** PR #5, merge commit `11e07df`, after integrating world-m1 (PR #4) and display-fill
+  (PR #6). display-fill owns D-037, so the NPC install is D-039. D-038, D-039 and A-015–A-018 are
+  now active.
+- **Main on main:** suite 593 passed, 0 failed; boot smoke clean.
+- **Done after the merge:**
+  - The `scene_router.gd` header's stale OQ-D13 comment is refreshed (comment only).
+  - opening-flow's lane prompt and mvp-plan now carry both startup requirements: `WindowFit.fit`
+    first, and `_install_npcs()` (with `_install_dialogue()`) before the first `go_to`.
+- **Still open for the owner:** a play check of the provisional timings (A-016).
+- **npc-m2** is next in this lane. Start it with `/pipeline npc-m2` from the main checkout; the
+  follow-ups above are its backlog.

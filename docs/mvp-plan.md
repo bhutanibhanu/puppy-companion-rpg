@@ -91,7 +91,7 @@ foundation
   `dialogue_id` on `main`. world-m1 sets the ids, because world scenes are that lane's paths.
   Tests cover the real scenes with the id set. Requests: `docs/lanes/dialogue.md`.
 
-### 5. npc-m1: NPC routines with one NPC (03 §13 M1)
+### 5. npc-m1: NPC routines with one NPC (03 §13 M1) (done, merged to `main` in PR #5, 2026-11-11)
 - **Goal:** one NPC with a short waypoint route, idle and walking states, collision handling
   (pause/retry, never push), and pause/resume when approached (03 §6, §7).
 - **Owns:** `scripts/npc/`, `data/npcs/`, `tests/npc/`.
@@ -99,6 +99,8 @@ foundation
   PR #4, D-035).
 - **Done:** the NPC walks its route without visible teleporting or getting stuck, stops while
   talking, and resumes. Routine FSM unit-tested.
+- **Merged:** Emma on world-m1's markers, spawned by an `NpcDirector` that Main installs (D-039),
+  re-registering after a failed transition (D-038). Lane notes: `docs/lanes/npc.md`.
 
 ### 6. npc-m2: persistent NPC memory + conditional repeat dialogue (03 §13 M2)
 - **Goal:** stable NPC ids, event recording into `GameState.npcs` (emitting
@@ -146,7 +148,9 @@ foundation
 - **Goal:** the main menu, character creation (presets, name, clothing colors), puppy
   selection (breed, fur, name), arrival, first puppy interaction, home exploration with
   required feeding, and the leash → walk (01 §3 steps 1–7). It replaces `main.gd`'s
-  debug quick-start `_ready()`.
+  debug quick-start `_ready()`, keeping its startup order: `WindowFit.fit(get_window())` first
+  (display-fill, D-037), then `_install_dialogue()` (D-031) and `_install_npcs()` (D-039) before
+  the first scene transition.
 - **Owns:** `scripts/menus/`, `scenes/main/` (main.gd's `_ready`), `data/player/`.
 - **Depends on:** world-m1, puppy-m1, dialogue-m1.
 - **Done:** New Game reaches the neighborhood through the opening steps. Choices land in
