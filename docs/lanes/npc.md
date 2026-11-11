@@ -35,11 +35,21 @@ The spawner also refuses waypoints on `door:*` / `spawn:*` cells and avoids them
 
 ### Contract changes
 
-- _Proposed (design, awaiting owner approval):_ `scripts/core/main.gd` gains `_install_npcs()`
-  and `get_npc_director()`. `_install_npcs()` adds an `NpcDirector` child that uses Main's
-  router, and `_ready()` calls it right after `_install_dialogue()`. Additive, like D-031. A new
-  test goes in `tests/core/test_main_boot.gd`. Affects opening-flow, which must keep calling it
-  when it replaces the quick-start `_ready()`.
+- **`scripts/core/main.gd`: Main installs the NPC director (D-034, approved by the owner
+  2026-11-10).**
+  - **Added:** `_install_npcs()` (idempotent) adds an `NpcDirector` child named `NpcDirector`,
+    bound to `get_router()`. `_ready()` calls it right after `_install_dialogue()`, before the
+    first `go_to`.
+  - **Also added:** `get_npc_director()` (null before `_ready`).
+  - **Unchanged:** nothing existing changed (DialogueDirector and puppy setup as before).
+  - **Why:** data-driven NPC placement (lanes.md §5) without a fifth autoload or edits to world
+    scenes.
+  - **Tests:**
+    - New: `tests/core/test_main_boot.gd::test_main_installs_the_npc_director_while_it_lives`.
+    - Changed: the boot walkthrough now injects its fresh UI into the director as well, so NPCs
+      outside never touch the `UI` autoload.
+  - **Lanes affected:** opening-flow must keep calling `_install_npcs()` when it replaces the
+    quick-start `_ready()`.
 
 ### Assumptions
 
