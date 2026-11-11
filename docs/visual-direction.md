@@ -138,16 +138,20 @@ replacement.
   treatment, and one shared palette family. The home is a denser use of the same style, not
   a different style.
 - **Readability rule (from the placeholders):** a solid tile must read as solid at a glance.
-  Placeholder solids have a darker 1 px border. Interactable props use one bright tile
-  (`object`, `#ffd23f`) so the player knows where E works. Real art needs an equivalent cue.
+  Placeholder solids have a darker 1 px border. Interactable props use bright gold/amber
+  tiles (one id per prop, D-034) so the player knows where E works. Real art needs an
+  equivalent cue.
 
 ## 8. Placeholder strategy (as built)
 
-- **Tiles:** one table, `TILES` in `scripts/world/placeholder_tileset.gd` (16 tiles: id,
+- **Tiles:** one table, `TILES` in `scripts/world/placeholder_tileset.gd` (29 tiles: id,
   area, `#rrggbb` color, solid). The TileSet is built from it at runtime (D-022). Solid:
-  wall, furniture, object, house_wall, tree, fence, bench, plants. Walkable: floor, rug,
-  door, grass, sidewalk, road, path, porch.
-- **Reference PNG:** `assets/tiles/placeholder_tiles.png` (256×16, tile *i* at x = 16*i in
+  wall, window, furniture, counter, table, couch, houseplant, object, food_bowl, toy_basket,
+  pet_bed, leash_hook, sign, house_wall, tree, fence, bench, plants, water. Walkable: floor,
+  rug, doormat, door, grass, sidewalk, road, crosswalk, path, porch. Props use per-prop ids
+  (`food_bowl`, `toy_basket`, `pet_bed`, `leash_hook`, `sign`) in place of the shared
+  `object` tile, so art can draw each one (D-034). `object` stays for fixtures.
+- **Reference PNG:** `assets/tiles/placeholder_tiles.png` (464×16, tile *i* at x = 16*i in
   table order), written by `tools/make_placeholder_tiles.gd`. The game never loads it, and
   a test fails if it drifts from the table. Real art replaces the builder. Maps only name
   tile ids, so they stay unchanged.
