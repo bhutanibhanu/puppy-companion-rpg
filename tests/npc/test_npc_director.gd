@@ -3,8 +3,9 @@
 ## grid vacated, dropped from get_npcs()), entering again repeatedly, duplicate scene_changed /
 ## spawn_for / a second director (still one), a first route cell that's taken (the next free
 ## waypoint and its start_index) or all of them (nothing, an error), door / spawn / solid cells
-## never used, a foreign router's swap ignored, a failed transition rolled back through the
-## director (no new NPC, the old one back on a's grid, T6), and the REAL neighborhood entered and
+## never used (cell routes on the marker-less graybox_map.json, G1), a foreign router's swap
+## ignored, a failed transition rolled back through the director (no new NPC, the old one back
+## on a's grid, T6), and the REAL neighborhood entered and
 ## re-entered (Emma at (8, 14), no errors). F2: NpcDB load errors forwarded into get_errors()
 ## once (an injected db with one bad file, the lazy default), and a route with a walled-off
 ## waypoint (one reachability error, still spawned).
@@ -34,6 +35,9 @@ const NPC_DIR: String = "res://tests/fixtures/npc/director/"
 const DB_ERRORS_DIR: String = "res://tests/fixtures/npc/director_db_errors/"
 ## F2: waypoint:c (7, 4) walled off from waypoint:a (1, 1) and waypoint:b (4, 1).
 const WALLED_MAP: String = "res://tests/fixtures/npc/maps/walled_map.json"
+## G1: no waypoint:* markers, so routes use cells. Same wall (2, 2), door:test (6, 3) and
+## spawn:test (7, 4) cells as contract_map.json.
+const GRAYBOX_MAP: String = "res://tests/fixtures/npc/maps/graybox_map.json"
 const WALLED_A: Vector2i = Vector2i(1, 1)
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -359,8 +363,12 @@ func test_door_spawn_and_solid_cells_are_never_used_and_bad_input_is_reported() 
 	var ui: UIScript = _ui()
 	var router: SceneRouterScript = SceneRouterScript.new()
 	var world: Node2D = FixtureWorld.instantiate()
+	# The graybox fixture (no waypoint:* markers): explicit cells are only accepted there, and an
+	# ASCII marker can't share a door or spawn cell.
+	world.set("map_path", GRAYBOX_MAP)  # before the first getter builds it
 	_tree().root.add_child(world)
 	var grid: WorldGrid = world.call("get_grid")
+	assert_true(grid.is_solid(WALL), "the graybox wall")
 	# A route that starts on the door, a wall and the spawn cell before its valid waypoints.
 	var data: Dictionary = {
 		"id": "edgy", "name": "Edgy", "scene": "a",
@@ -368,8 +376,8 @@ func test_door_spawn_and_solid_cells_are_never_used_and_bad_input_is_reported() 
 			{"cell": [DOOR.x, DOOR.y]},
 			{"cell": [WALL.x, WALL.y]},
 			{"cell": [SPAWN.x, SPAWN.y]},
-			{"marker": "waypoint:c", "wait_s": 30.0},
-			{"marker": "waypoint:a", "wait_s": 30.0},
+			{"cell": [C.x, C.y], "wait_s": 30.0},
+			{"cell": [A.x, A.y], "wait_s": 30.0},
 		],
 	}
 	var db: NpcDB = NpcDB.from_data(data, "<test_npc_director>")
@@ -387,7 +395,7 @@ func test_door_spawn_and_solid_cells_are_never_used_and_bad_input_is_reported() 
 	assert_eq(director.get_errors(), PackedStringArray(), "resolve_route's drops are not spawn errors")
 	# A route left with one usable waypoint: an error, nothing spawned.
 	var thin: NpcDB = NpcDB.from_data({"id": "thin", "name": "Thin", "scene": "a",
-			"route": [{"cell": [DOOR.x, DOOR.y]}, {"marker": "waypoint:b"}]}, "<test_npc_director>")
+			"route": [{"cell": [DOOR.x, DOOR.y]}, {"cell": [B.x, B.y]}]}, "<test_npc_director>")
 	director.db = thin
 	assert_eq(director.spawn_for("a", world), [], "an unusable route spawns nothing")
 	assert_eq(director.get_errors().size(), 1)

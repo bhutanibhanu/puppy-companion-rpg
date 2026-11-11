@@ -12,7 +12,8 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const IDLE: int = NpcRoutine.State.IDLE
 const MOVING: int = NpcRoutine.State.MOVING_TO_WAYPOINT
 const AMBIENT: int = NpcRoutine.State.AMBIENT_ACTIVITY
-## The default blocked tuning (A-016): 0.5 s x 2 retries per round, up to 2 re-plans per leg.
+## The default blocked tuning (A-016): retry every 0.5 s, re-plan after 2 failed attempts in a row
+## (the first one plus one retry), up to 2 re-plans per leg.
 const RETRY: Dictionary = {"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
 const OPEN: Rect2i = Rect2i(0, 0, 10, 8)
 ## 7 x 3: three lanes y = 0..2.

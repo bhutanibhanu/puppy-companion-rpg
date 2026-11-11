@@ -51,16 +51,18 @@
 ##  - A world whose map has ANY "waypoint:*" marker is a marker-contract map. There a waypoint's
 ##    `marker` must exist on the map with exactly one cell, which is used (source "marker"); a
 ##    missing marker or a wrong cell count is an error and the waypoint is dropped, with no
-##    fallback to `cell`. A waypoint with no marker uses its explicit `cell` (source "fallback").
+##    fallback to `cell` (a `cell` next to a marker is ignored). A waypoint with no marker is an
+##    error and is dropped too: explicit cells are not accepted on a marker-contract map.
 ##  - A map with no "waypoint:*" marker (today's graybox) uses `cell` (source "fallback"). A
 ##    waypoint with only a marker is an error and is dropped.
 ##  - Every resolved cell must be in bounds, not solid, and not on any cell of a "door:*" or
 ##    "spawn:*" marker, or the waypoint is dropped with an error.
 ##  - ok is true when at least 2 waypoints remain; otherwise an error is added too.
 ## Each returned waypoint is a copy of the def's with "cell" set to the resolved cell and a
-## "source" key added. Errors name the NPC id, the waypoint index and the marker, are
-## push_error'ed, and are returned in `errors`. The def is never changed. Occupancy is not
-## checked (the spawner picks a free cell).
+## "source" key added. Errors name the NPC id, the waypoint index and the marker (or, for a
+## marker-less waypoint on a marker-contract map, its cell), are push_error'ed, and are returned
+## in `errors`. The def is never changed. Occupancy is not checked (the spawner picks a free
+## cell).
 ## Deterministic: no RNG, no autoload or UI access.
 extends RefCounted
 
@@ -73,8 +75,8 @@ const DEFAULT_ACTIVITY: String = "idle"
 const ACTIVITIES: Array[String] = ["idle", "stand", "sit", "look_around"]
 const FACINGS: Array[String] = ["up", "down", "left", "right"]
 ## Provisional tuning numbers (A-016, blocked_* tuned after the T9 visual check). Ints stay ints,
-## seconds are floats. blocked_retries: failed retries per round before a re-plan;
-## blocked_replans: the most re-plans per leg (NpcRoutine header).
+## seconds are floats. blocked_retries: failed step attempts in a row before a re-plan (2 = the
+## first attempt plus one retry); blocked_replans: the most re-plans per leg (NpcRoutine header).
 const ROUTINE_DEFAULTS: Dictionary = {
 	"notice_radius": 2,
 	"notice_max_s": 6.0,
@@ -216,7 +218,13 @@ static func resolve_route(def: Dictionary, world: Node) -> Dictionary:
 				"" if marker.is_empty() else " (marker \"%s\")" % marker]
 		var cell: Vector2i = WorldGrid.NO_CELL
 		var source: String = ""
-		if contract and not marker.is_empty():
+		if contract:
+			if marker.is_empty():
+				if has_cell:
+					_route_error(errors, "%s: cell %s has no marker, and this map uses the waypoint marker contract (it has waypoint:* markers), so explicit cells are not accepted; waypoint dropped" % [where, _cell_str(fallback)])
+				else:
+					_route_error(errors, "%s: has neither a marker nor a cell; waypoint dropped" % where)
+				continue
 			if not markers.has(marker):
 				_route_error(errors, "%s: marker is not on this map (a map with waypoint:* markers has no cell fallback); waypoint dropped" % where)
 				continue
@@ -229,7 +237,7 @@ static func resolve_route(def: Dictionary, world: Node) -> Dictionary:
 		elif has_cell:
 			cell = fallback
 			source = SOURCE_FALLBACK
-		elif not contract and not marker.is_empty():
+		elif not marker.is_empty():
 			_route_error(errors, "%s: this map has no waypoint:* markers and the waypoint has no cell fallback; waypoint dropped" % where)
 			continue
 		else:

@@ -469,20 +469,40 @@ func test_every_problem_in_one_npc_is_reported() -> void:
 
 # --- Route resolution: marker-contract map ---
 
-func test_contract_map_uses_markers_first_and_explicit_cells() -> void:
+func test_contract_map_uses_markers_first() -> void:
 	var world: Node = _world(CONTRACT_MAP)
 	var def: Dictionary = _def([
 		{"marker": "waypoint:a", "cell": [5, 5], "wait_s": 1.0, "activity": "sit"},
 		{"marker": "waypoint:b"},
-		{"cell": [8, 5]},
+		{"marker": "waypoint:se", "cell": [1, 5]},
 	])
 	var result: Dictionary = NpcDB.resolve_route(def, world)
 	assert_eq(result["errors"], PackedStringArray())
 	assert_eq(result["ok"], true)
-	assert_eq(_cells(result["waypoints"]), [Vector2i(1, 1), Vector2i(4, 1), Vector2i(8, 5)] as Array[Vector2i])
-	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "fallback"] as Array[String])
+	assert_eq(_cells(result["waypoints"]), [Vector2i(1, 1), Vector2i(4, 1), Vector2i(8, 5)] as Array[Vector2i],
+			"the marker's cell, never the waypoint's own cell")
+	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "marker"] as Array[String])
 	assert_eq(result["waypoints"][0], {"marker": "waypoint:a", "cell": Vector2i(1, 1), "wait_s": 1.0,
 			"activity": "sit", "face": "", "source": "marker"}, "a copy of the def waypoint")
+	world.free()
+
+
+func test_contract_map_cell_only_waypoint_is_an_error_and_dropped() -> void:
+	# (8, 5) is waypoint:se's own cell: a matching cell still needs the marker named.
+	var world: Node = _world(CONTRACT_MAP)
+	var def: Dictionary = _def([
+		{"marker": "waypoint:a"},
+		{"marker": "waypoint:b"},
+		{"cell": [8, 5], "wait_s": 1.0},
+		{"marker": "waypoint:c"},
+	])
+	var result: Dictionary = NpcDB.resolve_route(def, world)
+	assert_eq(result["ok"], true)
+	assert_eq(_cells(result["waypoints"]), [Vector2i(1, 1), Vector2i(4, 1), Vector2i(8, 1)] as Array[Vector2i])
+	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "marker"] as Array[String])
+	assert_eq(result["errors"].size(), 1)
+	_assert_error(result["errors"], ["npc 'walker'", "waypoint 2", "cell (8, 5)", "has no marker",
+			"waypoint marker contract", "explicit cells are not accepted", "waypoint dropped"])
 	world.free()
 
 
@@ -522,10 +542,13 @@ func test_contract_map_marker_on_a_solid_cell_is_an_error() -> void:
 	world.free()
 
 
-func test_contract_map_explicit_cells_are_validated() -> void:
+func test_contract_map_rejects_every_cell_only_waypoint() -> void:
+	# A plain floor cell, the door, the spawn, a wall and an out-of-bounds cell: each is rejected
+	# for having no marker, before any cell check (the graybox tests cover those checks).
 	var world: Node = _world(CONTRACT_MAP)
 	var def: Dictionary = _def([
 		{"marker": "waypoint:a"},
+		{"cell": [5, 5]},
 		{"cell": [6, 3]},
 		{"cell": [7, 4]},
 		{"cell": [0, 0]},
@@ -533,13 +556,29 @@ func test_contract_map_explicit_cells_are_validated() -> void:
 		{"marker": "waypoint:b"},
 	])
 	var result: Dictionary = NpcDB.resolve_route(def, world)
+	assert_eq(result["ok"], true)
 	assert_eq(_cells(result["waypoints"]), [Vector2i(1, 1), Vector2i(4, 1)] as Array[Vector2i])
 	var errors: PackedStringArray = result["errors"]
-	_assert_error(errors, ["waypoint 1", "fallback cell (6, 3) is on door:test"])
-	_assert_error(errors, ["waypoint 2", "fallback cell (7, 4) is on spawn:test"])
-	_assert_error(errors, ["waypoint 3", "fallback cell (0, 0) is solid"])
-	_assert_error(errors, ["waypoint 4", "fallback cell (40, 2) is out of bounds"])
-	assert_eq(errors.size(), 4)
+	var dropped: Array = [[1, "(5, 5)"], [2, "(6, 3)"], [3, "(7, 4)"], [4, "(0, 0)"], [5, "(40, 2)"]]
+	for c: Array in dropped:
+		_assert_error(errors, ["npc 'walker'", "waypoint %d" % c[0], "cell %s has no marker" % c[1],
+				"waypoint marker contract", "waypoint dropped"])
+	assert_eq(errors.size(), 5)
+	for e: String in errors:
+		assert_false(e.contains("fallback"), "no fallback on a marker-contract map: %s" % e)
+	world.free()
+
+
+func test_contract_map_waypoint_with_neither_marker_nor_cell_is_an_error() -> void:
+	# The loader never produces this shape, so a raw def stands in for one built by hand.
+	var world: Node = _world(CONTRACT_MAP)
+	var def: Dictionary = _def([{"marker": "waypoint:a"}, {"marker": "waypoint:b"}])
+	def["route"].insert(1, {"marker": "", "cell": WorldGrid.NO_CELL, "wait_s": 0.0,
+			"activity": "idle", "face": ""})
+	var result: Dictionary = NpcDB.resolve_route(def, world)
+	assert_eq(_cells(result["waypoints"]), [Vector2i(1, 1), Vector2i(4, 1)] as Array[Vector2i])
+	assert_eq(result["errors"].size(), 1)
+	_assert_error(result["errors"], ["npc 'walker'", "waypoint 1", "has neither a marker nor a cell", "dropped"])
 	world.free()
 
 
@@ -582,6 +621,33 @@ func test_graybox_map_uses_cell_fallbacks() -> void:
 			"a non-waypoint marker doesn't make it a contract map, and isn't used")
 	assert_eq(_sources(result["waypoints"]), ["fallback", "fallback", "fallback"] as Array[String])
 	world.free()
+
+
+func test_a_cell_only_route_resolves_on_the_graybox_map_but_not_on_a_contract_map() -> void:
+	var def: Dictionary = _def([
+		{"cell": [1, 1], "wait_s": 1.0, "activity": "sit", "face": "down"},
+		{"cell": [8, 5]},
+	])
+	var graybox: Node = _world(GRAYBOX_MAP)
+	var result: Dictionary = NpcDB.resolve_route(def, graybox)
+	assert_eq(result["errors"], PackedStringArray())
+	assert_eq(result["ok"], true)
+	assert_eq(result["waypoints"], [
+		{"marker": "", "cell": Vector2i(1, 1), "wait_s": 1.0, "activity": "sit", "face": "down",
+			"source": "fallback"},
+		{"marker": "", "cell": Vector2i(8, 5), "wait_s": 0.0, "activity": "idle", "face": "",
+			"source": "fallback"},
+	] as Array[Dictionary], "copies of the def waypoints, on their own cells")
+	graybox.free()
+	var contract: Node = _world(CONTRACT_MAP)
+	var rejected: Dictionary = NpcDB.resolve_route(def, contract)
+	assert_eq(rejected["ok"], false)
+	assert_eq(rejected["waypoints"], [] as Array[Dictionary])
+	assert_eq(rejected["errors"].size(), 3, "two drops and the unusable route")
+	_assert_error(rejected["errors"], ["waypoint 0", "cell (1, 1) has no marker", "waypoint marker contract"])
+	_assert_error(rejected["errors"], ["waypoint 1", "cell (8, 5) has no marker", "waypoint marker contract"])
+	_assert_error(rejected["errors"], ["npc 'walker'", "only 0 valid waypoint(s), need at least 2"])
+	contract.free()
 
 
 func test_graybox_map_marker_only_waypoint_is_an_error() -> void:

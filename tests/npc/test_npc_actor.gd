@@ -5,7 +5,8 @@
 ## during the cooldown after a notice) and resume, the proximity notice (stop, face, one bubble,
 ## no input lock), and the Interactable's cells following the moving NPC.
 ## World: tests/fixtures/npc/fixture_world.tscn on contract_map.json (waypoint:a (1,1),
-## waypoint:c (8,1), door:test (6,3), spawn:test (7,4)), plus two fallback cells. The player is a
+## waypoint:c (8,1), waypoint:se (8,5), waypoint:sw (1,5), door:test (6,3), spawn:test (7,4)),
+## so every waypoint names a marker (the marker contract has no cell fallback). The player is a
 ## bare Node2D + GridMover actor (never reads input). Every NPC has auto_tick = false; the test
 ## ticks it by DT and waits (with a time budget) for each GridMover step to finish before the
 ## next tick, so routine time is deterministic. A FRESH ui.gd (SpyUI, which counts bubble calls)
@@ -36,8 +37,8 @@ const D: Vector2i = Vector2i.DOWN
 ## contract_map.json cells.
 const A: Vector2i = Vector2i(1, 1)  # waypoint:a
 const C: Vector2i = Vector2i(8, 1)  # waypoint:c
-const SE: Vector2i = Vector2i(8, 5)  # fallback cell (no marker)
-const SW: Vector2i = Vector2i(1, 5)  # fallback cell (no marker)
+const SE: Vector2i = Vector2i(8, 5)  # waypoint:se
+const SW: Vector2i = Vector2i(1, 5)  # waypoint:sw
 const WALL: Vector2i = Vector2i(2, 2)
 const DOOR: Vector2i = Vector2i(6, 3)
 const SPAWN: Vector2i = Vector2i(7, 4)
@@ -88,8 +89,8 @@ func _def(routine: Dictionary = {}) -> Dictionary:
 		"route": [
 			{"marker": "waypoint:a", "wait_s": 0.5, "activity": "stand", "face": "down"},
 			{"marker": "waypoint:c", "wait_s": 0.5, "activity": "look_around"},
-			{"cell": [SE.x, SE.y]},
-			{"cell": [SW.x, SW.y], "wait_s": 0.25},
+			{"marker": "waypoint:se"},
+			{"marker": "waypoint:sw", "wait_s": 0.25},
 		],
 		"routine": settings,
 	}

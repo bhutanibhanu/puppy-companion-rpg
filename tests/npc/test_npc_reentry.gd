@@ -36,8 +36,8 @@ const R: Vector2i = Vector2i.RIGHT
 ## contract_map.json cells.
 const A: Vector2i = Vector2i(1, 1)  # waypoint:a
 const C: Vector2i = Vector2i(8, 1)  # waypoint:c
-const SE: Vector2i = Vector2i(8, 5)
-const SW: Vector2i = Vector2i(1, 5)
+const SE: Vector2i = Vector2i(8, 5)  # waypoint:se
+const SW: Vector2i = Vector2i(1, 5)  # waypoint:sw
 const DOOR: Vector2i = Vector2i(6, 3)
 const SPAWN: Vector2i = Vector2i(7, 4)  # spawn:test, the router's spawn in scene a
 ## After two ticks from A toward C the NPC stands here.
@@ -74,8 +74,8 @@ func _def() -> Dictionary:
 		"route": [
 			{"marker": "waypoint:a", "wait_s": 0.5, "activity": "stand", "face": "down"},
 			{"marker": "waypoint:c", "wait_s": 0.5},
-			{"cell": [SE.x, SE.y]},
-			{"cell": [SW.x, SW.y]},
+			{"marker": "waypoint:se"},
+			{"marker": "waypoint:sw"},
 		],
 		"routine": {"notice_radius": 1, "blocked_retry_s": 0.25, "blocked_retries": 2},
 	}

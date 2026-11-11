@@ -116,7 +116,7 @@
 ##        reset to 0, the re-plan count goes up by one, and it steps along the new path. If the
 ##        leg's avoid set leaves no path, skip the waypoint.
 ##      failures == blocked_retries, blocked_replans re-plans already used this leg: skip.
-##    So each round of blocked_retries failed retries earns one re-plan, up to blocked_replans
+##    So each round of blocked_retries failed attempts in a row earns one re-plan, up to blocked_replans
 ##    per leg. A successful step resets the failure count, not the leg's re-plan count, so the
 ##    work per leg is bounded (at most (blocked_replans + 1) * blocked_retries blocked steps),
 ##    and runtime occupancy is respected without pushing, overlapping or teleporting. A blocking

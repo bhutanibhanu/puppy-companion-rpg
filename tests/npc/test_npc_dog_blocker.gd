@@ -65,7 +65,8 @@ func _def() -> Dictionary:
 			{"marker": "waypoint:a", "wait_s": 0.0},
 			{"marker": "waypoint:c", "wait_s": 30.0, "activity": "stand"},
 		],
-		# The shipped defaults (A-016), spelled out: 2 failed retries per round, 2 re-plans per leg.
+		# The shipped defaults (A-016), spelled out: re-plan after 2 failed attempts in a row (the
+		# first one plus one retry), at most 2 re-plans per leg.
 		"routine": {"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2},
 	}
 
