@@ -121,7 +121,9 @@ Full module map, scene tree and data flow: [`technical-design.md`](technical-des
 Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [`adr/`](adr/).
 
 - **Engine:** Godot 4.7.2, GDScript only, GL Compatibility renderer. 480×270 base, integer
-  scaling, 1440×810 window, Nearest filtering, pixel snap (D-001, D-006, D-007).
+  scaling, Nearest filtering, pixel snap (D-001, D-006, D-007). 1440×810 window override; on
+  `feat/display-fill` the boot fit resizes it to the largest whole multiple that fits the screen,
+  and aspect `expand` grows the view to the window's shape (D-037).
 - **Autoloads (exactly four, in order, test-enforced, D-004):** `Events` (signal bus),
   `GameState` (player, puppy, flags, encounters, `npcs`, `world_phase`, input-lock reason
   set, `to_dict/from_dict`), `SceneRouter` (registry `data/scenes.json`, `go_to`, fades,
@@ -190,7 +192,9 @@ so the puppy can hide behind the player (always at boot, where it spawns on the 
 object above looks walked into. Collision is by the feet cell (D-006, intended). Only the head
 overlaps.
 
-1. **Boot:** the window opens at 1440×810 and fades in on the house: player on the rug facing
+1. **Boot:** the window opens at the largest whole multiple of 480×270 that fits the screen
+   (2400×1350 on a 2× MacBook screen, 1440×810 real pixels on a 1080p monitor; exactly 1440×810
+   with `--resolution 1440x810 -- --no-window-fit`, D-037) and fades in on the house: player on the rug facing
    down, puppy beside it in golden. No errors in the output.
 2. **Walk:** WASD and arrows each move one cell per press, and holding walks smoothly without
    stutter or stops between cells. Holding two directions follows the most recent key.
