@@ -9,8 +9,8 @@ when scenes or boot code change)._
 - [x] T2 — Home room layout (ac7e2a4)
 - [x] T3 — Home and sign Interactables with dialogue ids (cross-lane test edits) (4ef2519)
 - [x] T4 — Neighborhood layout (6f6ce60)
-- [>] T5 — Waypoint markers, guarantees and world lane notes
-- [>] T6 — Door round trip and registry reciprocity tests
+- [x] T5 — Waypoint markers, guarantees and world lane notes (601cdd4)
+- [x] T6 — Door round trip and registry reciprocity tests (96adeb2)
 - [x] T7 — Camera framing math (ee2c822)
 - [>] T8 — Camera focus helper
 
@@ -152,7 +152,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
 - **Tests:** `test_waypoints.gd` asserts each guarantee and placement rule, plus a test that the
   cells in `docs/lanes/world.md`'s waypoint table match the map, so the doc can't drift. Suite
   plus boot smoke.
-- **Status:** todo
+- **Status:** done (601cdd4)
 
 ### T6 — Door round trip and registry reciprocity tests
 - **Goal:** Prove the doors work both ways on the real maps and registry.
@@ -168,7 +168,7 @@ Escalate only breaking contracts or significant gameplay deviations. Never merge
     then steps onto `door:player_house`, it SHALL switch back to `house` with the player on
     `spawn:from_outside`. No input lock is left, every await has a budget, and all nodes are freed.
 - **Tests:** the two above.
-- **Status:** todo
+- **Status:** done (96adeb2)
 
 ### T7 — Camera framing math
 - **Goal:** A pure RefCounted with the framing math the focus helper uses.
