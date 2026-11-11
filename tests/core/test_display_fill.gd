@@ -8,7 +8,7 @@ const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const BASE := Vector2i(480, 270)
 const HOUSE_PX := Rect2(0, 0, 224, 160)
-const NEIGHBORHOOD_PX := Rect2(0, 0, 640, 384)
+const NEIGHBORHOOD_PX := Rect2(0, 0, 768, 448)  # world-m1's 48x28 map
 
 var _host: SubViewport = null
 
@@ -117,10 +117,20 @@ func test_fit_skips_headless_and_null() -> void:
 
 # --- FollowCamera on resize ---
 
+func test_map_constants_match_the_real_maps() -> void:
+	for pair: Array in [["res://data/maps/house.json", HOUSE_PX], ["res://data/maps/neighborhood.json", NEIGHBORHOOD_PX]]:
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(pair[0]))
+		assert_true(data is Dictionary, "%s parses" % pair[0])
+		if data is Dictionary:
+			var rows: Array = data["rows"]
+			var px := Rect2(0, 0, (rows[0] as String).length() * 16, rows.size() * 16)
+			assert_eq(px, pair[1], "%s size in pixels" % pair[0])
+
+
 func test_limits_for_a_16_10_view() -> void:
 	var tall := Vector2(480, 311)  # 3024x1964 fullscreen at 6x, aspect expand
 	assert_eq(FollowCamera.compute_limits(HOUSE_PX, tall), Rect2i(-128, -76, 480, 311), "house centered")
-	assert_eq(FollowCamera.compute_limits(NEIGHBORHOOD_PX, tall), Rect2i(0, 0, 640, 384), "map edges")
+	assert_eq(FollowCamera.compute_limits(NEIGHBORHOOD_PX, tall), Rect2i(0, 0, 768, 448), "map edges")
 	var wide := Vector2(483, 270)
 	assert_eq(FollowCamera.compute_limits(HOUSE_PX, wide), Rect2i(-130, -55, 483, 270), "odd width")
 
@@ -135,11 +145,11 @@ func test_camera_limits_follow_viewport_resizes() -> void:
 		assert_eq(_limits(camera), FollowCamera.compute_limits(HOUSE_PX, Vector2(size)),
 				"limits recomputed for %s" % [size])
 	camera.set_map_rect(NEIGHBORHOOD_PX)
-	camera.get_parent().position = Vector2(632, 376)
+	camera.get_parent().position = Vector2(760, 440)
 	_host.size = Vector2i(480, 311)
 	await _frames(2)
 	assert_eq(camera.get_screen_center_position(),
-			FollowCamera.compute_position(Vector2(632, 376), NEIGHBORHOOD_PX, Vector2(480, 311)),
+			FollowCamera.compute_position(Vector2(760, 440), NEIGHBORHOOD_PX, Vector2(480, 311)),
 			"engine clamps to the bottom-right corner of the taller view")
 	await _cleanup()
 

@@ -21,9 +21,9 @@
 ##   NO_FIT_ARG. Godot doesn't show engine flags to scripts, so `--resolution 1440x810` (the
 ##   configured size) looks exactly like a default launch (checked in 4.7.2). To keep that size,
 ##   launch with `godot --path . --resolution 1440x810 -- --no-window-fit`.
-## - fit(window) returns the scale it applied, or 0 when it skipped: the opt-out flag, plan() said 0, a headless
-##   display, a game embedded in the editor, a movie capture (--write-movie keeps its fixed
-##   size), a window that is not in windowed mode, or a null window. `--position` alone is not
+## - fit(window) returns the scale it applied, or 0 when it skipped: the opt-out flag, plan()
+##   said 0, a headless display, a game embedded in the editor, a movie capture (--write-movie
+##   keeps its fixed size), a window that is not in windowed mode, or a null window. `--position` alone is not
 ##   detectable and is overridden by the centering.
 ## Main calls fit() once at the start of _ready (opening-flow: keep that call when you replace
 ## the quick-start body). Reference it as

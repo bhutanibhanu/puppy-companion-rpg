@@ -17,7 +17,7 @@ Task C): cozy, charming, readable, classic top-down RPG (FireRed/LeafGreen).
 | Stretch | mode `viewport`, aspect `expand`, scale mode `integer` (D-037) | `display/window/stretch/*` |
 | Boot window (D-037) | the largest whole multiple of 480×270 that fits 90% of the screen: 2400×1350 (5×) on a 2× MacBook screen, 1440×810 real pixels (3×) on a 1080p monitor (whole real pixels per art pixel, D-037) | `scripts/core/window_fit.gd` |
 | Fullscreen 1920×1080 | 4× (exact) | follows from integer scaling |
-| Other shapes | `expand` grows the view on the roomier axis (16:10 1920×1200: 480×300; MacBook fullscreen, measured 3024×1898 below the notch: 480×301 at 6×). Bars smaller than one scale step remain. Very wide screens can be wider than a map (3440×1440 gives 645×270 at 5×, the neighborhood is 640 px), and the camera then centers the map on that axis. | D-037 |
+| Other shapes | `expand` grows the view on the roomier axis (16:10 1920×1200: 480×300; MacBook fullscreen, measured 3024×1898 below the notch: 480×301 at 6×). Bars smaller than one scale step remain. Very wide screens show more width (3440×1440 gives 645×270 at 5×), still inside the 768-px neighborhood, so it scrolls; only a map smaller than the view on an axis (the house) is centered there. | D-037 |
 | Visible area | at least 30×16.875 tiles (480/16 × 270/16); taller or wider screens show more | |
 
 The game renders at the 480×270 base, grown on one axis to the window's shape (`expand`), and
@@ -93,8 +93,8 @@ Import conventions for real art (proposed):
 - **Limits = the map.** Each swap calls `set_map_rect()` with the map's pixel rect.
 - **Small maps are centered.** On any axis where the map is smaller than the view, the limits
   are a view-sized window centered on the map. The house (14×10 tiles = 224×160 px) sits
-  centered in the view (480×270 or larger, D-037) with letterbox around it. The neighborhood (40×24 =
-  640×384 px) scrolls and clamps at its edges.
+  centered in the view (480×270 or larger, D-037) with letterbox around it. The neighborhood (48×28 =
+  768×448 px, world-m1) scrolls and clamps at its edges.
 - **No smoothing.** `position_smoothing_enabled` and `limit_smoothed` are off, and every map
   change snaps (`reset_smoothing()` + `force_update_scroll()`), so a swap never pans.
 - **Zoom:** 1 by default. Spec 02 §2 allows a slight encounter zoom. Whoever changes `zoom`
