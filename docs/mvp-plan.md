@@ -1,6 +1,7 @@
 # First-outing plan (authoritative)
 
-_Rewritten 2026-11-16 from the planning chat. Owner decisions: [spec 06](specs/06-owner-decisions-2026-11-16.md).
+_Rewritten 2026-11-16 from the planning chat. Owner decisions: [spec 06](specs/06-owner-decisions-2026-11-16.md),
+[spec 07](specs/07-owner-decisions-2026-11-16.md) (follow-up, 2026-11-16).
 Status of each lane lives in [`DEV_STATUS.md`](DEV_STATUS.md), not here._
 
 **This is the authoritative implementation plan** (06 §4.1): the game's goal, approved scope,
@@ -9,7 +10,7 @@ it before scoping, planning or building (§11).
 
 **Labels used below**
 
-- **[06]**: approved by the owner (spec 06, or specs 01–04 where noted).
+- **[06]** / **[07]**: approved by the owner (spec 06 or 07, or specs 01–04 where noted).
 - **[plan]**: working plan. A development recommendation adopted to make the approved direction
   buildable. It's reversible. The owner approves it per lane at that lane's `design.md`
   checkpoint. A lane that needs to change it says so in its design.
@@ -36,15 +37,22 @@ Only a planning chat changes this file, on `main`, with the owner's approval. La
 
 | ID | Decision | Recommendation | Needed before |
 |---|---|---|---|
-| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1) | **(a)** integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, and a designed backdrop instead of the gray. **(b)** Keep 1× and replace only the gray with a backdrop. Recommended: (a). | camera-fix design approval |
+| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Pending the art chat's visual comparisons (07 §3).** | **(a)** integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, and a designed backdrop instead of the gray. **(b)** Keep 1× and replace only the gray with a backdrop. Recommended: (a). | Any house-framing work (art-pass-1's backdrop, or a camera change) |
 | **PD-2** | **Fallback cut order** if the schedule slips | Cut in this order: (1) the recognition emote, (2) discoveries reduced to 3, (3) kneel to reassure (stepping back and resting at home stay as recovery), (4) Emma's repeat meeting reduced to one line. Never cut: the encounter, the reflection, art, audio, the camera fixes. | The first cut |
-| **PD-3** | **Saving in December** | Explicit scope reduction against spec 03 §14 ("memories persisting across … saves"): no player-facing save, load or Continue in this build (01 §3 allows "Continue (when supported)"). Kept: memory survives scene changes in play, and tests round-trip NPC memory, encounter records, flags and the world phase through `to_dict()`/`from_dict()`, including first-meeting, repeat-meeting and remembered-outcome cases (03 §14 test method). | npc-m2 design approval |
 | **PD-4** | **Leash attachment** (06 §2.4) | The leash clips on when collected. A separate stored flag `leash.attached`, written only by a puppy-lane helper (`attach()` / `detach()` / `is_attached()`). opening-flow calls `attach()` after collection, and day-flow calls `detach()` when the walk ends. A leash line shows outdoors. Following is unchanged. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. | puppy-m2 and opening-flow design approval |
 | **PD-5** | **Greeting cooldown intent** (owner feedback) | npc-m2 verifies the four cases in `docs/lanes/npc.md` and explains them in plain words. Then the owner chooses: 8 s from the bubble, or from the end of the notice. | npc-m2's cooldown fix |
 | **PD-6** | **Art package** (spec 05, from the art chat) | Must cover the needs in §6. Any sprite-size change, or any release with placeholder art, needs the owner's approval (06 §2.8). | art-pass-1 |
 
-When the owner settles one, the planning chat moves it into a spec 06 follow-up or a new
-owner-decisions spec, and updates this table.
+When the owner settles one, the planning chat records it in a new owner-decisions spec and
+updates this table.
+
+**Settled:**
+
+- **PD-3** (07 §1): player-facing save/load and Continue are deferred for this build, as an
+  explicit scope reduction against 03 §14. Memory persists across scene changes, and the
+  serialization tests stay.
+- **camera-fix deferred** (07 §2): REMINDERS R3 (the southern camera shake) stays open. Reopen
+  the lane if the shake happens again in playtesting.
 
 ---
 
@@ -73,7 +81,7 @@ instead of three (01 §3 step 8). The build ends after the reflection.
 **Future (not this build):** unlocking places and activities together (06 §3), choosing an
 outing intention, multi-day play and relationships beyond Acquaintance, the Daniel & Bruno and
 Maya & Luna encounters (OQ-G5), Alex, background residents (spec 03 M5), off-leash play
-(OQ-G15), player-facing save and Continue (PD-3), cosmetic rewards, more routes, injuries
+(OQ-G15), player-facing save/load and Continue (deferred, 07 §1), cosmetic rewards, more routes, injuries
 (OQ-G3), encounter camera zoom (OQ-D7).
 
 ## 3. The playable outing
@@ -104,12 +112,12 @@ the opening to reach a duration.
 | Leash | PD-4 | puppy-m2 (helper, line), opening-flow (attach), day-flow (detach) |
 | Walk content | Discoveries as Interactables with dialogue and a puppy reaction, flags `walk.discovered.<id>`, a park-arrival marker, a readable route [plan] | world-m2 |
 | Encounter | Spec 02 §14 in full, plus stat-dependent reactions, pushing too far and recovering, stats applied once, and **behavior tags** for the reflection (lanes.md §11 S9) [plan] | encounter-emma-cooper |
-| NPC memory | One memory record per NPC. Line priority [plan, from 06 §2.5]: (1) open concern not yet acknowledged → check-in line; (2) concern just resolved → recovery line, once; (3) latest meaningful outcome; (4) met before; (5) first meeting. A later calm or positive interaction with that NPC resolves an open concern. Setting a boundary is never a concern (03 §5). Relationships go Stranger → Acquaintance only, never down. Familiar and Friendly stay reserved names with no rules [06]. Puppy familiarity per person or dog: unfamiliar / met / comfortable. Also the world-phase setter, Emma's speed as per-NPC data, and checking the cooldown (PD-5). Saving: PD-3. | npc-m2 |
+| NPC memory | One memory record per NPC. Line priority [plan, from 06 §2.5]: (1) open concern not yet acknowledged → check-in line; (2) concern just resolved → recovery line, once; (3) latest meaningful outcome; (4) met before; (5) first meeting. A later calm or positive interaction with that NPC resolves an open concern. Setting a boundary is never a concern (03 §5). Relationships go Stranger → Acquaintance only, never down. Familiar and Friendly stay reserved names with no rules [06]. Puppy familiarity per person or dog: unfamiliar / met / comfortable. Also the world-phase setter, Emma's speed as per-NPC data, and checking the cooldown (PD-5). Saving [07 §1]: no player-facing save. Memory persists across scene changes, and the serialization tests stay. | npc-m2 |
 | Emma & Cooper integration | Cooper moves into Emma's NPC data, the encounter outcome and tags feed her memory, the repeat meeting (lanes.md §11 S6–S7) | npc-m3 |
 | Neighbor | Mrs. Wilson's scene on the shared memory system (03 §9, §14) | npc-m4 |
 | Puppy behavior, only what the outing needs [06] | Stress (stays close, `...`) and Energy (lies down when idle) outside encounters; Confidence at discoveries; **kneel to reassure** (E on your puppy lowers Stress, has a cooldown, gives no Bond; PD-2 item 3); a recognition emote for familiar people and dogs (PD-2 item 1); the homecoming poses | puppy-m2 |
 | Return and reflection | The end-of-walk prompt, saving the puppy's stats on leaving home, choosing the homecoming pose, the four-line reflection from authored templates, the end card, world phases (03 §12) | day-flow |
-| Camera and display [06] | Reproduce and fix the southern-edge shake (REMINDERS R3), house framing (PD-1), a stable camera | camera-fix |
+| Camera and display [06, 07] | House framing (PD-1, pending the art chat's comparisons). The southern-edge shake (REMINDERS R3) is **deferred** (07 §2): if it recurs in playtesting, camera-fix reopens. | art-pass-1 and/or a camera change, per PD-1 |
 | Audio [06] | 2 music loops (home, outside), about 8–10 sound effects, separate Music and SFX buses, volume sliders in Settings and an Esc pause menu. No fifth autoload: the player node sits under Main through a listed `main.gd` change [plan]. | audio-m1 |
 | Builds [06 §2.7] | E1 after Slice A; E2 after real art imports | exports-e1, art-pass-1 |
 
@@ -157,10 +165,10 @@ PD-6 is settled.**
 | # | Slug | Lane | Delivers | Needs (merged) | Serves |
 |---|---|---|---|---|---|
 | 0 | (planning) | — | This plan, spec 06, lanes.md §11 | — | — |
-| 1 | `encounter-emma-cooper` | encounter | Slice A: §4 Encounter, the temporary Cooper (S5), taking control of Emma (S3–S4) | step 0 | AC-5, AC-6, AC-7 |
-| 2 | `npc-m2` | npc | §4 NPC memory, Emma's speed, cooldown check (PD-5), serialization tests | step 0; PD-3 at design | AC-8, AC-11 |
-| 3 | `camera-fix` | integrator (core camera, listed world edits) | Southern-shake fix, house framing | PD-1 at design | AC-11 |
-| ★ | `art-pass-1` | art | §6 art, E2 | PD-6 | AC-12, AC-13 |
+| 1 | `encounter-emma-cooper` | encounter | Slice A on the **current graybox** (07 §4): §4 Encounter, the temporary Cooper (S5), taking control of Emma (S3–S4) | step 0 | AC-5, AC-6, AC-7 |
+| 2 | `npc-m2` | npc | §4 NPC memory, Emma's speed, cooldown check (PD-5), serialization tests (07 §1) | step 0 | AC-8, AC-11 |
+| ★ | `art-pass-1` | art | §6 art, the house backdrop per PD-1, E2. **Queued for review of the art package** (07 §4). | PD-6 (and PD-1 for framing) | AC-11, AC-12, AC-13 |
+| — | `camera-fix` | integrator | **Deferred** (07 §2). Reopens only if the southern shake (R3) recurs in playtesting. | the shake recurs | AC-11 |
 | 4 | `exports-e1` | integrator | Export templates installed (the folder is empty today), `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build | Slice A | AC-13 |
 | 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
 | 6 | `opening-flow` | opening | Beat 1. Leash `attach()` is its last task. | puppy-m2 for that last task; PD-4 | AC-1, AC-2, AC-3, AC-4 |
@@ -234,9 +242,9 @@ Lanes cite these IDs in their plan alignment line (§11).
 - **AC-9:** The homecoming behavior matches the puppy's current Stress and Energy.
 - **AC-10:** The reflection's four lines name what the player actually did, and a peaceful or
   "leave" playthrough ends satisfyingly.
-- **AC-11:** No camera shake at the map edges, the house is framed well in fullscreen (PD-1),
-  Emma walks at a comfortable pace, the notice distance is unchanged, and the greeting cooldown
-  behaves as explained (PD-5).
+- **AC-11:** The southern camera shake doesn't recur in playtesting (if it does, camera-fix
+  reopens, 07 §2). The house is framed well in fullscreen (PD-1). Emma walks at a comfortable
+  pace, the notice distance is unchanged, and the greeting cooldown behaves as explained (PD-5).
 - **AC-12:** Text is readable in window and fullscreen. Volume controls work. Art and audio are
   free and credited.
 - **AC-13:** The release build runs from a fresh clone. The suite and boot smoke pass.
@@ -248,8 +256,8 @@ Lanes cite these IDs in their plan alignment line (§11).
 
 1. `CLAUDE.md` (loaded automatically).
 2. **This file**: all of it, especially its own lane row (§7), §0 and the ACs it serves (§10).
-3. [`specs/06-owner-decisions-2026-11-16.md`](specs/06-owner-decisions-2026-11-16.md) and the
-   other specs its lane row and §3 cite (01 and 04 always, 05 for anything visual once it exists).
+3. The owner-decision specs [`06`](specs/06-owner-decisions-2026-11-16.md) and
+   [`07`](specs/07-owner-decisions-2026-11-16.md), and the other specs its lane row and §3 cite (01 and 04 always, 05 for anything visual once it exists).
 4. [`workflow/lanes.md`](workflow/lanes.md): ownership (§3), contracts (§4, §6), and the shared
    interface (§11) if it touches it.
 5. [`GAME_DESIGN.md`](GAME_DESIGN.md), plus the [`DECISIONS.md`](DECISIONS.md) and

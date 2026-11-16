@@ -60,10 +60,10 @@ early December 2026.
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
 | **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
-| encounter-emma-cooper | — | not started (queue #1) | Slice A. Needs step 0 (done 2026-11-16). Seam: lanes.md §11. |
+| encounter-emma-cooper | — | not started (queue #1) | Slice A on the current graybox. Step 0 done 2026-11-16. Seam: lanes.md §11. |
 | npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
-| camera-fix | — | not started (queue #3) | Southern-edge shake (REMINDERS R3) and house framing (PD-1 at design). |
-| art-pass-1 | — | waiting on PD-6 (art package, spec 05) | Jumps the queue when the package is final. Includes the E2 build check. |
+| camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
+| art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
 | exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
 | puppy-m2, opening-flow, npc-m3, world-m2, npc-m4, day-flow, audio-m1 | — | not started (queue #5–#11) | See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |

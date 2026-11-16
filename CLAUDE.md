@@ -11,9 +11,9 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
 - **Authoritative plan:** [`docs/mvp-plan.md`](docs/mvp-plan.md). It holds the scope, lane order
   and dependencies, quality rules, acceptance checks (`AC-n`) and pending owner decisions (§0).
   Read it before scoping, planning or building.
-- **Required reading for every lane** (mvp-plan §11): the plan;
-  [`docs/specs/06-owner-decisions-2026-11-16.md`](docs/specs/06-owner-decisions-2026-11-16.md)
-  and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
+- **Required reading for every lane** (mvp-plan §11): the plan; the owner-decision specs
+  [`06`](docs/specs/06-owner-decisions-2026-11-16.md) and
+  [`07`](docs/specs/07-owner-decisions-2026-11-16.md), and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
   (ownership, contracts, shared interface §11); `docs/GAME_DESIGN.md`; `docs/lanes/<lane>.md`.
 - **Precedence:** specs (a newer approved spec supersedes older requirements only where it
   explicitly amends them, and an art spec governs art only) → mvp-plan → lanes.md →
@@ -41,7 +41,8 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
 - Specs: `docs/specs/01-technical-handoff.md` (game + tech handoff),
   `02-encounter-spec-v1.md` (Emma & Cooper encounter), `03-npc-memory-routines.md` (NPC
   routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating),
-  `06-owner-decisions-2026-11-16.md` (the first outing; 05 is reserved for art direction).
+  `06-owner-decisions-2026-11-16.md` (the first outing), `07-owner-decisions-2026-11-16.md`
+  (saving deferred, camera-fix deferred). 05 is reserved for art direction.
   Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
   contract: `docs/visual-direction.md`. **Plan (authoritative): `docs/mvp-plan.md`.** Big decisions:

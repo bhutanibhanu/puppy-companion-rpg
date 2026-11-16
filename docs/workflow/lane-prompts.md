@@ -21,7 +21,7 @@ Paste it into a new chat in the main checkout, with `<slug>` and `<lane>` filled
 plan wins wherever they differ.
 
 ```
-This chat implements one lane of Puppy Companion RPG: <slug> (<lane> lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Before scoping, read CLAUDE.md's North star and everything docs/mvp-plan.md §11 lists: the whole plan (your row in §7, the pending decisions in §0, the acceptance checks you serve in §10), docs/specs/06-owner-decisions-2026-11-16.md and the specs your row cites, docs/workflow/lanes.md (ownership §3, contracts §4/§6, shared interface §11), docs/GAME_DESIGN.md and docs/lanes/<lane>.md. Start design.md with the plan alignment line (Plan alignment: mvp-plan @ <sha> · serves AC-… · beats … · pending: …) and repeat it in the PR. Build only your lane's paths and your row's scope. Treat [pending] items as undecided. At every phase boundary, check origin/main as §11 says. Stop and ask on any material scope or contract conflict. I approve design.md and progress.md, and after that you run uninterrupted per CLAUDE.md, with QA per mvp-plan §9. Now run /pipeline <slug>.
+This chat implements one lane of Puppy Companion RPG: <slug> (<lane> lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Before scoping, read CLAUDE.md's North star and everything docs/mvp-plan.md §11 lists: the whole plan (your row in §7, the pending decisions in §0, the acceptance checks you serve in §10), the owner-decision specs docs/specs/06-owner-decisions-2026-11-16.md and docs/specs/07-owner-decisions-2026-11-16.md plus the specs your row cites, docs/workflow/lanes.md (ownership §3, contracts §4/§6, shared interface §11), docs/GAME_DESIGN.md and docs/lanes/<lane>.md. Start design.md with the plan alignment line (Plan alignment: mvp-plan @ <sha> · serves AC-… · beats … · pending: …) and repeat it in the PR. Build only your lane's paths and your row's scope. Treat [pending] items as undecided. At every phase boundary, check origin/main as §11 says. Stop and ask on any material scope or contract conflict. I approve design.md and progress.md, and after that you run uninterrupted per CLAUDE.md, with QA per mvp-plan §9. Now run /pipeline <slug>.
 ```
 
 ## Shared preamble (prefix to every lane prompt)
@@ -34,7 +34,7 @@ worktree ../puppy-companion-rpg-<slug> on branch feat/<slug> and moves this chat
 Godot binary: /Applications/Godot.app/Contents/MacOS/Godot
 
 Before anything, read: CLAUDE.md, docs/mvp-plan.md (authoritative, §11 lists the reading),
-docs/specs/06-owner-decisions-2026-11-16.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
+docs/specs/06- and 07-owner-decisions-2026-11-16.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
 docs/DECISIONS.md, docs/OPEN_QUESTIONS.md, docs/technical-design.md (§3 module map), the specs
 named in your lane prompt (always docs/specs/01-technical-handoff.md and
 docs/specs/04-owner-decisions-2026-11-09.md), and

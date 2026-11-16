@@ -33,7 +33,7 @@ foundation built (`scripts/core/` plus the cross-lane seams listed below).
 The lane queue, each lane's dependencies ("Needs") and the checkpoints are in
 [`mvp-plan.md` §7](../mvp-plan.md), the only dependency list (status in
 [`DEV_STATUS.md`](../DEV_STATUS.md)). The 15-milestone table that used to be here was replaced on
-2026-11-16 by the first-outing plan (spec 06). `camera-fix` and `exports-e1` are
+2026-11-16 by the first-outing plan (spec 06). `camera-fix` (deferred, spec 07 §2) and `exports-e1` are
 integrator-owned milestones (D-040): they change `scripts/core/` or `export_presets.cfg` through
 §6 and build no features.
 
