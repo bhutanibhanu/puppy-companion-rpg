@@ -13,6 +13,17 @@ Before opening a lane chat, check that its dependencies are merged to `main`
 ([`DEV_STATUS.md`](../DEV_STATUS.md) milestone table) and that no more than three lane chats
 are running.
 
+## Opening paragraph for every new implementation chat (first-outing plan, 2026-11-16)
+
+**Use this paragraph.** It replaces the shared preamble plus lane prompt below for new lanes.
+Paste it into a new chat in the main checkout, with `<slug>` and `<lane>` filled in from
+[`mvp-plan.md` §7](../mvp-plan.md). The older prompts below are background reference, and the
+plan wins wherever they differ.
+
+```
+This chat implements one lane of Puppy Companion RPG: <slug> (<lane> lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Before scoping, read CLAUDE.md's North star and everything docs/mvp-plan.md §11 lists: the whole plan (your row in §7, the pending decisions in §0, the acceptance checks you serve in §10), docs/specs/06-owner-decisions-2026-11-16.md and the specs your row cites, docs/workflow/lanes.md (ownership §3, contracts §4/§6, shared interface §11), docs/GAME_DESIGN.md and docs/lanes/<lane>.md. Start design.md with the plan alignment line (Plan alignment: mvp-plan @ <sha> · serves AC-… · beats … · pending: …) and repeat it in the PR. Build only your lane's paths and your row's scope. Treat [pending] items as undecided. At every phase boundary, check origin/main as §11 says. Stop and ask on any material scope or contract conflict. I approve design.md and progress.md, and after that you run uninterrupted per CLAUDE.md, with QA per mvp-plan §9. Now run /pipeline <slug>.
+```
+
 ## Shared preamble (prefix to every lane prompt)
 
 ```
@@ -22,7 +33,8 @@ worktree ../puppy-companion-rpg-<slug> on branch feat/<slug> and moves this chat
 (CLAUDE.md "Pipeline in this project"). Work only in that worktree. Never create a second one.
 Godot binary: /Applications/Godot.app/Contents/MacOS/Godot
 
-Before anything, read: CLAUDE.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
+Before anything, read: CLAUDE.md, docs/mvp-plan.md (authoritative, §11 lists the reading),
+docs/specs/06-owner-decisions-2026-11-16.md, docs/workflow/lanes.md, docs/GAME_DESIGN.md,
 docs/DECISIONS.md, docs/OPEN_QUESTIONS.md, docs/technical-design.md (§3 module map), the specs
 named in your lane prompt (always docs/specs/01-technical-handoff.md and
 docs/specs/04-owner-decisions-2026-11-09.md), and
@@ -52,7 +64,7 @@ Rules:
 - Art: placeholders only (the art lane excepted). Anything real must be strictly free (CC0
   preferred, CC-BY credited) and follow the sprite-sheet contract in docs/visual-direction.md.
 - Milestone mode (CLAUDE.md "Pipeline in this project"): I approve the design and then the
-  plan. After that, commit each verified task without asking, run both QA reviewers, and
+  plan. After that, commit each verified task without asking, run QA per mvp-plan §9, and
   /ship opens the PR when both say SHIP. Stop on the listed stop conditions. I review the PR
   and merge it.
 ```
@@ -354,6 +366,11 @@ anything.
 ```
 
 ## Changes from the approved plan
+
+- **2026-11-16 (spec 06):** the first-outing plan in `mvp-plan.md` replaces the milestone list.
+  New lanes start from the opening paragraph at the top of this file. It adds `puppy-m2`,
+  `camera-fix`, `exports-e1`, `world-m2`, `day-flow` and `audio-m1`, and drops the encounter's
+  dependency on npc-m2 (lanes.md §11). The bullets below describe the 2026-11-06 prompts.
 
 The approved lane plan (2026-11-05) predates the foundation build and spec 03. These prompts
 follow the code and `DECISIONS.md` where they differ:

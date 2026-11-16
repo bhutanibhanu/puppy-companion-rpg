@@ -1,6 +1,6 @@
 # Dev status
 
-_Last updated: 2026-11-11 · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-11-16 (first-outing plan adopted: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`) and `npc-m1` (PR #5, `11e07df`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
@@ -59,11 +59,14 @@ early December 2026.
 | world-m1 | `feat/world-m1` | **merged (PR #4, 2026-11-11)** | T1–T8 done. D-034 (per-prop tiles), D-035 (waypoint contract), D-036 (camera focus) active. Listed test edits: `tests/core/test_interactable.gd`, `tests/core/test_scene_router.gd`, `tests/dialogue/test_scene_dialogue.gd` (owner-approved). Markers, cells, npc/encounter contracts and QA follow-ups: `docs/lanes/world.md`. |
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
-| npc-m2 (spec 03 M2) | — | not started; next in the npc lane | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
-| encounter-emma-cooper | — | not started | After npc-m2 (puppy-m1 and dialogue-m1 are merged). |
-| npc-m3 → npc-m4 → npc-m5 (spec 03 M3–M5) | — | not started | M3 (Emma + Cooper integration) uses the encounter system, so it comes after encounter-emma-cooper. |
-| opening-flow, art-pass-1 | — | not started | opening-flow after world/puppy/dialogue-m1. Art sourcing can start after foundation. |
-| day-flow integration → exports → playtest | — | not started | |
+| **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
+| encounter-emma-cooper | — | not started (queue #1) | Slice A. Needs step 0 (done 2026-11-16). Seam: lanes.md §11. |
+| npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
+| camera-fix | — | not started (queue #3) | Southern-edge shake (REMINDERS R3) and house framing (PD-1 at design). |
+| art-pass-1 | — | waiting on PD-6 (art package, spec 05) | Jumps the queue when the package is final. Includes the E2 build check. |
+| exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
+| puppy-m2, opening-flow, npc-m3, world-m2, npc-m4, day-flow, audio-m1 | — | not started (queue #5–#11) | See mvp-plan §7 for what each needs. |
+| npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
 
 ## What works (on `main`)
 

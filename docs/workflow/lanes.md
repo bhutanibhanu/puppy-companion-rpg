@@ -12,6 +12,9 @@ foundation built (`scripts/core/` plus the cross-lane seams listed below).
 
 ## 1. How to run lanes
 
+- **Plan first.** [`docs/mvp-plan.md`](../mvp-plan.md) is the authoritative plan (spec 06 §4).
+  Every lane follows its §11: the required reading, the plan alignment line in `design.md`, and
+  the phase-boundary check of `origin/main`.
 - **Short-lived worktrees, long-lived lanes.** One worktree per milestone, merged as soon as
   it is approved. Don't keep a long-lived lane branch: it drifts and `.tscn` merges get
   painful. Aim to merge every 2–4 days.
@@ -27,28 +30,12 @@ foundation built (`scripts/core/` plus the cross-lane seams listed below).
 
 ## 2. Milestones and order
 
-From [`mvp-plan.md`](../mvp-plan.md) (status in [`DEV_STATUS.md`](../DEV_STATUS.md)).
-
-| Slug | Lane | Depends on |
-|---|---|---|
-| `foundation` | integrator (spine) | — |
-| `world-m1` | world | foundation |
-| `puppy-m1` | puppy | foundation |
-| `dialogue-m1` | dialogue | foundation |
-| `npc-m1` (spec 03 M1, routines) | npc | dialogue-m1. Uses world-m1 markers if merged. |
-| `npc-m2` (spec 03 M2, memory) | npc | npc-m1 |
-| `encounter-emma-cooper` (spec 02) | encounter | puppy-m1, dialogue-m1, npc-m2 |
-| `npc-m3` (spec 03 M3, Emma + Cooper) | npc | encounter-emma-cooper |
-| `npc-m4` (spec 03 M4, Mrs. Wilson, Alex if time) | npc | npc-m3 |
-| `npc-m5` (spec 03 M5, background residents) | npc | npc-m4 |
-| `opening-flow` | opening | world-m1, puppy-m1, dialogue-m1 |
-| `art-pass-1` | art | foundation (sourcing). Integration needs world-m1. |
-| day-flow integration (no slug yet) | integrator | opening-flow, npc-m3, encounter-emma-cooper |
-| exports (no slug yet) | integrator | day-flow integration |
-| playtest | owner | exports |
-
-The npc lane is split around the encounter (D-016): spec 03 M1–M2 come before
-`encounter-emma-cooper`, and M3 uses the encounter system, so M3–M5 come after it.
+The lane queue, each lane's dependencies ("Needs") and the checkpoints are in
+[`mvp-plan.md` §7](../mvp-plan.md), the only dependency list (status in
+[`DEV_STATUS.md`](../DEV_STATUS.md)). The 15-milestone table that used to be here was replaced on
+2026-11-16 by the first-outing plan (spec 06). `camera-fix` and `exports-e1` are
+integrator-owned milestones (D-040): they change `scripts/core/` or `export_presets.cfg` through
+§6 and build no features.
 
 ## 3. Ownership table
 
@@ -63,7 +50,9 @@ Only the owning lane edits a path. Paths marked *(new)* don't exist yet; the own
 | **npc** | `scripts/npc/`, `data/npcs/`, `scenes/actors/npc/` *(new)*, `tests/npc/` *(new)* | NPC routines, memory, interaction (spec 03). Owns the shape of each `GameState.npcs` record and the writers of `GameState.npcs` / `GameState.world_phase` that emit `Events.npc_event_recorded` / `Events.world_phase_changed` (A-001). |
 | **encounter** | `scripts/encounter/`, `data/encounters/`, `scenes/debug/encounter_test.tscn` *(new)*, `tests/encounter/` *(new)* | Emits `Events.observe_requested` and handles `observe` (Q) / `actions` (Space) in its own nodes' `_unhandled_input`. Picks the zone distance metric (OQ-D1). |
 | **opening** | `scripts/menus/`, `scenes/menus/` *(new)*, `scenes/main/`, the `_ready()` boot body of `scripts/core/main.gd` (it replaces the debug quick-start), `data/player/`, `tests/opening/` *(new)* | `main.gd` is the one core file a lane owns part of. Changing Main's injectable `router`, `booted` signal or getters is a contract change, and `tests/core/test_main_boot.gd` must be updated on the same branch. |
-| **art** | `assets/` (real art + each `.png.import`), except the generated `placeholder_tiles.png`; `CREDITS.md` *(new)*; the replacement for `scripts/world/placeholder_tileset.gd`; the visual child nodes (`Body`, `FacingIndicator`) of actor scenes | Drop-in replacement only: no scene-structure or node-name changes. Updates `docs/visual-direction.md` for what it decides. Strictly free art. |
+| **art** | `assets/` (real art + each `.png.import`), except the generated `placeholder_tiles.png` and `assets/audio/`; `CREDITS.md` *(new)*; the replacement for `scripts/world/placeholder_tileset.gd`; the visual child nodes (`Body`, `FacingIndicator`) of actor scenes | Drop-in replacement only: no scene-structure or node-name changes. Updates `docs/visual-direction.md` for what it decides. Strictly free art. |
+| **day** *(new, first-outing plan)* | `scripts/day/`, `data/day/` (homecoming and reflection templates), `scenes/day/`, `tests/day/` | `day-flow`: the end-of-walk prompt, homecoming, reflection, end card, world phases (writes them through the npc lane's setter). Owns the `day1.walk_finished` flag. Reads `GameState` and NPC memory only through their APIs (§11 S9). |
+| **audio** *(new, first-outing plan)* | `assets/audio/` (+ `CREDITS.md` rows), `scripts/audio/`, `data/audio/`, `tests/audio/`, `default_bus_layout.tres` *(new)* | `audio-m1`. Its player node is installed under Main by a listed `main.gd` change (no fifth autoload, D-004). The volume sliders go in the opening lane's Settings and pause menu (`scenes/menus/`) as a listed change. |
 | **all lanes** | `tests/<lane>/`, `tests/fixtures/<lane>/` *(new)*, `docs/lanes/<lane>.md`, `docs/features/<slug>/` (the pipeline's files), their own rows in the sync docs (§7) and in `technical-design.md` §3, new ADRs in `docs/adr/` | `docs/specs/` is never edited. `docs/GAME_DESIGN.md` is design-team-owned. |
 
 Shared data shapes are contracts even though a lane owns the file: the keys of
@@ -364,3 +353,25 @@ the map; `docs/lanes/world.md` mirrors it, and a test checks that mirror.
 | `npc_routine.gd` (RefCounted, pure FSM) | States `IDLE`, `MOVING_TO_WAYPOINT`, `AMBIENT_ACTIVITY`, `NOTICING_PLAYER`, `INTERACTING`, `RETURNING_TO_ROUTINE` (spec 03 §6; COOLDOWN is a flag). `setup(waypoints, routine, grid, avoid, start_index, notice_bubble)`, `tick(dt, ctx{cell, moving, facing, player_cell, interacting}) -> [{step}|{face}|{bubble}]`, `step_result(started)`, `get_state`, `is_on_cooldown`, `is_greeting_armed`, `get_waypoint_index`. Never starts a dialogue; blocked = wait, retry, re-plan (`blocked_replans`), skip. |
 | `npc_actor.gd` (`scenes/actors/npc/npc.tscn`: `GridMover`, `Body`, `FacingIndicator`, `Interactable`) | `configure(def, waypoints, avoid, start_index)`, `place_on(grid, cell, facing) -> bool`, `watch(player_mover)`, `ui` (injectable), `auto_tick` + `tick(dt)`, `get_npc_id`, `get_state`, `get_routine`, `get_mover`, `get_interactable`, static `reserved_cells(world)`, static `nearest_free_cell(...)`. Interactable `interaction_id` = `npc.<id>`, `dialogue_id` from data, `follow_owner_cell`. Re-registers on its world grid when it re-enters the tree (D-038). |
 | `npc_director.gd` (Node, child of Main, D-039) | Injectable `router` / `ui` / `db`. On its router's `Events.scene_changed` (only while that router transitions) it spawns each matching NPC into the world's `Actors` on its first free valid waypoint, watching the player. `spawn_for(scene_id, world)`, `get_npcs`, `get_npc(id)`, `get_errors`. No duplicates per id per world. |
+
+## 11. First-outing shared interface (S1–S9)
+
+[plan] From the first-outing plan ([`mvp-plan.md`](../mvp-plan.md) §8, spec 06 §2.1). The
+encounter and npc-m2 `design.md` files confirm the exact names at their owner checkpoints. After
+that, changing a point is a contract change (§6), listed in both lanes' notes.
+
+| # | Point | Owner | Rule |
+|---|---|---|---|
+| S1 | Encounter id `emma_cooper` and its fixed list of outcome ids | encounter | Published in `docs/lanes/encounter.md`. npc-m2 uses them only as strings in fixture tests. |
+| S2 | Completion record | encounter writes, npc and day read | Existing core `GameState.record_encounter` / `is_encounter_completed` / `get_encounter`, unchanged. The encounter never writes `GameState.npcs`. npc code never writes `GameState.encounters`. |
+| S3 | Taking control of Emma: pause her route, let the encounter face and step her, resume | encounter adds it, as a listed change to `scripts/npc/npc_actor.gd` | Small and additive, with tests. npc-m2 doesn't change those functions. Other npc-m2 edits to the actor (per-NPC speed, recording "met") may conflict a little at merge, and whoever merges second resolves it. |
+| S4 | Who handles E on Emma | encounter (Slice A) | While `emma_cooper` isn't completed, E starts the encounter. After that, her normal (memory-aware) dialogue plays. |
+| S5 | Cooper, temporary | encounter | An NPC-mode `DogController` (`configure` + `setup_follow` to Emma's mover, `docs/lanes/puppy.md`), spawned from one file marked temporary, as a reversible assumption. It's freed with the world and vacates the grid first (D-020). |
+| S6 | Cooper, permanent | npc-m3 | Emma's `data/npcs/` record gets a companion dog. `NpcDirector` spawns and binds him, and her actor exposes him. npc-m3 removes S5's spawner as a listed change to encounter paths. Cooper's routine is following Emma. |
+| S7 | Outcome → Emma's memory | npc-m3 | Maps the S1 outcome and the S9 tags into her memory record (tags, open concern, relationship, familiarity) through npc-m2's memory API. npc-m2 builds and tests that API with fixture outcomes, with no dependency on encounter code. |
+| S8 | Where the greeting happens | encounter design, owner approval | Either in place on Emma's route (it needs about 5 open tiles around her), or Emma steps into `area:encounter` for the scripted part. Her routine waypoints stay outside `area:encounter` (D-035). |
+| S9 | Behavior tags for the reflection | encounter defines; npc-m3 stores; day-flow reads | A fixed vocabulary of what the player did (for example observed first, asked the owner, approached gradually, stepped back, ended early, pushed past discomfort, declined politely, recovered), delivered with completion. day-flow builds the reflection from `GameState.encounters`, NPC memory (through the npc API), `walk.discovered.*` flags and its own stats snapshot, never from encounter internals. |
+
+The leash's attached state (PD-4, pending) is a puppy-lane helper: opening-flow calls `attach()`,
+day-flow calls `detach()`, and the encounter and visuals read `is_attached()`.
+

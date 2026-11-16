@@ -1,189 +1,301 @@
-# MVP implementation plan
+# First-outing plan (authoritative)
 
-_Last updated: 2026-11-11. Spec 01 §9 deliverable 3._
+_Rewritten 2026-11-16 from the planning chat. Owner decisions: [spec 06](specs/06-owner-decisions-2026-11-16.md).
+Status of each lane lives in [`DEV_STATUS.md`](DEV_STATUS.md), not here._
 
-**MVP target:** one complete first day, about 15–20 minutes of play (01 §1), due **early
-December 2026**. Opening → home → walk with dog-owner encounters → return home (01 §3).
-Solo developer, parallel Claude lane chats, one `/pipeline` feature per milestone on
-`feat/<slug>` in its own worktree (D-005). Status per milestone lives in
-[`DEV_STATUS.md`](DEV_STATUS.md). Ownership details live in `docs/workflow/lanes.md`
-(foundation T14).
+**This is the authoritative implementation plan** (06 §4.1): the game's goal, approved scope,
+player experience, implementation order, dependencies and quality expectations. Every lane reads
+it before scoping, planning or building (§11).
 
-## Order and dependencies
+**Labels used below**
+
+- **[06]**: approved by the owner (spec 06, or specs 01–04 where noted).
+- **[plan]**: working plan. A development recommendation adopted to make the approved direction
+  buildable. It's reversible. The owner approves it per lane at that lane's `design.md`
+  checkpoint. A lane that needs to change it says so in its design.
+- **[pending]**: needs an owner decision (§0). Don't build it as if decided.
+
+**Precedence when documents disagree** (06 §4.3):
+
+1. **Specs** (`docs/specs/`). A newer approved spec supersedes an older requirement **only where
+   it explicitly amends it**. An art spec (05) governs art and doesn't override unrelated
+   gameplay requirements.
+2. **This plan**, for scope, order, dependencies and quality.
+3. [`docs/workflow/lanes.md`](workflow/lanes.md), for path ownership, contracts and the shared
+   interface (§11 there).
+4. [`DECISIONS.md`](DECISIONS.md) and [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
+5. Lane notes (`docs/lanes/`), feature folders (`docs/features/<slug>/`), handoffs, reminders and
+   older notes.
+
+If this plan contradicts a spec, the spec wins, and the plan is corrected in a planning chat.
+Only a planning chat changes this file, on `main`, with the owner's approval. Lanes never edit it.
+
+---
+
+## 0. Pending owner decisions
+
+| ID | Decision | Recommendation | Needed before |
+|---|---|---|---|
+| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1) | **(a)** integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, and a designed backdrop instead of the gray. **(b)** Keep 1× and replace only the gray with a backdrop. Recommended: (a). | camera-fix design approval |
+| **PD-2** | **Fallback cut order** if the schedule slips | Cut in this order: (1) the recognition emote, (2) discoveries reduced to 3, (3) kneel to reassure (stepping back and resting at home stay as recovery), (4) Emma's repeat meeting reduced to one line. Never cut: the encounter, the reflection, art, audio, the camera fixes. | The first cut |
+| **PD-3** | **Saving in December** | Explicit scope reduction against spec 03 §14 ("memories persisting across … saves"): no player-facing save, load or Continue in this build (01 §3 allows "Continue (when supported)"). Kept: memory survives scene changes in play, and tests round-trip NPC memory, encounter records, flags and the world phase through `to_dict()`/`from_dict()`, including first-meeting, repeat-meeting and remembered-outcome cases (03 §14 test method). | npc-m2 design approval |
+| **PD-4** | **Leash attachment** (06 §2.4) | The leash clips on when collected. A separate stored flag `leash.attached`, written only by a puppy-lane helper (`attach()` / `detach()` / `is_attached()`). opening-flow calls `attach()` after collection, and day-flow calls `detach()` when the walk ends. A leash line shows outdoors. Following is unchanged. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. | puppy-m2 and opening-flow design approval |
+| **PD-5** | **Greeting cooldown intent** (owner feedback) | npc-m2 verifies the four cases in `docs/lanes/npc.md` and explains them in plain words. Then the owner chooses: 8 s from the bubble, or from the end of the notice. | npc-m2's cooldown fix |
+| **PD-6** | **Art package** (spec 05, from the art chat) | Must cover the needs in §6. Any sprite-size change, or any release with placeholder art, needs the owner's approval (06 §2.8). | art-pass-1 |
+
+When the owner settles one, the planning chat moves it into a spec 06 follow-up or a new
+owner-decisions spec, and updates this table.
+
+---
+
+## 1. Goal and success [06]
+
+- **Build:** the puppy's first outing as a complete, enjoyable and presentable game. About ten
+  minutes is fine. It ends after coming home and reflecting, and should make the player want
+  another walk (06 §1).
+- **Success:** someone plays the whole outing, enjoys being with the puppy, understands the
+  effects of their choices, and reaches a satisfying ending.
+- **Player goal:** help a newly adopted puppy become a companion who can comfortably share more
+  experiences with you (06 §3). What's fun: reading a small personality, making judgment calls
+  in a social situation, watching the puppy respond, and being recognized for it later.
+- **Deadline:** early December 2026. Dates below are targets (06 §2.1).
+
+## 2. Scope
+
+**In the December build [06]:** the five-beat outing (§3), the quality priorities (06 §1), one
+main encounter (Emma & Cooper), a brief neighbor interaction, environmental discoveries, puppy
+reactions, the homecoming and the reflection, a modest free audio package with volume control,
+and the owner's manual feedback items.
+
+**Explicit amendments [06]:** about ten minutes instead of 15–20 (01 §1). One main encounter
+instead of three (01 §3 step 8). The build ends after the reflection.
+
+**Future (not this build):** unlocking places and activities together (06 §3), choosing an
+outing intention, multi-day play and relationships beyond Acquaintance, the Daniel & Bruno and
+Maya & Luna encounters (OQ-G5), Alex, background residents (spec 03 M5), off-leash play
+(OQ-G15), player-facing save and Continue (PD-3), cosmetic rewards, more routes, injuries
+(OQ-G3), encounter camera zoom (OQ-D7).
+
+## 3. The playable outing
+
+| Beat | What the player experiences | Stats in play | Lanes |
+|---|---|---|---|
+| **1. Prepare at home** [06] | Main menu → character (4 presets, name, clothing colors) → puppy (3 breeds with distinct silhouettes × 2 fur colors, name) → a short, natural "just adopted" intro → first interaction (kneel / call / give space; 01 §3 step 5) whose response shows the temperament → feed → collect the leash (PD-4) → the door hints if anything is missing (04 §3) | Bond | opening-flow, puppy-m2 |
+| **2. Explore** [06] | A goal through dialogue: "let's visit the park" [plan]. A readable route with **4–6 small discoveries** [plan], each with a puppy reaction. **Mrs. Wilson's** brief scene: she asks to pet the puppy, and you can say yes, ask her to let it sniff first, or politely decline [plan]. Reaching the park plays a small arrival moment [plan]. | Confidence, Stress, Energy | world-m2, npc-m4, puppy-m2 |
+| **3. Emma & Cooper** [06] | Spec 02 in full: natural intro, two optional questions, Q to observe, decline / watch from a distance / gradual greeting, grid movement, Cooper's excitement checkpoint, Step Back, Ask Owner, End. Pushing too far leads to the puppy being overwhelmed, with a chance to recover. A later meeting with Emma remembers how it went. | Social Comfort, Confidence, Stress, Bond | encounter-emma-cooper, npc-m2, npc-m3 |
+| **4. Return home** [06] | Entering the house after the walk asks "Done with the walk for today? Yes / Not yet". The puppy's home behavior reflects its current needs first (high Stress: curls up near you; low Energy: sleeps in its bed; otherwise content or curious by temperament) [plan order]. | Stress, Energy | day-flow, puppy-m2 |
+| **5. Reflect** [06] | A short card with four specific lines: **what you did · how the puppy responded · what changed or became familiar · something to try next time** → "Thanks for playing" → back to the menu | all five, in words | day-flow |
+
+**Reflection rules [plan, from 06 §1]:** name the player's real actions (for example "You gave
+Biscuit time to watch, noticed when it got uneasy, and stepped back"). Peaceful observation and
+leaving read as good outcomes. Pushing too far is described kindly, with the recovery
+acknowledged. The "try next time" tip comes from something the player didn't do. No scores or
+numbers (02 §12).
+
+**Opening length [06 §2.9]:** before decisions start, the only required steps are creation, the
+first interaction, feeding and the leash. Everything else at home is optional (04 §4). Don't pad
+the opening to reach a duration.
+
+## 4. Minimum systems
+
+| System | December scope | Lane |
+|---|---|---|
+| Opening | Menu (New Game, Settings, Quit), creation, intro, first interaction, feeding, leash, door gate, the outing-goal line | opening-flow |
+| Leash | PD-4 | puppy-m2 (helper, line), opening-flow (attach), day-flow (detach) |
+| Walk content | Discoveries as Interactables with dialogue and a puppy reaction, flags `walk.discovered.<id>`, a park-arrival marker, a readable route [plan] | world-m2 |
+| Encounter | Spec 02 §14 in full, plus stat-dependent reactions, pushing too far and recovering, stats applied once, and **behavior tags** for the reflection (lanes.md §11 S9) [plan] | encounter-emma-cooper |
+| NPC memory | One memory record per NPC. Line priority [plan, from 06 §2.5]: (1) open concern not yet acknowledged → check-in line; (2) concern just resolved → recovery line, once; (3) latest meaningful outcome; (4) met before; (5) first meeting. A later calm or positive interaction with that NPC resolves an open concern. Setting a boundary is never a concern (03 §5). Relationships go Stranger → Acquaintance only, never down. Familiar and Friendly stay reserved names with no rules [06]. Puppy familiarity per person or dog: unfamiliar / met / comfortable. Also the world-phase setter, Emma's speed as per-NPC data, and checking the cooldown (PD-5). Saving: PD-3. | npc-m2 |
+| Emma & Cooper integration | Cooper moves into Emma's NPC data, the encounter outcome and tags feed her memory, the repeat meeting (lanes.md §11 S6–S7) | npc-m3 |
+| Neighbor | Mrs. Wilson's scene on the shared memory system (03 §9, §14) | npc-m4 |
+| Puppy behavior, only what the outing needs [06] | Stress (stays close, `...`) and Energy (lies down when idle) outside encounters; Confidence at discoveries; **kneel to reassure** (E on your puppy lowers Stress, has a cooldown, gives no Bond; PD-2 item 3); a recognition emote for familiar people and dogs (PD-2 item 1); the homecoming poses | puppy-m2 |
+| Return and reflection | The end-of-walk prompt, saving the puppy's stats on leaving home, choosing the homecoming pose, the four-line reflection from authored templates, the end card, world phases (03 §12) | day-flow |
+| Camera and display [06] | Reproduce and fix the southern-edge shake (REMINDERS R3), house framing (PD-1), a stable camera | camera-fix |
+| Audio [06] | 2 music loops (home, outside), about 8–10 sound effects, separate Music and SFX buses, volume sliders in Settings and an Esc pause menu. No fifth autoload: the player node sits under Main through a listed `main.gd` change [plan]. | audio-m1 |
+| Builds [06 §2.7] | E1 after Slice A; E2 after real art imports | exports-e1, art-pass-1 |
+
+## 5. Stats in this build
+
+Numbers stay provisional (A-002, 04 §5). No meters on screen [plan]. Players read the stats
+through behavior, through Q on their own puppy (`describe()`), and in the reflection [06].
+**Temperament decides the style of a reaction, and stats decide how readily it happens.**
+Temperament never decides success (01 §2C, 02 §11).
+
+| Stat [06 §3 role] | What the player sees or does differently [plan] | Lanes |
+|---|---|---|
+| **Stress**: space and reassurance | High: stays close, shows `...`, explores less while idle, gets overwhelmed sooner in the encounter. Lowered by stepping back, reassuring, resting at home. Homecoming: curls up near you. | puppy-m2, encounter, day-flow |
+| **Energy**: activity and rest | Drops during the walk and the greeting. Low: lies down sooner when idle, yawns, tires faster, gets over-excited less. Homecoming: sleeps in its bed. | puppy-m2, encounter, day-flow |
+| **Confidence**: the unfamiliar | How willingly it investigates discoveries (a curious puppy goes out to sniff, a cautious one watches before going), and its hesitation at approach range | puppy-m2, encounter |
+| **Social Comfort**: other dogs | Its reaction to Cooper at approach range (relaxed interest, or uneasy leaning away), which changes the checkpoint you face | encounter |
+| **Bond**: trust and cooperation | How quickly it comes back to you after Step Back, and how fast reassurance works. Raised by the first interaction, feeding, and respecting its pace in the encounter. | encounter, puppy-m2, opening-flow |
+
+**No farming [06]:** a completed encounter applies its consequences once (`record_encounter`).
+Repeat conversations change no stats. Reassuring only lowers Stress.
+
+## 6. Art, dialogue and audio
+
+- **Art (art-pass-1, from spec 05 / PD-6) [06]:** home and neighborhood tiles plus discovery
+  props, the 4 player presets with recolorable clothing, Emma and Mrs. Wilson, dogs (3 breed
+  silhouettes × 2 furs, plus Cooper) with walk, idle and the outing's poses (sit, lie down,
+  excited, uneasy), emotes, a pixel font, the dialogue box style, and the house backdrop (PD-1).
+  Its first task is the headless image-import hang (OQ-D6). The current sprite sizes and sheet
+  layout stay (`visual-direction.md` §2–§3). Changes need owner approval (06 §2.8). A per-fur
+  palette change to `breeds.json` is a contract change (OQ-D12).
+- **Dialogue [06, 04 §1–2]:** handcrafted, with personality, clear choices and follow-up. The
+  lanes draft it as data, and the owner reviews it in each PR (01 §8 reserves NPC personality and
+  dialogue). Content: intro, the first-interaction lines per temperament, home objects, door
+  hints (OQ-G13), the goal line, discoveries, Mrs. Wilson, Emma's encounter, Emma's repeat
+  meeting, the reflection templates and the "try next time" tips.
+- **Audio [06]:** a free package (CC0, or CC-BY with credits in `CREDITS.md`), chosen in audio-m1.
+
+## 7. Lane queue, dependencies and checkpoints
+
+A **rolling queue with at most three lane chats at once**. When a slot frees up, the
+planning chat opens the next lane whose "Needs" have all merged to `main`, and gives the owner
+its opening prompt (`docs/workflow/lane-prompts.md`). **art-pass-1 jumps the queue as soon as
+PD-6 is settled.**
+
+| # | Slug | Lane | Delivers | Needs (merged) | Serves |
+|---|---|---|---|---|---|
+| 0 | (planning) | — | This plan, spec 06, lanes.md §11 | — | — |
+| 1 | `encounter-emma-cooper` | encounter | Slice A: §4 Encounter, the temporary Cooper (S5), taking control of Emma (S3–S4) | step 0 | AC-5, AC-6, AC-7 |
+| 2 | `npc-m2` | npc | §4 NPC memory, Emma's speed, cooldown check (PD-5), serialization tests | step 0; PD-3 at design | AC-8, AC-11 |
+| 3 | `camera-fix` | integrator (core camera, listed world edits) | Southern-shake fix, house framing | PD-1 at design | AC-11 |
+| ★ | `art-pass-1` | art | §6 art, E2 | PD-6 | AC-12, AC-13 |
+| 4 | `exports-e1` | integrator | Export templates installed (the folder is empty today), `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build | Slice A | AC-13 |
+| 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
+| 6 | `opening-flow` | opening | Beat 1. Leash `attach()` is its last task. | puppy-m2 for that last task; PD-4 | AC-1, AC-2, AC-3, AC-4 |
+| 7 | `npc-m3` | npc | Emma & Cooper integration (S6–S7) | encounter, npc-m2 | AC-8 |
+| 8 | `world-m2` | world | Discoveries, park arrival, a readable route | — (graybox props are fine before art) | AC-2, AC-4 |
+| 9 | `npc-m4` | npc | Mrs. Wilson | npc-m3 | AC-10 |
+| 10 | `day-flow` | day (new) | Beats 4–5, world phases, `detach()` | opening-flow, npc-m3, encounter tags (S9) | AC-9, AC-10, AC-14 |
+| 11 | `audio-m1` | audio (new) | §4 Audio | opening-flow (menus) | AC-12 |
+
+**Checkpoints (targets, re-baselined 2026-11-16):**
+
+| Checkpoint | Contents | Target |
+|---|---|---|
+| Slice A | The full encounter in the quick-start build. Playtest with the 06 §3 questions. | ~Nov 20 |
+| E1 | A runnable exported build of Slice A | ~Nov 21 |
+| Slice B | Home → walk → Emma (remembered) → home, graybox | ~Nov 25 |
+| E2 | Fresh clone → editor import → suite → boot smoke → export → run | with art-pass-1 |
+| Complete outing | All five beats with art and audio. **Measure natural playtime** with 2–3 timed players and log it in DEV_STATUS (06 §2.9). | ~Nov 30 |
+| Freeze | Feature freeze, then the playtest and polish week, and final builds | ~Dec 2 |
+
+If a checkpoint slips by more than about two days, the planning chat brings the owner the PD-2
+cut order.
+
+## 8. Shared interface
+
+The encounter / npc / day-flow seam (S1–S9, including who owns Cooper's temporary placement and
+his routine integration, 06 §2.1) is in [`lanes.md` §11](workflow/lanes.md). The encounter and
+npc-m2 design docs confirm the exact names at their owner checkpoints.
+
+## 9. Quality expectations [06 §2.2]
+
+- **Review:** one initial review per lane (the Sonnet verifier and Codex in parallel, once).
+  After fixes, **targeted verification only**: the tests covering each fix, plus the reviewer
+  who raised it, reading just the fix diff.
+- **Broader re-review** (both reviewers, the whole lane diff) when a fix affects shared
+  behavior: `scripts/core/`, a lanes.md §4 or §11 seam, saved or memory data, or another lane's
+  paths. At most 2 fix rounds, then stop and ask.
+- **Blockers:** crashes or errors · wrong behavior a player would hit · **state corruption**
+  (invalid or half-applied `GameState`, a lossy round trip, an actor wrongly on or off the grid)
+  · **duplicate rewards** (stats applied twice, an encounter or memory event recorded twice,
+  farming) · **broken import or build paths** (fresh clone, boot smoke, export) · spec or
+  contract violations · new logic without tests. Doc wording, stale counts and style are
+  follow-ups, not blockers.
+- **Testing matched to the change:**
+
+  | Change | Tests |
+  |---|---|
+  | data | loader validation and the suite |
+  | logic | unit tests for each branch |
+  | seams or core | integration tests and the boot smoke |
+  | scenes or boot | boot smoke and a short movie-mode capture |
+  | art or import | fresh-clone import, boot smoke and an export run |
+
+  The suite runs before every commit (CLAUDE.md).
+
+## 10. Acceptance checks for the complete outing
+
+Lanes cite these IDs in their plan alignment line (§11).
+
+- **AC-1:** A first-time player goes from New Game to the end card without help or debug
+  shortcuts.
+- **AC-2:** Each of the three temperaments responds visibly differently in the first
+  interaction and at discoveries.
+- **AC-3:** The door gate hints correctly for food missing, leash missing, or both.
+- **AC-4:** The player can say what the walk's goal was, and arriving at the park has a moment.
+- **AC-5:** Every Emma branch is reachable and gives an understandable puppy response: decline,
+  watch, gradual greeting, step back, end, overwhelmed then recovered.
+- **AC-6:** Q observations match what the dogs are visibly doing (02 §7).
+- **AC-7:** Encounter consequences apply exactly once. Nothing can be farmed.
+- **AC-8:** A later meeting with Emma reflects the earlier one, following the §4 priority.
+- **AC-9:** The homecoming behavior matches the puppy's current Stress and Energy.
+- **AC-10:** The reflection's four lines name what the player actually did, and a peaceful or
+  "leave" playthrough ends satisfyingly.
+- **AC-11:** No camera shake at the map edges, the house is framed well in fullscreen (PD-1),
+  Emma walks at a comfortable pace, the notice distance is unchanged, and the greeting cooldown
+  behaves as explained (PD-5).
+- **AC-12:** Text is readable in window and fullscreen. Volume controls work. Art and audio are
+  free and credited.
+- **AC-13:** The release build runs from a fresh clone. The suite and boot smoke pass.
+- **AC-14:** Natural playtime is measured and logged, whatever it is.
+
+## 11. Coordination: how every chat stays on this plan
+
+**Before planning or building, every new lane reads:**
+
+1. `CLAUDE.md` (loaded automatically).
+2. **This file**: all of it, especially its own lane row (§7), §0 and the ACs it serves (§10).
+3. [`specs/06-owner-decisions-2026-11-16.md`](specs/06-owner-decisions-2026-11-16.md) and the
+   other specs its lane row and §3 cite (01 and 04 always, 05 for anything visual once it exists).
+4. [`workflow/lanes.md`](workflow/lanes.md): ownership (§3), contracts (§4, §6), and the shared
+   interface (§11) if it touches it.
+5. [`GAME_DESIGN.md`](GAME_DESIGN.md), plus the [`DECISIONS.md`](DECISIONS.md) and
+   [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) rows it cites.
+6. `docs/lanes/<lane>.md` for its own lane, and the notes of the lanes it builds on.
+
+**Plan alignment line (06 §4.5).** The first line under the title of every
+`docs/features/<slug>/design.md`:
 
 ```
-foundation
-  ├─► world-m1 ───────────┐
-  ├─► puppy-m1 ───────────┤
-  └─► dialogue-m1 ──┬─────┤
-                    ▼     │
-             npc-m1 → npc-m2
-                    │     │
-                    ▼     ▼
-           encounter-emma-cooper   (needs puppy-m1, dialogue-m1, npc-m2)
-                    │
-                    ▼
-             npc-m3 → npc-m4 → npc-m5
-  opening-flow  (after world-m1, puppy-m1, dialogue-m1; parallel with encounter / npc)
-  art-pass-1    (sourcing can start after foundation; integration after world-m1)
-                    ▼
-           day-flow integration → exports → playtest
+Plan alignment: mvp-plan @ <sha> · serves AC-n, AC-m · beats <n> · pending: PD-x (or none)
 ```
 
-- **At most three lanes in parallel** (design §5 risk 2).
-- **npc lane milestones follow spec 03 §13 order (M1–M5).** M1–M2 come before the encounter
-  (D-016). Spec 03 M3 says Emma's "first conversation and greeting use the existing encounter
-  system", so npc-m3 follows `encounter-emma-cooper`. M4 and M5 follow M3.
-- Gameplay that isn't specified yet stays a placeholder behind a reversible assumption. See
-  [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
+`<sha>` is the newest commit that touched the planning docs when the lane read them:
+`git log -1 --format=%h origin/main -- docs/mvp-plan.md docs/specs docs/workflow/lanes.md CLAUDE.md`.
+The PR description repeats the line.
 
-## Milestones
+**At every phase boundary** (before plan, before build, before QA, before ship) (06 §4.4):
 
-### 1. foundation (done, merged to `main` in PR #1, 2026-11-09)
-- **Goal:** the shared spine: project config, four autoloads, core contracts, data models,
-  graybox house ↔ neighborhood, headless tests, docs (01 §6 Tasks A–E).
-- **Owns:** `project.godot`, `scripts/core/`, `tests/run_tests.gd`, `tests/test_case.gd`,
-  initial `scripts/world/`, `scripts/puppy/`, `scripts/dialogue/`, `data/`, `scenes/`, `docs/`.
-- **Depends on:** nothing.
-- **Done:** suite + boot smoke green. Manual play checklist passes (DEV_STATUS). Docs + ADRs
-  + lanes/prompts written. Merged to `main` by the owner.
+1. `git fetch origin`, then
+   `git diff --stat <sha> origin/main -- docs/mvp-plan.md docs/specs docs/workflow/lanes.md CLAUDE.md docs/GAME_DESIGN.md`.
+2. If that shows changes, reread them and update the alignment line's `<sha>`.
+3. Merge `origin/main` into the lane when the changes affect the lane, when integration needs it
+   (a dependency merged, a seam changed), and always before `/ship`. Then run the appropriate
+   checks (suite; boot smoke when scenes or boot change).
+4. **Escalate** (stop and ask the owner) when the changes conflict materially with the lane's
+   approved scope or a contract it relies on.
 
-### 2. world-m1 (done, merged to `main` in PR #4, 2026-11-11)
-- **Goal:** the first real layouts of the home and neighborhood (01 §2D), routine locations
-  for spec 03 (bench, park entrance, porch with plants, walking-path loop, 03 §2) as map
-  markers, interactable markers for the toy basket, bed and leash, and a camera focus/zoom
-  helper for encounters (02 §2).
-- **Owns:** `scripts/world/`, `data/maps/`, `data/scenes.json`, `scenes/world/`, `tests/world/`.
-- **Depends on:** foundation.
-- **Done:** maps validate and every spawn reaches every walkable cell (existing map tests).
-  Markers are named for the npc and encounter lanes. Camera helper tested.
-- **Merged:** a cozy 14×10 home with all four props as Interactables (`dialogue_id =
-  interaction_id`), a 48×28 neighborhood with a park and `area:encounter` Rect2i(28,15,18,10),
-  the 8 `waypoint:` markers agreed with npc-m1 (D-035), per-prop tiles (D-034) and the encounter
-  camera focus helper (D-036). The owner approved the layouts as the initial playable version;
-  their visual feel is reviewed in playtesting and refined in art-pass-1. Contracts and cells:
-  `docs/lanes/world.md`.
+**Keeping progress, dependencies and decisions in step:**
 
-### 3. puppy-m1 (done, merged to `main` in PR #3, 2026-11-10)
-- **Goal:** a lightweight puppy FSM with Follow and Idle and one or two simple context
-  reactions (01 §5). Temperament shows through behavior, not success odds (01 §2C, 02 §11).
-  Externally drivable dogs (NPC dogs reuse the same movers and trail-follow).
-- **Owns:** `scripts/puppy/`, `scenes/actors/dog/`, `data/puppy/temperaments.json` (flavor),
-  the `follow` section of `data/balance/puppy.json`, `tests/puppy/`.
-- **Depends on:** foundation.
-- **Done:** FSM transitions unit-tested, puppy idles when the player stops, no change to
-  `PuppyState`'s contract without the protocol.
+- **Progress:** each lane's `state.json` and `progress.md`. Cross-lane status is in
+  `DEV_STATUS.md`, updated before `/ship` and at each merge (the post-merge docs commit). This
+  plan holds no status.
+- **Dependencies:** the §7 "Needs" column is the only dependency list. The planning chat checks
+  it against `main` before handing out a lane prompt.
+- **Decisions:** `DECISIONS.md` rows `planned (<slug>)` on the branch, flipped to `active` at merge.
+  Ids are claimed on commit, and whoever merges second renumbers (lanes.md §7). Gameplay
+  questions go to `OPEN_QUESTIONS.md` with a reversible assumption. Owner decisions go into a
+  spec (never edited) and this plan's labels.
+- **Cross-lane requests:** in `docs/lanes/<lane>.md`. A change to a §11 seam is a contract change
+  (lanes.md §6) and is listed in both lanes' notes.
+- **Changing this plan:** only a planning chat changes it, on `main`, with the owner's approval.
+  Lanes propose changes by stopping and asking.
 
-### 4. dialogue-m1 (done, merged to `main` in PR #2, 2026-11-10)
-- **Goal:** data-driven, handcrafted, branching, personality-driven dialogue (01 §4, 04 §1–2):
-  natural lines, optional questions, contextual observations, conditions on puppy state and
-  flags, and effects through `PuppyState.apply` / `GameState.set_flag`. No LLM. Ready for
-  spec 03 memory-aware variants. Authors the Day 1 gate content: the food bowl and leash set
-  `day1.fed_puppy` / `day1.has_leash`, plus the front-door hint lines (04 §3, A-008). It plugs in
-  through `UI.set_dialogue_handler`, and Interactables get `dialogue_id`s. Presentation stays
-  separate from logic. Optional restyle of the dialogue box.
-- **Owns:** `scripts/dialogue/`, `scenes/ui/`, `data/dialogue/`, `tests/dialogue/`.
-- **Depends on:** foundation.
-- **Done:** a branching sample plays from data. Conditions and effects are unit-tested. The
-  food bowl and sign use real dialogue ids. The leash and door-hint dialogue exist as data
-  (wired when world-m1 / opening-flow add their Interactables). No LLM.
-- **Merged with one owner-approved deviation:** the food bowl and sign keep an empty
-  `dialogue_id` on `main`. world-m1 sets the ids, because world scenes are that lane's paths.
-  Tests cover the real scenes with the id set. Requests: `docs/lanes/dialogue.md`.
+## 12. Done so far (details in DEV_STATUS)
 
-### 5. npc-m1: NPC routines with one NPC (03 §13 M1) (done, merged to `main` in PR #5, 2026-11-11)
-- **Goal:** one NPC with a short waypoint route, idle and walking states, collision handling
-  (pause/retry, never push), and pause/resume when approached (03 §6, §7).
-- **Owns:** `scripts/npc/`, `data/npcs/`, `tests/npc/`.
-- **Depends on:** dialogue-m1 (D-016). Uses world-m1's `waypoint:` markers (on `main` since
-  PR #4, D-035).
-- **Done:** the NPC walks its route without visible teleporting or getting stuck, stops while
-  talking, and resumes. Routine FSM unit-tested.
-- **Merged:** Emma on world-m1's markers, spawned by an `NpcDirector` that Main installs (D-039),
-  re-registering after a failed transition (D-038). Lane notes: `docs/lanes/npc.md`.
-
-### 6. npc-m2: persistent NPC memory + conditional repeat dialogue (03 §13 M2)
-- **Goal:** stable NPC ids, event recording into `GameState.npcs` (emitting
-  `Events.npc_event_recorded`), a world-phase setter (`Events.world_phase_changed`),
-  save/load integration as far as OQ-G6 allows, and memory-aware dialogue variants with
-  fallbacks (03 §4, §8).
-- **Owns:** `scripts/npc/`, `data/npcs/`, and memory conditions in `data/dialogue/`
-  (coordinate with the dialogue lane).
-- **Depends on:** npc-m1.
-- **Done:** a second meeting uses a different line, and memory survives scene changes and a
-  `to_dict()/from_dict()` round trip. A repeatable test method exists for first vs repeat
-  meetings (03 §14, OQ-D2).
-
-### 7. encounter-emma-cooper (spec 02)
-- **Goal:** the reusable encounter state machine (AVAILABLE → … → COMPLETE, 02 §4), distance
-  zones (02 §5, metric per OQ-D1), contextual actions (Space, 02 §6), observation (Q, 02 §7),
-  and the full Emma & Cooper encounter as data (02 §8–§13), recorded once with
-  `record_encounter`.
-- **Owns:** `scripts/encounter/`, `data/encounters/`, `tests/encounter/`.
-- **Depends on:** puppy-m1, dialogue-m1, npc-m2.
-- **Done:** all 12 items of 02 §14. Each outcome branch is testable without replaying the
-  game (debug shortcut or test scene). No farming.
-
-### 8. npc-m3: Emma + Cooper integration (03 §13 M3)
-- **Goal:** Emma and Cooper move together (Cooper on a leash through `TrailFollow`), the
-  first conversation uses the encounter system, the outcome is recorded, Emma resumes or
-  changes routine, and **a second interaction references the first** (03 §12 validation
-  scenario).
-- **Depends on:** encounter-emma-cooper.
-- **Done:** the 03 §12 Emma repeat scenario plays end to end for each remembered outcome.
-
-### 9. npc-m4: Mrs. Wilson pedestrian, Alex if time (03 §13 M4)
-- **Goal:** a pedestrian with no dog, on the shared interaction and memory systems (03 §9).
-- **Depends on:** npc-m3.
-- **Done:** at least one dog-less pedestrian interaction that remembers its outcome (03 §14).
-
-### 10. npc-m5: background residents (03 §13 M5)
-- **Goal:** about 4–6 lightweight residents with short routes and occasional bubbles that
-  don't block critical paths (03 §2).
-- **Depends on:** npc-m4.
-- **Done:** residents never block a door, spawn or encounter area. Any interactable resident
-  has a stable id.
-
-### 11. opening-flow
-- **Goal:** the main menu, character creation (presets, name, clothing colors), puppy
-  selection (breed, fur, name), arrival, first puppy interaction, home exploration with
-  required feeding, and the leash → walk (01 §3 steps 1–7). It replaces `main.gd`'s
-  debug quick-start `_ready()`, keeping its startup order: `WindowFit.fit(get_window())` first
-  (display-fill, D-037), then `_install_dialogue()` (D-031) and `_install_npcs()` (D-039) before
-  the first scene transition.
-- **Owns:** `scripts/menus/`, `scenes/main/` (main.gd's `_ready`), `data/player/`.
-- **Depends on:** world-m1, puppy-m1, dialogue-m1.
-- **Done:** New Game reaches the neighborhood through the opening steps. Choices land in
-  `GameState.player` / `GameState.puppy`. Day 1 soft gate (04 §3, A-008): the front door
-  opens only once `day1.fed_puppy` and `day1.has_leash` are set, and otherwise plays the hint
-  dialogue. Other home activities stay optional (04 §4).
-
-### 12. art-pass-1
-- **Goal:** first free-art pass that follows [`visual-direction.md`](visual-direction.md):
-  tiles for home and neighborhood, 16×32 characters for the four presets, a 16×16 dog base
-  with fur palette swaps, and a UI font. Imported through the editor.
-- **Owns:** `assets/`, the replacement for `scripts/world/placeholder_tileset.gd`, actor
-  visuals.
-- **Depends on:** foundation (contract). Integration needs world-m1.
-- **Done:** maps render with real tiles, sprites animate in four directions, credits are
-  recorded, and the suite and boot smoke still pass from a fresh clone (OQ-D6).
-
-### 13. day-flow integration
-- **Goal:** one coherent first day: world phases (03 §12), encounters you can skip, return
-  home, and the puppy's end-of-day reaction (01 §3 step 9, OQ-G4).
-- **Owns:** integrator (cross-lane wiring).
-- **Depends on:** opening-flow, npc-m3 (at least), encounter-emma-cooper. Later npc
-  milestones and art as available.
-- **Done:** a full playthrough of about 15–20 min with no debug shortcuts.
-
-### 14. exports
-- **Goal:** export presets for web (single-threaded) and macOS/Windows (OQ-D3).
-- **Owns:** `export_presets.cfg` (integrator). Never commit export credentials (CLAUDE.md).
-- **Depends on:** day-flow integration. Export templates must be installed first.
-- **Done:** a web build and one desktop build run the full day.
-
-### 15. playtest
-- **Goal:** class playtest of the MVP build. Collect feel and readability feedback (OQ-D7,
-  OQ-D8, OQ-D9) and gameplay questions for the design team.
-- **Depends on:** exports.
-- **Done:** feedback logged into OPEN_QUESTIONS / DECISIONS.
+foundation (PR #1), dialogue-m1 (PR #2), puppy-m1 (PR #3), world-m1 (PR #4), npc-m1 (PR #5) and
+display-fill (PR #6) are merged. Before 2026-11-16 this file held a 15-milestone list for a
+15–20-minute first day. §7 replaces it. npc-m5 (background residents) is future work.

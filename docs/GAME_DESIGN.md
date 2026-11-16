@@ -1,6 +1,9 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-11-09 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09)_
+_Last updated: 2026-11-16 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 06 (owner decisions, first outing, 2026-11-16)_
+
+**Current build:** the puppy's first outing (§15, spec 06). The implementation plan is
+[`mvp-plan.md`](mvp-plan.md).
 
 This file summarizes **confirmed** gameplay from the design team. The full specs in
 [`docs/specs/`](specs/) are the source of truth. If this file and a spec disagree, the spec
@@ -23,7 +26,8 @@ unresolved points go in [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
   how their puppy should interact with other dogs.
 - **Goal of play:** raise a healthy, confident puppy through thoughtful decisions, not by
   maximizing social encounters. Cozy, charming, accessible, with meaningful consequences.
-- **MVP target:** one complete first day, about 15–20 minutes.
+- **MVP target:** ~~one complete first day, about 15–20 minutes~~ **amended by 06 §1:** the
+  puppy's first outing, about ten minutes, ending after the homecoming and reflection.
 
 ## 2. Player customization (01 §2A)
 
@@ -90,8 +94,13 @@ state, with formulas still provisional.)
    required before leaving home. If either is missing, the front door gives a natural hint
    instead of opening.
 8. Neighborhood exploration: walk, puppy follows, NPCs approachable. Three dog-owner
-   encounters will form the main decision gameplay.
-9. Return home: the day ends with the puppy reacting to the day's experiences.
+   encounters will form the main decision gameplay. **December build (06 §1):** Emma & Cooper
+   is the one main encounter, with a brief neighbor interaction, environmental discoveries and
+   puppy reactions along a readable route with a simple purpose (such as visiting the park).
+9. Return home: the day ends with the puppy reacting to the day's experiences. **06 §1, §2.6:**
+   the player chooses when to finish (with a confirmation). The puppy's home behavior reflects
+   its current needs first, with the walk's history informing the wording. A quiet day is a
+   valid outcome. A concise reflection follows (§15), and this build ends there.
 
 Specific encounters and endings are designed separately.
 
@@ -224,3 +233,36 @@ stat progression formulas (balancing stays provisional, 04 §5), injury mechanic
 conditions, endings, full encounter mechanics, long-term progression, and care mechanics beyond
 the MVP. See [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md). AI-generated conversations are settled
 for the MVP: none (04 §1).
+
+## 15. The first outing (spec 06, owner-confirmed 2026-11-11, recorded 2026-11-16)
+
+- **Build:** the puppy's first outing as a complete, enjoyable, presentable experience of about
+  ten minutes. It ends after returning home and reflecting, and should leave the player
+  understanding the experience and wanting another walk (06 §1).
+- **Arc:** prepare at home (intro, creation, first interaction showing the puppy's personality,
+  feeding, collecting the leash) → explore with a simple purpose, discoveries, a brief neighbor
+  interaction and puppy reactions → the Emma & Cooper encounter (conversation, optional
+  questions, observation, movement, gradual approach, responding to excitement, stepping back,
+  ending) → choose when to return home → reflect (06 §1).
+- **Reflection:** concise, specific feedback connecting what the player did, how the puppy
+  responded, what changed or became familiar, and something to try on a future outing.
+  Peaceful observation and choosing to leave support a satisfying outcome. Pushing too far has
+  consequences, with an opportunity to recover (06 §1).
+- **Motivation:** helping the puppy become a companion who can comfortably share more
+  experiences. Socialization supports it through familiarity, confidence and doing things
+  together, and temperament gives each playthrough a personality. Unlocking places and
+  activities is a **future** direction. No unlock system is in scope (06 §3).
+- **Stats:** used where they support this outing. Their effects are explained through behavior,
+  observations and reflection. Tuning stays provisional, and temperament stays an independent
+  source of behavior (06 §1, §3).
+- **Rewards:** immediate visible responses; persistent progress (small stat changes,
+  familiarity with particular people and dogs); recognition later (behavior, remembered
+  dialogue, the homecoming). A completed encounter awards its consequences once (06 §3).
+- **Quality priorities:** a cohesive, attractive home and neighborhood; readable, expressive
+  puppy art and consistent humans; comfortable movement, a stable camera, legible UI;
+  handcrafted dialogue with personality; a few convincing reactions and a satisfying
+  homecoming; a modest free audio package with volume control (06 §1).
+- **Preserved:** the approved customization, breed silhouettes, free-asset requirements and
+  sprite contracts (06 §1). Sprite-size changes and any placeholder-art release need the owner's
+  approval (06 §2.8).
+- **Still pending owner decisions** (not confirmed gameplay): see `mvp-plan.md` §0.

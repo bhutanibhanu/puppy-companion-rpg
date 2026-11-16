@@ -3,6 +3,29 @@
 Project-wide rules for every Claude session, in every worktree. This file lives on `main`,
 so every new worktree branched from `main` gets it.
 
+## North star (read first)
+
+We're building **the puppy's first outing**: a complete, enjoyable, presentable game of about
+ten minutes that ends after coming home and reflecting on the walk (spec 06).
+
+- **Authoritative plan:** [`docs/mvp-plan.md`](docs/mvp-plan.md). It holds the scope, lane order
+  and dependencies, quality rules, acceptance checks (`AC-n`) and pending owner decisions (§0).
+  Read it before scoping, planning or building.
+- **Required reading for every lane** (mvp-plan §11): the plan;
+  [`docs/specs/06-owner-decisions-2026-11-16.md`](docs/specs/06-owner-decisions-2026-11-16.md)
+  and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
+  (ownership, contracts, shared interface §11); `docs/GAME_DESIGN.md`; `docs/lanes/<lane>.md`.
+- **Precedence:** specs (a newer approved spec supersedes older requirements only where it
+  explicitly amends them, and an art spec governs art only) → mvp-plan → lanes.md →
+  DECISIONS / OPEN_QUESTIONS → lane notes, feature folders and older notes.
+- **Plan alignment:** every `docs/features/<slug>/design.md` starts with
+  `Plan alignment: mvp-plan @ <sha> · serves AC-… · beats … · pending: …`.
+- **Phase boundaries:** check `origin/main` for planning-doc changes and reread what changed.
+  Sync the worktree when integration or relevant changes require it, then run the checks.
+  Escalate material scope or contract conflicts.
+- Never build a `[pending]` item as if decided. Work outside the plan → stop and ask. Only a
+  planning chat changes the plan, on `main`, with the owner's approval.
+
 ## Project basics
 
 - Godot 4.7.2, GDScript only. Binary: `/Applications/Godot.app/Contents/MacOS/Godot`.
@@ -17,9 +40,11 @@ so every new worktree branched from `main` gets it.
 
 - Specs: `docs/specs/01-technical-handoff.md` (game + tech handoff),
   `02-encounter-spec-v1.md` (Emma & Cooper encounter), `03-npc-memory-routines.md` (NPC
-  routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating). Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
+  routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating),
+  `06-owner-decisions-2026-11-16.md` (the first outing; 05 is reserved for art direction).
+  Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
-  contract: `docs/visual-direction.md`. Milestones: `docs/mvp-plan.md`. Big decisions:
+  contract: `docs/visual-direction.md`. **Plan (authoritative): `docs/mvp-plan.md`.** Big decisions:
   `docs/adr/`. Every technical decision: `docs/DECISIONS.md`.
 - Each script's header comment is its full contract.
 
@@ -100,12 +125,13 @@ Between checkpoint 2 and the PR, don't ask for approval:
 - **Build:** commit each task once it's verified. The coordinator reruns the suite (plus the
   boot smoke when scenes or boot code changed) on green, one commit per task. Post one
   progress line per task.
-- **Verify + QA:** run it automatically, with both reviewers every round (below).
+- **Verify + QA:** run it automatically, following the QA rule below (mvp-plan §9).
 - **If both say SHIP with no blockers:** set `approved` and run `/ship`. It pushes the branch
   and opens the PR. Post the PR body after opening, and the owner reviews it on GitHub.
   Then stop.
 - **If there are blockers:** when they're inside the lane's scope and need no design
-  decision, add fix tasks to `progress.md`, build them, and rerun QA. At most 2 fix rounds.
+  decision, add fix tasks to `progress.md`, build them, and verify them as the QA rule says.
+  At most 2 fix rounds.
 
 **Stop and ask** when any of these happens:
 - A task is ambiguous or blocked.
@@ -119,7 +145,16 @@ Between checkpoint 2 and the PR, don't ask for approval:
 - QA is still not SHIP after 2 fix rounds.
 - The tree is dirty at a phase boundary, or a step is destructive.
 
-**QA reviewers (both, in parallel, every round):**
+**QA rule (spec 06 §2.2, mvp-plan §9):** one initial review per lane, with both reviewers in
+parallel. After fixes, targeted verification only: the tests for each fix, plus the reviewer
+who raised it, reading just the fix diff. Re-run both reviewers on the whole lane diff only
+when a fix affects shared behavior (`scripts/core/`, a lanes.md §4/§11 seam, saved or memory
+data, another lane's paths). Blockers: crashes or errors, wrong player-facing behavior, state
+corruption, duplicate rewards, broken import or build paths, spec or contract violations, and
+new logic without tests. Doc wording and stale counts are follow-ups. Scale testing to the
+change (mvp-plan §9).
+
+**QA reviewers:**
 - **Verifier:** an Agent tool subagent with `model: sonnet`, using the skill's verifier
   prompt. Review only.
 - **Codex:** run the skill's prompt with this working invocation (verified 2026-11-09). Write
@@ -160,6 +195,8 @@ Rules:
 - **Gameplay vs technical:** spec 01 §8 lists what dev may decide alone. Anything else goes to
   `OPEN_QUESTIONS.md` with a reversible assumption in `DECISIONS.md`, not a decision.
 - **Before `/ship`:** confirm all four docs reflect the milestone, then commit them with it.
+- `docs/mvp-plan.md` is the authoritative plan. Only a planning chat edits it (on `main`, with the
+  owner's approval). Lanes never do, and the plan holds no status (that's `DEV_STATUS.md`).
 - `docs/decision-log.md` is only a pointer (the specs cite it). Don't write entries there.
 
 ## Git and GitHub
