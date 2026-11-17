@@ -119,8 +119,12 @@
 ##               the dogs are adjacent (Manhattan <= 1), no step is possible or 3 steps were taken;
 ##               Cooper shows "excited", the puppy its tier-0 emote, Emma says "emma_cooper.contact"
 ##               and a short bounded pause follows. The dogs touch ONLY here, never by walking or
-##               collision. Nobody is released here: the `resolve` that follows ends in teardown, which
-##               releases held dogs.
+##               collision. _contact() returns true only when that really happened; then nobody is
+##               released here: the `resolve` that follows ends in teardown, which releases held dogs.
+##               When it returns false (a step failed after the dry run said possible), _execute drops
+##               the queued `resolve`, sends the session {type:"contact_failed"} (it reverts the
+##               resolution to GREETING) and carries out its movement_free; the puppy this beat held is
+##               released. Nothing is recorded and `completed` is not emitted.
 ## INTERLEAVING RULE (the lead invariant while Emma moves). Cooper is never farther than
 ## staging.lead_reach from Emma, at any frame. In _lead_back, BEFORE each Emma step the controller
 ## computes her new cell; if Cooper would be farther than the lead from it, Cooper steps first (one
@@ -285,6 +289,9 @@ var _cooper_move: String = ""
 var _cooper_move_state: String = ""  # the session's Cooper state when _cooper_move was made
 var _camera_focus: Node = null  # the CameraFocus helper, a child of this controller (T19)
 var _camera_timer: float = 0.0  # seconds until the next fit check; 0 = check on the next frame
+## TEST SEAM (only tests set it): called once at the start of _contact(), right after the dry run said
+## the contact is possible and before any dog moves. A test uses it to make a planned step fail.
+var _contact_test_hook: Callable = Callable()
 
 ## Test hook: when non-zero, the fit check uses this view size instead of the camera's.
 var view_size_override: Vector2 = Vector2.ZERO
@@ -505,7 +512,15 @@ func _execute(commands: Array[Dictionary]) -> void:
 		elif type == "overwhelmed":
 			await _overwhelmed()
 		elif type == "contact":
-			await _contact()
+			var contact_ok: bool = await _contact()
+			if _torn_down:
+				return
+			if not contact_ok:
+				# The planned steps failed although the dry run said possible. The session already
+				# resolved for a contact, so the queued `resolve` MUST NOT run: revert it instead and
+				# carry out what it returns (movement_free). No record, no tag, no stats, no `completed`.
+				await _execute(_session.handle({"type": "contact_failed"}))
+				return
 		else:
 			push_warning("EncounterController: unknown command '%s'" % type)
 
@@ -1264,15 +1279,23 @@ func _overwhelmed() -> void:
 
 
 ## The brief scripted greeting (see the header). The only place the dogs are brought together.
-func _contact() -> void:
+## Returns true only when the dogs ended adjacent (Manhattan <= 1) and the contact line was played;
+## false when a step failed, the dogs ended apart, or the encounter was torn down. On a false return
+## the contact did not happen: _execute asks the session to revert it ("contact_failed") instead of
+## recording anything. A puppy this beat held (it was free before) is released again on failure.
+func _contact() -> bool:
 	_begin_beat()
 	if not is_instance_valid(_puppy) or not is_instance_valid(_cooper) or not is_instance_valid(_emma):
-		return
+		return false
+	# TEST SEAM: called once, right after the dry run said possible and before any movement.
+	if _contact_test_hook.is_valid():
+		_contact_test_hook.call()
 	var puppy_mover: GridMover = _puppy.get_mover()
 	var cooper_mover: GridMover = _cooper.get_mover()
 	await _wait_still(puppy_mover)
 	if _torn_down:
-		return
+		return false
+	var puppy_was_held: bool = _puppy.is_held()
 	_puppy.hold()
 	_after_rebind()
 	if _cooper.is_held():
@@ -1283,7 +1306,7 @@ func _contact() -> void:
 			if not await _wait_step(cooper_mover, 3.0 * cooper_mover.step_time + 0.5):
 				break
 	if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
-		return
+		return false
 	var route: Array[Vector2i] = _puppy_contact_route(CONTACT_PUPPY_STEPS)
 	for i: int in CONTACT_PUPPY_STEPS:
 		if WorldGrid.manhattan(puppy_mover.cell, cooper_mover.cell) <= 1:
@@ -1295,12 +1318,15 @@ func _contact() -> void:
 		if not await _wait_step(puppy_mover, 3.0 * puppy_mover.step_time + 0.5):
 			break
 		if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
-			return
+			return false
 	if WorldGrid.manhattan(puppy_mover.cell, cooper_mover.cell) > 1:
-		# Defensive: _contact_possible() keeps the session from ever asking for this. Never play the
-		# contact line unless the dogs really stand next to each other.
+		# A planned step failed at execution time (the dry run said possible). Never play the contact
+		# line unless the dogs really stand next to each other.
 		push_warning("EncounterController: contact beat ended with the dogs apart; no contact line")
-		return
+		if not puppy_was_held:
+			_puppy.release()
+			_after_rebind()
+		return false
 	_cooper.react("excited")
 	var tier0: Dictionary = EncounterRules.puppy_reaction(0, _temperament, _db.get_puppy_tiers())
 	_cue_puppy(str(tier0.get("emote", "")))
@@ -1308,8 +1334,9 @@ func _contact() -> void:
 	_puppy_move = "none"
 	await EncounterTalk.play(_ui_node(), _talk_db, CONTACT_ID, _state)
 	if _torn_down:
-		return
+		return false
 	await _sleep(CONTACT_PAUSE_S)
+	return not _torn_down
 
 
 ## DRY RUN of _contact()'s planning (no movement, no side effect): true when Cooper can route to a cell

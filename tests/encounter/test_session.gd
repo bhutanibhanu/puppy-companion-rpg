@@ -414,6 +414,88 @@ func test_contact_possible_true_or_missing_key_keeps_the_contact() -> void:
 	assert_true(t.get_history().get("contact"))
 
 
+## To the close checkpoint at tier 0 with Continue just sent: state RESOLUTION from a contact.
+func _to_contact_resolution(s: EncounterSession) -> Array[Dictionary]:
+	_to_checkpoint(s, CALM)
+	_action(s, "continue")
+	_zone(s, "close")
+	return _action(s, "continue")
+
+
+func test_contact_failed_reverts_the_contact_resolution_to_greeting() -> void:
+	var s: EncounterSession = _new()
+	var cmds: Array[Dictionary] = _to_contact_resolution(s)
+	assert_eq(_types(cmds), ["contact", "resolve"] as Array[String])
+	assert_eq(s.get_state(), S.RESOLUTION)
+	assert_true(s.is_resolved())
+	var out: Array[Dictionary] = s.handle({"type": "contact_failed"})
+	assert_eq(out, [{"type": "movement_free"}] as Array[Dictionary], "movement_free only")
+	assert_eq(s.get_state(), S.GREETING, "back to GREETING")
+	assert_false(s.get_history()["contact"], "contact false")
+	assert_false(s.is_resolved(), "not resolved")
+	assert_eq(s.get_outcome(), "", "no outcome")
+	assert_eq(s.get_tags(), [] as Array[String], "no tags")
+	assert_eq(s.get_consequences(), {}, "no consequences")
+	assert_eq(s.get_cooper_state(), "EXCITED", "Cooper is back to the state he had before the contact")
+	# A second contact_failed is ignored (nothing pending any more).
+	assert_eq(s.handle({"type": "contact_failed"}), [] as Array[Dictionary], "second one ignored")
+	assert_eq(s.get_state(), S.GREETING)
+
+
+func test_end_after_contact_failed_resolves_normally_without_greeted() -> void:
+	var s: EncounterSession = _new()
+	_to_contact_resolution(s)
+	s.handle({"type": "contact_failed"})
+	var menu: Array[Dictionary] = s.handle({"type": "menu_requested", "has_room_behind": true})
+	assert_eq(_types(menu), ["show_menu"] as Array[String], "the Space menu opens again")
+	var cmds: Array[Dictionary] = _action(s, "end")
+	assert_eq(_types(cmds), ["resolve"] as Array[String])
+	assert_eq(s.get_outcome(), "CALM_OBSERVATION")
+	assert_false(s.get_tags().has("greeted"), "no greeted tag")
+	assert_false(s.get_history()["contact"])
+	# A late contact_failed does not touch this resolution (it did not come from a contact).
+	assert_eq(s.handle({"type": "contact_failed"}), [] as Array[Dictionary])
+	assert_true(s.is_resolved())
+	assert_eq(s.get_outcome(), "CALM_OBSERVATION")
+
+
+func test_contact_failed_is_ignored_in_every_other_state_and_after_completed() -> void:
+	var event: Dictionary = {"type": "contact_failed"}
+	var a: EncounterSession = _new()
+	assert_eq(a.handle(event), [] as Array[Dictionary], "AVAILABLE")
+	a.handle({"type": "talk_started"})
+	assert_eq(a.handle(event), [] as Array[Dictionary], "CONVERSATION")
+	a.handle({"type": "decision", "choice": "greet"})
+	assert_eq(a.handle(event), [] as Array[Dictionary], "SETUP")
+	a.handle({"type": "staged"})
+	assert_eq(a.handle(event), [] as Array[Dictionary], "GREETING")
+	assert_eq(a.get_state(), S.GREETING)
+	_zone(a, "approach")
+	assert_eq(a.handle(event), [] as Array[Dictionary], "CONTEXT_DECISION")
+	assert_eq(a.get_state(), S.CONTEXT_DECISION)
+	var b: EncounterSession = _new()
+	_to_observing(b)
+	assert_eq(b.handle(event), [] as Array[Dictionary], "OBSERVING")
+	assert_eq(b.get_state(), S.OBSERVING)
+	# After completed: RESOLUTION -> COMPLETE, then the revert is gone.
+	var c: EncounterSession = _new()
+	_to_contact_resolution(c)
+	c.handle({"type": "completed"})
+	assert_eq(c.get_state(), S.COMPLETE)
+	assert_eq(c.handle(event), [] as Array[Dictionary], "COMPLETE")
+	assert_eq(c.get_state(), S.COMPLETE)
+	assert_true(c.is_resolved())
+	assert_eq(c.get_outcome(), "POSITIVE_GREETING", "the recorded outcome is untouched")
+	assert_true(c.get_history()["contact"])
+	# A resolution that is not a contact (decline) ignores it too.
+	var d: EncounterSession = _new()
+	_decide(d, "decline")
+	assert_eq(d.get_state(), S.RESOLUTION)
+	assert_eq(d.handle(event), [] as Array[Dictionary], "decline resolution")
+	assert_eq(d.get_state(), S.RESOLUTION)
+	assert_eq(d.get_outcome(), "DECLINED")
+
+
 func test_tier_1_close_continue_with_pressure_gets_no_contact() -> void:
 	var s: EncounterSession = _new()
 	_to_checkpoint(s, UNEASY)

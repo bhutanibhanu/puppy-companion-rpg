@@ -107,6 +107,15 @@
 ##  {type:"walked_away"}               SETUP, OBSERVING, GREETING or CONTEXT_DECISION (the
 ##                                     player left beyond leave_radius). history.walked_away,
 ##                                     resolves from whatever state was reached.
+##  {type:"contact_failed"}            RESOLUTION, and only while that RESOLUTION came from a contact
+##                                     that has not been completed yet: the controller's contact beat
+##                                     could not bring the dogs together (a step was refused), so the
+##                                     contact did not happen. Reverts exactly that resolution:
+##                                     history.contact = false, Cooper back to the state he had before
+##                                     the contact, outcome, tags and is_resolved cleared, -> GREETING
+##                                     (checkpoint zone kept). [{type:"movement_free"}]. Ignored
+##                                     (returns []) in every other state, after "completed" and for a
+##                                     resolution that did not come from a contact.
 ##  {type:"completed"}                 RESOLUTION -> COMPLETE, after the controller wrote the
 ##                                     record. Returns [].
 ##  {type:"cancel"}                    Any state before RESOLUTION -> COMPLETE with NOTHING
@@ -167,6 +176,8 @@ var _resolved: bool = false
 var _outcome: String = ""
 var _tags: Array[String] = []
 var _recovered_for_record: bool = false
+var _contact_pending: bool = false  # RESOLUTION came from a contact that "completed" has not closed
+var _cooper_before_contact: String = ""  # Cooper's state to restore on "contact_failed"
 var _menu_actions: Array[String] = []
 
 
@@ -218,6 +229,8 @@ func setup(tuning: Dictionary, tags_vocabulary: Array, consequences_cfg: Diction
 	_outcome = ""
 	_tags = []
 	_recovered_for_record = false
+	_contact_pending = false
+	_cooper_before_contact = EncounterRules.COOPER_CALM
 	_menu_actions = []
 	_configured = true
 	return true
@@ -283,7 +296,10 @@ func handle(event: Dictionary) -> Array[Dictionary]:
 	var type: String = event["type"]
 	if _state == RESOLUTION:
 		if type == "completed":
+			_contact_pending = false
 			_set_state(COMPLETE)
+		elif type == "contact_failed" and _contact_pending:
+			return _revert_contact()
 		return _none()
 	if _state == COMPLETE:
 		return _none()
@@ -473,10 +489,25 @@ func _action_continue(has_room: bool, contact_possible: bool = true) -> Array[Di
 		return [{"type": "overwhelmed", "pressure": _pressure}, cmd]
 	if at_zone == EncounterRules.ZONE_CLOSE and _contact_allowed() and contact_possible:
 		_history["contact"] = true
-		_cooper = EncounterRules.cooper_next(_cooper, EncounterRules.EV_CONTACT)
+		_contact_pending = true
+		_cooper_before_contact = _cooper
+		_cooper =EncounterRules.cooper_next(_cooper, EncounterRules.EV_CONTACT)
 		var out: Array[Dictionary] = [{"type": "contact"}]
 		out.append_array(_resolve())
 		return out
+	return [{"type": "movement_free"}]
+
+
+## "contact_failed": undoes the contact resolution (see the header). Only called while _contact_pending.
+func _revert_contact() -> Array[Dictionary]:
+	_contact_pending = false
+	_history["contact"] = false
+	_cooper = _cooper_before_contact
+	_resolved = false
+	_outcome = ""
+	_tags = []
+	_recovered_for_record = false
+	_set_state(GREETING)
 	return [{"type": "movement_free"}]
 
 

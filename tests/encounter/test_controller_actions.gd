@@ -646,7 +646,8 @@ func test_contact_at_tier_0_brings_the_dogs_next_to_each_other_once() -> void:
 	assert_true(c.is_torn_down(), "the encounter completed")
 	assert_eq(c.get_teardown_reason(), "completed")
 	assert_eq(c.get_session().get_outcome(), "POSITIVE_GREETING")
-	assert_eq(completions.size(), 1, "recorded once")
+	assert_eq(completions.size(), 1, "exactly one `completed` signal")
+	assert_true(GameState.is_encounter_completed("emma_cooper"), "a single record")
 	assert_eq(completions[0][1], "POSITIVE_GREETING")
 	assert_true((completions[0][2] as Array).has("greeted"), "tag greeted")
 	assert_false(f["puppy"].is_held() or f["cooper"].is_held(), "teardown released both dogs")
@@ -711,6 +712,69 @@ func test_contact_possible_dry_run_is_true_on_open_ground_and_changes_nothing() 
 			func() -> bool: return c.is_torn_down(), BUDGET_S)
 	assert_eq(c.get_session().get_outcome(), "POSITIVE_GREETING")
 	assert_true(c.get_session().get_tags().has("greeted"), "tag greeted")
+	await _end(f, c)
+
+
+func test_contact_that_fails_at_execution_time_is_reverted_and_never_recorded() -> void:
+	# The dry run says possible, then (the test seam) the puppy is moved far away just before the beat
+	# starts, so the planned steps cannot bring the dogs together. The queued `resolve` must not run.
+	var s: Dictionary = await _staged(TIER_0, "curious", GREET, OPEN)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	var completions: Array = _watch_completed(c)
+	var before: Dictionary = _stats()
+	await _to_close_checkpoint(f, c)
+	assert_true(c._contact_possible(), "the dry run says the contact is possible")
+	var fired: Array[int] = [0]
+	var blockers: Array[Node] = []
+	var grid: WorldGrid = f["puppy"].get_mover().get_grid()
+	# Occupants fill every free cell around Cooper (a stand-in for a passer-by who stepped into the
+	# route after the dry run), so neither dog can step and nobody can come together.
+	c._contact_test_hook = func() -> void:
+		fired[0] += 1
+		var center: Vector2i = _cell(f["cooper"])
+		for dx: int in range(-2, 3):
+			for dy: int in range(-2, 3):
+				var blocker: Node = Node.new()
+				if grid.occupy(blocker, center + Vector2i(dx, dy)):
+					blockers.append(blocker)
+				else:
+					blocker.free()
+	var puppy0: Vector2i = _cell(f["puppy"])
+	var cooper0: Vector2i = _cell(f["cooper"])
+	assert_true(await _pick(f, CONTINUE))
+	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return fired[0] > 0, 3.0),
+			"the beat started (the hook ran)")
+	assert_true(await _resumed(f, c), "movement is free again")
+	assert_eq(fired[0], 1, "the hook ran once")
+	await EncounterFixture.wait_frames(self, 20)
+	assert_true(blockers.size() > 0, "the hook put occupants in the way")
+	assert_true(_dist(f["puppy"], f["cooper"]) > 1, "the dogs are apart")
+	assert_eq(_cell(f["cooper"]), cooper0, "Cooper could not step")
+	assert_eq(_cell(f["puppy"]), puppy0, "the puppy could not step")
+	assert_true(f["ui"].get_dialogue_id() != "emma_cooper.contact", "no contact line")
+	assert_false(c.is_torn_down(), "the encounter is still on")
+	assert_eq(completions.size(), 0, "no `completed` signal")
+	assert_false(GameState.is_encounter_completed("emma_cooper"), "nothing recorded")
+	assert_eq(GameState.get_flag(EncounterController.TAGS_FLAG), null, "no tags flag")
+	assert_eq(_stats(), before, "the stats did not change")
+	var session: EncounterSession = c.get_session()
+	assert_eq(session.get_state(), EncounterSession.GREETING, "the session is back in GREETING")
+	assert_false(session.get_history()["contact"], "no contact in the history")
+	assert_false(session.is_resolved(), "not resolved")
+	assert_eq(session.get_outcome(), "", "no outcome")
+	assert_false(_has_lock(), "the encounter lock was popped")
+	assert_false(f["puppy"].is_held(), "the puppy is free again")
+	# The player can still End: a calm observation, recorded once, without `greeted`.
+	await _finish(f, c)
+	assert_eq(session.get_outcome(), "CALM_OBSERVATION", "End records a calm observation")
+	assert_false(session.get_tags().has("greeted"), "no greeted tag")
+	assert_eq(completions.size(), 1, "recorded once")
+	assert_eq(completions[0][1], "CALM_OBSERVATION")
+	assert_false((completions[0][2] as Array).has("greeted"), "no greeted tag recorded")
+	for blocker: Node in blockers:
+		grid.vacate(blocker)
+		blocker.free()
 	await _end(f, c)
 
 
