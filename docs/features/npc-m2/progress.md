@@ -27,6 +27,8 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T15 (9082d3f) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
 - [x] T16 (87de7b1) — Sync docs: lanes.md §10, technical-design, DEV_STATUS
 - [x] T17 (verification-log) — Final verification: suite, boot smoke, pace check, ownership check
+- [ ] F1 — QA fix: re-arm the greeting when a large tick ends a notice (Codex blocker 1)
+- [ ] F2 — QA fix: clamp the stored `interactions` count (Codex blocker 2)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -320,3 +322,27 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   Merged `origin/main` (one conflict, `DECISIONS.md`, resolved by ordering only).
 - **Left running:** nothing of this lane's. (Another session's Godot `--import` in a fresh-clone
   scratch directory was observed and left alone.)
+
+## QA fix round 1 (from `qa.md` round 1; both are Codex blockers, assessed by the coordinator)
+
+### F1 — QA fix: re-arm the greeting when a large tick ends a notice
+- **Goal:** One very large tick that exhausts the cooldown while Emma is still NOTICING and the player is away must not cost the next approach its greeting.
+- **Depends on:** T10
+- **Files (expected):** `scripts/npc/npc_routine.gd`, `tests/npc/test_npc_cooldown.gd`, `tests/npc/test_npc_routine.gd` (only if an existing pin needs it)
+- **Acceptance:**
+  - WHEN the cooldown has run out and the player is outside `notice_radius`, the greeting SHALL re-arm in any state except INTERACTING, including NOTICING_PLAYER (the redundant NOTICING exclusion in the re-arm check is removed).
+  - WHEN a single tick of at least `cooldown_s` seconds arrives while Emma is NOTICING and the player is away (so the cooldown runs out and the notice ends in that tick), and the player comes back on the next tick, the system SHALL show exactly one greeting bubble for that new approach.
+  - A player who stays within the radius SHALL still get no repeat greeting (unchanged), and the early-return, late-return, staying and talking timelines SHALL be unchanged.
+- **Tests:** the Codex scenario (large tick during a notice with the player away, return on the next tick: one bubble); the same large tick with the player staying near (no bubble); `notice_max_s` greater than `cooldown_s` (the cooldown can run out while NOTICING with the player staying near: no repeat bubble); every existing routine and cooldown test unchanged and green.
+- **Status:** todo
+
+### F2 — QA fix: clamp the stored `interactions` count
+- **Goal:** A stored `interactions` count at or near the maximum integer must not wrap to a negative or invalid value when a new interaction is recorded.
+- **Depends on:** T4
+- **Files (expected):** `scripts/npc/npc_memory.gd`, `tests/npc/test_npc_memory.gd`
+- **Acceptance:**
+  - A constant `MAX_INTERACTIONS` (1,000,000) bounds the count: WHEN a stored `interactions` is an int or integral float above it, `get_record` SHALL return `MAX_INTERACTIONS` (a float too large for an int, such as 1e30, is clamped before the conversion, never converted unchecked).
+  - WHEN `record_interaction` adds an interaction to a record whose count is `MAX_INTERACTIONS` (or the maximum signed integer as stored), the stored count SHALL stay at `MAX_INTERACTIONS` (it saturates), never negative, and the interaction is otherwise recorded normally (event id, outcome, tags, signals).
+  - Counts below the bound, negative counts (normalize to 0) and the JSON round trip are unchanged.
+- **Tests:** a record with `interactions` at the maximum signed integer (9223372036854775807) reads as `MAX_INTERACTIONS`; recording a new interaction on it leaves exactly `MAX_INTERACTIONS` with the event recorded; an integral float 1e30 and 1.0e15 clamp; a count just below the bound increments by one; the existing normalization tests pass.
+- **Status:** todo
