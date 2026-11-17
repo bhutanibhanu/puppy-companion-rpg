@@ -51,12 +51,13 @@
 ##   show_menu          phase "NO_STAGE" (T12): plays "emma_cooper.no_room" through EncounterTalk (it
 ##                      has its own menu, no ui.choose) and answers the session with
 ##                      {action, id: watch_here | goodbye, has_room_behind: false}. Phases
-##                      "OBSERVING" and "GREETING" (T13): _show_menu (see "Observing and
-##                      greeting"). Phase "RECOVERY" is T14: push_warning, nothing else.
+##                      "OBSERVING" and "GREETING" (T13) and "RECOVERY" (T14): _show_menu (see
+##                      "Observing and greeting" and "Actions"). The RECOVERY menu never offers Give
+##                      them more room when Emma has no free cell behind her by then.
 ##   react, zone_changed, checkpoint
 ##                      T13, see "Observing and greeting".
 ##   give_room, ask_owner, contact, overwhelmed
-##                      not implemented yet (T14): push_warning, nothing else.
+##                      T14, see "Actions".
 ##
 ## Observing and greeting (T13, design §3 steps 4-5, §5.5, §5.6, §6.1, §6.2). After "staged" the
 ## session is OBSERVING or GREETING and a per-frame watcher (_watch_tick, from _process, after the
@@ -94,6 +95,42 @@
 ## EncounterObserve.observe; no stat, no lock, no event), is_observing_allowed(range_cells = -1) ->
 ## bool (the controller is live and Emma and Cooper are within observe_range of the player),
 ## get_zone() -> String ("" when unknown), is_busy() -> bool.
+##
+## Actions (T14, design §6.2). Each runs as a busy beat with the "encounter" lock held (pushed here when
+## the beat was started from the Space menu, which pushes none; popped by the session's movement_free).
+##   give_room   _give_room(): Emma EXPLAINS first ("emma_cooper.give_room" through EncounterTalk), then
+##               _lead_back(staging.step_back_cells): Emma steps straight away from the puppy along the
+##               stored axis (control_step), as many steps as the room allows (each cell must be free, so
+##               she stops early when it is not), and Cooper goes with her to the same heel position
+##               beside her. Emma stays controlled and Cooper held afterwards, so the separation is
+##               LASTING: nothing the puppy does undoes it, and only walking toward them again closes it.
+##               The stored stage (emma_cell, back_cells) follows her, so _has_room_behind() is about
+##               her new cell.
+##   ask_owner   _ask_owner(): Emma's line "emma_cooper.ask_owner"; Cooper stands still (held) and his
+##               emote is let run out (bounded), so the SETTLED cue "no emote, still" is true.
+##   overwhelmed _overwhelmed(): Emma's line "emma_cooper.overwhelmed", the same _lead_back movement
+##               (automatic; the session does not count it as giving room), then the puppy shows
+##               "uneasy", is held, takes ONE step away from Cooper and is released. The next command is
+##               show_menu RECOVERY; its answer (give_room, ask_owner or end) records `recovered` in the
+##               session.
+##   contact     _contact(): the puppy is held; Cooper steps toward it inside his lead (the cell of his
+##               lead nearest to the puppy, routed); then the puppy approaches one step at a time until
+##               the dogs are adjacent (Manhattan <= 1), no step is possible or 3 steps were taken;
+##               Cooper shows "excited", the puppy its tier-0 emote, Emma says "emma_cooper.contact"
+##               and a short bounded pause follows. The dogs touch ONLY here, never by walking or
+##               collision. Nobody is released here: the `resolve` that follows ends in teardown, which
+##               releases held dogs.
+## INTERLEAVING RULE (the lead invariant while Emma moves). Cooper is never farther than
+## staging.lead_reach from Emma, at any frame. In _lead_back, BEFORE each Emma step the controller
+## computes her new cell; if Cooper would be farther than the lead from it, Cooper steps first (one
+## adjacent cell inside the lead of her old cell that ends inside the lead of her new one, preferring a
+## cell that is not closer to the puppy than he was when the beat began). Then Emma steps (awaited), then
+## Cooper walks (_route_cells over cells inside the lead of her new cell, one _cooper_step each) to his
+## heel cell: her new cell plus the offset between them when the beat began, or, when that cell is not
+## free or not inside the lead, the nearest free cell inside the lead that is not closer to the puppy than
+## before (a wall can leave only a closer one: then the least closer, never farther from Emma than the
+## lead). Emma never moves two cells before Cooper catches up. Every Cooper step still goes through
+## _cooper_step, which enforces the lead. Emma stops early, without moving, when Cooper cannot keep up.
 ##
 ## Staging (T12, design §3 step 3, §4.1, §5.3, §5.4). The command {stage, mode} runs _stage(mode), a
 ## coroutine; a second stage while one runs is ignored with a warning. It waits (settle_timeout_s)
@@ -175,10 +212,16 @@ const ENCOUNTER_ID: String = "emma_cooper"
 const TAGS_FLAG: String = "encounter.emma_cooper.tags"
 const REASONS: Array[String] = ["completed", "cancelled", "scene_changed", "world_detached",
 		"world_freed", "controller_freed"]
-## Commands that T14 carries out (see the header).
-const LATER_COMMANDS: Array[String] = ["give_room", "ask_owner", "contact", "overwhelmed"]
+const GIVE_ROOM_ID: String = "emma_cooper.give_room"
+const ASK_OWNER_ID: String = "emma_cooper.ask_owner"
+const OVERWHELMED_ID: String = "emma_cooper.overwhelmed"
+const CONTACT_ID: String = "emma_cooper.contact"
+## Longest wait for an emote to run out, and the pause after the contact line (seconds).
+const EMOTE_CLEAR_BUDGET_S: float = 2.5
+const CONTACT_PAUSE_S: float = 0.5
+const CONTACT_PUPPY_STEPS: int = 3
 const WALKED_AWAY_ID: String = "emma_cooper.walked_away"
-const MENU_PHASES: Array[String] = ["OBSERVING", "GREETING"]
+const MENU_PHASES: Array[String] = ["OBSERVING", "GREETING", "RECOVERY"]
 const DECISIONS: Dictionary = {
 	"decide_decline": "decline", "decide_watch": "watch", "decide_greet": "greet",
 }
@@ -414,17 +457,23 @@ func _execute(commands: Array[Dictionary]) -> void:
 			if phase == "NO_STAGE":
 				await _show_no_room()
 			elif phase in MENU_PHASES:
-				await _show_menu(cmd.get("actions", []))
+				await _show_menu(cmd.get("actions", []), phase)
 			else:
-				push_warning("EncounterController: menu phase '%s' is not implemented yet (T14)" % phase)
+				push_warning("EncounterController: unknown menu phase '%s'" % phase)
 		elif type == "react":
 			_do_react(cmd)
 		elif type == "zone_changed":
 			_zone = str(cmd.get("zone", _zone))
 		elif type == "checkpoint":
 			await _do_checkpoint(cmd)
-		elif type in LATER_COMMANDS:
-			push_warning("EncounterController: command '%s' is not implemented yet (T14)" % type)
+		elif type == "give_room":
+			await _give_room()
+		elif type == "ask_owner":
+			await _ask_owner()
+		elif type == "overwhelmed":
+			await _overwhelmed()
+		elif type == "contact":
+			await _contact()
 		else:
 			push_warning("EncounterController: unknown command '%s'" % type)
 
@@ -991,11 +1040,12 @@ func _cooper_surge(zone: String) -> void:
 
 
 ## The route (cells to step to, from Cooper's cell) to the cell INSIDE his lead that is nearest to the
-## puppy, in at most `max_steps` steps and over free cells that are all inside the lead. The target
+## puppy, in at most `max_steps` steps and over free cells that are all inside the lead (`floor_distance`
+## >= 0 replaces the zone's floor: the contact beat passes 1). The target
 ## and every cell on the way stay at least as far from the puppy as the zone allows (approach_min
 ## from an approach checkpoint, close_max otherwise, never more than the distance now), so a surge
 ## never walks him into the close zone or into contact. [] when no cell is closer than he stands.
-func _surge_route(zone: String, max_steps: int) -> Array[Vector2i]:
+func _surge_route(zone: String, max_steps: int, floor_distance: int = -1) -> Array[Vector2i]:
 	var best: Array[Vector2i] = []
 	var lead: int = _lead_reach()
 	var emma_cell: Vector2i = _emma.get_mover().cell
@@ -1005,6 +1055,8 @@ func _surge_route(zone: String, max_steps: int) -> Array[Vector2i]:
 	var zones: Dictionary = _db.get_tuning("zones")
 	var floor_d: int = mini(now, int(zones["approach_min"]) if zone == EncounterRules.ZONE_APPROACH
 			else int(zones["close_max"]))
+	if floor_distance >= 0:
+		floor_d = mini(now, floor_distance)  # contact: the closest cell the lead allows
 	var allow: Callable = func(cell: Vector2i) -> bool:
 		return cell != emma_cell and WorldGrid.manhattan(cell, emma_cell) <= lead \
 				and WorldGrid.manhattan(cell, puppy_cell) >= floor_d
@@ -1049,14 +1101,272 @@ func _cooper_step(next: Vector2i, kind: String) -> bool:
 	return true
 
 
+# --- Actions (T14) -----------------------------------------------------------------------------
+
+## A whole-number staging value (tuning.json "staging").
+func _staging_int(key: String, fallback: int) -> int:
+	var staging: Variant = _db.get_tuning("staging") if _db.has_tuning("staging") else {}
+	return int(staging.get(key, fallback)) if staging is Dictionary else fallback
+
+
+## Starts an action beat: busy, and the "encounter" lock held (a no-op when it already is, which is the
+## case at a checkpoint; the Space menu holds none).
+func _begin_beat() -> void:
+	_busy = true
+	_push_lock()
+
+
+## Give them more room (see the header): Emma explains, then leads Cooper back.
+func _give_room() -> void:
+	_begin_beat()
+	await EncounterTalk.play(_ui_node(), _talk_db, GIVE_ROOM_ID, _state)
+	if _torn_down:
+		return
+	await _lead_back(_staging_int("step_back_cells", 2))
+	if _torn_down:
+		return
+	_repeat_left = _timing("react_repeat_s", 1.0)
+
+
+## Ask Emma to hold Cooper (see the header): her line, Cooper stands still with no emote.
+func _ask_owner() -> void:
+	_begin_beat()
+	await EncounterTalk.play(_ui_node(), _talk_db, ASK_OWNER_ID, _state)
+	if _torn_down:
+		return
+	await _wait_emote_clear(_cooper, EMOTE_CLEAR_BUDGET_S)
+	if _torn_down:
+		return
+	_cooper_move = ""
+	_repeat_left = _timing("react_repeat_s", 1.0)
+
+
+## The pressure limit was reached (see the header): Emma steps in, leads Cooper back, the puppy backs up.
+func _overwhelmed() -> void:
+	_begin_beat()
+	await EncounterTalk.play(_ui_node(), _talk_db, OVERWHELMED_ID, _state)
+	if _torn_down:
+		return
+	await _lead_back(_staging_int("step_back_cells", 2))
+	if _torn_down or not is_instance_valid(_puppy):
+		return
+	_cue_puppy("uneasy")
+	await _puppy_back_up()  # held, ONE step away from Cooper, released
+	if _torn_down or not is_instance_valid(_puppy):
+		return
+	_cue_puppy("uneasy")  # still showing "..." when the recovery menu opens
+	_repeat_left = _timing("react_repeat_s", 1.0)
+
+
+## The brief scripted greeting (see the header). The only place the dogs are brought together.
+func _contact() -> void:
+	_begin_beat()
+	if not is_instance_valid(_puppy) or not is_instance_valid(_cooper) or not is_instance_valid(_emma):
+		return
+	var puppy_mover: GridMover = _puppy.get_mover()
+	var cooper_mover: GridMover = _cooper.get_mover()
+	await _wait_still(puppy_mover)
+	if _torn_down:
+		return
+	_puppy.hold()
+	_after_rebind()
+	if _cooper.is_held():
+		var steps: int = int(_timing("cooper_start_steps", 4.0))
+		for next: Vector2i in _surge_route(EncounterRules.ZONE_CLOSE, steps, 1):
+			if _torn_down or not _cooper_step(next, "approach"):
+				break
+			if not await _wait_step(cooper_mover, 3.0 * cooper_mover.step_time + 0.5):
+				break
+	if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
+		return
+	var route: Array[Vector2i] = _puppy_contact_route(CONTACT_PUPPY_STEPS)
+	for i: int in CONTACT_PUPPY_STEPS:
+		if WorldGrid.manhattan(puppy_mover.cell, cooper_mover.cell) <= 1:
+			break
+		# The planned route when there is one (a wall can stand between the dogs), else straight at him.
+		var target: Vector2i = route[i] if i < route.size() else cooper_mover.cell
+		if not _puppy.approach(target):
+			break
+		if not await _wait_step(puppy_mover, 3.0 * puppy_mover.step_time + 0.5):
+			break
+		if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
+			return
+	_cooper.react("excited")
+	var tier0: Dictionary = EncounterRules.puppy_reaction(0, _temperament, _db.get_puppy_tiers())
+	_cue_puppy(str(tier0.get("emote", "")))
+	_cooper_move = ""
+	_puppy_move = "none"
+	await EncounterTalk.play(_ui_node(), _talk_db, CONTACT_ID, _state)
+	if _torn_down:
+		return
+	await _sleep(CONTACT_PAUSE_S)
+
+
+## The shortest walk (at most `max_steps` cells) for the held puppy to a free cell next to Cooper
+## (Manhattan 1), as the cells to step to. [] when it already stands there or there is none.
+func _puppy_contact_route(max_steps: int) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	var from: Vector2i = _puppy.get_mover().cell
+	var target: Vector2i = _cooper.get_mover().cell
+	for next: Vector2i in WorldGrid.neighbors4(target):
+		var route: Array[Vector2i] = _route_cells(from, next, max_steps, _puppy)
+		if not route.is_empty() and (best.is_empty() or route.size() < best.size()):
+			best = route
+	return best
+
+
+## Lets `dog`'s emote run out, for at most `budget_s` seconds. A dog that does not tick itself is ticked here.
+func _wait_emote_clear(dog: DogController, budget_s: float) -> void:
+	var deadline: int = Time.get_ticks_msec() + int(budget_s * 1000.0)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var last: int = Time.get_ticks_msec()
+	while tree != null and not _torn_down and is_instance_valid(dog) and not dog.get_emote_text().is_empty() \
+			and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+		var now: int = Time.get_ticks_msec()
+		if is_instance_valid(dog) and not dog.auto_tick:
+			dog.tick(float(now - last) / 1000.0)
+		last = now
+
+
+## Emma leads Cooper back: up to `max_steps` steps straight away from the puppy, interleaved with Cooper's
+## steps so he is never farther than the lead (see the header, INTERLEAVING RULE). Returns how many cells
+## Emma moved. Stops early when the cell behind her is not free or a step cannot be done.
+func _lead_back(max_steps: int) -> int:
+	if _stage_result.is_empty() or not is_instance_valid(_emma) or not is_instance_valid(_cooper) \
+			or not is_instance_valid(_puppy) or not _cooper.is_held() or not _emma.is_controlled():
+		return 0
+	var emma_mover: GridMover = _emma.get_mover()
+	var cooper_mover: GridMover = _cooper.get_mover()
+	await _wait_still(emma_mover)
+	await _wait_still(cooper_mover)
+	if _torn_down:
+		return 0
+	var dir: Vector2i = _stage_result["axis"]
+	var offset: Vector2i = cooper_mover.cell - emma_mover.cell  # the heel offset of this beat
+	var ref_d: int = WorldGrid.manhattan(cooper_mover.cell, _puppy.get_mover().cell)
+	var lead: int = _lead_reach()
+	var moved: int = 0
+	for i: int in max_steps:
+		if _torn_down or not _has_room_behind():
+			break
+		var from_emma: Vector2i = emma_mover.cell
+		var to_emma: Vector2i = from_emma + dir
+		var guard: int = 0
+		while WorldGrid.manhattan(cooper_mover.cell, to_emma) > lead and guard < 3:
+			guard += 1
+			if not await _cooper_pre_step(from_emma, to_emma, offset, ref_d):
+				break
+		if _torn_down or WorldGrid.manhattan(cooper_mover.cell, to_emma) > lead:
+			break  # he could not keep up: Emma does not go
+		if not _emma.control_step(dir):
+			break
+		if not await _wait_step(emma_mover, 3.0 * emma_mover.step_time + 0.5):
+			break
+		moved += 1
+		_refresh_stage()
+		await _cooper_to_heel(offset, ref_d)
+	_cooper_move = ""  # he stands still and held now: the Q cue reads "still"
+	return moved
+
+
+## One Cooper step BEFORE Emma's step to `to_emma`: an adjacent free cell inside the lead of her old cell
+## (the step must be legal) that ends inside the lead of her new cell, preferring one not closer to the
+## puppy than `ref_d`, then the nearest to her new cell, to his heel cell, and the farthest from the
+## puppy. True when he stepped and the step finished.
+func _cooper_pre_step(from_emma: Vector2i, to_emma: Vector2i, offset: Vector2i, ref_d: int) -> bool:
+	var grid: WorldGrid = _emma.get_mover().get_grid()
+	var cooper_mover: GridMover = _cooper.get_mover()
+	var puppy_cell: Vector2i = _puppy.get_mover().cell
+	var lead: int = _lead_reach()
+	var best: Vector2i = Vector2i.ZERO
+	var best_key: Array[int] = []
+	for dir: Vector2i in WorldGrid.DIRECTIONS_4:
+		var cell: Vector2i = cooper_mover.cell + dir
+		if grid == null or grid.is_blocked(cell, _cooper) or cell == to_emma or cell == from_emma \
+				or WorldGrid.manhattan(cell, from_emma) > lead:
+			continue
+		var d_new: int = WorldGrid.manhattan(cell, to_emma)
+		var d_puppy: int = WorldGrid.manhattan(cell, puppy_cell)
+		# What he needs first: end inside the lead of her new cell. Then not closer to the puppy than
+		# before (a wall may leave no other way), then the nearest to her new cell and to his heel.
+		var key: Array[int] = [1 if d_new > lead else 0, maxi(0, ref_d - d_puppy), d_new,
+				WorldGrid.manhattan(cell, to_emma + offset), -d_puppy]
+		if best_key.is_empty() or key < best_key:
+			best = cell
+			best_key = key
+	if best_key.is_empty() or not _cooper_step(best, "retreat"):
+		return false
+	return await _wait_step(cooper_mover, 3.0 * cooper_mover.step_time + 0.5)
+
+
+## After Emma stepped: Cooper walks to his heel cell (see _heel_goal), one awaited _cooper_step at a time.
+func _cooper_to_heel(offset: Vector2i, ref_d: int) -> void:
+	var cooper_mover: GridMover = _cooper.get_mover()
+	var emma_cell: Vector2i = _emma.get_mover().cell
+	var lead: int = _lead_reach()
+	var goal: Vector2i = _heel_goal(emma_cell, offset, ref_d)
+	var allow: Callable = func(cell: Vector2i) -> bool:
+		return cell != emma_cell and WorldGrid.manhattan(cell, emma_cell) <= lead
+	for next: Vector2i in _route_cells(cooper_mover.cell, goal, 2 * lead + 2, _cooper, allow):
+		if _torn_down or not _cooper_step(next, "retreat"):
+			return
+		if not await _wait_step(cooper_mover, 3.0 * cooper_mover.step_time + 0.5):
+			return
+
+
+## Cooper's heel cell for Emma standing on `emma_cell`: the free cell inside the lead that is not closer to
+## the puppy than `ref_d` and nearest to emma_cell + offset (ties: farther from the puppy); when a wall
+## leaves none that is not closer, the least closer one; else where he stands.
+func _heel_goal(emma_cell: Vector2i, offset: Vector2i, ref_d: int) -> Vector2i:
+	var grid: WorldGrid = _emma.get_mover().get_grid()
+	var cooper_cell: Vector2i = _cooper.get_mover().cell
+	var puppy_cell: Vector2i = _puppy.get_mover().cell
+	var lead: int = _lead_reach()
+	var ideal: Vector2i = emma_cell + offset
+	var best: Vector2i = cooper_cell
+	var best_key: Array[int] = []
+	for dy: int in range(-lead, lead + 1):
+		for dx: int in range(-lead, lead + 1):
+			var cell: Vector2i = emma_cell + Vector2i(dx, dy)
+			if absi(dx) + absi(dy) > lead or cell == emma_cell or grid == null \
+					or grid.is_blocked(cell, _cooper):
+				continue
+			var d_puppy: int = WorldGrid.manhattan(cell, puppy_cell)
+			var key: Array[int] = [maxi(0, ref_d - d_puppy), WorldGrid.manhattan(cell, ideal), -d_puppy]
+			if best_key.is_empty() or key < best_key:
+				best = cell
+				best_key = key
+	return best
+
+
+## Emma moved: the stored stage follows her (emma_cell and the free cells straight behind her).
+func _refresh_stage() -> void:
+	if _stage_result.is_empty() or not is_instance_valid(_emma):
+		return
+	var grid: WorldGrid = _emma.get_mover().get_grid()
+	var axis: Vector2i = _stage_result["axis"]
+	var cell: Vector2i = _emma.get_mover().cell
+	var behind: Array[Vector2i] = []
+	var at: Vector2i = cell + axis
+	while grid != null and axis != Vector2i.ZERO and behind.size() < _staging_int("back_room", 2) \
+			and not grid.is_blocked(at):
+		behind.append(at)
+		at += axis
+	_stage_result["emma_cell"] = cell
+	_stage_result["back_cells"] = behind
+
+
 ## Lists the actions (ids of the db's menus) on the UI facade, maps the pick back to an id and
 ## answers the session with it. A pick of nothing (the ui is gone) cancels the encounter.
-func _show_menu(actions: Array) -> void:
+func _show_menu(actions: Array, phase: String = "") -> void:
 	var ids: Array[String] = []
 	var labels: PackedStringArray = PackedStringArray()
 	var menus: Dictionary = _db.get_menus()
 	for action: Variant in actions:
 		var id: String = str(action)
+		if phase == "RECOVERY" and id == "give_room" and not _has_room_behind():
+			continue  # the overwhelm movement may have used up Emma's room
 		var entry: Variant = menus.get(id)
 		ids.append(id)
 		labels.append(str(entry.get("label", id)) if entry is Dictionary else id)

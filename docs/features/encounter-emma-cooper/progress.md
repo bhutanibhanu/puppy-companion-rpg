@@ -20,7 +20,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - [x] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
 - [x] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
-- [ ] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
+- [x] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
 - [x] T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
 - [ ] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
@@ -207,7 +207,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN Continue is chosen at the close checkpoint with a tier-0 puppy (or tier 1, pressure 0, Cooper `SETTLED`), the brief contact SHALL play (Cooper within his lead, the puppy held and approaching the remaining step, both shown next to each other). At tier 2 it SHALL add pressure and SHALL NOT make contact until Cooper is settled.
   - WHILE the puppy is directly behind the player and the swap is off, the player SHALL be able to get 2+ cells farther from Cooper in a bounded number of moves, and Space → End SHALL work at every state.
 - **Tests (real controllers):** Cooper's distance to Emma sampled every frame during Give them more room never exceeds the lead; lasting distance after it (immediately, after 3 s of waiting, and while the player walks away with the puppy following); re-approach closes the gap; action hidden at the room limit; Ask Emma; overwhelm → recovery → `recovered`; contact at tier 0, no contact at tier 2; safe retreat with the puppy behind; End from every state.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T14`)
 
 ### T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - **Goal:** Resolve exactly once, in the order that keeps the record, tags and stats consistent, and emit only afterwards.
