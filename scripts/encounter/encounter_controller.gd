@@ -1296,6 +1296,11 @@ func _contact() -> void:
 			break
 		if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
 			return
+	if WorldGrid.manhattan(puppy_mover.cell, cooper_mover.cell) > 1:
+		# Defensive: _contact_possible() keeps the session from ever asking for this. Never play the
+		# contact line unless the dogs really stand next to each other.
+		push_warning("EncounterController: contact beat ended with the dogs apart; no contact line")
+		return
 	_cooper.react("excited")
 	var tier0: Dictionary = EncounterRules.puppy_reaction(0, _temperament, _db.get_puppy_tiers())
 	_cue_puppy(str(tier0.get("emote", "")))
@@ -1305,6 +1310,32 @@ func _contact() -> void:
 	if _torn_down:
 		return
 	await _sleep(CONTACT_PAUSE_S)
+
+
+## DRY RUN of _contact()'s planning (no movement, no side effect): true when Cooper can route to a cell
+## inside his lead (the same _surge_route the beat walks) and the puppy then has a walk of at most
+## CONTACT_PUPPY_STEPS steps to a free cell next to his final cell (or already stands next to it).
+## Sent to the session in the action event as `contact_possible`. Conservative: Cooper's start cell is
+## treated as still occupied after he moved.
+func _contact_possible() -> bool:
+	if _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper) \
+			or not is_instance_valid(_emma):
+		return false
+	var cooper_cell: Vector2i = _cooper.get_mover().cell
+	var puppy_cell: Vector2i = _puppy.get_mover().cell
+	var final_cell: Vector2i = cooper_cell
+	if _cooper.is_held():
+		var route: Array[Vector2i] = _surge_route(EncounterRules.ZONE_CLOSE,
+				int(_timing("cooper_start_steps", 4.0)), 1)
+		if not route.is_empty():
+			final_cell = route[route.size() - 1]
+	if WorldGrid.manhattan(puppy_cell, final_cell) <= 1:
+		return true
+	var keep_off: Callable = func(cell: Vector2i) -> bool: return cell != final_cell
+	for next: Vector2i in WorldGrid.neighbors4(final_cell):
+		if not _route_cells(puppy_cell, next, CONTACT_PUPPY_STEPS, _puppy, keep_off).is_empty():
+			return true
+	return false
 
 
 ## The shortest walk (at most `max_steps` cells) for the held puppy to a free cell next to Cooper
@@ -1489,7 +1520,7 @@ func _show_menu(actions: Array, phase: String = "") -> void:
 		teardown("cancelled")
 		return
 	await _execute(_session.handle({"type": "action", "id": ids[index],
-			"has_room_behind": _has_room_behind()}))
+			"has_room_behind": _has_room_behind(), "contact_possible": _contact_possible()}))
 
 
 ## True when the player is farther than leave_radius from Emma.

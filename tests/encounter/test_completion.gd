@@ -355,7 +355,7 @@ func test_nothing_is_recorded_when_torn_down_before_resolution() -> void:
 			"cancelled":
 				c.teardown("cancelled")
 			"scene_changed":
-				await f["router"].go_to("house", "from_outside")
+				await EncounterFixture.go_to(self, f["router"], "house", "from_outside")
 			"world_freed":
 				f["emma"].queue_free()
 				await EncounterFixture.wait_frames(self, 2)

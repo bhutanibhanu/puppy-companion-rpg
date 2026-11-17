@@ -191,8 +191,8 @@ func test_cleanup_scene_changed() -> void:
 	var s: Dictionary = await _engaged()
 	var f: Dictionary = s["f"]
 	var router: Node = f["router"]
-	assert_true(await router.go_to("house", "from_outside"), "scene_changed: walked home mid-encounter")
-	assert_true(await router.go_to("neighborhood", "from_house"), "scene_changed: and out again")
+	assert_true(await EncounterFixture.go_to(self, router, "house", "from_outside"), "scene_changed: walked home mid-encounter")
+	assert_true(await EncounterFixture.go_to(self, router, "neighborhood", "from_house"), "scene_changed: and out again")
 	assert_true(await _wait_rebuilt(s["d"], s["old_id"]), "scene_changed: a fresh controller for the new world")
 	await EncounterFixture.wait_frames(self, 3)  # the old world is freed by now
 	_refresh(f)
@@ -263,7 +263,7 @@ func test_one_cooper_per_world_across_a_scene_reentry() -> void:
 		seen["on_old_grid"] = old_grid.has_actor(old_cooper) if is_instance_valid(old_cooper) else true
 		seen["old_world_valid"] = is_instance_id_valid(old_world_id)
 	Events.scene_changed.connect(on_changed)
-	assert_true(await router.go_to("house", "from_outside"), "went home")
+	assert_true(await EncounterFixture.go_to(self, router, "house", "from_outside"), "went home")
 	Events.scene_changed.disconnect(on_changed)
 	assert_eq(seen.get("old_world_valid"), true, "the old world was not freed yet when the swap announced itself")
 	assert_eq(seen.get("alive"), true, "Cooper was alive and out of the tree")
@@ -271,7 +271,7 @@ func test_one_cooper_per_world_across_a_scene_reentry() -> void:
 	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return not is_instance_id_valid(old_world_id), 3.0),
 			"the old world was freed")
 	assert_false(is_instance_id_valid(old_cooper_id), "... and Cooper with it")
-	assert_true(await router.go_to("neighborhood", "from_house"), "went out again")
+	assert_true(await EncounterFixture.go_to(self, router, "neighborhood", "from_house"), "went out again")
 	await EncounterFixture.settle(f)
 	var world: Node = router.get_world()
 	assert_true(world != old_world, "a new world")
@@ -329,7 +329,7 @@ func test_no_rebuild_after_a_failed_swap_when_the_encounter_is_completed() -> vo
 	var router: Node = f["router"]
 	GameState.record_encounter(Flow.ID, "DECLINED")  # completed elsewhere meanwhile
 	assert_true(router.load_registry(ROLLBACK_REGISTRY), "the rollback registry loads")
-	assert_false(await router.go_to("occupied_room", "start"), "the swap failed and rolled back")
+	assert_false(await EncounterFixture.go_to(self, router, "occupied_room", "start"), "the swap failed and rolled back")
 	router.load_registry()
 	await EncounterFixture.wait_frames(self, 10)
 	var c: EncounterController = s["d"].get_controller()

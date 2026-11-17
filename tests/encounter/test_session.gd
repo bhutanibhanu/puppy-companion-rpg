@@ -375,6 +375,45 @@ func test_tier_1_continue_adds_pressure_and_pulls() -> void:
 	assert_false(s.is_recovering())
 
 
+func test_contact_possible_false_gets_no_contact_even_at_tier_0() -> void:
+	var s: EncounterSession = _new()
+	_to_checkpoint(s, CALM)
+	_action(s, "continue")
+	_zone(s, "close")
+	var cooper_before: String = s.get_cooper_state()
+	var cmds: Array[Dictionary] = s.handle({"type": "action", "id": "continue", "has_room_behind": true,
+			"contact_possible": false})
+	assert_eq(cmds, [{"type": "movement_free"}] as Array[Dictionary], "the puppy could not meet Cooper")
+	assert_false(s.get_history().get("contact"), "history.contact stays false")
+	assert_false(s.is_resolved(), "nothing resolved")
+	assert_eq(s.get_state(), S.GREETING)
+	assert_eq(s.get_cooper_state(), cooper_before, "Cooper stays as he is")
+	# The player can still End (Space, then End): calm observation, no greeted tag.
+	assert_eq(_types(s.handle({"type": "menu_requested", "has_room_behind": true})), ["show_menu"] as Array[String])
+	assert_eq(_types(_action(s, "end")), ["resolve"] as Array[String])
+	assert_eq(s.get_outcome(), "CALM_OBSERVATION")
+	assert_false(s.get_tags().has("greeted"), "no greeted tag")
+
+
+func test_contact_possible_true_or_missing_key_keeps_the_contact() -> void:
+	var s: EncounterSession = _new()
+	_to_checkpoint(s, CALM)
+	_action(s, "continue")
+	_zone(s, "close")
+	var cmds: Array[Dictionary] = s.handle({"type": "action", "id": "continue", "has_room_behind": true,
+			"contact_possible": true})
+	assert_eq(_types(cmds), ["contact", "resolve"] as Array[String], "explicit true")
+	# The key missing (the pure session tests): the same as true. _action sends no contact_possible.
+	var t: EncounterSession = _new()
+	_to_checkpoint(t, CALM)
+	_action(t, "continue")
+	_zone(t, "close")
+	var event: Dictionary = {"type": "action", "id": "continue", "has_room_behind": true}
+	assert_false(event.has("contact_possible"), "the key is missing")
+	assert_eq(_types(t.handle(event)), ["contact", "resolve"] as Array[String], "missing key counts as possible")
+	assert_true(t.get_history().get("contact"))
+
+
 func test_tier_1_close_continue_with_pressure_gets_no_contact() -> void:
 	var s: EncounterSession = _new()
 	_to_checkpoint(s, UNEASY)

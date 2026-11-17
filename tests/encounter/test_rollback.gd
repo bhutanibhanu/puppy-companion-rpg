@@ -86,15 +86,11 @@ func _engaged(scenario: String) -> Dictionary:
 func _force_failed_swap(f: Dictionary) -> bool:
 	var router: Node = f["router"]
 	assert_true(router.load_registry(ROLLBACK_REGISTRY), "the rollback registry loads")
-	var state: Dictionary = {"done": false, "ok": true}
-	var run: Callable = func() -> void:
-		state["ok"] = await router.go_to("occupied_room", "start")
-		state["done"] = true
-	run.call()
-	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return state["done"], 6.0),
-			"go_to finished in time")
+	# The helper returns the router's real bool (false expected: the swap fails and rolls back); only a
+	# stall fails the test.
+	var ok: bool = await EncounterFixture.go_to(self, router, "occupied_room", "start", 6.0)
 	assert_true(router.load_registry(), "the shipped registry is back")
-	return state["ok"]
+	return ok
 
 
 ## Everything a safe restoration leaves behind (acceptance of T20), checked once the rollback and the
@@ -227,7 +223,7 @@ func test_a_successful_swap_mid_encounter_restores_everything_and_records_nothin
 	var old_id: int = s["old_id"]
 	var router: Node = f["router"]
 	var old_world: Node = f["world"]
-	assert_true(await router.go_to("house", "from_outside"), "walked home mid-encounter")
+	assert_true(await EncounterFixture.go_to(self, router, "house", "from_outside"), "walked home mid-encounter")
 	assert_eq(s["reasons"], ["scene_changed"] as Array[String], "the swap tore it down, once")
 	assert_false(GameState.is_encounter_completed(Flow.ID), "nothing recorded")
 	assert_true(GameState.get_flag(Flow.FLAG) == null, "no tags flag")
@@ -243,7 +239,7 @@ func test_a_successful_swap_mid_encounter_restores_everything_and_records_nothin
 	assert_true(await _player_can_step(f), "the player steps in the house")
 	assert_false(is_instance_valid(f["emma"]) and f["emma"].is_inside_tree(), "Emma left with her world")
 	# Back outside: a fresh world, exactly one Cooper, a fresh controller, the encounter starts again.
-	assert_true(await router.go_to("neighborhood", "from_house"), "went outside again")
+	assert_true(await EncounterFixture.go_to(self, router, "neighborhood", "from_house"), "went outside again")
 	var world: Node = router.get_world()
 	assert_true(world != old_world, "a new neighborhood")
 	assert_eq(_cooper_count(world), 1, "exactly one Cooper in it")

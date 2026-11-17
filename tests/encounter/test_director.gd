@@ -16,6 +16,9 @@ const EncounterSession := preload("res://scripts/encounter/encounter_session.gd"
 const EncounterFixture := preload("res://tests/encounter/encounter_fixture.gd")
 const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
 const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
+const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const GridMover := preload("res://scripts/core/grid_mover.gd")
 
 const ID: String = "emma_cooper"
 const DECLINE: String = "No thanks, let's give them space"
@@ -33,6 +36,20 @@ class StubNpcDirector extends Node:
 	func get_npc(_id: String) -> Node:
 		calls += 1
 		return null if calls <= misses else emma
+
+
+## A stand-in router: the real world, but no player, so the controller's setup fails after Cooper spawned.
+class StubRouter extends Node:
+	var world: Node = null
+
+	func get_world() -> Node:
+		return world
+
+	func get_player() -> Node:
+		return null
+
+	func is_transitioning() -> bool:
+		return false
 
 
 func _tree() -> SceneTree:
@@ -119,11 +136,11 @@ func test_a_real_swap_out_and_back_builds_a_fresh_controller_each_entry() -> voi
 	var first: EncounterController = d.get_controller()
 	var first_world: Node = f["world"]
 	var first_id: int = first.get_instance_id()
-	assert_true(await router.go_to("house", "from_outside"), "went home")
+	assert_true(await EncounterFixture.go_to(self, router, "house", "from_outside"), "went home")
 	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return not is_instance_id_valid(first_id), 3.0),
 			"the old controller was freed on the swap")
 	assert_true(d.get_controller() == null, "no controller in the house")
-	assert_true(await router.go_to("neighborhood", "from_house"), "went outside again")
+	assert_true(await EncounterFixture.go_to(self, router, "neighborhood", "from_house"), "went outside again")
 	var world: Node = router.get_world()
 	assert_true(world != first_world, "a new world")
 	var second: EncounterController = d.get_controller()
@@ -162,8 +179,8 @@ func test_a_completed_encounter_builds_nothing_on_a_real_swap_either() -> void:
 	var router: Node = f["router"]
 	var d: EncounterDirector = _director(f)
 	assert_true(GameState.record_encounter(ID, "CALM_OBSERVATION"), "recorded")
-	assert_true(await router.go_to("house", "from_outside"), "went home")
-	assert_true(await router.go_to("neighborhood", "from_house"), "went outside")
+	assert_true(await EncounterFixture.go_to(self, router, "house", "from_outside"), "went home")
+	assert_true(await EncounterFixture.go_to(self, router, "neighborhood", "from_house"), "went outside")
 	assert_true(d.get_controller() == null, "no controller")
 	assert_true(TempCooper.find(router.get_world()) == null, "no Cooper")
 	var emma: Node = (f["main"] as Node).get_npc_director().get_npc("emma")
@@ -201,6 +218,72 @@ func test_emma_that_never_appears_retries_once_and_builds_nothing() -> void:
 	assert_eq(stub.calls, 2, "one retry only")
 	assert_true(d.get_controller() == null, "no controller")
 	assert_eq(d.get_errors().size(), 1, "one error kept")
+	stub.free()
+	await _end(f, d)
+
+
+func _read_json(path: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+
+
+func test_invalid_encounter_data_spawns_no_cooper_and_builds_no_controller() -> void:
+	for scenario: String in ["tuning", "everything"]:
+		var f: Dictionary = await EncounterFixture.build(self)
+		(TempCooper.find(f["world"]) as Node).free()  # no Cooper at all before the build
+		assert_eq(_cooper_count(f["world"]), 0, scenario + ": no Cooper before")
+		var bad: EncounterDB
+		if scenario == "tuning":
+			var tuning: Dictionary = _read_json(EncounterDB.DEFAULT_TUNING)
+			tuning["zones"] = "not a table"
+			bad = EncounterDB.from_data(_read_json(EncounterDB.DEFAULT_ENCOUNTER), tuning, "bad.json")
+		else:
+			bad = EncounterDB.from_data([], 5, "bad.json")
+		assert_false(bad.is_valid(), scenario + ": the injected data is invalid")
+		var d: EncounterDirector = _director(f, {"db": bad})
+		assert_false(d.build_for_current_world(), scenario + ": no build")
+		await EncounterFixture.wait_frames(self, 3)  # a retry, if any, would have run
+		assert_eq(_cooper_count(f["world"]), 0, scenario + ": NO Cooper was spawned")
+		assert_true(d.get_controller() == null, scenario + ": no controller")
+		assert_eq(d.get_children().size(), 0, scenario + ": no controller node")
+		assert_false(f["emma"].has_talk_override(), scenario + ": Emma's override is untouched")
+		assert_true(d.get_errors().size() >= 1, scenario + ": an error was recorded")
+		assert_true(" ".join(d.get_errors()).contains("not valid"), scenario + ": the error says the data is not valid")
+		await _end(f, d)
+
+
+func test_a_setup_failure_frees_the_cooper_this_build_spawned() -> void:
+	var f: Dictionary = await EncounterFixture.build(self)
+	var grid: WorldGrid = f["grid"]
+	var old: Node = TempCooper.find(f["world"])
+	var old_cell: Vector2i = (old.call("get_mover") as GridMover).cell
+	old.free()  # he did not exist before the call
+	assert_eq(_cooper_count(f["world"]), 0)
+	var stub: StubRouter = StubRouter.new()
+	stub.world = f["world"]
+	(f["main"] as Node).add_child(stub)
+	var d: EncounterDirector = _director(f, {"router": stub})
+	assert_false(d.build_for_current_world(), "setup failed, so no build")
+	assert_eq(_cooper_count(f["world"]), 0, "the Cooper this build spawned is gone")
+	assert_true(TempCooper.find(f["world"]) == null, "...not even queued: find() sees nobody")
+	assert_false(grid.is_blocked(old_cell), "no dog is left on the grid (his cell is free)")
+	assert_true(d.get_controller() == null, "no controller")
+	assert_eq(d.get_children().size(), 0, "no controller node left under the director")
+	assert_true(d.get_errors().size() >= 1, "an error was recorded")
+	stub.free()
+	await _end(f, d)
+
+
+func test_a_setup_failure_leaves_a_cooper_that_already_existed() -> void:
+	var f: Dictionary = await EncounterFixture.build(self)
+	var existing: Node = f["cooper"]
+	var stub: StubRouter = StubRouter.new()
+	stub.world = f["world"]
+	(f["main"] as Node).add_child(stub)
+	var d: EncounterDirector = _director(f, {"router": stub})
+	assert_false(d.build_for_current_world(), "setup failed, so no build")
+	assert_true(is_instance_valid(existing) and not existing.is_queued_for_deletion(), "the existing Cooper stays")
+	assert_eq(_cooper_count(f["world"]), 1)
+	assert_true(d.get_controller() == null, "no controller")
 	stub.free()
 	await _end(f, d)
 

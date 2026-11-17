@@ -36,7 +36,9 @@
 ## also clears every input lock a failed test left behind). The UI and SceneRouter autoloads are
 ## never touched. Free any controller or extra node a test added before calling it.
 ##
-## Helpers (all budgeted, never wait forever): wait_frames(test_case, n); wait_until(test_case,
+## Helpers (all budgeted, never wait forever): go_to(test_case, router, scene_id, spawn_id, budget_s = 5.0)
+## -> bool (router.go_to that FAILS the test on a stall; use it for EVERY router.go_to in these tests);
+## run_budgeted(test_case, work: Callable, budget_s, label, on_timeout = Callable()) -> bool; wait_frames(test_case, n); wait_until(test_case,
 ## cond, budget_s = 3.0) -> bool; settle(fixture, budget_s = 3.0) -> bool (no mover moving);
 ## press_e(fixture) (Events.interaction_requested for Emma's Interactable, like E);
 ## step_player(fixture, dir, budget_s = 1.0) -> bool (a real step through the player's controller,
@@ -109,7 +111,7 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	if not await wait_until(test_case, func() -> bool: return main.is_booted(), BUILD_BUDGET_S):
 		test_case.call("assert_true", false, "fixture: the house boot finished")
 		return f
-	if not await router.go_to("neighborhood", "from_house"):
+	if not await go_to(test_case, router, "neighborhood", "from_house", BUILD_BUDGET_S):
 		test_case.call("assert_true", false, "fixture: went outside")
 		return f
 	var world: Node = router.get_world()
@@ -163,6 +165,35 @@ static func dispose(f: Dictionary) -> void:
 	var saved: Variant = f.get("saved_state")
 	if saved is Dictionary:
 		GameState.from_dict(saved)
+
+
+## `router.go_to(scene_id, spawn_id)` with a time budget: a transition that stalls FAILS the calling test
+## (assert_true(false)) after `budget_s` seconds and returns false, instead of hanging until the suite
+## alarm. Otherwise it returns the router's real bool (false is also a legal result, e.g. a forced rollback).
+static func go_to(test_case: Object, router: Node, scene_id: String, spawn_id: String,
+		budget_s: float = 5.0) -> bool:
+	return await run_budgeted(test_case, func() -> bool: return await router.go_to(scene_id, spawn_id),
+			budget_s, "router.go_to(%s, %s)" % [scene_id, spawn_id])
+
+
+## Runs the coroutine `work` (a Callable returning a bool) and waits for it for at most `budget_s` seconds.
+## Returns its result; on a stall it reports through `on_timeout.call(label)` (default: a failed
+## assert_true on `test_case`) and returns false. A stalled `work` is abandoned, not cancelled.
+static func run_budgeted(test_case: Object, work: Callable, budget_s: float, label: String,
+		on_timeout: Callable = Callable()) -> bool:
+	var state: Dictionary = {"done": false, "ok": false}
+	var run: Callable = func() -> void:
+		state["ok"] = await work.call()
+		state["done"] = true
+	run.call()
+	await wait_until(test_case, func() -> bool: return state["done"], budget_s)
+	if not state["done"]:
+		if on_timeout.is_valid():
+			on_timeout.call(label)
+		elif test_case != null:
+			test_case.call("assert_true", false, "%s did not finish within %.1f s" % [label, budget_s])
+		return false
+	return state["ok"] == true
 
 
 static func wait_frames(_test_case: Object, n: int) -> void:

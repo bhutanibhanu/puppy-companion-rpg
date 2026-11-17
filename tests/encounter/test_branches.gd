@@ -51,7 +51,7 @@ const BRANCHES: Dictionary = {
 		"outcome": "CALM_OBSERVATION", "tags": ["approached_gradually", "ended_early"],
 	},
 	"greet_contact": {
-		"pick": Flow.GREET, "until": "GREETING", "stats": Flow.TIER_0, "play": "contact",
+		"pick": Flow.GREET, "until": "GREETING", "stats": Flow.TIER_0, "play": "contact", "open": true,
 		"outcome": "POSITIVE_GREETING", "tags": ["approached_gradually", "greeted"],
 	},
 	"give_room_intervention": {
@@ -166,7 +166,10 @@ func _play(play: String, f: Dictionary, c: EncounterController) -> void:
 ## Runs one row of BRANCHES from E on Emma and checks everything the table says.
 func _check_branch(key: String) -> void:
 	var row: Dictionary = BRANCHES[key]
-	var f: Dictionary = await EncounterFixture.build(self, {"dogs_tick": true})
+	var build: Dictionary = {"dogs_tick": true}
+	if row.get("open", false):
+		build.merge(Flow.OPEN, true)  # open ground: the puppy can really reach Cooper
+	var f: Dictionary = await EncounterFixture.build(self, build)
 	assert_true(f["ok"], key + ": fixture built")
 	GameState.puppy.temperament_id = "curious"
 	for stat: String in row["stats"]:

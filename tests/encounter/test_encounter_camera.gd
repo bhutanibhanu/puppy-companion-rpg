@@ -215,7 +215,7 @@ func test_every_teardown_reason_releases_the_camera() -> void:
 			"completed", "cancelled":
 				c.teardown(reason)
 			"scene_changed":
-				assert_true(await f["router"].go_to("house", "from_outside"), "walked back inside")
+				assert_true(await EncounterFixture.go_to(self, f["router"], "house", "from_outside"), "walked back inside")
 			"world_detached":
 				parent.remove_child(emma)
 			"world_freed":

@@ -31,7 +31,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T22 — Movie-mode check of the encounter
 - [x] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 - [x] T24 — Visual-check fixes: Q before talking shows the dogs, Give them more room moves away from the puppy (added after T22)
-- [ ] T25 — QA fix round 1: contact must really happen, validate before spawning Cooper, budgeted router awaits in tests
+- [x] T25 — QA fix round 1: contact must really happen, validate before spawning Cooper, budgeted router awaits in tests
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -337,5 +337,5 @@ Verify + QA run automatically: the Sonnet verifier and Codex in parallel, once, 
   - Every `await ...router.go_to(...)` in tests/encounter (the fixture and the tests) SHALL have a per-await time budget through one fixture helper, so a stalled transition fails the test instead of hanging until the suite alarm.
   - `tuning.json` notes for `lock_budget_s` and `staging.retreat_steps` SHALL say they are validated but not used yet (no watchdog, one fixed retreat step).
 - **Tests:** the existing fence test now asserts no contact, no `greeted`, still End -> `CALM_OBSERVATION`; a contact-possible case still reaches `POSITIVE_GREETING` with the dogs adjacent; a director test with an invalid db spawns no Cooper; a director test where setup fails frees the spawned Cooper; a fixture helper test (a go_to that exceeds its budget fails the test, not the suite); full suite and boot smoke green.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T25`)
 

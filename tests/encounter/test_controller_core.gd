@@ -309,7 +309,7 @@ func test_teardown_scene_changed_during_a_real_router_swap() -> void:
 	var f: Dictionary = await EncounterFixture.build(self)
 	var c: EncounterController = _controller(f)
 	_engage(f, c)
-	assert_true(await f["router"].go_to("house", "from_outside"), "walked back inside")
+	assert_true(await EncounterFixture.go_to(self, f["router"], "house", "from_outside"), "walked back inside")
 	assert_true(c.is_torn_down(), "the swap tore the encounter down")
 	assert_eq(c.get_teardown_reason(), "scene_changed")
 	assert_false(f["puppy"].is_held(), "the puppy was released")

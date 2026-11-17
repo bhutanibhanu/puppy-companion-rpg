@@ -70,11 +70,13 @@
 ##                                     actions}], state stays. GREETING: -> CONTEXT_DECISION,
 ##                                     [{type:"show_menu", phase:"GREETING", actions}] with
 ##                                     checkpoint false (so "continue" is absent).
-##  {type:"action", id, has_room_behind}
+##  {type:"action", id, has_room_behind, contact_possible}
 ##                                     SETUP (NO_STAGE menu), OBSERVING or CONTEXT_DECISION, and
 ##                                     only an id that is in the last menu shown (the menu is
 ##                                     consumed by the action). has_room_behind is used for the
-##                                     RECOVERY menu. Ids:
+##                                     RECOVERY menu. contact_possible (bool, the controller's dry
+##                                     run; a missing key counts as true) gates "continue"'s
+##                                     contact. Ids:
 ##   "continue"      (checkpoint) -> GREETING. When tier >= 1 and Cooper is EXCITED or PULLING:
 ##                   pressure + continue_pressure, history.continued_while_uneasy = true, Cooper
 ##                   EXCITED -> PULLING. When pressure >= overwhelm_limit(tier): history.limit_reached,
@@ -82,9 +84,10 @@
 ##                   {type:"show_menu", phase:"RECOVERY", actions}] (Cooper's state is not changed
 ##                   here, the controller's Emma steps in by herself). Otherwise, at the CLOSE
 ##                   checkpoint with contact allowed (tier 0, or tier 1 with pressure 0 and Cooper
-##                   SETTLED): history.contact, Cooper -> GREETING, [{type:"contact"}, resolve
-##                   command]. Otherwise [{type:"movement_free"}] (tier 2, or tier 1 not settled, gets
-##                   no contact at the close checkpoint, and Cooper stays as he is).
+##                   SETTLED) and contact_possible: history.contact, Cooper -> GREETING,
+##                   [{type:"contact"}, resolve command]. Otherwise [{type:"movement_free"}] (tier 2,
+##                   tier 1 not settled, or the puppy could not physically meet Cooper, gets no contact
+##                   at the close checkpoint, and Cooper stays as he is).
 ##   "give_room"     history.gave_room, pressure - give_room_relief (never below 0), Cooper ->
 ##                   SETTLED when legal. Then the shared step below. -> GREETING.
 ##                   [{type:"give_room"}, {type:"movement_free"}].
@@ -417,10 +420,11 @@ func _on_action(event: Dictionary) -> Array[Dictionary]:
 	if not _menu_actions.has(id):
 		return _none()
 	var has_room: bool = event.get("has_room_behind", false) == true
+	var contact_possible: bool = event.get("contact_possible", true) != false  # missing = possible
 	_menu_actions = []
 	match id:
 		"continue":
-			return _action_continue(has_room)
+			return _action_continue(has_room, contact_possible)
 		"give_room":
 			_history["gave_room"] = true
 			_cooper = EncounterRules.cooper_next(_cooper, EncounterRules.EV_GIVE_ROOM)
@@ -453,7 +457,7 @@ func _on_action(event: Dictionary) -> Array[Dictionary]:
 	return _none()
 
 
-func _action_continue(has_room: bool) -> Array[Dictionary]:
+func _action_continue(has_room: bool, contact_possible: bool = true) -> Array[Dictionary]:
 	var at_zone: String = _checkpoint_zone
 	_set_state(GREETING)
 	if _tier >= 1 and (_cooper == EncounterRules.COOPER_EXCITED
@@ -467,7 +471,7 @@ func _action_continue(has_room: bool) -> Array[Dictionary]:
 		var cmd: Dictionary = _open_menu(EncounterRules.PHASE_RECOVERY, has_room, false)
 		_set_state_keep_menu(CONTEXT_DECISION)
 		return [{"type": "overwhelmed", "pressure": _pressure}, cmd]
-	if at_zone == EncounterRules.ZONE_CLOSE and _contact_allowed():
+	if at_zone == EncounterRules.ZONE_CLOSE and _contact_allowed() and contact_possible:
 		_history["contact"] = true
 		_cooper = EncounterRules.cooper_next(_cooper, EncounterRules.EV_CONTACT)
 		var out: Array[Dictionary] = [{"type": "contact"}]

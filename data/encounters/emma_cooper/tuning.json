@@ -9,7 +9,7 @@
 		"close_max": 2
 	},
 	"staging": {
-		"_note": "Stage.find (design §4.1). walk_max: most steps Emma walks to the stage. observe_min plus staging_margin: least distance from Cooper's start cell to the puppy. lead_reach: how far Cooper may be from Emma. back_room: free cells needed behind Emma. step_back_cells: steps Emma takes in Give them more room. retreat_steps: steps a tier 2 puppy backs up.",
+		"_note": "Stage.find (design §4.1). walk_max: most steps Emma walks to the stage. observe_min plus staging_margin: least distance from Cooper's start cell to the puppy. lead_reach: how far Cooper may be from Emma. back_room: free cells needed behind Emma. step_back_cells: steps Emma takes in Give them more room. retreat_steps: validated but not used yet (the tier 2 retreat is one fixed step).",
 		"walk_max": 8,
 		"observe_min": 5,
 		"staging_margin": 1,
@@ -38,7 +38,7 @@
 		"ask_owner_relief": 1
 	},
 	"timings": {
-		"_note": "Seconds, except the two counts. retry_s: pause between blocked-step retries. step_retry_max: retries before a re-plan. settle_timeout_s: longest wait for an actor to stand still. cooper_start_steps: most steps Cooper takes to reach his start cell. react_repeat_s: least time between repeated reaction cues. lock_budget_s: longest the encounter holds an input lock before it gives up and tears down. cooper_surge_steps: most steps Cooper takes toward the puppy at a checkpoint, always inside his lead.",
+		"_note": "Seconds, except the two counts. retry_s: pause between blocked-step retries. step_retry_max: retries before a re-plan. settle_timeout_s: longest wait for an actor to stand still. cooper_start_steps: most steps Cooper takes to reach his start cell. react_repeat_s: least time between repeated reaction cues. lock_budget_s: validated but not used yet (no lock watchdog exists). cooper_surge_steps: most steps Cooper takes toward the puppy at a checkpoint, always inside his lead.",
 		"retry_s": 0.3,
 		"step_retry_max": 2,
 		"settle_timeout_s": 3.0,

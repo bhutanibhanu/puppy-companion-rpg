@@ -278,13 +278,14 @@ static func walk_toward(t: TestCase, f: Dictionary, c: EncounterController, min_
 	return menu_open(f)
 
 
-## The greeting at tier 0 up to the contact: Continue at the approach checkpoint and at the close one
-## (real steps EAST along row 16 on the default geometry), through to the teardown.
+## The greeting at tier 0 up to the contact: Continue at the approach checkpoint and at the close one,
+## through to the teardown. Build the fixture with OPEN (open ground): on the default geometry a fence
+## and Emma keep the puppy from reaching Cooper, so there is no contact there (T25).
 static func greet_to_contact(t: TestCase, f: Dictionary, c: EncounterController) -> void:
-	t.assert_true(await walk_to_menu(t, f, c), "the approach checkpoint opened")
+	t.assert_true(await walk_toward(t, f, c), "the approach checkpoint opened")
 	t.assert_true(await pick(t, f, CONTINUE), "Continue at the approach")
 	t.assert_true(await resumed(t, f, c), "movement resumed")
-	t.assert_true(await walk_to_menu(t, f, c), "the close checkpoint opened")
+	t.assert_true(await walk_toward(t, f, c, 1, 1), "the close checkpoint opened")
 	t.assert_true(await pick(t, f, CONTINUE), "Continue at the close checkpoint")
 	await EncounterFixture.drive_ui(t, f["ui"], [] as Array[String],
 			func() -> bool: return c.is_torn_down(), BUDGET_S)

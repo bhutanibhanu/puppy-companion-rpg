@@ -654,10 +654,11 @@ func test_contact_at_tier_0_brings_the_dogs_next_to_each_other_once() -> void:
 	await _end(f, c)
 
 
-func test_contact_with_a_fence_between_the_dogs_gets_as_close_as_the_lead_allows() -> void:
+func test_contact_that_cannot_physically_happen_is_not_played_and_the_player_can_still_end() -> void:
 	# The default geometry: a fence cell stands between the dogs and Emma blocks the gap, so there is
-	# no cell next to Cooper that the puppy can reach. Nothing crashes, nobody walks through the
-	# fence, and the greeting still plays and resolves.
+	# no cell next to Cooper that the puppy can reach inside his lead. The controller's dry run says so
+	# (`contact_possible` false), so Continue plays no contact line, resolves nothing, adds no `greeted`
+	# tag, and movement resumes, exactly like tier 2. End then records CALM_OBSERVATION.
 	var s: Dictionary = await _staged(TIER_0)
 	var f: Dictionary = s["f"]
 	var c: EncounterController = s["c"]
@@ -667,16 +668,49 @@ func test_contact_with_a_fence_between_the_dogs_gets_as_close_as_the_lead_allows
 	assert_true(await _pick(f, CONTINUE))
 	assert_true(await _resumed(f, c))
 	assert_true(await _walk_to_menu(f, c), "the close checkpoint opened")
+	assert_eq(c.get_session().get_last_zone(), "close")
+	assert_false(c._contact_possible(), "the dry run: the puppy cannot reach a cell next to Cooper")
 	var before: int = _dist(f["puppy"], f["cooper"])
+	var cooper0: Vector2i = _cell(f["cooper"])
+	var puppy0: Vector2i = _cell(f["puppy"])
+	assert_true(await _pick(f, CONTINUE))
+	assert_true(await _resumed(f, c), "movement resumed")
+	await EncounterFixture.wait_frames(self, 30)
+	assert_false(c.get_session().is_resolved(), "nothing resolved")
+	assert_false(c.get_session().get_history()["contact"], "no contact in the history")
+	assert_false(c.get_session().get_tags().has("greeted"), "no greeted tag")
+	assert_true(f["ui"].get_dialogue_id() != "emma_cooper.contact", "no contact line")
+	assert_eq(_cell(f["cooper"]), cooper0, "Cooper did not move")
+	assert_eq(_cell(f["puppy"]), puppy0, "the puppy was not walked anywhere")
+	assert_true(_dist(f["puppy"], f["cooper"]) >= before, "the dogs are never closer than before")
+	assert_true(_lead_max <= _lead_reach(), "Cooper stayed inside his lead (max %d)" % _lead_max)
+	assert_eq(completions.size(), 0, "no POSITIVE_GREETING record")
+	assert_false(GameState.is_encounter_completed("emma_cooper"), "not recorded yet")
+	await _finish(f, c)
+	assert_eq(c.get_session().get_outcome(), "CALM_OBSERVATION", "End records a calm observation")
+	assert_eq(completions.size(), 1, "recorded once")
+	assert_eq(completions[0][1], "CALM_OBSERVATION")
+	assert_false((completions[0][2] as Array).has("greeted"), "no greeted tag recorded")
+	await _end(f, c)
+
+
+func test_contact_possible_dry_run_is_true_on_open_ground_and_changes_nothing() -> void:
+	var s: Dictionary = await _staged(TIER_0, "curious", GREET, OPEN)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	await _to_close_checkpoint(f, c)
+	var cells: Array[Vector2i] = [_cell(f["puppy"]), _cell(f["cooper"]), _cell(f["emma"])]
+	assert_true(c._contact_possible(), "open ground: contact is possible")
+	assert_eq([_cell(f["puppy"]), _cell(f["cooper"]), _cell(f["emma"])], cells, "the dry run moved nobody")
+	assert_false(f["puppy"].is_held(), "...and held nobody")
 	assert_true(await _pick(f, CONTINUE))
 	assert_true(await EncounterFixture.wait_until(self, func() -> bool:
 		return f["ui"].get_dialogue_id() == "emma_cooper.contact", 4.0), "the contact line is shown")
-	assert_true(_dist(f["puppy"], f["cooper"]) <= before, "the dogs are not farther apart")
-	assert_true(_lead_max <= _lead_reach(), "Cooper stayed inside his lead (max %d)" % _lead_max)
+	assert_true(_dist(f["puppy"], f["cooper"]) <= 1, "the dogs stand next to each other")
 	await EncounterFixture.drive_ui(self, f["ui"], [] as Array[String],
 			func() -> bool: return c.is_torn_down(), BUDGET_S)
 	assert_eq(c.get_session().get_outcome(), "POSITIVE_GREETING")
-	assert_eq(completions.size(), 1, "recorded once")
+	assert_true(c.get_session().get_tags().has("greeted"), "tag greeted")
 	await _end(f, c)
 
 
@@ -859,15 +893,13 @@ func _check_flow(key: String, outcome: String, completions: Array, before: Dicti
 
 
 func test_flow_positive_greeting() -> void:
-	var s: Dictionary = await _staged(TIER_0)
+	# Open ground, so the puppy can really reach Cooper (the default geometry has a fence: no contact).
+	var s: Dictionary = await _staged(TIER_0, "curious", GREET, OPEN)
 	var f: Dictionary = s["f"]
 	var c: EncounterController = s["c"]
 	var completions: Array = _watch_completed(c)
 	var before: Dictionary = _stats()
-	assert_true(await _walk_to_menu(f, c))
-	assert_true(await _pick(f, CONTINUE))
-	assert_true(await _resumed(f, c))
-	assert_true(await _walk_to_menu(f, c))
+	await _to_close_checkpoint(f, c)
 	assert_true(await _pick(f, CONTINUE))
 	await EncounterFixture.drive_ui(self, f["ui"], [] as Array[String],
 			func() -> bool: return c.is_torn_down(), BUDGET_S)

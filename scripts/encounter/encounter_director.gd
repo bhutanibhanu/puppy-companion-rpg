@@ -149,6 +149,8 @@ func build_for_current_world() -> bool:
 			return true
 		_drop_controller()
 	var encounter: EncounterDB = get_db()
+	if not _data_ok(encounter):
+		return false
 	var encounter_id: String = encounter.get_encounter_id()
 	if _state().call("is_encounter_completed", encounter_id):
 		return false  # done: no controller, no override, no Cooper
@@ -164,11 +166,31 @@ func build_for_current_world() -> bool:
 	return _build(world, emma, encounter)
 
 
+## The tuning sections the controller needs (its setup rejects the encounter without them).
+const REQUIRED_TUNING: Array[String] = ["zones", "tiers", "pressure", "consequences"]
+
+
+## True when the encounter data is usable (valid, and the tuning sections the controller needs are
+## there). Otherwise the problem is reported (get_errors, push_error) and false is returned.
+func _data_ok(encounter: EncounterDB) -> bool:
+	if not encounter.is_valid():
+		_error("the encounter data is not valid (%s); no encounter in this world" % ", ".join(encounter.get_errors()))
+		return false
+	for section: String in REQUIRED_TUNING:
+		if not encounter.has_tuning(section):
+			_error("the encounter tuning has no valid \"%s\" section; no encounter in this world" % section)
+			return false
+	return true
+
+
 func _build(world: Node, emma: Node, encounter: EncounterDB) -> bool:
+	if not _data_ok(encounter):  # BEFORE anything is spawned: invalid data never leaves a dog on the grid
+		return false
 	var puppy_node: Node = _puppy()
 	if puppy_node == null:
 		_error("no puppy to build the encounter with")
 		return false
+	var cooper_existed: bool = TempCooper.find(world) != null
 	var cooper: Node = TempCooper.spawn(world, emma, encounter)
 	if cooper == null:
 		_error("Cooper could not be spawned; no encounter in this world")
@@ -186,6 +208,8 @@ func _build(world: Node, emma: Node, encounter: EncounterDB) -> bool:
 		_error("the controller setup failed")
 		remove_child(controller)
 		controller.free()
+		if not cooper_existed and is_instance_valid(cooper):
+			cooper.free()  # this build spawned him: free() vacates the grid, no dog without a controller
 		return false
 	controller.completed.connect(_on_controller_completed)
 	controller.teardown_done.connect(_on_controller_teardown.bind(controller))
