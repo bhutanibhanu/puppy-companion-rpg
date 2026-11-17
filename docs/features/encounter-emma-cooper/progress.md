@@ -11,7 +11,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
 - [x] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
-- [ ] T5 — Pure `Stage.find` (staging search)
+- [x] T5 — Pure `Stage.find` (staging search)
 - [ ] T6 — Pure `EncounterSession` state machine
 - [ ] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - [ ] T8 — `npc_actor.gd`: the talk override (S4)
@@ -98,7 +98,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Each rule SHALL be rejectable in isolation: distance to the puppy below the minimum, no free cell beside `E`, no monotone path, fewer than `back_room` cells behind `E`, no safe retreat for the player, a door within `leave_radius`.
   - The same inputs SHALL give the same output.
 - **Tests:** on the real neighborhood map, every Emma route waypoint has a stage with the player standing next to her and the puppy behind the player; positions between waypoints along the real path loop; one test per rejected rule on small hand-built grids; a pinched sidewalk gives `{}`; determinism.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T5`)
 
 ### T6 — Pure `EncounterSession` state machine
 - **Goal:** The spec 02 §4 states plus SETUP and OBSERVING, as a pure machine that takes events and returns commands.
