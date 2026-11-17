@@ -1,7 +1,8 @@
 # First-outing plan (authoritative)
 
 _Rewritten 2026-11-16 from the planning chat. Owner decisions: [spec 06](specs/06-owner-decisions-2026-11-16.md),
-[spec 07](specs/07-owner-decisions-2026-11-16.md) (follow-up, 2026-11-16).
+[spec 07](specs/07-owner-decisions-2026-11-16.md) (follow-up, 2026-11-16). Art direction: [spec 05](specs/05-art-direction.md)
+(approved 2026-11-16, with art package v1.1).
 Status of each lane lives in [`DEV_STATUS.md`](DEV_STATUS.md), not here._
 
 **This is the authoritative implementation plan** (06 §4.1): the game's goal, approved scope,
@@ -37,17 +38,23 @@ Only a planning chat changes this file, on `main`, with the owner's approval. La
 
 | ID | Decision | Recommendation | Needed before |
 |---|---|---|---|
-| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Pending the art chat's visual comparisons (07 §3).** | **(a)** integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, and a designed backdrop instead of the gray. **(b)** Keep 1× and replace only the gray with a backdrop. Recommended: (a). | Any house-framing work (art-pass-1's backdrop, or a camera change) |
+| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Trial approved 2026-11-16 (spec 05 §4.4); final acceptance PENDING the in-game play check.** | The approved **trial** is **(a)**: integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, a designed backdrop and wall frame instead of the gray, and dialogue anchored to the top when the interaction target is in the lower half of the view. Final acceptance is the owner's in-game check of movement, scrolling, doors and interactions in window and fullscreen. If it fails, fall back to **(b)**: keep 1× and replace only the gray with the backdrop (spec 05 §8.8). Build the trial behind a switch, so either outcome is cheap. | Final acceptance of house framing (the trial work itself is unblocked) |
 | **PD-2** | **Fallback cut order** if the schedule slips | Cut in this order: (1) the recognition emote, (2) discoveries reduced to 3, (3) kneel to reassure (stepping back and resting at home stay as recovery), (4) Emma's repeat meeting reduced to one line. Never cut: the encounter, the reflection, art, audio, the camera fixes. | The first cut |
 | **PD-4** | **Leash attachment** (06 §2.4) | The leash clips on when collected. A separate stored flag `leash.attached`, written only by a puppy-lane helper (`attach()` / `detach()` / `is_attached()`). opening-flow calls `attach()` after collection, and day-flow calls `detach()` when the walk ends. A leash line shows outdoors. Following is unchanged. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. | puppy-m2 and opening-flow design approval |
 | **PD-5** | **Greeting cooldown intent** (owner feedback) | npc-m2 verifies the four cases in `docs/lanes/npc.md` and explains them in plain words. Then the owner chooses: 8 s from the bubble, or from the end of the notice. | npc-m2's cooldown fix |
-| **PD-6** | **Art package** (spec 05, from the art chat) | Must cover the needs in §6. Any sprite-size change, or any release with placeholder art, needs the owner's approval (06 §2.8). | art-pass-1 |
 
 When the owner settles one, the planning chat records it in a new owner-decisions spec and
 updates this table.
 
 **Settled:**
 
+- **PD-6** (2026-11-16): the art package v1.1 is **approved**, with owner decisions D1–D7 recorded in
+  [spec 05](specs/05-art-direction.md) §4. Package: `/Users/ray/dev/puppy-companion-art-work/package/`
+  (zip `puppy-rpg-art-package-v1.1.zip`); its handoff is `package/docs/ART_PASS_1_HANDOFF.md`. It sits
+  outside the repo, and lanes copy only what they import into `assets/`. Any sprite-size change, or
+  any release with placeholder art, still needs the owner's approval (06 §2.8). **art-pass-1 can start.**
+- **PD-1 trial** (2026-11-16): the 2× indoor framing trial is approved (see PD-1 above). Final
+  acceptance stays pending the in-game play check.
 - **PD-3** (07 §1): player-facing save/load and Continue are deferred for this build, as an
   explicit scope reduction against 03 §14. Memory persists across scene changes, and the
   serialization tests stay.
@@ -108,7 +115,7 @@ the opening to reach a duration.
 
 | System | December scope | Lane |
 |---|---|---|
-| Opening | Menu (New Game, Settings, Quit), creation, intro, first interaction, feeding, leash, door gate, the outing-goal line | opening-flow |
+| Opening | Menu (New Game, Settings, Credits, Quit; the Credits entry opens the art lane's panel, spec 05 §4.7), creation, intro, first interaction, feeding, leash, door gate, the outing-goal line | opening-flow |
 | Leash | PD-4 | puppy-m2 (helper, line), opening-flow (attach), day-flow (detach) |
 | Walk content | Discoveries as Interactables with dialogue and a puppy reaction, flags `walk.discovered.<id>`, a park-arrival marker, a readable route [plan] | world-m2 |
 | Encounter | Spec 02 §14 in full, plus stat-dependent reactions, pushing too far and recovering, stats applied once, and **behavior tags** for the reflection (lanes.md §11 S9) [plan] | encounter-emma-cooper |
@@ -117,7 +124,7 @@ the opening to reach a duration.
 | Neighbor | Mrs. Wilson's scene on the shared memory system (03 §9, §14) | npc-m4 |
 | Puppy behavior, only what the outing needs [06] | Stress (stays close, `...`) and Energy (lies down when idle) outside encounters; Confidence at discoveries; **kneel to reassure** (E on your puppy lowers Stress, has a cooldown, gives no Bond; PD-2 item 3); a recognition emote for familiar people and dogs (PD-2 item 1); the homecoming poses | puppy-m2 |
 | Return and reflection | The end-of-walk prompt, saving the puppy's stats on leaving home, choosing the homecoming pose, the four-line reflection from authored templates, the end card, world phases (03 §12) | day-flow |
-| Camera and display [06, 07] | House framing (PD-1, pending the art chat's comparisons). The southern-edge shake (REMINDERS R3) is **deferred** (07 §2): if it recurs in playtesting, camera-fix reopens. | art-pass-1 and/or a camera change, per PD-1 |
+| Camera and display [06, 07, 05] | House framing (PD-1: the 2× indoor trial is approved, final acceptance pending the in-game check). The southern-edge shake (REMINDERS R3) is **deferred** (07 §2): if it recurs in playtesting, camera-fix reopens. | art-pass-1 and/or a camera change, per PD-1 |
 | Audio [06] | 2 music loops (home, outside), about 8–10 sound effects, separate Music and SFX buses, volume sliders in Settings and an Esc pause menu. No fifth autoload: the player node sits under Main through a listed `main.gd` change [plan]. | audio-m1 |
 | Builds [06 §2.7] | E1 after Slice A; E2 after real art imports | exports-e1, art-pass-1 |
 
@@ -141,11 +148,20 @@ Repeat conversations change no stats. Reassuring only lowers Stress.
 
 ## 6. Art, dialogue and audio
 
-- **Art (art-pass-1, from spec 05 / PD-6) [06]:** home and neighborhood tiles plus discovery
-  props, the 4 player presets with recolorable clothing, Emma and Mrs. Wilson, dogs (3 breed
-  silhouettes × 2 furs, plus Cooper) with walk, idle and the outing's poses (sit, lie down,
-  excited, uneasy), emotes, a pixel font, the dialogue box style, and the house backdrop (PD-1).
-  Its first task is the headless image-import hang (OQ-D6). The current sprite sizes and sheet
+- **Art (art-pass-1, from [spec 05](specs/05-art-direction.md), PD-6 settled) [06, 05]:** home and
+  neighborhood tiles plus discovery props, the 4 player presets with recolorable clothing, Emma and
+  Mrs. Wilson, dogs (3 breed silhouettes × 2 furs, plus Cooper) with the **required poses: walk,
+  idle, sit, lie down, excited, uneasy**, emotes, a pixel font, the dialogue box style, and the
+  house backdrop (PD-1). Sniff and the other extra dog animations (playful or cautious variants, a
+  happy tail flourish, stressed, rest variants) are **optional or later** (05 §5). The player's kneel
+  pose is needed only if opening-flow shows the kneel visually (text-only is the fallback). Dogs
+  start with **one Retriever, then an owner review** before Corgi and Beagle (05 §4.1); labelled
+  Shiba placeholders are fine in development builds. **Credits (05 §4.7):** the art lane supplies the
+  credits panel and attribution text; **opening-flow owns the Credits entries** in the main and pause
+  menus, and the art lane builds no menus. Its first task is the image-import proof (05 §8.1,
+  OQ-D6): a tile sheet, a human sheet and the Monogram font loaded through actual Godot scene
+  resources from a fresh clone, using an art-owned scene (proposed `assets/proof/import_proof.tscn`)
+  and a test under `tests/art/`. The current sprite sizes and sheet
   layout stay (`visual-direction.md` §2–§3). Changes need owner approval (06 §2.8). A per-fur
   palette change to `breeds.json` is a contract change (OQ-D12).
 - **Dialogue [06, 04 §1–2]:** handcrafted, with personality, clear choices and follow-up. The
@@ -159,15 +175,15 @@ Repeat conversations change no stats. Reassuring only lowers Stress.
 
 A **rolling queue with at most three lane chats at once**. When a slot frees up, the
 planning chat opens the next lane whose "Needs" have all merged to `main`, and gives the owner
-its opening prompt (`docs/workflow/lane-prompts.md`). **art-pass-1 jumps the queue as soon as
-PD-6 is settled.**
+its opening prompt (`docs/workflow/lane-prompts.md`). **art-pass-1 jumps the queue: PD-6 is settled
+(2026-11-16), so it can start now.**
 
 | # | Slug | Lane | Delivers | Needs (merged) | Serves |
 |---|---|---|---|---|---|
 | 0 | (planning) | — | This plan, spec 06, lanes.md §11 | — | — |
 | 1 | `encounter-emma-cooper` | encounter | Slice A on the **current graybox** (07 §4): §4 Encounter, the temporary Cooper (S5), taking control of Emma (S3–S4) | step 0 | AC-5, AC-6, AC-7 |
 | 2 | `npc-m2` | npc | §4 NPC memory, Emma's speed, cooldown check (PD-5), serialization tests (07 §1) | step 0 | AC-8, AC-11 |
-| ★ | `art-pass-1` | art | §6 art, the house backdrop per PD-1, E2. **Queued for review of the art package** (07 §4). | PD-6 (and PD-1 for framing) | AC-11, AC-12, AC-13 |
+| ★ | `art-pass-1` | art | §6 art per spec 05, the house backdrop and the 2× indoor trial per PD-1, E2. **Ready to start**: the art package v1.1 and spec 05 are approved (PD-6). Import proof first, then one Retriever and an owner review. | PD-6 settled. PD-1 final acceptance is pending the play check. | AC-11, AC-12, AC-13 |
 | — | `camera-fix` | integrator | **Deferred** (07 §2). Reopens only if the southern shake (R3) recurs in playtesting. | the shake recurs | AC-11 |
 | 4 | `exports-e1` | integrator | Export templates installed (the folder is empty today), `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build | Slice A | AC-13 |
 | 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
@@ -257,7 +273,7 @@ Lanes cite these IDs in their plan alignment line (§11).
 1. `CLAUDE.md` (loaded automatically).
 2. **This file**: all of it, especially its own lane row (§7), §0 and the ACs it serves (§10).
 3. The owner-decision specs [`06`](specs/06-owner-decisions-2026-11-16.md) and
-   [`07`](specs/07-owner-decisions-2026-11-16.md), and the other specs its lane row and §3 cite (01 and 04 always, 05 for anything visual once it exists).
+   [`07`](specs/07-owner-decisions-2026-11-16.md), the art-direction spec [`05`](specs/05-art-direction.md) (for anything visual, and for the art lane's whole scope), and the other specs its lane row and §3 cite (01 and 04 always).
 4. [`workflow/lanes.md`](workflow/lanes.md): ownership (§3), contracts (§4, §6), and the shared
    interface (§11) if it touches it.
 5. [`GAME_DESIGN.md`](GAME_DESIGN.md), plus the [`DECISIONS.md`](DECISIONS.md) and
