@@ -232,7 +232,7 @@ met"; reads never create it.
 
 | Call | Notes |
 |---|---|
-| `record_interaction(npc_id, interaction) -> bool` | **S7.** `interaction = {event_id: String, outcome: String, tone: "positive"/"calm"/"stressful", tags: Array[String] = [], concern: String = "", familiarity: Dictionary = {}}`. All-or-nothing. A repeat `event_id` or invalid input returns false and writes nothing (`get_errors()` has the reason). |
+| `record_interaction(npc_id, interaction) -> bool` | **S7.** `interaction = {event_id: String, outcome: String, tone: "positive"/"calm"/"stressful", tags: Array[String] = [], concern: String = "", familiarity: Dictionary = {}}`. An omitted `concern` or `""` means **no concern**; any other value that is not a snake_case String is rejected. Unknown keys are rejected. All-or-nothing. A repeat `event_id` or invalid input returns false and writes nothing (`get_errors()` has the reason). |
 | `record_met(npc_id) -> bool` | Sets met, tag `met_player`, relationship `acquaintance`. True once. |
 | `acknowledge(npc_id, concern_id) -> bool` | The check-in (open concern) or recovery (resolved concern) line was delivered. |
 | `raise_familiarity(npc_id, subject, level) -> bool` | `unfamiliar` < `met` < `comfortable`, raise-only. Subjects are free ids (`emma`, `cooper`). |
@@ -282,3 +282,65 @@ Also published: `WorldPhase.set_phase(phase) -> bool` (`scripts/npc/world_phase.
 The four npc-m1 cleanup items above stay open: the facing-name map duplicated in `NpcRoutine` /
 `NpcDirector` / `NpcDB`; the `NpcDB._is_int` range clamp; requiring the `waypoint:` prefix on
 marker-contract routes; `NpcDirector.get_errors()` carrying route errors (QA round 3).
+
+## npc-m2: what shipped (build complete 2026-11-17)
+
+_Decisions D-043, D-044, D-045 and assumptions A-019, A-020, A-021 are `planned (npc-m2)` in
+`DECISIONS.md`, and flip to `active` at merge. The published API above is unchanged except where
+this section says so._
+
+### Shipped
+
+- **`scripts/npc/npc_memory.gd`** (`NpcMemory`): the record, reads, `record_met`,
+  `record_interaction`, `acknowledge`, `raise_familiarity`, `select_variant`. Extra public helpers:
+  static `default_record()`, `normalize_record(raw)`, `is_valid_id(v)`, `raise_familiarity_in(...)`,
+  `apply_concern_rules(...)`, and constants (`VARIANTS`, `TONES`, `BOUNDARY_TAGS`, the learned-name
+  tags).
+- **`scripts/npc/world_phase.gd`** (`WorldPhase.set_phase`). A `StringName` phase is rejected, not
+  converted: pass the `GameState.WORLD_PHASES` Strings.
+- **`scripts/npc/npc_dialogue_rules.gd`**: `register(rules, memory)`, atomic. The `npc_event` effect
+  applier returns `{npc_event: "acknowledge"|"met"|"interaction", npc, applied: bool}`.
+- **`scripts/npc/npc_routine.gd`**: the cooldown change (D-045) and `start_cooldown()`.
+- **`scripts/npc/npc_db.gd`**: the `step_time_s` key (`DEFAULT_STEP_TIME_S` 0.15, `MAX_STEP_TIME_S` 2.0).
+- **`scripts/npc/npc_actor.gd`**: one change, in `configure()` (the mover's `step_time` from the
+  def). **None of the encounter lane's S3 functions are touched.**
+- **`data/npcs/emma.json`**: `step_time_s` 0.30, `notice_radius` stays 2.
+- **Contract changes: none** in `scripts/core/`, `main.gd`, `project.godot` or the dialogue lane.
+
+### Behavior notes
+
+- `record_interaction`: `event_id` is any non-empty String (no snake_case rule). Unknown keys are
+  rejected. An omitted or `""` concern means no concern.
+- **Design wording changed once:** design §6's "tag-recording" dialogue effect is built as the
+  `interaction` body of `npc_event` (the owner approved this at checkpoint 2). There is no
+  `record_tag` call.
+- **Cooldown (D-045), the numbers.** Emma's notice radius 2, notice cap 6 s, cooldown 8 s. The first
+  bubble is at 0 s. Staying nearby: the cooldown ends at 8 s and she never greets again. Leave at 3
+  and return at 6: nothing, and nothing when it ends at 8 either. Leave at 3 and return at 12: a
+  bubble at 12. Talk from 1 to 4: a fresh 8 s from 4, ending at 12. Earliest repeat: about 8 s
+  after the first bubble, by stepping away at once. These are pinned by
+  `tests/npc/test_npc_cooldown.gd`.
+- **Test method (OQ-D2 resolved):** `tests/npc/test_npc_memory_dialogue.gd` (fixture dialogue:
+  first meeting, repeat meeting, outcomes, check-in, recovery, learned-name gate) and
+  `tests/npc/test_npc_serialization.gd` (`to_dict` / `from_dict` plus a JSON trip).
+- **A finding for the integrator (not an npc-m2 problem):** JSON turns every number into a float.
+  `NpcMemory` re-ints its own known fields on read, but `GameState.flags` holds any Variant, so a
+  future **numeric flag** would come back as a float after a JSON trip. Today's flags are bool or
+  String, so nothing breaks. Keep this in mind when player-facing save returns (deferred, 07 §1).
+
+### For other lanes
+
+- **npc-m3:** everything in "For npc-m3" above, plus: recording `met` from ordinary conversations,
+  the production dialogue wiring, Emma's real memory-aware lines, Cooper, and any routine change
+  driven by the world phase are yours. Use `WorldPhase` for nothing (day-flow writes it).
+- **encounter:** S3 is untouched. `routine.start_cooldown()` is available to your resume (optional).
+  Emma's scripted steps follow her 0.30 s pace.
+- **day-flow:** `WorldPhase.set_phase` is the writer for `GameState.world_phase`.
+- **puppy-m2:** read puppy familiarity with `NpcMemory.get_familiarity(npc_id, subject)`
+  (`unfamiliar` / `met` / `comfortable`).
+
+### Backlog (kept for a later npc milestone)
+
+- The four npc-m1 cleanup items listed above (owner decision 6).
+- Recording `met` when an ordinary production conversation ends (npc-m3, owner decision 5).
+- Test hygiene: none outstanding.
