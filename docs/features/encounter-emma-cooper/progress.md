@@ -22,7 +22,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [ ] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
 - [ ] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
 - [ ] T15 — Completion: record, tags flag, stats, signal; once only and consistent
-- [ ] T16 — Observation cue table, Q builder and the graybox-truth checks
+- [x] T16 — Observation cue table, Q builder and the graybox-truth checks
 - [ ] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - [ ] T18 — Main installs the director, boot test, Emma's notice bubble
 - [ ] T19 — Camera: frame the actors only when they don't fit
@@ -230,7 +230,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - EVERY row SHALL have a cue naming a drawn emote kind that exists in `behavior.json` and/or a move that exists in the hooks, a non-empty line and no digits. It SHALL NOT use `DogController.describe()`. There SHALL be no word filter (owner adjustment 2); the discipline is the cue table, these focused tests and the visual review (T22).
   - Q SHALL change no stat, push no lock and cost no Energy. Its only effect SHALL be recording `observed_first` when used before the decision.
 - **Tests:** every row (the cue's emote exists, the line is non-empty, no digits); in the real dogs, the displayed emote and performed move equal each row's cue; a state with no matching row falls back to a neutral distance line; no stat changed by Q.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T16`)
 
 ### T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - **Goal:** The Main child that owns the encounter for the current world and the Q and Space keys.
