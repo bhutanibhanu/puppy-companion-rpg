@@ -84,6 +84,8 @@ const FACINGS: Array[String] = ["up", "down", "left", "right"]
 ## Provisional tuning numbers (A-016, blocked_* tuned after the T9 visual check). Ints stay ints,
 ## seconds are floats. blocked_retries: failed step attempts in a row before a re-plan (2 = the
 ## first attempt plus one retry); blocked_replans: the most re-plans per leg (NpcRoutine header).
+## cooldown_s: the greeting cooldown starts at the greeting bubble; a closed conversation starts a
+## fresh one (NpcRoutine header).
 const ROUTINE_DEFAULTS: Dictionary = {
 	"notice_radius": 2,
 	"notice_max_s": 6.0,

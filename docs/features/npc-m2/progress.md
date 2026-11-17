@@ -16,9 +16,9 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T4 (8ac5d84) — `record_interaction`: outcome, tags, relationship, idempotence
 - [x] T5 (f5d6fe4) — Concerns: open, boundary rules, resolve, acknowledge
 - [x] T6 (5d47ef8) — `select_variant`: the fixed priority
-- [ ] T7 — World-phase setter
-- [ ] T8 — `step_time_s` in the NPC data loader
-- [ ] T9 — The actor takes `step_time_s`; Emma at 0.30
+- [x] T7 (296c28a) — World-phase setter
+- [x] T8 (b8cbcbd) — `step_time_s` in the NPC data loader
+- [x] T9 (9657fc1) — The actor takes `step_time_s`; Emma at 0.30
 - [ ] T10 — Cooldown from the greeting bubble, `start_cooldown()`
 - [ ] T11 — Cooldown case tests: early, late, staying, talking
 - [ ] T12 — Memory-aware dialogue forms (`npc` condition, `npc_event` effect)
@@ -156,7 +156,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `phase` is not a valid phase (unknown string, empty, not a String), it SHALL return false, leave `world_phase` unchanged, emit nothing, and add a message to `get_errors()` (and `push_error`).
   - Any valid phase MAY follow any other (no ordering rule), and nothing else is changed (no routine reads the phase).
 - **Tests:** a change to each of the four phases from another; same phase silent; invalid inputs; signal count and payload; the state value when the signal fires.
-- **Status:** todo
+- **Status:** done (296c28a)
 
 ### T8 — `step_time_s` in the NPC data loader
 - **Goal:** Per-NPC walking speed as validated data, with a default that keeps today's pace.
@@ -168,7 +168,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the value is zero, negative, above 2.0, or not a number, the system SHALL skip that whole NPC (D-027), name the file, the NPC and `step_time_s` in the `push_error` and `get_errors()`, and still load other files.
   - An NPC def without the key SHALL be unchanged in every other field.
 - **Tests:** absent → 0.15; 0.30; integral int; boundary 2.0 accepted, 2.001 rejected; 0, negative, string, bool, null rejected with the whole NPC skipped and another file still loading; existing loader tests still pass.
-- **Status:** todo
+- **Status:** done (b8cbcbd)
 
 ### T9 — The actor takes `step_time_s`; Emma at 0.30
 - **Goal:** Apply the speed to the NPC's mover and set Emma's provisional pace. `notice_radius` stays 2.
@@ -180,7 +180,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN an NPC with `step_time_s` 0.30 takes one step in a real `GridMover`, the step SHALL take about 0.30 s (not less than 0.28 s), and WHEN an NPC without the key takes one, about 0.15 s.
   - No function the encounter lane adds for S3 is touched, and nothing else in `npc_actor.gd` changes (the diff for this file is the one line plus its comment).
 - **Tests:** configure with 0.30 and with no key (mover value); the timed single step for both, driven with a frame or time budget on every await (lower bound exact, upper bound loose to avoid flakes); Emma's shipped def (0.30, radius 2); the existing actor tests still pass.
-- **Status:** todo
+- **Status:** done (9657fc1)
 
 ### T10 — Cooldown from the greeting bubble, `start_cooldown()`
 - **Goal:** PD-5 (a): the 8 s starts at the greeting, ending the notice doesn't restart it, a closed conversation starts a fresh 8 s.
