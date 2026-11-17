@@ -14,7 +14,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T5 — Pure `Stage.find` (staging search)
 - [ ] T6 — Pure `EncounterSession` state machine
 - [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
-- [ ] T8 — `npc_actor.gd`: the talk override (S4)
+- [x] T8 — `npc_actor.gd`: the talk override (S4)
 - [ ] T9 — Temporary Cooper spawner (S5)
 - [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - [ ] T11 — Controller core: wiring, locks, teardown, the no-swap guard
@@ -134,7 +134,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `clear_talk_override()` is called, or the actor leaves the tree, the Interactable's `ui` SHALL be what `configure()`/`ui` set before, and E SHALL play her normal dialogue again.
   - WHEN no override is set, the actor's Interactable wiring SHALL be identical to npc-m1's (a test compares `interactable.ui` to `actor.ui`).
 - **Tests:** override runs, normal talk restored after clear, restored after the actor leaves and re-enters the tree, no override means the exact old wiring, double E ignored. Existing `tests/npc/` pass untouched.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T8`)
 
 ### T9 — Temporary Cooper spawner (S5)
 - **Goal:** Spawn Cooper as an NPC-mode dog, a bound follower of Emma, once per world, from one file marked TEMPORARY.

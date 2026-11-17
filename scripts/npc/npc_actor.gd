@@ -122,6 +122,24 @@
 ##  - Control holds no node references, so a freed or tree-exited controlled NPC can't leave a
 ##    dangling reference. Leaving the tree does NOT release control; the encounter owns that.
 ##
+## Talk override (encounter-emma-cooper T8; the S4 listed change, design §7, additive: nothing
+## above changes for an NPC that never has an override). It lets the encounter take E on Emma
+## without touching Interactable, UI or the dialogue handler. Plain rules:
+##  - set_talk_override(c: Callable): while c is a valid callable, the actor makes ITSELF the
+##    `ui` of its own Interactable (any Node with a play_dialogue method works there). Setting a
+##    new one replaces the old one.
+##  - clear_talk_override(): removes it and puts the Interactable's ui back to exactly what the
+##    normal wiring sets (the actor's `ui` property). Calling it with no override does nothing.
+##  - has_talk_override() -> bool: true while the stored callable is valid.
+##  - play_dialogue(dialogue_id, speaker, lines, fallback_id = "", source = null): what the
+##    Interactable calls on its ui. With a valid override it awaits the override (no arguments;
+##    it may be a coroutine) and returns, so her own dialogue is NOT played. Without one it
+##    forwards to the real UI facade exactly as the Interactable would have.
+##  - The Interactable's own busy flag stays set while the override runs, so a second E is ignored.
+##  - Setting the actor's `ui` while an override is set keeps the override wiring: the
+##    Interactable keeps pointing at the actor, and the new `ui` is used once it is cleared.
+##  - Leaving the tree clears the override. The control state (T7) is not touched.
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -165,6 +183,8 @@ var _configured: bool = false
 var _watched: GridMover = null
 # Encounter control (T7): true between take_control() and release_control().
 var _controlled: bool = false
+# Talk override (T8): the callable the Interactable's talk runs instead of her dialogue.
+var _talk_override: Callable = Callable()
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -190,6 +210,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	clear_talk_override()
 	if _grid != null:
 		var mover: GridMover = get_mover()
 		_last_cell = mover.cell
@@ -363,6 +384,35 @@ func is_controlled() -> bool:
 	return _controlled
 
 
+# --- Talk override (T8) -------------------------------------------------------------------------
+
+## Makes `c` run instead of her dialogue when the player talks to her (see the header).
+func set_talk_override(c: Callable) -> void:
+	_talk_override = c
+	_apply_ui()
+
+
+## Removes the talk override and restores the normal wiring. Does nothing without one.
+func clear_talk_override() -> void:
+	var was_set: bool = not _talk_override.is_null()
+	_talk_override = Callable()
+	if was_set:
+		_apply_ui()
+
+
+func has_talk_override() -> bool:
+	return _talk_override.is_valid()
+
+
+## What the Interactable calls on its ui while an override is set (see the header). A coroutine.
+func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
+		fallback_id: String = "", source: Node = null) -> void:
+	if has_talk_override():
+		await _talk_override.call()
+		return
+	await _ui().call("play_dialogue", dialogue_id, speaker, lines, fallback_id, source)
+
+
 ## One controlled step (see the header). True when a step started.
 func control_step(dir: Vector2i) -> bool:
 	if not _controlled or not GridMover.is_direction(dir):
@@ -525,7 +575,7 @@ func _ui() -> Node:
 func _apply_ui() -> void:
 	var it: Node = get_node_or_null("Interactable")
 	if it != null:
-		it.set("ui", ui)
+		it.set("ui", self if has_talk_override() else ui)
 
 
 func _update_indicator(dir: Vector2i) -> void:
