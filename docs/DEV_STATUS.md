@@ -50,6 +50,7 @@ sections below and is not on `main`._
   check (it writes the owner's manual checklist, `docs/features/encounter-emma-cooper/visual-check.md`) and T23 is
   these docs. **Built on the graybox and not yet playtested by the owner.** Verify and QA are still to run. Contract
   changes outside the lane's paths, known limits and merge notes are in `docs/lanes/encounter.md`.
+- **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **Tests:** 593 headless tests pass on `main` (after PR #5). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 

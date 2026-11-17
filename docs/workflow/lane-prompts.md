@@ -276,6 +276,9 @@ scripts/core/main.gd, data/player/, tests/opening/.
 Goal: replace main.gd's debug quick-start _ready() (D-026) with the opening sequence.
 - Main menu: New Game, Continue (disabled until save/load is in scope, OQ-G6), Settings stub,
   Quit.
+- Credits (spec 05 §4.7): add a Credits entry to the main menu and to the pause menu, reachable by
+  keyboard alone. It opens the art lane's credits panel (the art lane supplies the panel and the
+  attribution text and builds no menus). Coordinate through `docs/lanes/art.md`.
 - Character creation: 4 presets, name, clothing colors (placeholder recolor now; the art lane's
   palette swap later). Puppy selection: breed, fur color and name (01 §3 step 3), read through
   ContentDB (breeds.json is the puppy lane's, D-028; ask there for content changes).
@@ -304,36 +307,45 @@ D-031, D-037, D-039, A-006, A-008, OQ-G4, OQ-G6, OQ-G13, OQ-G14.
 
 ## 7. Art lane
 
+**Current prompt (2026-11-16, spec 05 and art package v1.1 approved, PD-6 settled).** Start the
+chat in the main checkout with `/pipeline art-pass-1`. The same text lives outside the repo in
+`/Users/ray/dev/puppy-companion-art-work/docs/ART_PASS_1_OPENER.txt`. It replaces the 2026-11-06
+art prompt (a first free-art pass; superseded by spec 05 and the package).
+
 ```
-<preamble>
-Lane: art. Slug: art-pass-1. Strictly free assets. Specs: 01 (§1, §2A, §2D, §6 Task C).
-Read docs/visual-direction.md first: it is your contract.
-Owns: assets/ (except the generated placeholder_tiles.png), CREDITS.md (new), the replacement
-for scripts/world/placeholder_tileset.gd, the visual child nodes (Body, FacingIndicator) of
-actor scenes, and the art sections of docs/visual-direction.md.
-Goal: a first free-art pass on the sprite-sheet contract: 16×16 tiles for the home interior
-and the neighborhood, 16×32 bases for the 4 player presets, 16×16 dog base(s), and a UI font
-(OQ-D8).
-- Sheets: one row per facing in the order down, left, right, up. Frame counts are yours to
-  settle (OQ-D11). Drive animation from GridMover's step_started / step_finished /
-  facing_changed.
-- Licenses: verify every one on the source page. CC0 preferred, CC-BY with credit, no NC,
-  "personal use" or unclear licenses. Record source, author and license in CREDITS.md. Leads
-  (re-verify): Kenney Tiny Town, Ninja Adventure, PixelFight 104 Free Dogs (front-facing only,
-  marked "AI assisted"), OpenGameArt CC0 16×16 character bases. No free 4-direction
-  multi-breed dog set has been found: edit or draw one 16×16 base and palette-swap furs and
-  clothing.
-- Fur palette ramps change breeds.json's shape, which ContentDB allow-lists (D-019): a
-  contract change agreed with the puppy lane (OQ-D12, lanes.md §6).
-- Import through the editor. Headless --import hangs here (D-022), so a PNG added on disk can't
-  load from a fresh clone, the boot smoke, or tests until it is imported. Commit each
-  .png.import. Settle OQ-D6 with the integrator before anything tested loads a texture.
-- Drop-in only: swap placeholders without changing scene structure or node names. Maps keep
-  naming tile ids.
-Done when: maps render with real tiles, sprites animate in four directions, credits are
-recorded, and the suite and boot smoke still pass from a fresh clone.
-Depends on: foundation (sourcing). Integration needs world-m1. Relevant: D-006, D-022, OQ-D6,
-OQ-D8, OQ-D11, OQ-D12.
+You are the art lane (slug: art-pass-1) for Puppy Companion RPG. Start in the main checkout (~/dev/puppy-companion-rpg, on main) with /pipeline art-pass-1. One chat for this lane, start to finish. Never write or commit lane files in the main checkout: after the worktree is created, switch into it.
+
+READ FIRST, in this order:
+1. CLAUDE.md (north star, commands, pipeline rules, QA rule).
+2. docs/mvp-plan.md (section 0, section 6, section 9, section 11, the art-pass-1 row, AC-11/12/13). Your design.md must start with the Plan alignment line.
+3. docs/specs/05-art-direction.md. If it is not on main yet, STOP and tell the owner; the content is /Users/ray/dev/puppy-companion-art-work/docs/05-art-direction-DRAFT.md. Then specs 06 and 07.
+4. docs/workflow/lanes.md (art row, section 4 contracts, section 6 contract-change protocol), docs/visual-direction.md, docs/lanes/*.md, OQ-D6, OQ-D8, OQ-D11, OQ-D12.
+
+THE ART PACKAGE (version 1.1, verified, outside the repo; do not edit it):
+/Users/ray/dev/puppy-companion-art-work/package/   (zip: /Users/ray/dev/puppy-companion-art-work/puppy-rpg-art-package-v1.1.zip)
+Read package/docs/ART_PASS_1_HANDOFF.md first: approved decisions, readiness counts, outstanding original artwork, the shared-file change table and the acceptance checks. Then package/manifest/asset_manifest.csv (every item: source, licence, adaptation, readiness, delivered file), package/CREDITS.md, package/MODIFICATIONS.md, package/SOURCING_SCOPE.md. Copy only what you import into assets/ and record each file in CREDITS.md.
+
+APPROVED BY THE OWNER (2026-11-16):
+- D1 Adapt ONE Retriever first and stop for the owner's review of its silhouette and animation before Corgi and Beagle. The three breeds must be distinguishable in a same-color silhouette comparison. Labelled Shiba placeholders are fine in development builds; final breed silhouettes are required for release. Required dog poses for the first outing (plan section 6): walk, idle, sit, lie down, excited, uneasy. Sniff and other extra animations are optional or later.
+- D2 Cooper stays 16x16 for the first slice; review him beside the finished puppy.
+- D3 Shoulder-length hair; keep characters distinct through hair shapes, clothing and colors.
+- D4 Trial 2x indoor framing with the designed backdrop and dialogue placement. Final acceptance is an in-game check of movement, scrolling, doors and interactions. Camera-shake investigation stays deferred unless it recurs.
+- D5 Monogram 16 for the integration trial; verify longer dialogue, choices, bubbles and emotes in-game.
+- D6 Draft props are the base; finish the sofa and care props and review them together in the home.
+- D7 An accessible Credits menu with attribution, source, licence link and modification notes. You supply the credits panel and the attribution text; the main-menu and pause-menu entries belong to opening-flow, so coordinate with that lane in docs/lanes/art.md and do NOT build the main or pause menus. End-card credits panel optional.
+
+FIRST TASK, before anything else: the image-import proof (OQ-D6). A tile sheet, a human sheet and the Monogram font must load through actual Godot scene resources from a fresh clone (an art-owned scene such as assets/proof/import_proof.tscn, instantiated by a test; not Image.load_from_file). Then the suite must pass and the boot smoke exit 0 with no ERROR lines. Headless --import hangs here (D-022): find, document and test the import step that works, record it as a decision, and resolve or update OQ-D6. If no reliable path exists, stop and ask; do not add a fallback loader on your own.
+
+RULES:
+- Edit only art-owned paths (assets/ with every .png.import, CREDITS.md, the placeholder_tileset.gd replacement, the Body and FacingIndicator child nodes, art sections of visual-direction.md). Everything else (ui.gd, dialogue_box.tscn, dog.tscn and dog_controller.gd, camera and scene data, actor scenes owned by others) goes through the contract-change protocol or a request in docs/lanes/art.md. The handoff lists each one.
+- Keep the 16x16 tile, 16x32 human, 16x16 dog contracts and the row order down, left, right, up. Any sprite-size change needs the owner's approval. Do not change breeds.json's shape.
+- Outlines: the delivered recolored Shiba placeholder sheets keep the source outline exactly. Distinct breed silhouettes may need redrawn outlines; keep strong visibility (check at actual size) and update the modification credits to say what was redrawn.
+- tests/art/ is not in the lanes.md art row: ask the planning chat to register it before relying on it.
+- Placeholder art: label it; a release with placeholder art needs the owner's approval.
+- Contrast numbers support decisions but never replace checking at actual size.
+- STOP AND ASK when: a task is ambiguous, tests stay red after 2 fix attempts, a change is needed outside the plan or another lane's paths, the gitleaks hook fires, QA is not SHIP after 2 fix rounds, or a free-licence question comes up. Never route around the permission layer (no scripted itch.io downloads; browser downloads only, and delete <repo>/.playwright-mcp/ afterwards).
+- Commit each verified task. Run the suite before every commit and the boot smoke when scenes or boot code change. Wrap every headless Godot run in perl -e 'alarm 120; exec @ARGV'.
+- Keep sourcing files and previews out of the repo.
 ```
 
 ## 8. Integrator (opened only to merge)
@@ -367,6 +379,8 @@ anything.
 
 ## Changes from the approved plan
 
+- **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the
+  art-pass-1 opener. The opening prompt gains the Credits entries.
 - **2026-11-16 (spec 06):** the first-outing plan in `mvp-plan.md` replaces the milestone list.
   New lanes start from the opening paragraph at the top of this file. It adds `puppy-m2`,
   `camera-fix`, `exports-e1`, `world-m2`, `day-flow` and `audio-m1`, and drops the encounter's
