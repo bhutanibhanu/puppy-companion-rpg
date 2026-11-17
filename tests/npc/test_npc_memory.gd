@@ -1,7 +1,7 @@
-## npc-m2 T1: NpcMemory record shape, normalization and the read API (design §3, §4).
-## Every test injects fresh GameState / Events instances, so the autoloads are never touched.
-## Stored records are written straight into `state.npcs` (there is no write API yet), including
-## the shapes a JSON round trip or a hand-edited save could produce.
+## npc-m2 T1-T2 (and later): NpcMemory record shape, normalization, the read API and the writers
+## (design §3, §4). Every test injects fresh GameState / Events instances, so the autoloads are
+## never touched. The read tests put records straight into `state.npcs`, including the shapes a
+## JSON round trip or a hand-edited save could produce; the writer tests go through the API.
 extends "res://tests/test_case.gd"
 
 const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
@@ -497,3 +497,122 @@ func test_default_arguments_use_the_autoloads_without_changing_them() -> void:
 	assert_eq(m.get_record("not_a_real_npc_t1"), _defaults())
 	assert_eq(GameState.to_dict(), saved)
 	assert_false(GameState.npcs.has("not_a_real_npc_t1"))
+
+
+# --- T2: write path and record_met ---
+
+## Connects a counter to `events.npc_event_recorded`. Each call is logged as
+## {npc, tag, record}, where record is a snapshot of `state.npcs[npc]` at emit time (null when
+## it was not readable yet).
+func _watch(state: Node, events: Node) -> Array:
+	var log: Array = []
+	events.npc_event_recorded.connect(func(npc_id: String, tag: String) -> void:
+		var seen: Variant = state.npcs[npc_id].duplicate(true) if state.npcs.has(npc_id) else null
+		log.append({"npc": npc_id, "tag": tag, "record": seen}))
+	return log
+
+
+func test_record_met_first_call_stores_the_record_and_returns_true() -> void:
+	var m := _make()
+	assert_eq(m[0].record_met("emma"), true)
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["met"], true)
+	assert_eq(rec["tags"], ["met_player"] as Array[String])
+	assert_eq(rec["relationship"], "acquaintance")
+	assert_eq(rec["interactions"], 0)
+	assert_eq(rec["completed"], [] as Array[String])
+	assert_eq(rec["last_outcome"], {})
+	assert_eq(rec["concerns"], {})
+	assert_eq(rec["familiarity"], {})
+	assert_eq(m[0].has_met("emma"), true)
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_record_met_emits_met_player_once_after_the_record_is_readable() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_met("emma"))
+	assert_eq(log.size(), 1)
+	assert_eq(log[0]["npc"], "emma")
+	assert_eq(log[0]["tag"], "met_player")
+	assert_true(log[0]["record"] != null, "the record was already stored when the signal fired")
+	assert_eq(log[0]["record"]["met"], true)
+	assert_eq(log[0]["record"]["tags"], ["met_player"] as Array[String])
+	assert_eq(log[0]["record"]["relationship"], "acquaintance")
+
+
+func test_record_met_repeat_call_returns_false_changes_nothing_emits_nothing() -> void:
+	var m := _make()
+	m[0].record_met("emma")
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	assert_eq(m[0].record_met("emma"), false)
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	assert_eq(m[0].get_errors().size(), 0, "a repeat is a no-op, not an error")
+
+
+func test_record_met_after_met_another_way_is_a_no_op() -> void:
+	var stored := {"met": true, "interactions": 1, "completed": ["chat_1"],
+			"relationship": "acquaintance", "tags": ["greeted"], "last_outcome": {},
+			"concerns": {}, "familiarity": {}}
+	var m := _make({"emma": stored.duplicate(true)})
+	var log: Array = _watch(m[1], m[2])
+	assert_eq(m[0].record_met("emma"), false)
+	assert_eq(m[1].npcs, {"emma": stored})
+	assert_eq(var_to_str(m[1].npcs["emma"]), var_to_str(stored))
+	assert_eq(log.size(), 0)
+
+
+func test_record_met_bad_id_writes_nothing_emits_nothing_and_names_the_field() -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["", "Emma", "1emma", "emma\n", "a b"]:
+		assert_eq(m[0].record_met(bad), false, bad)
+	assert_eq(var_to_str(m[1].npcs), before, "state.npcs is byte-identical")
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 5)
+	assert_eq(errors[0], "npc '': id: must not be empty")
+	assert_true(errors[1].begins_with("npc 'Emma': id: must match "), errors[1])
+
+
+func test_record_met_never_touches_reserved_relationships() -> void:
+	for relationship: String in ["friendly", "familiar"]:
+		var stored := {"met": false, "relationship": relationship}
+		var m := _make({"emma": stored})
+		var log: Array = _watch(m[1], m[2])
+		assert_eq(m[0].record_met("emma"), true, relationship)
+		assert_eq(m[1].npcs["emma"]["relationship"], relationship)
+		assert_eq(m[1].npcs["emma"]["met"], true)
+		assert_eq(m[1].npcs["emma"]["tags"], ["met_player"] as Array[String])
+		assert_eq(log.size(), 1)
+
+
+func test_record_met_keeps_unknown_keys_and_other_fields() -> void:
+	var m := _make({"emma": {"met": false, "future_field": {"a": [1, 2]},
+			"familiarity": {"cooper": "met"}, "tags": ["greeted"]}})
+	assert_true(m[0].record_met("emma"))
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["future_field"], {"a": [1, 2]})
+	assert_eq(rec["familiarity"], {"cooper": "met"})
+	assert_eq(rec["tags"], ["greeted", "met_player"] as Array[String])
+	assert_eq(rec["interactions"], 0)
+
+
+func test_record_met_with_met_player_tag_already_present_does_not_emit_it_again() -> void:
+	var m := _make({"emma": {"met": false, "tags": ["met_player"]}})
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_met("emma"))
+	assert_eq(m[1].npcs["emma"]["tags"], ["met_player"] as Array[String])
+	assert_eq(m[1].npcs["emma"]["met"], true)
+	assert_eq(log.size(), 0, "a tag already on the record is never emitted again")
+
+
+func test_record_met_leaves_other_npcs_alone() -> void:
+	var m := _make({"cooper": _full()})
+	var before: String = var_to_str(m[1].npcs["cooper"])
+	assert_true(m[0].record_met("emma"))
+	assert_eq(var_to_str(m[1].npcs["cooper"]), before)
+	assert_eq(m[1].npcs.size(), 2)

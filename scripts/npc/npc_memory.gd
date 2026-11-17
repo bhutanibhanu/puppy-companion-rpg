@@ -1,7 +1,8 @@
-## NPC memory (npc-m2 T1; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## NPC memory (npc-m2 T1-T2; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
 ## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
-## script is the reader (T1). Writers and the variant picker arrive in later tasks, so there is
-## no write, `record_*`, `acknowledge`, `raise_familiarity` or `select_variant` here yet.
+## script is the reader (T1) and the write path with its first writer, `record_met` (T2). The
+## other writers (familiarity, `record_interaction`, concerns, `acknowledge`) and the variant
+## picker arrive in later tasks and reuse `_commit`.
 ## A RefCounted, not an autoload (D-004). Reference it as
 ## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
 ## RNG, no nodes (D-014).
@@ -37,6 +38,22 @@
 ##   get_concerns(id)               {}      (a copy)
 ##   get_familiarity(id, subject)   "unfamiliar"
 ##   get_errors()                   messages for rejected calls, in order
+##
+## Writes (T2). Every write validates first, builds the new record on a normalized COPY of the
+## stored one (so unknown extra keys are kept), and stores it with ONE assignment
+## `state.npcs[id] = record` (D-027: never half-applied). Only after that assignment does it emit
+## `events.npc_event_recorded(id, tag)`, once per newly added tag, in the order added. A
+## rejected or no-op call stores nothing and emits nothing; a tag already on the record is never
+## emitted again. A write stores the normalized form of the record.
+##   record_met(id) -> bool         true when it recorded the first meeting: met = true, tag
+##                                  "met_player" added, relationship "stranger" -> "acquaintance"
+##                                  (a stored "familiar"/"friendly" is never touched),
+##                                  interactions stays as it was (0 for a new NPC). Emits
+##                                  npc_event_recorded(id, "met_player") once. False, with no
+##                                  change and no signal, when the NPC is already met (a repeat
+##                                  call, or met another way). A bad id returns false and records
+##                                  an error in get_errors().
+##
 ## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
 ## changes to `state.npcs` never change a copy already returned.
 ##
@@ -160,6 +177,26 @@ func get_errors() -> PackedStringArray:
 	return _errors.duplicate()
 
 
+# --- Writes ---
+
+## Records the first meeting. Returns true only when it changed the record (see the header).
+func record_met(id: String) -> bool:
+	if not _check_id(id, "id"):
+		return false
+	var record: Dictionary = get_record(id)
+	if record["met"]:
+		return false
+	record["met"] = true
+	var added: Array[String] = []
+	if not TAG_MET_PLAYER in record["tags"]:
+		record["tags"].append(TAG_MET_PLAYER)
+		added.append(TAG_MET_PLAYER)
+	if record["relationship"] == RELATIONSHIP_STRANGER:
+		record["relationship"] = RELATIONSHIP_ACQUAINTANCE
+	_commit(id, record, added)
+	return true
+
+
 # --- Record shape (static, reusable by the write path) ---
 
 ## A fresh default record (what an unknown NPC reads as).
@@ -272,6 +309,17 @@ static func _normalize_familiarity(value: Variant) -> Dictionary:
 		if is_valid_id(key) and level is String and level in FAMILIARITY_LEVELS:
 			out[key] = level
 	return out
+
+
+# --- Write helper ---
+
+## The one place a record is stored. `id` is already validated, `record` is a fully built NEW
+## record (made from get_record's copy), `added_tags` the tags this write newly added, in order.
+## Stores with a single assignment, and only afterwards emits one npc_event_recorded per tag.
+func _commit(id: String, record: Dictionary, added_tags: Array[String]) -> void:
+	_state.npcs[id] = record
+	for tag: String in added_tags:
+		_events.npc_event_recorded.emit(id, tag)
 
 
 # --- Errors ---
