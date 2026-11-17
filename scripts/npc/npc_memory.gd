@@ -15,7 +15,7 @@
 ##
 ## Record shape (design §3), what get_record returns:
 ##   {met: bool,                  # the player has spoken with this NPC
-##    interactions: int,          # distinct recorded interactions (>= 0)
+##    interactions: int,          # distinct recorded interactions (0 .. MAX_INTERACTIONS)
 ##    completed: Array[String],   # event ids already recorded (the dedupe guard)
 ##    relationship: String,       # "stranger" | "acquaintance" | "familiar" | "friendly"
 ##    tags: Array[String],        # unique, first-seen order
@@ -95,7 +95,8 @@
 ##                                  is already in the record's `completed`, it returns false and
 ##                                  changes nothing (a replay is not an error and does not even
 ##                                  raise familiarity). Otherwise it sets met = true, appends
-##                                  `event_id` to `completed`, adds 1 to `interactions`, sets
+##                                  `event_id` to `completed`, adds 1 to `interactions` (saturating
+##                                  at MAX_INTERACTIONS, so it never wraps negative), sets
 ##                                  `last_outcome` = {id: outcome, tone: tone}, appends the new
 ##                                  tags (unique, first-seen order; "met_player" first when the
 ##                                  NPC was not met yet and lacks the tag), moves "stranger" to
@@ -157,7 +158,10 @@
 ## value is never trusted, since a JSON round trip turns every number into a float and a hand
 ## edited or older save can hold anything. A non-Dictionary raw gives the default record.
 ##  - met: a bool, else false.
-##  - interactions: an int, or an integral float (3.0 -> 3), and >= 0, else 0.
+##  - interactions: an int, or an integral float (3.0 -> 3), and >= 0, else 0. A value above
+##    MAX_INTERACTIONS (1,000,000) reads as MAX_INTERACTIONS: a float is clamped BEFORE it is
+##    converted to an int (1e30 is never converted unchecked), so a stored 9223372036854775807
+##    reads as MAX_INTERACTIONS. A negative, non-integral, non-finite or non-number value reads 0.
 ##  - completed: an Array; keeps its non-empty Strings in order, drops the rest.
 ##  - relationship: one of RELATIONSHIPS, else "stranger".
 ##  - tags: an Array; keeps non-empty Strings, unique, first-seen order.
@@ -181,6 +185,9 @@ const Self := preload("res://scripts/npc/npc_memory.gd")
 ## NPC ids, subject ids, concern ids: snake_case. (Checked by hand in is_valid_id so a trailing
 ## newline can't slip through the regex `$`.)
 const ID_PATTERN: String = "^[a-z][a-z0-9_]*$"
+## The most `interactions` a record can hold. A larger stored value reads as this, and recording
+## an interaction on a record at this count leaves it here (the count saturates, never wraps).
+const MAX_INTERACTIONS: int = 1000000
 const TAG_LEARNED_PUPPY_NAME: String = "learned_puppy_name"
 const TAG_LEARNED_PLAYER_NAME: String = "learned_player_name"
 const TAG_MET_PLAYER: String = "met_player"
@@ -369,7 +376,7 @@ func record_interaction(id: String, interaction: Dictionary) -> bool:
 			added.append(tag)
 	record["met"] = true
 	record["completed"].append(event_id)
-	record["interactions"] += 1
+	record["interactions"] = mini(record["interactions"] + 1, MAX_INTERACTIONS)
 	record["last_outcome"] = {"id": interaction["outcome"], "tone": interaction["tone"]}
 	record["tags"].append_array(added)
 	if record["relationship"] == RELATIONSHIP_STRANGER:
@@ -486,12 +493,13 @@ static func normalize_record(raw: Variant) -> Dictionary:
 
 # --- Normalization pieces ---
 
-## An int >= 0 from an int or an integral float, else 0.
+## An int in 0 .. MAX_INTERACTIONS from an int or an integral float, else 0. Anything above the
+## bound reads as the bound; a float is clamped before the int conversion.
 static func _normalize_count(value: Variant) -> int:
 	if value is int:
-		return maxi(value, 0)
-	if value is float and is_finite(value) and value == floorf(value) and absf(value) < 9.0e15:
-		return maxi(int(value), 0)
+		return clampi(value, 0, MAX_INTERACTIONS)
+	if value is float and is_finite(value) and value == floorf(value):
+		return int(clampf(value, 0.0, float(MAX_INTERACTIONS)))
 	return 0
 
 

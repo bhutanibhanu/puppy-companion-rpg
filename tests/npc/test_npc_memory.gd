@@ -1798,3 +1798,82 @@ func test_variant_invalid_id_is_first_meeting_with_an_error() -> void:
 	assert_true(errors[1].contains("Emma"), errors[1])
 	assert_eq(var_to_str(m[1].npcs), before)
 	assert_eq(log.size(), 0)
+
+
+# --- QA fix F2: the interactions count is bounded by MAX_INTERACTIONS ---
+
+const INT64_MAX: int = 9223372036854775807
+
+
+func test_max_interactions_is_one_million() -> void:
+	assert_eq(NpcMemory.MAX_INTERACTIONS, 1000000)
+
+
+func test_interactions_at_the_maximum_integer_read_as_the_bound() -> void:
+	var raw: Dictionary = _full()
+	raw["interactions"] = INT64_MAX
+	var rec: Dictionary = _make({"emma": raw})[0].get_record("emma")
+	assert_eq(rec["interactions"], NpcMemory.MAX_INTERACTIONS)
+	assert_eq(typeof(rec["interactions"]), TYPE_INT)
+
+
+func test_recording_on_the_maximum_integer_saturates_and_records_normally() -> void:
+	var raw: Dictionary = _defaults()
+	raw["interactions"] = INT64_MAX
+	var m := _make({"emma": raw})
+	var log: Array = _watch(m[1], m[2])
+	var ok: bool = m[0].record_interaction("emma", _ix({"event_id": "sat_1", "outcome": "waved",
+			"tone": "calm", "tags": ["saw_puppy"], "familiarity": {"cooper": "met"}}))
+	assert_true(ok)
+	var stored: Dictionary = m[1].npcs["emma"]
+	assert_eq(stored["interactions"], NpcMemory.MAX_INTERACTIONS, "stored count saturates")
+	assert_true(stored["interactions"] >= 0, "never negative")
+	assert_eq(stored["completed"], ["sat_1"])
+	assert_eq(stored["last_outcome"], {"id": "waved", "tone": "calm"})
+	assert_eq(stored["tags"], ["met_player", "saw_puppy"])
+	assert_true(stored["met"])
+	assert_eq(stored["relationship"], "acquaintance")
+	assert_eq(stored["familiarity"], {"cooper": "met"})
+	assert_eq(log.size(), 2, "one signal per new tag")
+	assert_eq(m[0].get_record("emma")["interactions"], NpcMemory.MAX_INTERACTIONS)
+
+
+func test_huge_integral_floats_clamp_to_the_bound() -> void:
+	for value: float in [1e30, 1.0e15, 9.0e15, 1.0e300]:
+		var raw: Dictionary = _full()
+		raw["interactions"] = value
+		var rec: Dictionary = _make({"emma": raw})[0].get_record("emma")
+		assert_eq(rec["interactions"], NpcMemory.MAX_INTERACTIONS, "float %s" % str(value))
+		assert_eq(typeof(rec["interactions"]), TYPE_INT)
+
+
+func test_huge_negative_and_non_finite_floats_still_read_zero() -> void:
+	for value: float in [-1e30, -INF, INF, NAN]:
+		var raw: Dictionary = _full()
+		raw["interactions"] = value
+		assert_eq(_make({"emma": raw})[0].get_record("emma")["interactions"], 0,
+				"interactions %s" % str(value))
+
+
+func test_count_just_below_the_bound_increments_by_one() -> void:
+	var raw: Dictionary = _defaults()
+	raw["interactions"] = NpcMemory.MAX_INTERACTIONS - 1
+	var m := _make({"emma": raw})
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "last_1"})))
+	assert_eq(m[1].npcs["emma"]["interactions"], NpcMemory.MAX_INTERACTIONS)
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "last_2"})))
+	assert_eq(m[1].npcs["emma"]["interactions"], NpcMemory.MAX_INTERACTIONS, "stays at the bound")
+	assert_eq(m[1].npcs["emma"]["completed"], ["last_1", "last_2"])
+
+
+func test_a_count_one_above_the_bound_reads_as_the_bound() -> void:
+	var raw: Dictionary = _full()
+	raw["interactions"] = NpcMemory.MAX_INTERACTIONS + 1
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["interactions"],
+			NpcMemory.MAX_INTERACTIONS)
+	raw["interactions"] = float(NpcMemory.MAX_INTERACTIONS + 1)
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["interactions"],
+			NpcMemory.MAX_INTERACTIONS)
+	raw["interactions"] = NpcMemory.MAX_INTERACTIONS
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["interactions"],
+			NpcMemory.MAX_INTERACTIONS, "the bound itself is kept")
