@@ -1,6 +1,6 @@
 # Open questions
 
-_Last updated: 2026-11-16_
+_Last updated: 2026-11-17_
 
 Unresolved questions. **Gameplay** questions belong to the design team (01 §8 "do not
 finalize without gameplay input"). Development works around them with reversible assumptions
@@ -42,6 +42,9 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-D9 | Follow and walking feel: the trail-following puppy steps after its leader finishes a step, so it trails one cell behind a walking player and closes up when the player stops (D-024). Is that right, or should it follow tighter (start on the leader's `step_started`)? Held-key walking at `step_time` 0.15 s (D-021) also awaits the manual play check. **Owner 2026-11-09:** keep the one-cell-behind follow for now and refine after playtesting (puppy-m1 kept it unchanged). | D-021, D-024 | puppy lane; owner (manual play) | 2026-11-06 |
 | OQ-D11 | Sprite frame counts and animation set for the art lane. `visual-direction.md` §3 proposes walk 4 frames, idle 1–2 (human) / 2 (dog), rows down/left/right/up, all provisional. | 01 §6 Task C; visual-direction §3 | art lane | 2026-11-06 |
 | OQ-D12 | Fur data for palette-swapped dog sprites: a per-fur color ramp needs a `breeds.json` shape change. Fur keys are allow-listed to `id`/`label`/`color` (D-019). Which shape, and is it a contract change through lanes.md? | D-019; visual-direction §8 | art + puppy lanes | 2026-11-06 |
+| OQ-D14 | **Staging can pick a spot where dog contact is physically impossible.** `Stage.find` checks that a monotone path of non-solid cells exists between Cooper's start and the puppy, but not that the dogs can stand next to each other, so a fence between the dogs can pass. The scripted contact then stops at distance 2 and the dogs never touch. Add a stage rule (a free adjacent pair along the path)? Dev has not changed it. Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (a). | design encounter-emma-cooper §4.1; D-051 | encounter | 2026-11-17 |
+| OQ-D15 | **The opening conversation menu has 5 options, and the UI binds number keys 1-4 only,** so the 5th ("A gradual greeting sounds good") needs the arrow keys and Enter. Options: a sub-menu (questions first, then decisions), fewer options, or a fifth number key in the UI facade (a core change). Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (d). | `data/encounters/emma_cooper/dialogue.json`; ui.gd `choice_1`..`choice_4` | encounter + dialogue | 2026-11-17 |
+| OQ-D16 | **The full test suite takes about 89 s against the 120 s alarm** that `CLAUDE.md` tells every run to use, so a slower machine or a few more tests can hit exit 142. Raise the alarm, or split the suite (for example by lane folder)? `CLAUDE.md` is the planning chat's file. Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (h). | CLAUDE.md "Commands"; encounter-emma-cooper last full run | integrator / planning chat | 2026-11-17 |
 
 ## Resolved
 

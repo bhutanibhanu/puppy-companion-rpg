@@ -548,3 +548,52 @@ design team): the tier thresholds and consequence numbers, whether contact at ti
 ## 13. Tasks
 
 See [`progress.md`](progress.md).
+
+## 14. As built (deviations from this design)
+
+Written after T21, from the code and its tests. Sections 1 to 13 above are left as approved. Where they differ
+from this list, the code and this list are right. Lane notes: [`docs/lanes/encounter.md`](../../lanes/encounter.md).
+
+- **The Q builder is its own file.** `scripts/encounter/encounter_observe.gd` (a static, pure `observe(db, view)`)
+  builds the lines. §5.1 had it inside the controller. The controller only collects the view (zone, each dog's
+  tier or state, emote and move) and calls it.
+- **Two `completed` signals.** The controller declares `completed(encounter_id, outcome, tags)` and emits it inside
+  the synchronous completion block. The director declares `encounter_completed(encounter_id, outcome, tags)` and
+  forwards it. Other lanes connect to the director. §5.1 listed only the director's signal.
+- **Cooper's moves.** Every scripted Cooper step goes through one function (`_cooper_step`) that enforces the
+  lead (`lead_reach`) and uses a BFS route over free cells (`_route_cells`), one `approach(cell)` per step.
+  `approach()` alone only lowers the distance and cannot go around Emma. `Stage.find` accepts any free cell next
+  to Emma as Cooper's start, so it can be on her far side from the player, and the route is what gets him there.
+- **The surge never enters the close zone.** At a checkpoint Cooper's surge (at most `cooper_surge_steps`, 2) goes
+  to the cell inside his lead that is nearest to the puppy but never closer than the zone allows. Only the
+  scripted contact brings the dogs together.
+- **Staging order.** The controller pushes the input lock and holds the puppy before Emma's staging line plays, so
+  the puppy cannot wander while the line is read. The design did not fix this order.
+- **The tier-2 step back happens at checkpoints.** While the player only watches (OBSERVING), a tier 2 puppy shows
+  the `...` emote and takes no step. At a greeting checkpoint it also takes one step back. `staging.retreat_steps`
+  in `tuning.json` is validated by the loader but not read by the controller (one step is hard-coded).
+- **Camera.** The fit check is throttled to once per 0.25 s and runs only while observing, greeting or deciding.
+  The margin is the tuning key `camera.fit_margin_px` (32). The `CameraFocus` helper is a child of the controller
+  (not the director), and a later check that fits again releases it.
+- **Rollback.** A failed router swap cancels the controller (Emma's `tree_exiting`). A `CooperKeeper` node under
+  Cooper puts him back on the grid beside Emma as her bound follower, and the director waits for the swap to end
+  and builds a fresh controller, so the encounter can start again. This is decision D-055. §10 only said the
+  repair would stay inside the lane's paths.
+- **Test scene.** `scenes/debug/encounter_test.tscn` instances the real `main.tscn`, goes to the neighborhood
+  and places the player beside Emma. Keys: F6 temperament, F7 stat preset, F8 restart, F9 reload `tuning.json`. It
+  has no key that jumps to a state (§9 planned one): a branch is reached by playing it, and F7 sets the tier. The key list is a
+  `CanvasLayer` on layer 60. A restart (F8) while a dialogue is open leaves that dialogue open.
+- **Test fixture.** `tests/encounter/encounter_fixture.gd` builds a real Main with a fresh router and UI, and frees
+  Main's own `EncounterDirector` unless the test passes `keep_main_director`, so the test's director is the only
+  one. The real boot path is covered once, in `test_cleanup.gd`, with `keep_main_director`.
+- **Interactable busy limit.** Emma's `Interactable` stays busy while the talk override runs. If the controller is
+  freed in the middle of the conversation while Emma and her world persist, that coroutine is abandoned and her
+  Interactable never becomes free again (E on her does nothing). No real path reaches it today, because Main frees
+  the director, Emma and the world together. `test_known_limit_freeing_the_controller_mid_conversation_...` in
+  `tests/encounter/test_cleanup.gd` records the current behavior on purpose, and a repair must flip that test.
+- **Menu and wording.** The opening menu has five options (two questions that drop out once asked, then three
+  decisions). The UI binds number keys 1-4, so the fifth needs the arrow keys. The recovery menu's label for
+  asking Emma is the data label "Ask Emma to hold Cooper". Closing lines are in `dialogue.json`
+  (`emma_cooper.closing.<outcome>`), not in `encounter.json`.
+- **Numbers.** The tests ran 980 passed, 0 failed (about 89 s against the 120 s alarm). Every number is still
+  provisional (A-019).

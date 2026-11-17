@@ -1,10 +1,11 @@
 # Dev status
 
-_Last updated: 2026-11-16 (first-outing plan adopted: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-11-17 (encounter-emma-cooper built on its branch, not merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`) and `npc-m1` (PR #5, `11e07df`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
-PR #5._
+PR #5. **encounter-emma-cooper** is built on `feat/encounter-emma-cooper`, is described in its own
+sections below and is not on `main`._
 
 ## Summary
 
@@ -43,6 +44,12 @@ PR #5._
   from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-039); NPCs put
   themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
   T9 follow-up and two QA fix rounds, one commit each. Integrated with `main` after world-m1 and display-fill.
+- **encounter-emma-cooper:** built on `feat/encounter-emma-cooper` (not merged, no PR yet). Slice A of the
+  first outing: the Emma and Cooper encounter on the graybox (design: `docs/features/encounter-emma-cooper/design.md`,
+  lane notes: `docs/lanes/encounter.md`). 23 tasks: T1-T21 are committed one per task, T22 is the movie-mode
+  check (it writes the owner's manual checklist, `docs/features/encounter-emma-cooper/visual-check.md`) and T23 is
+  these docs. **Built on the graybox and not yet playtested by the owner.** Verify and QA are still to run. Contract
+  changes outside the lane's paths, known limits and merge notes are in `docs/lanes/encounter.md`.
 - **Tests:** 593 headless tests pass on `main` (after PR #5). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
@@ -60,7 +67,7 @@ early December 2026.
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
 | **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
-| encounter-emma-cooper | — | not started (queue #1) | Slice A on the current graybox. Step 0 done 2026-11-16. Seam: lanes.md §11. |
+| encounter-emma-cooper | `feat/encounter-emma-cooper` | **built, not merged** (T1-T21 committed; T22 visual check and T23 docs written next to this; verify and QA still to run) | Slice A on the graybox: Emma and Cooper encounter, five outcomes (`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`), 13 tags in the flag `encounter.emma_cooper.tags`, Q observe, Space actions, test scene `scenes/debug/encounter_test.tscn`. D-043..D-055 and A-019..A-022 are `planned (encounter-emma-cooper)` in this branch. These ids clash with `main` (D-043 is art direction) and with npc-m2's open PR #7 (D-044..D-046, A-019..A-021), so whichever lane merges second renumbers its rows and the comments that cite them (`docs/lanes/encounter.md`, "Integration notes"). Not yet playtested by the owner. Lane notes: `docs/lanes/encounter.md`. Seam: lanes.md §10/§11. |
 | npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
 | art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
@@ -100,7 +107,7 @@ early December 2026.
 - **Camera:** follows the player with no lag or smoothing. It centers the small house map and
   clamps to the neighborhood's edges (D-023). **world-m1:** `scripts/world/camera_focus.gd`
   frames several targets at an integer zoom for encounters and hands the camera back (D-036);
-  nothing uses it in play yet (encounter lane). The camera also
+  nothing uses it in play on `main` (`feat/encounter-emma-cooper` does, for the encounter). The camera also
   re-clamps when the window is resized or goes fullscreen (D-037).
 - **UI facade:** `say`, `say_lines`, `choose` (1–4 or arrows + Enter, optional Esc cancel),
   non-blocking `bubble` (tracks its node) and `toast`, and a dialogue-lane handler seam
@@ -136,6 +143,55 @@ early December 2026.
   code-drivable `GridMover.try_step`, generic leader/follower trail-follow, and Interactables
   that follow a moving owner (D-012).
 
+## What works on `feat/encounter-emma-cooper` (not on `main` yet)
+
+Built on the graybox with placeholder art. **The owner has not played it.** The manual first-playtest
+checklist is in `docs/features/encounter-emma-cooper/visual-check.md`.
+
+- **Start:** going outside spawns Emma and her dog Cooper (a temporary NPC-mode `DogController`, `TempCooper`)
+  beside her. Press E on Emma while the encounter is not completed and the encounter starts instead of her
+  placeholder line (talk override on `NpcActor`). After it is completed, E plays her normal line again.
+  Emma's notice bubble is now "Aww, is that your puppy? He's adorable!" (spec 02 §8).
+- **Conversation:** Emma talks to you and the opening menu has five options: two optional questions, then give
+  them space, watch from a distance, or a gradual greeting. The UI binds number keys 1-4, so the 5th option needs
+  the arrow keys (see `docs/lanes/encounter.md`).
+- **Staging:** for watch and greet, Emma walks at most 8 steps to a cell with room (no teleport). If there is
+  no room, you can watch from where you are or say goodbye.
+- **Observing and greeting:** Manhattan zones (5+ / 3-4 / 1-2). The puppy's reaction tier (0 to 2, from stress,
+  confidence, social comfort and energy) picks its cue (an emote, and at tier 2 one step back). Checkpoints and
+  the Space menu offer Continue, Give them more room (Emma leads Cooper back and the separation lasts), Ask
+  Emma to hold Cooper, and End. Pressure at the limit makes Emma step in (`OVERWHELMED`), then a recovery menu.
+  The dogs touch only at the scripted contact. Walking past `leave_radius` (9) ends it as `walked_away`.
+- **Q (observe):** a toast built from what the graybox draws (the puppy's emote and move, Cooper's, and the
+  distance). It never uses `DogController.describe()`. Q on your own puppy outside an encounter is still
+  unbuilt (puppy-m2).
+- **Completion (once per game):** `GameState.record_encounter("emma_cooper", outcome)`, then the flag
+  `encounter.emma_cooper.tags`, then the stat changes, then the signal
+  `EncounterDirector.encounter_completed(id, outcome, tags)`. No stat changes for `DECLINED`.
+- **Cleanup:** a scene change, a freed world or a cancelled conversation tears the encounter down with no
+  record and every lock, hold and override released. A forced router rollback restores Emma, Cooper and the
+  puppy and the encounter can be started again (see "Rollback" in `docs/lanes/encounter.md`).
+- **Camera:** zoom stays 1. The four actors are framed only when they don't fit the view.
+- **Test scene:** `Godot --path . res://scenes/debug/encounter_test.tscn` loads the real game, puts you beside
+  Emma, and adds keys F6 (temperament), F7 (stat preset), F8 (restart), F9 (reload `tuning.json`).
+- **Tuning and wording** are provisional: numbers in `data/encounters/emma_cooper/tuning.json` (A-019), lines
+  in `data/encounters/emma_cooper/dialogue.json` and `encounter.json` (A-020).
+
+**How it is tested:** 21 test files in `tests/encounter/` plus one test in `tests/core/test_main_boot.gd`.
+Pure parts (rules, session, stage, observation, DB, talk presenter) have unit tests. The integration tests
+use the real `PlayerController`, `DogController` and `NpcActor` on the real neighborhood with a fresh
+`SceneRouter` and `UI` (shared fixture `tests/encounter/encounter_fixture.gd`), never mocks. They cover every
+outcome branch, cleanup for each teardown reason, the camera, the test scene, and a **forced router rollback**
+(`go_to` into a world that refuses the player, so the router frees the new world and re-adds the old one) that
+must leave Emma, Cooper, the puppy and the controls usable. At the last run: **980 passed, 0 failed**, wall
+time about 89 s against the 120 s alarm in `CLAUDE.md` (little headroom: OQ-D16), and the boot smoke exited 0
+with zero `ERROR` lines. A movie-mode check of the real encounter is T22 (`visual-check.md`).
+
+**Known limits** (full list and follow-ups in `docs/lanes/encounter.md`): the staging search can pick a spot with
+a fence between the dogs (OQ-D14); the 5th opening-menu option needs the arrow keys (OQ-D15); Q for a tier-2 puppy
+shows no puppy line while watching; the recovery menu label is the data label "Ask Emma to hold Cooper"; one
+documented case leaves Emma's Interactable busy (not reachable in the game today).
+
 ## Architecture (matches the code)
 
 Full module map, scene tree and data flow: [`technical-design.md`](technical-design.md).
@@ -160,7 +216,9 @@ Visual standards: [`visual-direction.md`](visual-direction.md). Big decisions: [
   `behavior_data`, replacing `placeholder_puppy`), `scripts/dialogue/`
   (`dialogue_box` for presentation, plus dialogue-m1's `dialogue_rules`, `dialogue_db`,
   `dialogue_runner` and `dialogue_director`), `scripts/npc/` (npc-m1: `grid_path`, `npc_db`,
-  `npc_routine`, `npc_actor` with `scenes/actors/npc/npc.tscn`, `npc_director`).
+  `npc_routine`, `npc_actor` with `scenes/actors/npc/npc.tscn`, `npc_director`),
+  `scripts/encounter/` (encounter-emma-cooper, branch only: a pure rules/session/stage/observation core
+  and a thin controller and director, `docs/technical-design.md` §3.3).
 - **Scene layout:** `Main` → `World` (router's world parent) → world scene (`Tiles`
   TileMapLayer + y-sorted `Actors` + Interactables + router-created doors). The player (with
   the camera as its child) and the puppy persist across swaps. Canvas layers: UI 10, debug 50,
@@ -177,7 +235,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. **980 passed, 0 failed** on `feat/encounter-emma-cooper` (not merged), exit 0, wall time about 89 s against the 120 s alarm, boot smoke exit 0 with zero `ERROR` lines. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -192,6 +250,7 @@ handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `te
 npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
 `test_main_boot.gd` (D-039).
+encounter-emma-cooper adds `tests/encounter/` (21 test files plus a shared fixture, a flow helper and `rollback_scenes.json`) and one test in `test_main_boot.gd`, and edits one line of `tests/npc/test_npc_db.gd` (Emma's new notice bubble).
 Conventions: see `technical-design.md` §7 and D-027.
 
 ## How to run
@@ -200,7 +259,8 @@ Conventions: see `technical-design.md` §7 and D-027.
   `godot --path .` from the repo root.
 - **Controls:** WASD / arrows move, E interacts / advances, Enter confirms, 1–4 pick a
   choice, Esc cancels a cancellable choice, F3 toggles the debug overlay. Q (observe) and
-  Space (actions) are mapped but do nothing yet.
+  Space (actions) do nothing on `main`. On `feat/encounter-emma-cooper` they work while the Emma
+  encounter is live.
 - **Fresh clone:** no import step is needed for the graybox. Tiles are built in code (D-022).
   Run `git config core.hooksPath .githooks` once (gitleaks pre-commit, D-011).
 
@@ -278,7 +338,7 @@ overlaps.
   dialogue-m1 data in the game (world-m1). The front door is still ungated (A-008, opening-flow). Wording and numbers are dev drafts (A-009, OQ-G13), and the font is the art
   lane's (OQ-D8).
 - **Not built (lane work):** stat-driven puppy reactions and off-leash behavior (puppy-m1 built the FSM; off-leash is post-MVP, OQ-G15), observe (Q) and contextual actions
-  (Space), NPCs, routines, memory logic, world-phase setter, encounters, menus and character
+  (Space) on `main` (they exist only on `feat/encounter-emma-cooper`, and only for the Emma encounter), NPC memory logic, world-phase setter, encounters on `main` (one is built, on the branch), menus and character
   or puppy creation (Main is a debug quick-start), save files (A-004), art, audio. (world-m1
   replaces the graybox maps with the first real layouts, still placeholder tiles.)
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,

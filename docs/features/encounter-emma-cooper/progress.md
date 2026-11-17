@@ -29,7 +29,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T20 — Branch integration tests, scene-change cleanup, rollback case
 - [x] T21 — The test scene with debug keys and tuning reload
 - [ ] T22 — Movie-mode check of the encounter
-- [ ] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
+- [x] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -308,7 +308,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `docs/lanes/encounter.md` SHALL list every contract change as built (exact API), the router-rollback repair, the follow-ups from the visual check, and the open gameplay questions. `DECISIONS.md` rows SHALL stay `planned` (the integrator flips them at merge).
   - `GAME_DESIGN.md` and `docs/mvp-plan.md` SHALL be untouched. The PR description SHALL repeat the plan alignment line.
 - **Tests:** none: docs only. The suite and boot smoke are run once more.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T23`)
 
 ## After T23 (not tasks, per CLAUDE.md "Pipeline in this project")
 
