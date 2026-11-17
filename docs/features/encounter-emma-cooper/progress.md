@@ -16,7 +16,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - [ ] T8 — `npc_actor.gd`: the talk override (S4)
 - [ ] T9 — Temporary Cooper spawner (S5)
-- [ ] T10 — Emma's dialogue data and the `EncounterTalk` presenter
+- [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - [ ] T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - [ ] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
 - [ ] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
@@ -157,7 +157,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The decline reply and the closing line for `DECLINED` SHALL be warm and respect the choice, and no word filter SHALL apply to the text (owner adjustment 2). Authors keep the lines honest about the graybox by hand, and the owner reviews them.
   - Every line SHALL be marked a draft for the owner's review in the file's `_note` (01 §8).
 - **Tests:** load and structure; each path through the conversation by scripted choices; Esc on a menu where cancel isn't allowed; no flag written; the "Give them more room" explanation line is present.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T10`)
 
 ### T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - **Goal:** The node that binds one session to the live Emma, Cooper, player and puppy, with one idempotent teardown and the no-swap rule enforced.

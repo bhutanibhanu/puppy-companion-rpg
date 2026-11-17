@@ -1,0 +1,211 @@
+{
+	"_provisional": true,
+	"_note": "DRAFT for the owner's review (spec 01 §8): every line in this file is a provisional dev draft, not a gameplay decision. The intro, the two optional answers, the staging line, the walked-away line and the owner-asks line follow spec 02 §8 or the design (docs/features/encounter-emma-cooper/design.md §3, §6.2). Every other line is a placeholder for the design team to rewrite. Emma: friendly, talkative, a little overconfident about Cooper, cooperative when concerns are raised. Panels are short (the dialogue box shows at most 3 wrapped lines). NO effects live here: stat changes, tags and flags are applied by code at resolution (design §6.4). The controller reads the decision from the LAST node id of the trail: decide_decline, decide_watch or decide_greet (conversation), watch_here or goodbye (no_room).",
+	"dialogues": [
+		{
+			"id": "emma_cooper.conversation",
+			"_note": "Spec 02 §8. intro -> menu. The menu has no text, so the last line (the intro's second panel, or Emma's answer) stays on screen as the prompt. The two questions are `once` and return to the menu. No cancel_next on the menu: the player picks one of the three decisions (no Esc). Each decision goes through Emma's reply, then ends at a terminal node whose id is the result.",
+			"start": "intro",
+			"nodes": {
+				"intro": {
+					"speaker": "Emma",
+					"text": [
+						"Aww, is that your puppy? He's adorable!",
+						"This is Cooper. He loves meeting other dogs. Do you want them to say hi?"
+					],
+					"next": "menu"
+				},
+				"menu": {
+					"choices": [
+						{"text": "Has Cooper met puppies before?", "once": true, "next": "ask_experience"},
+						{"text": "Why is Cooper so excited?", "once": true, "next": "ask_excited"},
+						{"text": "No thanks, let's give them space", "next": "reply_decline"},
+						{"text": "Let's just watch from a distance", "next": "reply_watch"},
+						{"text": "A gradual greeting sounds good", "next": "reply_greet"}
+					]
+				},
+				"ask_experience": {
+					"speaker": "Emma",
+					"text": "He plays with my sister's dog all the time. Though he can be a bit much for smaller dogs.",
+					"next": "menu"
+				},
+				"ask_excited": {
+					"speaker": "Emma",
+					"text": "He's just really excited! Sometimes I have to remind him to slow down.",
+					"next": "menu"
+				},
+				"reply_decline": {
+					"speaker": "Emma",
+					"text": "Of course! He'll be right here if you change your mind.",
+					"next": "decide_decline"
+				},
+				"decide_decline": {
+					"speaker": "Emma",
+					"text": "Thanks for asking first. Enjoy your walk!"
+				},
+				"reply_watch": {
+					"speaker": "Emma",
+					"text": "Sure, that works. They can get a good look at each other first.",
+					"next": "decide_watch"
+				},
+				"decide_watch": {
+					"speaker": "Emma",
+					"text": "Take your time. We'll wait right here."
+				},
+				"reply_greet": {
+					"speaker": "Emma",
+					"text": "Great idea! Slow and easy. Cooper will be good, I promise.",
+					"next": "decide_greet"
+				},
+				"decide_greet": {
+					"speaker": "Emma",
+					"text": "Just tell me if you want to stop, okay?"
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.staging",
+			"_note": "Played when Emma starts her short walk to a spot with room (design §3 item 3).",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Let's give them some room first. Come on, Cooper!"}
+			}
+		},
+		{
+			"id": "emma_cooper.no_room",
+			"_note": "Played when no suitable space is found or the walk is blocked. The result is the last node id: watch_here or goodbye. Contact is not offered. No cancel_next: the player picks one.",
+			"start": "menu",
+			"nodes": {
+				"menu": {
+					"speaker": "Emma",
+					"text": [
+						"Oh, there isn't much room around here for them to meet.",
+						"We could watch from here, or say bye for now."
+					],
+					"choices": [
+						{"text": "Let's watch from here", "next": "watch_here"},
+						{"text": "Let's say goodbye", "next": "goodbye"}
+					]
+				},
+				"watch_here": {
+					"speaker": "Emma",
+					"text": "Sounds good. We'll stay put and let them look."
+				},
+				"goodbye": {
+					"speaker": "Emma",
+					"text": "Bye for now! Come say hi again."
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.give_room",
+			"_note": "Design §6.2: Emma says what she is doing when the player picks Give them more room. The explanation must stay (a test checks the word room).",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Let's give them a little more room. Come on, Cooper, this way."}
+			}
+		},
+		{
+			"id": "emma_cooper.ask_owner",
+			"_note": "Design §6.2: the player asks Emma to hold Cooper.",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Easy, Cooper. Slow down."}
+			}
+		},
+		{
+			"id": "emma_cooper.overwhelmed",
+			"_note": "Design §6.2: Emma steps in when the pressure limit is reached. Kind and calm.",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Whoa, Cooper, that's enough. Let's take a step back."}
+			}
+		},
+		{
+			"id": "emma_cooper.contact",
+			"_note": "Design §6.2: the brief scripted greeting when the dogs stand next to each other.",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Oh, look at them! Cooper and {puppy} are meeting."}
+			}
+		},
+		{
+			"id": "emma_cooper.walked_away",
+			"_note": "Design §6.3: the player walked beyond leave_radius.",
+			"start": "line",
+			"nodes": {
+				"line": {"speaker": "Emma", "text": "Bye for now! Come say hi again."}
+			}
+		},
+		{
+			"id": "emma_cooper.closing.POSITIVE_GREETING",
+			"_note": "Closing line for the outcome (spec 02 §10). Warm.",
+			"start": "line",
+			"nodes": {
+				"line": {
+					"speaker": "Emma",
+					"text": [
+						"That went really well! Cooper loved meeting {puppy}.",
+						"Thanks for taking it slow. Come say hi again soon!"
+					]
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.closing.CALM_OBSERVATION",
+			"_note": "Closing line for the outcome (spec 02 §10). Warm.",
+			"start": "line",
+			"nodes": {
+				"line": {
+					"speaker": "Emma",
+					"text": [
+						"That was nice, just watching together. No rush at all.",
+						"Thanks for stopping to chat. See you around!"
+					]
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.closing.SUCCESSFUL_INTERVENTION",
+			"_note": "Closing line for the outcome (spec 02 §10). Warm. Emma is cooperative when concerns are raised.",
+			"start": "line",
+			"nodes": {
+				"line": {
+					"speaker": "Emma",
+					"text": [
+						"Thanks for speaking up. I'm glad we gave them some room.",
+						"You really look out for {puppy}. I'll remind Cooper to go slower next time."
+					]
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.closing.OVERWHELMED",
+			"_note": "Closing line for the outcome (spec 02 §10). Gentle: acknowledges recovery and puts no blame on the player.",
+			"start": "line",
+			"nodes": {
+				"line": {
+					"speaker": "Emma",
+					"text": [
+						"I'm sorry, that was a lot for {puppy}. Cooper gets carried away sometimes.",
+						"It's okay, these things happen. Thanks for being patient with us."
+					]
+				}
+			}
+		},
+		{
+			"id": "emma_cooper.closing.DECLINED",
+			"_note": "Closing line for the outcome (DECLINED, design §3). Choosing space is a perfectly reasonable decision: warm, no pressure, no guilt.",
+			"start": "line",
+			"nodes": {
+				"line": {
+					"speaker": "Emma",
+					"text": [
+						"No problem at all! Giving them space is a perfectly good choice.",
+						"Maybe another day. Enjoy your walk!"
+					]
+				}
+			}
+		}
+	]
+}
