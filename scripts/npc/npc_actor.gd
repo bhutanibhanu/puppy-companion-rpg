@@ -97,6 +97,31 @@
 ##   (or no grid, or `from` out of bounds).
 ## Freed = vacated: freeing the NPC in the tree runs GridMover.release() on exit (D-020).
 ##
+## Encounter control (encounter-emma-cooper T7; the S3 listed change, design §7, additive: nothing
+## above changes for an NPC that is never taken under control). The encounter director can pause
+## Emma's route, turn and step her by hand, and give the route back. Plain rules:
+##  - take_control() -> bool: false (push_warning) when the NPC isn't placed (its mover has no
+##    grid) or isn't configured. Otherwise it marks the NPC controlled and returns true. Calling
+##    it again while controlled returns true and does nothing else.
+##  - is_controlled() -> bool.
+##  - While controlled, tick(dt) still runs the routine so its timers behave as in a talk, but it
+##    feeds it interacting = true and DISCARDS every action it returns: no step, no face, no
+##    bubble. So the routine sits in INTERACTING and the NPC moves only through control_step()
+##    and control_face(). The Interactable and the talk are not touched here.
+##  - control_step(dir) -> bool: only while controlled, for a unit direction, when the mover is
+##    not mid-step. It calls GridMover.try_step(dir) and returns its result (true = a step
+##    started; a blocked step only turns the mover and returns false, D-020; nobody is pushed).
+##    In every other case it returns false and nothing happens.
+##  - control_face(dir): the same conditions; turns in place (no grid move, no animation).
+##  - release_control(): clears the flag; calling it when not controlled does nothing. When the
+##    routine has a start_cooldown() method (npc-m2 adds it; it is called only if present), it
+##    is called so she doesn't greet the player at once. Nothing else is done here: the next
+##    tick feeds interacting = false, so the routine goes INTERACTING -> RETURNING_TO_ROUTINE
+##    (after resume_delay_s) and continues, with a fresh leg from where she stands if she was
+##    moved off her waypoint.
+##  - Control holds no node references, so a freed or tree-exited controlled NPC can't leave a
+##    dangling reference. Leaving the tree does NOT release control; the encounter owns that.
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -138,6 +163,8 @@ var _avoid: Array[Vector2i] = []
 var _start_index: int = 0
 var _configured: bool = false
 var _watched: GridMover = null
+# Encounter control (T7): true between take_control() and release_control().
+var _controlled: bool = false
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -293,8 +320,11 @@ func tick(dt: float) -> void:
 		"moving": mover.is_moving(),
 		"facing": mover.facing,
 		"player_cell": get_player_cell(),
-		"interacting": get_interactable().is_busy(),
+		"interacting": _controlled or get_interactable().is_busy(),
 	}
+	if _controlled:
+		routine.tick(dt, ctx)  # timers only: every action is discarded (T7)
+		return
 	for action: Dictionary in routine.tick(dt, ctx):
 		if action.has("step"):
 			routine.step_result(mover.try_step(action["step"]))
@@ -302,6 +332,51 @@ func tick(dt: float) -> void:
 			_turn(action["face"])
 		elif action.has("bubble"):
 			_ui().call("bubble", self, str(action["bubble"]))
+
+
+# --- Encounter control (T7) ---------------------------------------------------------------------
+
+## Takes control of the NPC (see the header). False when not placed or not configured.
+func take_control() -> bool:
+	if _controlled:
+		return true
+	if not _configured:
+		push_warning("NpcActor.take_control: configure() first")
+		return false
+	if get_mover().get_grid() == null:
+		push_warning("NpcActor.take_control: npc '%s' is not placed" % [get_npc_id()])
+		return false
+	_controlled = true
+	return true
+
+
+## Gives the route back (see the header). Does nothing when not controlled.
+func release_control() -> void:
+	if not _controlled:
+		return
+	_controlled = false
+	if routine.has_method("start_cooldown"):
+		routine.call("start_cooldown")
+
+
+func is_controlled() -> bool:
+	return _controlled
+
+
+## One controlled step (see the header). True when a step started.
+func control_step(dir: Vector2i) -> bool:
+	if not _controlled or not GridMover.is_direction(dir):
+		return false
+	var mover: GridMover = get_mover()
+	if mover.get_grid() == null or mover.is_moving():
+		return false
+	return mover.try_step(dir)
+
+
+## A controlled turn in place (see the header).
+func control_face(dir: Vector2i) -> void:
+	if _controlled:
+		_turn(dir)
 
 
 # --- Queries -----------------------------------------------------------------------------------

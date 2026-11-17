@@ -13,7 +13,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - [x] T5 — Pure `Stage.find` (staging search)
 - [ ] T6 — Pure `EncounterSession` state machine
-- [ ] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
+- [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - [ ] T8 — `npc_actor.gd`: the talk override (S4)
 - [ ] T9 — Temporary Cooper spawner (S5)
 - [ ] T10 — Emma's dialogue data and the `EncounterTalk` presenter
@@ -123,7 +123,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `release_control()` is called, the routine SHALL resume through RETURNING and re-plan if she moved, and SHALL call `routine.start_cooldown()` when the routine has it. A second call SHALL do nothing.
   - No existing npc-m1 test SHALL change.
 - **Tests:** all of the above on a real `NpcActor` with `auto_tick = false`; a route resumed after being stepped off a waypoint; the cooldown call is made only when the method exists; the freed-while-controlled case does not error. Existing `tests/npc/` pass untouched.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T7`)
 
 ### T8 — `npc_actor.gd`: the talk override (S4)
 - **Goal:** Let the encounter take E on Emma without touching `Interactable`, `UI` or the dialogue handler, and restore the normal talk afterwards.
