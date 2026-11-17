@@ -30,7 +30,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T21 — The test scene with debug keys and tuning reload
 - [x] T22 — Movie-mode check of the encounter
 - [x] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
-- [ ] T24 — Visual-check fixes: Q before talking shows the dogs, Give them more room moves away from the puppy (added after T22)
+- [x] T24 — Visual-check fixes: Q before talking shows the dogs, Give them more room moves away from the puppy (added after T22)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -324,5 +324,5 @@ Verify + QA run automatically: the Sonnet verifier and Codex in parallel, once, 
   - WHEN the player picks Give them more room, Emma and Cooper SHALL move directly away from the puppy's current position (the dominant axis from the puppy to Emma at that moment), not along the axis stored at staging time, and SHALL stop early when the next cell is not free. The interleaving rule (Cooper within `lead_reach` at every frame) and the lasting-gap rule still hold.
   - The changed `timings.cooper_start_steps` (4 to 8, found in the frames) SHALL be recorded in A-019.
 - **Tests:** a pre-talk Q test asserting both dog lines appear and match the displayed emotes; a Give-room test where the player has walked around to the opposite side of the stage axis and the gap still grows away from the puppy with the lead sampled every frame; existing tests unchanged and the full suite green.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T24`)
 

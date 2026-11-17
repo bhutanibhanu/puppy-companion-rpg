@@ -376,6 +376,96 @@ func test_give_room_from_the_space_menu_pushes_and_pops_its_own_lock() -> void:
 	await _end(f, c)
 
 
+## Open ground north of the park (rows 5 to 12 are free around x 9 to 13). The staging puts Emma on (12, 8) with the
+## stage axis NORTH and Cooper beside her, so the opposite side of the axis is free to walk to.
+const NORTH: Dictionary = {"emma_cell": Vector2i(12, 11), "player_cell": Vector2i(11, 11),
+		"puppy_cell": Vector2i(10, 11)}
+
+
+## The player and the puppy walk around to the other side of Emma (a teleport on purpose: the walk itself is not under
+## test): the puppy on `puppy_cell`, the player west of it.
+func _move_pair(f: Dictionary, puppy_cell: Vector2i) -> void:
+	var player_cell: Vector2i = puppy_cell + Vector2i.LEFT
+	assert_true(f["puppy"].get_mover().place(puppy_cell), "the puppy stands on %s" % [puppy_cell])
+	assert_true(f["player_mover"].place(player_cell, Vector2i.DOWN), "the player stands on %s" % [player_cell])
+	f["puppy"].follow.reset()
+	await EncounterFixture.wait_frames(self, 3)
+
+
+func test_give_room_goes_away_from_the_puppy_after_the_player_walked_around() -> void:
+	var s: Dictionary = await _staged(TIER_0, "curious", GREET, NORTH)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	assert_true(await _walk_to_menu(f, c), "the approach checkpoint opened")
+	var axis: Vector2i = c.get_stage_result()["axis"]
+	assert_eq(axis, Vector2i.UP, "the staging axis points north (away from the first puppy position)")
+	var emma0: Vector2i = _cell(f["emma"])
+	# The pair walked around to the OTHER side of Emma: north of her, beyond the stored axis.
+	await _move_pair(f, emma0 + axis * 3 + Vector2i.LEFT)
+	assert_true(f["ui"].is_choice_open(), "the checkpoint menu is still open")
+	assert_true(f["ui"].get_choice_options().has(GIVE_ROOM), "Give them more room is offered (the cells south are free)")
+	var cooper0: Vector2i = _cell(f["cooper"])
+	var puppy0: Vector2i = _cell(f["puppy"])
+	var pc0: int = WorldGrid.manhattan(puppy0, cooper0)
+	var pe0: int = WorldGrid.manhattan(puppy0, emma0)
+	_sample_start(f, c)
+	assert_true(await _pick(f, GIVE_ROOM), "Give them more room was picked")
+	await _dismiss_until_free(f, c)
+	assert_true(await _resumed(f, c), "movement resumed")
+	var moved: int = WorldGrid.manhattan(_cell(f["emma"]), emma0)
+	assert_eq(moved, _step_back_cells(), "Emma took step_back_cells steps")
+	assert_eq(_cell(f["emma"]), emma0 - axis * moved, "Emma walked SOUTH, away from the puppy, not along the stored axis")
+	assert_eq(_dist(f["puppy"], f["emma"]), pe0 + moved, "the puppy to Emma distance grew by the cells moved")
+	var pc1: int = _dist(f["puppy"], f["cooper"])
+	assert_true(pc1 > pc0, "the puppy to Cooper distance grew (%d to %d)" % [pc0, pc1])
+	assert_true(_frames > 10, "the lead was sampled on many frames (%d)" % _frames)
+	assert_true(_lead_max <= _lead_reach(), "Cooper never left his lead (max %d)" % _lead_max)
+	assert_false(_log.contains("EE"), "Emma never took two steps before Cooper caught up: " + _log)
+	assert_eq(_log.count("E"), moved, "one Emma step start per cell")
+	assert_eq(c.get_stage_result()["emma_cell"], _cell(f["emma"]), "the stored stage follows Emma")
+	assert_eq(c.get_stage_result()["axis"], -axis, "... and the direction she went")
+	assert_true(_dist(f["cooper"], f["emma"]) <= _lead_reach(), "Cooper stands inside his lead")
+	assert_true(f["emma"].is_controlled() and f["cooper"].is_held(), "Emma controlled, Cooper held")
+	# It LASTS: 3 s of waiting, in real time, the lead sampled every frame.
+	var emma1: Vector2i = _cell(f["emma"])
+	var cooper1: Vector2i = _cell(f["cooper"])
+	var deadline: int = Time.get_ticks_msec() + 3000
+	var min_d: int = pc1
+	while Time.get_ticks_msec() < deadline:
+		await _tree().process_frame
+		min_d = mini(min_d, _dist(f["puppy"], f["cooper"]))
+	assert_eq(min_d, pc1, "the gap persisted for 3 s")
+	assert_eq(_cell(f["emma"]), emma1, "Emma stayed")
+	assert_eq(_cell(f["cooper"]), cooper1, "Cooper stayed")
+	assert_true(_lead_max <= _lead_reach(), "Cooper never left his lead (max %d)" % _lead_max)
+	await _end(f, c)
+
+
+func test_give_room_is_hidden_when_the_cells_away_from_the_puppy_are_blocked() -> void:
+	var s: Dictionary = await _staged(TIER_0, "curious", GREET, NORTH)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	var axis: Vector2i = c.get_stage_result()["axis"]
+	var emma0: Vector2i = _cell(f["emma"])
+	assert_true(c._has_room_behind(), "with the puppy south of her there is room north (the stored axis)")
+	await _move_pair(f, emma0 + axis * 3 + Vector2i.LEFT)  # the pair is north of Emma now: away from them is SOUTH
+	# The cells along the stored axis are free; the cell south of Emma (away from the puppy) is taken.
+	var grid: WorldGrid = f["grid"]
+	assert_false(grid.is_blocked(emma0 + axis), "the stored-axis cell is free")
+	var blocker: Node2D = Node2D.new()
+	(f["world"] as Node).add_child(blocker)
+	assert_true(grid.occupy(blocker, emma0 - axis), "the cell away from the puppy is taken")
+	assert_false(c._has_room_behind(), "no room away from the puppy")
+	assert_true(c.request_menu(), "Space opened the menu")
+	await EncounterFixture.wait_frames(self, 3)
+	assert_false(f["ui"].get_choice_options().has(GIVE_ROOM), "Give them more room is hidden")
+	assert_true(f["ui"].get_choice_options().has(END), "End is still there")
+	await _finish(f, c)
+	grid.vacate(blocker)
+	blocker.free()
+	await _end(f, c)
+
+
 # --- 2. Ask Emma ---------------------------------------------------------------------------------
 
 func test_ask_emma_settles_cooper_drops_pressure_and_tags_asked_owner() -> void:

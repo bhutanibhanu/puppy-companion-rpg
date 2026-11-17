@@ -609,6 +609,39 @@ func test_q_before_the_decision_sets_observed_first_and_costs_nothing() -> void:
 	await _end(f, c)
 
 
+func test_q_before_talking_describes_the_idle_dogs_not_only_the_distance() -> void:
+	# T24: Emma, Cooper and the puppy are near and idle, nobody has talked yet. A dog that stands still
+	# and is not mid-step reads "still", so Cooper's calm row matches and its line is in the toast.
+	var f: Dictionary = await EncounterFixture.build(self)
+	var c: EncounterController = _controller(f)
+	var db: EncounterDB = EncounterDB.load_default()
+	assert_false(f["cooper"].is_held(), "Cooper is not held before the talk")
+	assert_false(f["cooper"].get_mover().is_moving(), "Cooper is not mid-step")
+	assert_eq(f["cooper"].get_emote_text(), "", "Cooper shows no emote")
+	var before: Dictionary = GameState.to_dict()
+	var locks: Array = Array(GameState.get_input_lock_reasons())
+	var lines: Array[String] = c.observe_lines()
+	assert_true(c.get_session().get_history()["observed_before_decision"], "observed before the decision")
+	assert_true(lines.has(_row_line(db, "cooper_calm")), "Cooper's line (no emote, still): %s" % [lines])
+	assert_true(lines.has(str(db.get_distance_phrases()[c.get_zone()])), "the distance phrase: %s" % [lines])
+	assert_true(lines.size() >= 2, "more than the distance alone: %s" % [lines])
+	assert_eq(GameState.to_dict(), before, "Q changed no stat")
+	assert_eq(Array(GameState.get_input_lock_reasons()), locks, "Q took no lock")
+	# The puppy shows its curious "?" (tier 0): its line joins, because emote and move match its row.
+	assert_true(f["puppy"].react("curious"), "the puppy shows an emote")
+	assert_eq(f["puppy"].get_emote_text(), "?", "the puppy shows ?")
+	var with_puppy: Array[String] = c.observe_lines()
+	assert_true(with_puppy.has(_row_line(db, "puppy_tier0_default")), "the puppy's line: %s" % [with_puppy])
+	assert_true(with_puppy.has(_row_line(db, "cooper_calm")), "Cooper's line: %s" % [with_puppy])
+	assert_eq(with_puppy.size(), 3, "the puppy line, Cooper's line and the distance")
+	assert_eq(with_puppy[0], _row_line(db, "puppy_tier0_default"), "the puppy line comes first")
+	# Cooper shows an emote that no calm row names: his line is not shown (the cue rule is unchanged).
+	assert_true(f["cooper"].react("excited"), "Cooper shows !")
+	var excited: Array[String] = c.observe_lines()
+	assert_false(excited.has(_row_line(db, "cooper_calm")), "no line for a cue that is not shown: %s" % [excited])
+	await _end(f, c)
+
+
 func test_q_after_the_decision_does_not_set_observed_first() -> void:
 	var s: Dictionary = await _staged(TIER_0, "curious")
 	var f: Dictionary = s["f"]

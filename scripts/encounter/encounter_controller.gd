@@ -99,8 +99,9 @@
 ## Actions (T14, design §6.2). Each runs as a busy beat with the "encounter" lock held (pushed here when
 ## the beat was started from the Space menu, which pushes none; popped by the session's movement_free).
 ##   give_room   _give_room(): Emma EXPLAINS first ("emma_cooper.give_room" through EncounterTalk), then
-##               _lead_back(staging.step_back_cells): Emma steps straight away from the puppy along the
-##               stored axis (control_step), as many steps as the room allows (each cell must be free, so
+##               _lead_back(staging.step_back_cells): Emma steps straight away from the puppy (the dominant
+##               axis from the puppy to her, taken at each step, not the axis stored at staging;
+##               control_step), as many steps as the room allows (each cell must be free, so
 ##               she stops early when it is not), and Cooper goes with her to the same heel position
 ##               beside her. Emma stays controlled and Cooper held afterwards, so the separation is
 ##               LASTING: nothing the puppy does undoes it, and only walking toward them again closes it.
@@ -153,7 +154,7 @@
 ## (_stage_result is {}), session {no_stage} (the no_room menu). Emma stays controlled, the no-swap
 ## stays on. get_stage_result() is the Stage.find record in force ({emma_cell, axis, back_cells,
 ## cooper_start, retreat_path, path}) for T13/T14, {} when none. _has_room_behind() is true when the
-## cell straight behind Emma's CURRENT cell along the stored axis is free. Reusable helpers:
+## cell straight away from the puppy's CURRENT position (_away_dir) next to Emma's CURRENT cell is free. Reusable helpers:
 ## _wait_step(mover, budget_s), _walk_cells(mover, stepper, cells, retries) and _sleep(seconds).
 ##
 ## Input lock: _push_lock() / _pop_lock() use the reason "encounter" on the GameState autoload.
@@ -842,15 +843,29 @@ func _show_no_room() -> void:
 	await _execute(_session.handle({"type": "action", "id": id, "has_room_behind": false}))
 
 
-## True when the cell straight behind Emma's CURRENT cell along the stored axis is free (not
-## solid, not occupied). False without a stage.
+## True when the cell straight away from the puppy's CURRENT position (see _away_dir) next to Emma's
+## CURRENT cell is free (not solid, not occupied). False without a stage.
 func _has_room_behind() -> bool:
 	if _stage_result.is_empty() or not is_instance_valid(_emma):
 		return false
 	var grid: WorldGrid = _emma.get_mover().get_grid()
-	if grid == null:
+	var dir: Vector2i = _away_dir()
+	if grid == null or dir == Vector2i.ZERO:
 		return false
-	return not grid.is_blocked(_emma.get_mover().cell + (_stage_result["axis"] as Vector2i))
+	return not grid.is_blocked(_emma.get_mover().cell + dir)
+
+
+## The unit direction straight away from the puppy, from where they stand NOW: the dominant axis of
+## (Emma's cell minus the puppy's cell), horizontal on a tie. ZERO when the actors are gone or share a cell.
+func _away_dir() -> Vector2i:
+	if not is_instance_valid(_emma) or not is_instance_valid(_puppy):
+		return Vector2i.ZERO
+	var diff: Vector2i = _emma.get_mover().cell - _puppy.get_mover().cell
+	if diff == Vector2i.ZERO:
+		return Vector2i.ZERO
+	if absi(diff.x) >= absi(diff.y):
+		return Vector2i(signi(diff.x), 0)
+	return Vector2i(0, signi(diff.y))
 
 
 # --- Observing and greeting (T13) --------------------------------------------------------------
@@ -1054,11 +1069,14 @@ func _cue_cooper(state: String) -> void:
 
 
 ## What Cooper's last scripted move was, as the cue table names it: that move while the session's
-## Cooper state is still the one it was made in, else "still" while he is held, else "none".
+## Cooper state is still the one it was made in; else "still" when he is not mid-step (held, or idle
+## and following Emma before the talk); "none" only while a step is under way.
 func _cooper_move_now(cooper_state: String) -> String:
 	if not _cooper_move.is_empty() and _cooper_move_state == cooper_state:
 		return _cooper_move
-	return "still" if is_instance_valid(_cooper) and _cooper.is_held() else "none"
+	if is_instance_valid(_cooper) and not _cooper.get_mover().is_moving():
+		return "still"
+	return "none"
 
 
 ## The session's react command (OBSERVING, no pause): the two emotes, nothing else.
@@ -1329,14 +1347,17 @@ func _lead_back(max_steps: int) -> int:
 	await _wait_still(cooper_mover)
 	if _torn_down:
 		return 0
-	var dir: Vector2i = _stage_result["axis"]
 	var offset: Vector2i = cooper_mover.cell - emma_mover.cell  # the heel offset of this beat
 	var ref_d: int = WorldGrid.manhattan(cooper_mover.cell, _puppy.get_mover().cell)
 	var lead: int = _lead_reach()
 	var moved: int = 0
 	for i: int in max_steps:
-		if _torn_down or not _has_room_behind():
+		# The direction is taken at the moment of each step: straight away from where the puppy is NOW
+		# (the player may have walked around since the staging).
+		var dir: Vector2i = _away_dir()
+		if _torn_down or dir == Vector2i.ZERO or not _has_room_behind():
 			break
+		_stage_result["axis"] = dir  # the stored stage follows the direction she goes
 		var from_emma: Vector2i = emma_mover.cell
 		var to_emma: Vector2i = from_emma + dir
 		var guard: int = 0
