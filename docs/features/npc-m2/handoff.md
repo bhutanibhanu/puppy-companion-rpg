@@ -12,32 +12,40 @@ Review against **`origin/main`** (the branch already contains it): `git diff ori
 
 ```
  data/npcs/emma.json                     |    3 +-
- docs/DECISIONS.md, DEV_STATUS.md, OPEN_QUESTIONS.md, technical-design.md, workflow/lanes.md (additive rows only)
- docs/features/npc-m2/*                  | design, progress, handoff, state
- docs/lanes/npc.md                       |  141 +++
- scripts/npc/npc_actor.gd                |    8 +-   (configure(): the speed lines only)
- scripts/npc/npc_db.gd                   |   19 +-   (step_time_s)
- scripts/npc/npc_dialogue_rules.gd       |  229 ++  (new)
- scripts/npc/npc_memory.gd               |  654 ++  (new)
- scripts/npc/npc_routine.gd              |   41 +-   (cooldown, start_cooldown())
- scripts/npc/world_phase.gd              |   70 ++  (new)
- tests/fixtures/npc/memory_dialogue.json |   56 ++  (new)
- tests/npc/test_npc_actor.gd             |   88 +-
- tests/npc/test_npc_cooldown.gd          |  218 ++  (new)
- tests/npc/test_npc_db.gd                |   66 ++
- tests/npc/test_npc_dialogue_rules.gd    |  549 ++  (new)
- tests/npc/test_npc_memory.gd            | 1800 ++  (new)
- tests/npc/test_npc_memory_dialogue.gd   |  403 ++  (new)
- tests/npc/test_npc_routine.gd           |  124 +-
- tests/npc/test_npc_serialization.gd     |  601 ++  (new)
- tests/npc/test_npc_world_phase.gd       |  170 ++  (new)
- 26 files changed, 5960 insertions(+), 36 deletions(-)
+ docs/DECISIONS.md                       |    8 +-
+ docs/DEV_STATUS.md                      |    7 +-
+ docs/OPEN_QUESTIONS.md                  |    4 +-
+ docs/features/npc-m2/design.md          |  415 ++++++++++++++
+ docs/features/npc-m2/handoff.md         |   81 +++
+ docs/features/npc-m2/progress.md        |  348 ++++++++++++
+ docs/features/npc-m2/qa.md              |   72 +++
+ docs/features/npc-m2/state.json         |    7 +
+ docs/lanes/npc.md                       |  141 +++++
+ docs/technical-design.md                |   11 +-
+ docs/workflow/lanes.md                  |   13 +-
+ scripts/npc/npc_actor.gd                |    8 +-
+ scripts/npc/npc_db.gd                   |   19 +-
+ scripts/npc/npc_dialogue_rules.gd       |  229 ++++++++
+ scripts/npc/npc_memory.gd               |  662 ++++++++++++++++++++++
+ scripts/npc/npc_routine.gd              |   55 +-
+ scripts/npc/world_phase.gd              |   70 +++
+ tests/fixtures/npc/memory_dialogue.json |   56 ++
+ tests/npc/test_npc_actor.gd             |   88 ++-
+ tests/npc/test_npc_cooldown.gd          |  281 +++++++++
+ tests/npc/test_npc_db.gd                |   66 +++
+ tests/npc/test_npc_dialogue_rules.gd    |  549 ++++++++++++++++++
+ tests/npc/test_npc_memory.gd            | 1879 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/npc/test_npc_memory_dialogue.gd   |  403 +++++++++++++
+ tests/npc/test_npc_routine.gd           |  124 +++-
+ tests/npc/test_npc_serialization.gd     |  601 ++++++++++++++++++++
+ tests/npc/test_npc_world_phase.gd       |  170 ++++++
+ 28 files changed, 6330 insertions(+), 40 deletions(-)
 ```
 
 ## How to run
 
 ```
-# Suite (expect: 858 passed, 0 failed, and no "ObjectDB ... leaked" / "resources still in use" lines)
+# Suite (expect: 868 passed, 0 failed, and no "ObjectDB ... leaked" / "resources still in use" lines)
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
 # Only this lane's tests
 ... -s tests/run_tests.gd -- test_npc_memory test_npc_world_phase test_npc_cooldown test_npc_dialogue_rules test_npc_memory_dialogue test_npc_serialization
@@ -62,7 +70,7 @@ perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --h
 
 ## Test plan
 
-Automated (265 new tests, suite 593 to 858): the whole memory API per branch (T1–T6), the world phase, `step_time_s` validation and a timed real step, the cooldown cases (early, late, staying, talking, earliest repeat) through the real routine, the dialogue forms, a fixture dialogue run through the UI-free `DialogueRunner` (first and repeat meeting, remembered outcomes, check-in, recovery, learned-name gate), and `to_dict()` / `from_dict()` plus JSON round trips of memory, flags, encounter records and world phase (spec 07 §1).
+Automated (275 new tests, suite 593 to 868): the whole memory API per branch (T1–T6), the world phase, `step_time_s` validation and a timed real step, the cooldown cases (early, late, staying, talking, earliest repeat) through the real routine, the dialogue forms, a fixture dialogue run through the UI-free `DialogueRunner` (first and repeat meeting, remembered outcomes, check-in, recovery, learned-name gate), and `to_dict()` / `from_dict()` plus JSON round trips of memory, flags, encounter records and world phase (spec 07 §1).
 
 Manual (owner): Emma's pace and the cooldown feel in play. See the play checklist in the PR.
 

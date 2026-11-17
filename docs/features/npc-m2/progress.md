@@ -27,8 +27,8 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T15 (9082d3f) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
 - [x] T16 (87de7b1) — Sync docs: lanes.md §10, technical-design, DEV_STATUS
 - [x] T17 (verification-log) — Final verification: suite, boot smoke, pace check, ownership check
-- [ ] F1 — QA fix: re-arm the greeting when a large tick ends a notice (Codex blocker 1)
-- [ ] F2 — QA fix: clamp the stored `interactions` count (Codex blocker 2)
+- [x] F1 (4187925) — QA fix: re-arm the greeting when a large tick ends a notice (Codex blocker 1)
+- [x] F2 (7b2b48d) — QA fix: clamp the stored `interactions` count (Codex blocker 2)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -334,7 +334,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a single tick of at least `cooldown_s` seconds arrives while Emma is NOTICING and the player is away (so the cooldown runs out and the notice ends in that tick), and the player comes back on the next tick, the system SHALL show exactly one greeting bubble for that new approach.
   - A player who stays within the radius SHALL still get no repeat greeting (unchanged), and the early-return, late-return, staying and talking timelines SHALL be unchanged.
 - **Tests:** the Codex scenario (large tick during a notice with the player away, return on the next tick: one bubble); the same large tick with the player staying near (no bubble); `notice_max_s` greater than `cooldown_s` (the cooldown can run out while NOTICING with the player staying near: no repeat bubble); every existing routine and cooldown test unchanged and green.
-- **Status:** todo
+- **Status:** done (4187925)
 
 ### F2 — QA fix: clamp the stored `interactions` count
 - **Goal:** A stored `interactions` count at or near the maximum integer must not wrap to a negative or invalid value when a new interaction is recorded.
@@ -345,4 +345,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `record_interaction` adds an interaction to a record whose count is `MAX_INTERACTIONS` (or the maximum signed integer as stored), the stored count SHALL stay at `MAX_INTERACTIONS` (it saturates), never negative, and the interaction is otherwise recorded normally (event id, outcome, tags, signals).
   - Counts below the bound, negative counts (normalize to 0) and the JSON round trip are unchanged.
 - **Tests:** a record with `interactions` at the maximum signed integer (9223372036854775807) reads as `MAX_INTERACTIONS`; recording a new interaction on it leaves exactly `MAX_INTERACTIONS` with the event recorded; an integral float 1e30 and 1.0e15 clamp; a count just below the bound increments by one; the existing normalization tests pass.
-- **Status:** todo
+- **Status:** done (7b2b48d)
+
+### After QA fix round 1 (2026-11-17)
+
+- Suite `868 passed, 0 failed` (858 + 10 new: three F1 cooldown cases, seven F2 count cases), no leak
+  lines. Boot smoke clean. `origin/main` unchanged at `d2f5aac`.
+- QA: round 1 verifier SHIP, Codex NO_SHIP (2 blockers, both fixed). Round 2 (targeted, Codex on
+  the fix diff): SHIP. See `qa.md`.

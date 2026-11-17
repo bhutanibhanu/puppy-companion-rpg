@@ -190,7 +190,7 @@ release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII
 world-m1 adds world Interactables, waypoints, door round trip, camera framing and camera focus).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
-npc-m2 adds `tests/npc/` memory, world phase, cooldown cases, dialogue rules, a fixture-dialogue proof and serialization round trips (`feat/npc-m2`: **858 passed, 0 failed**, 593 on `main` before it).
+npc-m2 adds `tests/npc/` memory, world phase, cooldown cases, dialogue rules, a fixture-dialogue proof and serialization round trips (`feat/npc-m2`: **868 passed, 0 failed**, 593 on `main` before it).
 npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
 `test_main_boot.gd` (D-039).

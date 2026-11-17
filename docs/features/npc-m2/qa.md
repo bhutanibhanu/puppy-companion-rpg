@@ -3,6 +3,32 @@
 Newest round on top. QA rule: CLAUDE.md "QA rule" and mvp-plan §9 (one initial review with both
 reviewers, then targeted verification of fixes).
 
+## Round 2: targeted verification of fix round 1, on `7b2b48d`: SHIP
+
+Fix commits: F1 `4187925` (re-arm the greeting in any state but INTERACTING, so a huge tick that
+ends a notice with the player away still re-arms for the return), F2 `7b2b48d` (`MAX_INTERACTIONS`
+1,000,000: clamp on read, saturate on write, floats clamped before the int conversion).
+Neither fix touches shared behavior (`scripts/core/`, a §4/§11 seam, another lane), so per the QA
+rule only the raising reviewer re-read the fix diff (`git diff 5266c39..HEAD`).
+
+- **Tests:** full suite 868 passed, 0 failed (858 + 10 new), no leak lines, boot smoke clean. The
+  coordinator checked that the new F1 test fails without the fix (the subagent showed it by
+  restoring the old exclusion: only the Codex-scenario test failed).
+- **Codex: SHIP, no blockers.** F1 re-arms while NOTICING only after the cooldown expires and the
+  player is away; staying near cannot trigger a repeat, and talking disarms and starts a fresh
+  cooldown. F2 clamps before the increment and before the float-to-int conversion, keeping
+  in-range counts and the JSON float round trip. No new defect found in the early-return,
+  late-return, moving or talking paths.
+- **Non-blocking (Codex):** the constant-value test checks an implementation choice (kept: it pins
+  the published bound).
+- **Round 1 non-blocking items** stay recorded, not fixed: the `acknowledge` error asymmetry (a
+  check-in node plays only while the concern is open, so it doesn't re-enter), the long pace line,
+  the wall-clock bounds in one timed test, the fixed `user://` scratch file, and the coverage gaps
+  listed below. The handoff's file and line counts were refreshed from the real diff.
+
+**Verdict after round 2: both reviewers SHIP, no blockers.** (At most two fix rounds are allowed;
+one was used.)
+
 ## Round 1: initial review (both reviewers, in parallel), on `b0b26f7`
 
 ### Verifier (Sonnet, isolated subagent): SHIP
