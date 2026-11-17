@@ -1,0 +1,37 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/proof/roguelikeSheet_transparent.png" id="1_tiles"]
+[ext_resource type="Texture2D" path="res://assets/proof/player_male_light_walk.png" id="2_human"]
+[ext_resource type="FontFile" path="res://assets/proof/monogram-extended.ttf" id="3_font"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tile"]
+atlas = ExtResource("1_tiles")
+region = Rect2(17, 0, 16, 16)
+
+[node name="ImportProof" type="Node2D"]
+
+[node name="TileRegion" type="Sprite2D" parent="."]
+texture = ExtResource("1_tiles")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+
+[node name="TileAtlas" type="Sprite2D" parent="."]
+position = Vector2(24, 0)
+texture = SubResource("AtlasTexture_tile")
+centered = false
+
+[node name="Human" type="Sprite2D" parent="."]
+position = Vector2(48, 0)
+texture = ExtResource("2_human")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 32)
+
+[node name="Label" type="Label" parent="."]
+offset_top = 40.0
+offset_right = 200.0
+offset_bottom = 56.0
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 16
+text = "Puppy? Wait… Yes!"

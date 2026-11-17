@@ -29,7 +29,7 @@ Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 
 
 PR 1
 - [x] T1 — Import diagnosis (G1)
-- [ ] T2 — Import-proof scene, font import settings and test
+- [x] T2 — Import-proof scene, font import settings and test
 - [ ] T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
 - [ ] T4 — PR 1: docs, QA, ship
 
