@@ -3,7 +3,7 @@
 ## Interactable. The routine decides; this node only carries its actions out. Logic lives in
 ## scripts/npc/npc_routine.gd (D-014).
 ## Script on the root Node2D "Npc" of scenes/actors/npc/npc.tscn. Children:
-##   GridMover        scripts/core/grid_mover.gd (moves this root; step_time 0.15 s).
+##   GridMover        scripts/core/grid_mover.gd (moves this root; step_time from def.step_time_s, 0.15 s default).
 ##   Body             16x32 placeholder ColorRect at (-8, -24), the player's footprint, in the
 ##                    def's color.
 ##   FacingIndicator  4x4 ColorRect, centred at BODY_CENTER + facing * INDICATOR_OFFSET (as the
@@ -21,7 +21,8 @@
 ##   start_index the waypoint the routine walks to first.
 ## Applies the def at once: Body color = def.color (NpcDB.DEFAULT_COLOR when missing or not a
 ## valid color), Interactable interaction_id = "npc.<id>", dialogue_id = def.dialogue_id,
-## speaker = def.name, lines = def.lines, and Interactable.ui = `ui`. Stores the route for
+## speaker = def.name, lines = def.lines, and Interactable.ui = `ui`; the mover's step_time comes
+## from def.step_time_s (npc-m2 T9). Stores the route for
 ## place_on(). Callable before or after entering the tree; it never moves or re-plans a placed
 ## NPC (the stored route takes effect on the next place_on()).
 ## static reserved_cells(world) -> Array[Vector2i]: every cell of the world's markers whose name
@@ -188,6 +189,9 @@ func configure(def: Dictionary, waypoints: Array[Dictionary], avoid: Array[Vecto
 	if not Color.html_is_valid(hex):
 		hex = NpcDB.DEFAULT_COLOR
 	get_body().color = Color.html(hex)
+	# npc-m2 T9: the NPC's own pace; a missing, non-number or non-positive/non-finite value -> default.
+	var pace: Variant = def.get("step_time_s", NpcDB.DEFAULT_STEP_TIME_S)
+	get_mover().step_time = float(pace) if (pace is float or pace is int) and is_finite(float(pace)) and float(pace) > 0.0 else NpcDB.DEFAULT_STEP_TIME_S
 	var it: Interactable = get_interactable()
 	it.interaction_id = INTERACTION_PREFIX + get_npc_id()
 	it.dialogue_id = str(def.get("dialogue_id", ""))
