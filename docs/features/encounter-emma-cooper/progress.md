@@ -23,7 +23,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
 - [x] T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
-- [ ] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
+- [x] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - [ ] T18 — Main installs the director, boot test, Emma's notice bubble
 - [ ] T19 — Camera: frame the actors only when they don't fit
 - [ ] T20 — Branch integration tests, scene-change cleanup, rollback case
@@ -242,7 +242,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN Q is pressed while an encounter is available and Emma and Cooper are within `observe_range`, or active, it SHALL emit `Events.observe_requested` and show the observation through `UI.toast`. WHEN Space is pressed in OBSERVING or GREETING it SHALL open the menu. Otherwise neither key SHALL do anything. `is_active()` SHALL report true while an encounter runs.
   - WHEN the director leaves the tree, it SHALL tear the controller down (`controller_freed`).
 - **Tests (real controllers, fresh router/UI):** both install orders find Emma; no controller when completed; one Cooper; Q and Space only in the right states; a second router's swap ignored; freed director tears down.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T17`)
 
 ### T18 — Main installs the director, boot test, Emma's notice bubble
 - **Goal:** Make the encounter part of the real game, in the documented install order.
