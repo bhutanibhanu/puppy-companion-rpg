@@ -1,6 +1,6 @@
 # Dev status
 
-_Last updated: 2026-11-16 (first-outing plan adopted: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-11-17 (art-pass-1 PR 1: import proof; first-outing plan adopted: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`) and `npc-m1` (PR #5, `11e07df`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
@@ -64,7 +64,7 @@ early December 2026.
 | encounter-emma-cooper | — | not started (queue #1) | Slice A on the current graybox. Step 0 done 2026-11-16. Seam: lanes.md §11. |
 | npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
-| art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
+| art-pass-1 | PR 1 (`feat/art-pass-1`, import proof) open for review; PR 2 (art integration) follows | PR 1: one scripted import step proven from a fresh clone (D-055). PR 2: tiles, people, one Retriever, Credits panel, trials (not started) | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
 | puppy-m2, opening-flow, npc-m3, world-m2, npc-m4, day-flow, audio-m1 | — | not started (queue #5–#11) | See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
@@ -179,6 +179,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 | Command | Expect |
 |---|---|
 | `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. |
+| `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1) | **601 passed, 0 failed** on `feat/art-pass-1` from a fresh clone after the import step (2026-11-17), exit 0; 600 passed, 1 failed without it (the one art message). Boot smoke exit 0, 0 ERROR lines. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -202,7 +203,8 @@ Conventions: see `technical-design.md` §7 and D-027.
 - **Controls:** WASD / arrows move, E interacts / advances, Enter confirms, 1–4 pick a
   choice, Esc cancels a cancellable choice, F3 toggles the debug overlay. Q (observe) and
   Space (actions) are mapped but do nothing yet.
-- **Fresh clone:** no import step is needed for the graybox. Tiles are built in code (D-022).
+- **Fresh clone:** the graybox needs no import (tiles are built in code, D-022), but real art does. Once art-pass-1 PR 1 is on `main`, run
+  `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import` once per clone or worktree (2–3 s, no editor; D-055, `docs/lanes/art.md`).
   Run `git config core.hooksPath .githooks` once (gitleaks pre-commit, D-011).
 
 ### Manual play checklist
@@ -263,9 +265,10 @@ overlaps.
 
 ## Known placeholders and limits
 
-- **Art:** none. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
-  are colored rectangles with a facing square. Real PNG art must be imported through the
-  editor, because headless `--import` hangs here (D-022, OQ-D6).
+- **Art:** none in the game yet. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
+  are colored rectangles with a facing square. art-pass-1 PR 1 adds only an import proof (`assets/proof/`, `tests/art/`):
+  a tile sheet, a human sheet and Monogram load through scene resources. Real art needs the scripted import step (D-055);
+  the earlier "headless `--import` hangs" was a blocked macOS camera-service call, cleared by a restart and update (OQ-D6 still open for CI and exports).
   The default puppy fur (Retriever Golden `#d9a441`) is almost the house floor color
   (`#d9a66c`), so the placeholder puppy is hard to see on bare floor (fine on the rug).
   Placeholder colors only.

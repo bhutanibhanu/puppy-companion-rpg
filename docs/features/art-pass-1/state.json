@@ -1,7 +1,8 @@
 {
   "slug": "art-pass-1",
-  "phase": "planned",
+  "phase": "built",
+  "pr": 1,
   "branch": "feat/art-pass-1",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-art-pass-1",
-  "updated": "2026-11-16T20:00:00Z"
+  "updated": "2026-11-17T01:00:00Z"
 }
