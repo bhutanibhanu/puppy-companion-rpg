@@ -61,7 +61,7 @@ early December 2026.
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
 | **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
 | encounter-emma-cooper | — | not started (queue #1) | Slice A on the current graybox. Step 0 done 2026-11-16. Seam: lanes.md §11. |
-| npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
+| npc-m2 (spec 03 M2) | `feat/npc-m2` | **built, in QA / PR** (queue #2) | The NPC memory record and API (relationship Stranger to Acquaintance, puppy familiarity, concerns, the fixed variant priority, idempotent events), the world-phase setter, Emma's pace as per-NPC data (0.30 s per tile, provisional), the greeting cooldown from the bubble (PD-5 (a)), the memory-aware dialogue forms (fixture-proven), and the serialization round-trip tests (07 §1). D-043 to D-045, A-019 to A-021. Production dialogue wiring and `met` recording from ordinary conversations are npc-m3's. (`docs/lanes/npc.md`, `docs/features/npc-m2/`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
 | art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
 | exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
@@ -127,12 +127,12 @@ early December 2026.
   park bench. She walks her route one cell per step, sits / stands / looks around at her stops,
   and goes around anyone in her way after about a second. Walk within 2 cells and she stops,
   turns to you and says "Oh, hello!" in a bubble (once per approach; it comes back only after
-  you leave and her 8 s cooldown ends; input is never locked). Face her and press E for her
+  you leave and her 8 s cooldown, counted from the greeting bubble, ends (npc-m2, D-045); a conversation starts a fresh one; input is never locked). Face her and press E for her
   placeholder line; she stays still until the dialogue closes, then walks on. Re-entering the
   neighborhood restarts her route (A-017). Data: `data/npcs/emma.json`; tuning is provisional
   (A-016).
 - **Spec 03 reservations:** `GameState.npcs`, `GameState.world_phase` (default `FIRST_EXIT`,
-  serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared, not emitted),
+  serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared in the foundation, emitted by `WorldPhase` and `NpcMemory` since npc-m2),
   code-drivable `GridMover.try_step`, generic leader/follower trail-follow, and Interactables
   that follow a moving owner (D-012).
 
@@ -189,6 +189,7 @@ release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII
 world-m1 adds world Interactables, waypoints, door round trip, camera framing and camera focus).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
+npc-m2 adds `tests/npc/` memory, world phase, cooldown cases, dialogue rules, a fixture-dialogue proof and serialization round trips (`feat/npc-m2`: **858 passed, 0 failed**, 593 on `main` before it).
 npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
 `test_main_boot.gd` (D-039).

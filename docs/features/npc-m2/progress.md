@@ -22,9 +22,9 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T10 (be413d3) — Cooldown from the greeting bubble, `start_cooldown()`
 - [x] T11 (b7078b0) — Cooldown case tests: early, late, staying, talking
 - [x] T12 (414673e) — Memory-aware dialogue forms (`npc` condition, `npc_event` effect)
-- [ ] T13 — Fixture-dialogue proof of the seam, incl. learned-name gate
-- [ ] T14 — Serialization round-trip tests (07 §1)
-- [ ] T15 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
+- [x] T13 (c845208) — Fixture-dialogue proof of the seam, incl. learned-name gate
+- [x] T14 (7f15eaa) — Serialization round-trip tests (07 §1)
+- [x] T15 (9082d3f) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
 - [ ] T16 — Sync docs: lanes.md §10, technical-design, DEV_STATUS
 - [ ] T17 — Final verification: suite, boot smoke, pace check, ownership check
 
@@ -236,7 +236,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The order of variants in the fixture file SHALL NOT change which one plays (the memory selects exactly one).
   - The test touches no autoload state (fresh instances) and no production dialogue data.
 - **Tests:** the five variants end to end; the check-in and recovery sequence with acknowledge effects; the learned-name gate with a different puppy name in the state (to prove it is read at play time); shuffled variant order gives the same result.
-- **Status:** todo
+- **Status:** done (c845208)
 
 ### T14 — Serialization round-trip tests (07 §1)
 - **Goal:** Prove NPC memory, flags and the world phase survive `to_dict()` / `from_dict()` and a JSON trip. The player-facing save stays deferred (D-042).
@@ -249,7 +249,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - An existing encounter record (`GameState.record_encounter` with a fixture id) SHALL be restored by the same trip, and the memory code SHALL NOT write `GameState.encounters` (S2).
   - Every test uses fresh state instances, or restores the `GameState` autoload with `new_game()` + `from_dict(saved)`.
 - **Tests:** the cases above (this task is tests only).
-- **Status:** todo
+- **Status:** done (7f15eaa)
 
 ### T15 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
 - **Goal:** Record the decisions, assumptions and resolved questions, and finalize the lane notes.
@@ -261,7 +261,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `docs/lanes/npc.md` gets an npc-m2 section: what shipped, the final published API (amended if the build changed any name, and any such change flagged), the T12 wording deviation (`interaction` form), the cooldown change and its numbers, the test method, and the backlog (the four cleanup items plus `met` from ordinary conversations, dialogue wiring and routine-by-phase for npc-m3). It states "Contract changes: none in `scripts/core/`".
   - The S3 ownership statement and the `start_cooldown()` offer for the encounter lane are in the notes.
 - **Tests:** none — docs only. A read-through checks every id, path and API name against the code.
-- **Status:** todo
+- **Status:** done (9082d3f)
 
 ### T16 — Sync docs: lanes.md §10, technical-design, DEV_STATUS
 - **Goal:** Bring the API summary, the module map and the status table up to date.

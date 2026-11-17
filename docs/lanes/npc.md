@@ -332,7 +332,7 @@ this section says so._
 
 - **npc-m3:** everything in "For npc-m3" above, plus: recording `met` from ordinary conversations,
   the production dialogue wiring, Emma's real memory-aware lines, Cooper, and any routine change
-  driven by the world phase are yours. Use `WorldPhase` for nothing (day-flow writes it).
+  driven by the world phase are yours. npc-m3 does not write the world phase (day-flow does, through `WorldPhase`).
 - **encounter:** S3 is untouched. `routine.start_cooldown()` is available to your resume (optional).
   Emma's scripted steps follow her 0.30 s pace.
 - **day-flow:** `WorldPhase.set_phase` is the writer for `GameState.world_phase`.
