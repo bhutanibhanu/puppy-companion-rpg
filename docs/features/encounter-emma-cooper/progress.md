@@ -12,7 +12,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - [x] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - [x] T5 — Pure `Stage.find` (staging search)
-- [ ] T6 — Pure `EncounterSession` state machine
+- [x] T6 — Pure `EncounterSession` state machine
 - [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - [x] T8 — `npc_actor.gd`: the talk override (S4)
 - [x] T9 — Temporary Cooper spawner (S5)
@@ -111,7 +111,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN pressure reaches the limit it SHALL command Emma's room-giving and open the recovery menu, and WHEN any recovery action is answered it SHALL mark `recovered`.
   - Zone events SHALL fire once per entry and again after leaving and re-entering.
 - **Tests:** a scripted event sequence for every branch of design §6.3 ending at the right outcome and tags; illegal events in every state are ignored; the second-resolution case; zone once-per-entry; the recovery path; `no_stage`.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T6`)
 
 ### T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - **Goal:** Let the encounter pause Emma's route, face and step her, and resume it.
