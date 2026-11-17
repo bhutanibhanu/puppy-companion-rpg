@@ -822,3 +822,384 @@ func test_raise_familiarity_in_helper_applies_the_rule_to_a_record_being_built()
 	var expected: Dictionary = NpcMemory.default_record()
 	expected["familiarity"] = {"emma": "comfortable"}
 	assert_eq(record, expected, "only familiarity changed")
+
+
+# --- T4: record_interaction ---
+
+func _ix(extra: Dictionary = {}) -> Dictionary:
+	var d := {"event_id": "chat_1", "outcome": "chatted", "tone": "positive"}
+	d.merge(extra, true)
+	return d
+
+
+## Calls record_interaction with a bad `interaction` and checks: false, state.npcs byte-identical,
+## no signal, exactly one new error that mentions `field`.
+func _assert_rejected(interaction: Dictionary, field: String, label: String) -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	assert_eq(m[0].record_interaction("emma", interaction), false, label)
+	assert_eq(var_to_str(m[1].npcs), before, label + ": state.npcs is byte-identical")
+	assert_eq(log.size(), 0, label + ": nothing emitted")
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 1, label + ": one error")
+	if errors.size() == 1:
+		assert_true(errors[0].begins_with("npc 'emma': %s: " % field), label + ": " + errors[0])
+
+
+func test_record_interaction_rejects_an_unknown_key_naming_it() -> void:
+	_assert_rejected(_ix({"mood": "happy"}), "mood", "unknown key")
+	_assert_rejected(_ix({"Tags": []}), "Tags", "wrong-case key")
+
+
+func test_record_interaction_rejects_a_missing_empty_or_non_string_event_id() -> void:
+	var missing := _ix()
+	missing.erase("event_id")
+	_assert_rejected(missing, "event_id", "missing event_id")
+	_assert_rejected(_ix({"event_id": ""}), "event_id", "empty event_id")
+	_assert_rejected(_ix({"event_id": 5}), "event_id", "int event_id")
+	_assert_rejected(_ix({"event_id": null}), "event_id", "null event_id")
+	_assert_rejected(_ix({"event_id": ["a"]}), "event_id", "array event_id")
+
+
+func test_record_interaction_rejects_a_missing_empty_or_non_string_outcome() -> void:
+	var missing := _ix()
+	missing.erase("outcome")
+	_assert_rejected(missing, "outcome", "missing outcome")
+	_assert_rejected(_ix({"outcome": ""}), "outcome", "empty outcome")
+	_assert_rejected(_ix({"outcome": 5}), "outcome", "int outcome")
+	_assert_rejected(_ix({"outcome": null}), "outcome", "null outcome")
+
+
+func test_record_interaction_rejects_a_bad_tone() -> void:
+	var missing := _ix()
+	missing.erase("tone")
+	_assert_rejected(missing, "tone", "missing tone")
+	_assert_rejected(_ix({"tone": ""}), "tone", "empty tone")
+	_assert_rejected(_ix({"tone": "happy"}), "tone", "unknown tone")
+	_assert_rejected(_ix({"tone": "Calm"}), "tone", "wrong-case tone")
+	_assert_rejected(_ix({"tone": "STRESSFUL"}), "tone", "upper-case tone")
+	_assert_rejected(_ix({"tone": 1}), "tone", "int tone")
+	_assert_rejected(_ix({"tone": null}), "tone", "null tone")
+
+
+func test_record_interaction_rejects_bad_tags() -> void:
+	_assert_rejected(_ix({"tags": "greeted"}), "tags", "string tags")
+	_assert_rejected(_ix({"tags": {"greeted": true}}), "tags", "dictionary tags")
+	_assert_rejected(_ix({"tags": null}), "tags", "null tags")
+	_assert_rejected(_ix({"tags": ["greeted", 5]}), "tags", "non-string item")
+	_assert_rejected(_ix({"tags": ["greeted", null]}), "tags", "null item")
+	_assert_rejected(_ix({"tags": ["Bad Tag"]}), "tags", "Bad Tag")
+	_assert_rejected(_ix({"tags": ["greeted", "Greeted"]}), "tags", "upper-case tag")
+	_assert_rejected(_ix({"tags": [""]}), "tags", "empty tag")
+	_assert_rejected(_ix({"tags": ["1abc"]}), "tags", "leading digit tag")
+	_assert_rejected(_ix({"tags": ["ok\n"]}), "tags", "trailing newline tag")
+
+
+func test_record_interaction_rejects_bad_familiarity() -> void:
+	_assert_rejected(_ix({"familiarity": "met"}), "familiarity", "string familiarity")
+	_assert_rejected(_ix({"familiarity": ["emma"]}), "familiarity", "array familiarity")
+	_assert_rejected(_ix({"familiarity": null}), "familiarity", "null familiarity")
+	_assert_rejected(_ix({"familiarity": {"Emma": "met"}}), "familiarity", "bad subject")
+	_assert_rejected(_ix({"familiarity": {"": "met"}}), "familiarity", "empty subject")
+	_assert_rejected(_ix({"familiarity": {5: "met"}}), "familiarity", "non-string subject")
+	_assert_rejected(_ix({"familiarity": {"emma": "best_friends"}}), "familiarity", "bad level")
+	_assert_rejected(_ix({"familiarity": {"emma": "Met"}}), "familiarity", "wrong-case level")
+	_assert_rejected(_ix({"familiarity": {"emma": 2}}), "familiarity", "int level")
+	_assert_rejected(_ix({"familiarity": {"cooper": "met", "emma": "bogus"}}), "familiarity",
+			"one bad entry rejects the whole call")
+
+
+func test_record_interaction_rejects_a_malformed_concern() -> void:
+	_assert_rejected(_ix({"concern": null}), "concern", "null concern")
+	_assert_rejected(_ix({"concern": 5}), "concern", "int concern")
+	_assert_rejected(_ix({"concern": "Bad Id"}), "concern", "Bad Id")
+	_assert_rejected(_ix({"concern": []}), "concern", "array concern")
+	_assert_rejected(_ix({"concern": {}}), "concern", "dictionary concern")
+	_assert_rejected(_ix({"concern": true}), "concern", "bool concern")
+	_assert_rejected(_ix({"concern": " "}), "concern", "blank concern")
+	_assert_rejected(_ix({"concern": "ok\n"}), "concern", "trailing newline concern")
+
+
+func test_record_interaction_omitted_or_empty_concern_is_valid() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix()), "omitted")
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "chat_2", "concern": ""})), "empty")
+	assert_eq(m[0].get_errors().size(), 0)
+	assert_eq(m[1].npcs["emma"]["interactions"], 2)
+
+
+func test_record_interaction_a_well_shaped_concern_passes_validation() -> void:
+	# T4 validates the shape only. What a concern does (and when it is refused) is T5.
+	var m := _make()
+	var ok: bool = m[0].record_interaction("emma", _ix({
+			"tone": "stressful", "concern": "puppy_overwhelmed"}))
+	assert_true(ok)
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_record_interaction_rejects_an_invalid_npc_id() -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["", "Emma", "1emma", "emma\n", "a b"]:
+		assert_eq(m[0].record_interaction(bad, _ix()), false, bad)
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 5)
+	assert_eq(errors[0], "npc '': id: must not be empty")
+	assert_true(errors[1].begins_with("npc 'Emma': id: must match "), errors[1])
+
+
+func test_record_interaction_rejection_on_an_unknown_npc_creates_no_record() -> void:
+	var m := _make()
+	assert_false(m[0].record_interaction("emma", _ix({"tone": "bogus"})))
+	assert_eq(m[1].npcs, {})
+
+
+func test_record_interaction_first_time_npc() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_eq(m[0].record_interaction("emma", _ix({"tags": ["greeted", "chatted_about_weather"]})),
+			true)
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["met"], true)
+	assert_eq(rec["interactions"], 1)
+	assert_eq(rec["completed"], ["chat_1"] as Array[String])
+	assert_eq(rec["relationship"], "acquaintance")
+	assert_eq(rec["tags"], ["met_player", "greeted", "chatted_about_weather"] as Array[String])
+	assert_eq(rec["last_outcome"], {"id": "chatted", "tone": "positive"})
+	assert_eq(rec["concerns"], {})
+	assert_eq(rec["familiarity"], {})
+	assert_eq(m[0].get_errors().size(), 0)
+	assert_eq(log.size(), 3)
+	assert_eq(log[0]["tag"], "met_player")
+	assert_eq(log[1]["tag"], "greeted")
+	assert_eq(log[2]["tag"], "chatted_about_weather")
+
+
+func test_record_interaction_signals_fire_after_the_record_is_stored() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	m[0].record_interaction("emma", _ix({"tags": ["greeted"]}))
+	assert_eq(log.size(), 2)
+	for entry: Dictionary in log:
+		assert_eq(entry["npc"], "emma")
+		assert_true(entry["record"] != null, "stored before the signal")
+		assert_eq(entry["record"]["completed"], ["chat_1"] as Array[String])
+		assert_eq(entry["record"]["tags"], ["met_player", "greeted"] as Array[String])
+		assert_eq(entry["record"]["interactions"], 1)
+
+
+func test_record_interaction_met_player_goes_first_even_when_listed_later() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({"tags": ["greeted", "met_player"]})))
+	assert_eq(m[1].npcs["emma"]["tags"], ["met_player", "greeted"] as Array[String])
+	assert_eq(log.size(), 2)
+	assert_eq(log[0]["tag"], "met_player")
+	assert_eq(log[1]["tag"], "greeted")
+
+
+func test_record_interaction_without_tags_on_a_first_meeting_adds_only_met_player() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix()))
+	assert_eq(m[1].npcs["emma"]["tags"], ["met_player"] as Array[String])
+	assert_eq(log.size(), 1)
+
+
+func test_record_interaction_repeat_npc_with_a_second_event() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"tags": ["greeted"]})))
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({
+			"event_id": "chat_2", "outcome": "waved", "tone": "calm", "tags": ["waved_back"]})))
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["interactions"], 2)
+	assert_eq(rec["completed"], ["chat_1", "chat_2"] as Array[String])
+	assert_eq(rec["tags"], ["met_player", "greeted", "waved_back"] as Array[String])
+	assert_eq(rec["last_outcome"], {"id": "waved", "tone": "calm"})
+	assert_eq(log.size(), 1, "no second met_player")
+	assert_eq(log[0]["tag"], "waved_back")
+
+
+func test_record_interaction_replay_changes_nothing_and_does_not_raise_familiarity() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"tags": ["greeted"]})))
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	var replay := _ix({"outcome": "different", "tone": "stressful", "tags": ["brand_new"],
+			"familiarity": {"cooper": "comfortable"}})
+	assert_eq(m[0].record_interaction("emma", replay), false)
+	assert_eq(var_to_str(m[1].npcs), before, "no count, no tag, no outcome, no familiarity")
+	assert_eq(m[1].npcs["emma"]["interactions"], 1)
+	assert_eq(m[1].npcs["emma"]["familiarity"], {})
+	assert_eq(log.size(), 0)
+	assert_eq(m[0].get_errors().size(), 0, "a replay is not an error")
+
+
+func test_record_interaction_event_id_seen_by_stored_completed_is_a_replay() -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	assert_eq(m[0].record_interaction("emma", _ix({"event_id": "emma_cooper",
+			"familiarity": {"cooper": "comfortable"}})), false)
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+
+
+func test_record_interaction_same_event_id_for_another_npc_is_new() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix()))
+	assert_true(m[0].record_interaction("wilson", _ix()))
+	assert_eq(m[1].npcs["wilson"]["interactions"], 1)
+
+
+func test_record_interaction_calm_decline_with_only_the_boundary_tag() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({
+			"outcome": "declined", "tone": "calm", "tags": ["greeting_declined_politely"]})))
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["relationship"], "acquaintance")
+	assert_eq(rec["concerns"], {}, "a tag opens nothing")
+	assert_eq(rec["tags"], ["met_player", "greeting_declined_politely"] as Array[String])
+	assert_eq(rec["last_outcome"], {"id": "declined", "tone": "calm"})
+	assert_eq(log.size(), 2)
+	# Again on an NPC already acquainted: still acquaintance, still no concern.
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "chat_2", "outcome": "declined",
+			"tone": "calm", "tags": ["greeting_declined_politely"]})))
+	assert_eq(m[1].npcs["emma"]["relationship"], "acquaintance")
+	assert_eq(m[1].npcs["emma"]["concerns"], {})
+	assert_eq(log.size(), 2, "the boundary tag is already stored: no second signal")
+
+
+func test_record_interaction_duplicate_tag_in_one_call_is_stored_and_emitted_once() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({"tags": ["greeted", "greeted", "waved"]})))
+	assert_eq(m[1].npcs["emma"]["tags"], ["met_player", "greeted", "waved"] as Array[String])
+	var emitted: Array = []
+	for entry: Dictionary in log:
+		emitted.append(entry["tag"])
+	assert_eq(emitted, ["met_player", "greeted", "waved"])
+
+
+func test_record_interaction_a_tag_already_stored_is_not_emitted_again() -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({
+			"tags": ["learned_puppy_name", "fresh_tag", "met_player", "puppy_became_overwhelmed"]})))
+	assert_eq(m[1].npcs["emma"]["tags"], ["met_player", "learned_puppy_name",
+			"puppy_became_overwhelmed", "fresh_tag"] as Array[String])
+	assert_eq(log.size(), 1)
+	assert_eq(log[0]["tag"], "fresh_tag")
+
+
+func test_record_interaction_met_npc_without_the_met_player_tag_does_not_gain_it() -> void:
+	var stored := {"met": true, "interactions": 1, "completed": ["old"],
+			"relationship": "acquaintance", "tags": ["greeted"], "last_outcome": {},
+			"concerns": {}, "familiarity": {}}
+	var m := _make({"emma": stored})
+	assert_true(m[0].record_interaction("emma", _ix()))
+	assert_eq(m[1].npcs["emma"]["tags"], ["greeted"] as Array[String])
+
+
+func test_record_interaction_keeps_reserved_relationships() -> void:
+	for relationship: String in ["familiar", "friendly"]:
+		var rec := _full()
+		rec["relationship"] = relationship
+		var m := _make({"emma": rec})
+		assert_true(m[0].record_interaction("emma", _ix({"event_id": "new_one", "tone": "stressful"})))
+		assert_eq(m[1].npcs["emma"]["relationship"], relationship)
+		assert_true(m[0].record_interaction("emma", _ix({"event_id": "new_two", "tone": "calm"})))
+		assert_eq(m[1].npcs["emma"]["relationship"], relationship)
+
+
+func test_record_interaction_moves_a_met_stranger_to_acquaintance() -> void:
+	var rec := _full()
+	rec["relationship"] = "stranger"
+	var m := _make({"emma": rec})
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "new_one"})))
+	assert_eq(m[1].npcs["emma"]["relationship"], "acquaintance")
+
+
+func test_record_interaction_a_stressful_interaction_never_lowers_the_relationship() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"tone": "stressful"})))
+	assert_eq(m[1].npcs["emma"]["relationship"], "acquaintance")
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "chat_2", "tone": "stressful"})))
+	assert_eq(m[1].npcs["emma"]["relationship"], "acquaintance")
+
+
+func test_record_interaction_familiarity_raise_equal_and_lower() -> void:
+	var rec := _full()
+	rec["familiarity"] = {"emma": "met", "cooper": "comfortable"}
+	var m := _make({"wilson": rec})
+	assert_true(m[0].record_interaction("wilson", _ix({"familiarity": {
+			"emma": "comfortable",      # raise
+			"cooper": "met",            # lower: no-op
+			"rex": "unfamiliar",        # equal to absent: no-op, creates nothing
+			"bella": "met"}})))         # new subject
+	assert_eq(m[1].npcs["wilson"]["familiarity"],
+			{"emma": "comfortable", "cooper": "comfortable", "bella": "met"})
+	assert_true(m[0].record_interaction("wilson", _ix({"event_id": "chat_9",
+			"familiarity": {"emma": "comfortable", "cooper": "comfortable"}})))
+	assert_eq(m[1].npcs["wilson"]["familiarity"],
+			{"emma": "comfortable", "cooper": "comfortable", "bella": "met"})
+	assert_eq(m[0].get_errors().size(), 0, "equal or lower is a no-op, not an error")
+
+
+func test_record_interaction_preserves_unknown_record_keys() -> void:
+	var rec := _full()
+	rec["future_field"] = {"a": [1, 2]}
+	rec["note"] = "keep"
+	var m := _make({"emma": rec})
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "new_one"})))
+	var stored: Dictionary = m[1].npcs["emma"]
+	assert_eq(stored["future_field"], {"a": [1, 2]})
+	assert_eq(stored["note"], "keep")
+	assert_eq(stored["interactions"], 3)
+
+
+func test_record_interaction_normalizes_a_json_style_record() -> void:
+	var m := _make({"emma": {"met": true, "interactions": 2.0, "completed": ["a"],
+			"relationship": "acquaintance", "tags": ["met_player"]}})
+	assert_true(m[0].record_interaction("emma", _ix()))
+	var stored: Dictionary = m[1].npcs["emma"]
+	assert_eq(stored["interactions"], 3)
+	assert_eq(typeof(stored["interactions"]), TYPE_INT)
+	assert_eq(stored["completed"], ["a", "chat_1"] as Array[String])
+
+
+func test_record_interaction_leaves_other_npcs_alone() -> void:
+	var m := _make({"cooper": _full()})
+	var before: String = var_to_str(m[1].npcs["cooper"])
+	assert_true(m[0].record_interaction("wilson", _ix()))
+	assert_eq(var_to_str(m[1].npcs["cooper"]), before)
+
+
+func test_record_interaction_does_not_mutate_the_caller_dictionary() -> void:
+	var m := _make()
+	var tags: Array = ["greeted"]
+	var familiarity := {"emma": "met"}
+	var interaction := _ix({"tags": tags, "familiarity": familiarity})
+	var before: String = var_to_str(interaction)
+	assert_true(m[0].record_interaction("wilson", interaction))
+	assert_eq(var_to_str(interaction), before)
+	m[1].npcs["wilson"]["tags"].append("later")
+	m[1].npcs["wilson"]["familiarity"]["emma"] = "comfortable"
+	assert_eq(tags, ["greeted"])
+	assert_eq(familiarity, {"emma": "met"})
+
+
+func test_record_met_after_record_interaction_returns_false() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix()))
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	assert_eq(m[0].record_met("emma"), false)
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)

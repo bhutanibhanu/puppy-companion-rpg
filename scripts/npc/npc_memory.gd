@@ -1,8 +1,8 @@
-## NPC memory (npc-m2 T1-T3; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## NPC memory (npc-m2 T1-T4; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
 ## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
-## script is the reader (T1) and the write path with its writers `record_met` (T2) and
-## `raise_familiarity` (T3). The other writers (`record_interaction`, concerns, `acknowledge`)
-## and the variant picker arrive in later tasks and reuse `_commit`.
+## script is the reader (T1) and the write path with its writers `record_met` (T2),
+## `raise_familiarity` (T3) and `record_interaction` (T4). Concern handling, `acknowledge` and
+## the variant picker arrive in later tasks and reuse `_commit`.
 ## A RefCounted, not an autoload (D-004). Reference it as
 ## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
 ## RNG, no nodes (D-014).
@@ -70,6 +70,42 @@
 ##                                  applies each of its `familiarity` entries with the same rule
 ##                                  through the static helper `raise_familiarity_in`.
 ##
+##   record_interaction(id, interaction) -> bool
+##                                  records one finished interaction (the S7 entry point).
+##                                  `interaction` is a Dictionary with exactly these keys, any
+##                                  other key rejects the call whole:
+##                                    event_id: String, required, non-empty (the dedupe key)
+##                                    outcome: String, required, non-empty
+##                                    tone: String, required, "positive" | "calm" | "stressful"
+##                                    tags: Array of snake_case Strings (ID_PATTERN), optional,
+##                                      default []
+##                                    familiarity: Dictionary {subject id: level}, optional,
+##                                      default {}; ids and levels as for raise_familiarity
+##                                    concern: String, optional. Omitted or "" means "no
+##                                      concern" and is valid (owner clarification); any other
+##                                      value that is not a snake_case String is rejected.
+##                                      Until T5 a concern is validated for shape only and has
+##                                      NO effect on the stored record.
+##                                  Validation runs first and a bad call (invalid NPC id, a bad
+##                                  or missing field, an unknown key) returns false, writes
+##                                  nothing, emits nothing, and records an error naming the
+##                                  field (the key, for an unknown one). Then, when `event_id`
+##                                  is already in the record's `completed`, it returns false and
+##                                  changes nothing (a replay is not an error and does not even
+##                                  raise familiarity). Otherwise it sets met = true, appends
+##                                  `event_id` to `completed`, adds 1 to `interactions`, sets
+##                                  `last_outcome` = {id: outcome, tone: tone}, appends the new
+##                                  tags (unique, first-seen order; "met_player" first when the
+##                                  NPC was not met yet and lacks the tag), moves "stranger" to
+##                                  "acquaintance" (nothing ever lowers a relationship; a
+##                                  stored "familiar"/"friendly" is untouched), applies each
+##                                  familiarity entry raise-only (an equal or lower level is a
+##                                  no-op, not an error), stores the record once, and returns
+##                                  true. It emits npc_event_recorded(id, tag) once per newly
+##                                  added tag, in stored order, after the record is stored;
+##                                  never for a tag already present, and a tag listed twice in
+##                                  one interaction is stored and emitted once.
+##
 ## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
 ## changes to `state.npcs` never change a copy already returned.
 ##
@@ -126,6 +162,10 @@ const FAMILIARITY_UNFAMILIAR: String = "unfamiliar"
 const FAMILIARITY_MET: String = "met"
 const FAMILIARITY_COMFORTABLE: String = "comfortable"
 const FAMILIARITY_LEVELS: Array[String] = ["unfamiliar", "met", "comfortable"]
+
+## The keys record_interaction accepts; any other key rejects the call.
+const INTERACTION_KEYS: Array[String] = [
+	"event_id", "outcome", "tone", "tags", "concern", "familiarity"]
 
 var _state: Object = null
 var _events: Object = null
@@ -226,6 +266,36 @@ func raise_familiarity(id: String, subject: String, level: String) -> bool:
 	if not Self.raise_familiarity_in(record, subject, level):
 		return false
 	_commit(id, record, [] as Array[String])
+	return true
+
+
+## Records one interaction (see the header). Returns true only when it changed the record.
+func record_interaction(id: String, interaction: Dictionary) -> bool:
+	if not _check_id(id, "id"):
+		return false
+	if not _validate_interaction(id, interaction):
+		return false
+	var event_id: String = interaction["event_id"]
+	var record: Dictionary = get_record(id)
+	if event_id in record["completed"]:
+		return false
+	var added: Array[String] = []
+	if not record["met"] and not TAG_MET_PLAYER in record["tags"]:
+		added.append(TAG_MET_PLAYER)
+	for tag: String in interaction.get("tags", []):
+		if not tag in record["tags"] and not tag in added:
+			added.append(tag)
+	record["met"] = true
+	record["completed"].append(event_id)
+	record["interactions"] += 1
+	record["last_outcome"] = {"id": interaction["outcome"], "tone": interaction["tone"]}
+	record["tags"].append_array(added)
+	if record["relationship"] == RELATIONSHIP_STRANGER:
+		record["relationship"] = RELATIONSHIP_ACQUAINTANCE
+	var familiarity: Dictionary = interaction.get("familiarity", {})
+	for subject: String in familiarity:
+		Self.raise_familiarity_in(record, subject, familiarity[subject])
+	_commit(id, record, added)
 	return true
 
 
@@ -397,3 +467,59 @@ func _check_level(level: String, npc: String) -> bool:
 	_errors.append(message)
 	push_error("NpcMemory: " + message)
 	return false
+
+
+## True when `interaction` is well formed (see the header). Otherwise records the first problem
+## found as "npc '<id>': <field>: <problem>" and returns false. Checks only shape; nothing is
+## stored. `id` is already validated.
+func _validate_interaction(id: String, interaction: Dictionary) -> bool:
+	for key: Variant in interaction:
+		if not key is String or not key in INTERACTION_KEYS:
+			return _reject(id, str(key), "unknown key (allowed: %s)" % ", ".join(INTERACTION_KEYS))
+	for field: String in ["event_id", "outcome"]:
+		var value: Variant = interaction.get(field)
+		if not value is String or value.is_empty():
+			return _reject(id, field, "must be a non-empty String, got %s" % _show(value))
+	var tone: Variant = interaction.get("tone")
+	if not tone is String or not tone in TONES:
+		return _reject(id, "tone", "must be one of %s, got %s" % [", ".join(TONES), _show(tone)])
+	if interaction.has("tags"):
+		var tags: Variant = interaction["tags"]
+		if not tags is Array:
+			return _reject(id, "tags", "must be an Array of snake_case Strings, got %s" % _show(tags))
+		for tag: Variant in tags:
+			if not is_valid_id(tag):
+				return _reject(id, "tags", "each tag must match %s, got %s" % [ID_PATTERN, _show(tag)])
+	if interaction.has("familiarity"):
+		var familiarity: Variant = interaction["familiarity"]
+		if not familiarity is Dictionary:
+			return _reject(id, "familiarity",
+					"must be a Dictionary of subject id -> level, got %s" % _show(familiarity))
+		for subject: Variant in familiarity:
+			if not is_valid_id(subject):
+				return _reject(id, "familiarity",
+						"subject must match %s, got %s" % [ID_PATTERN, _show(subject)])
+			var level: Variant = familiarity[subject]
+			if not level is String or not level in FAMILIARITY_LEVELS:
+				return _reject(id, "familiarity", "level for '%s' must be one of %s, got %s" % [
+						subject, ", ".join(FAMILIARITY_LEVELS), _show(level)])
+	if interaction.has("concern"):
+		var concern: Variant = interaction["concern"]
+		# Omitted or "" means "no concern" (owner clarification); anything else must be an id.
+		if not (concern is String and concern.is_empty()) and not is_valid_id(concern):
+			return _reject(id, "concern",
+					"must be omitted, \"\" or match %s, got %s" % [ID_PATTERN, _show(concern)])
+	return true
+
+
+## Records "npc '<npc>': <field>: <problem>", push_errors it, and returns false.
+func _reject(npc: String, field: String, problem: String) -> bool:
+	var message: String = "npc '%s': %s: %s" % [npc, field, problem]
+	_errors.append(message)
+	push_error("NpcMemory: " + message)
+	return false
+
+
+## A short printable form of any value for an error message.
+static func _show(value: Variant) -> String:
+	return var_to_str(value).replace("\n", " ")
