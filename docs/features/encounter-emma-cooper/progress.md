@@ -31,6 +31,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T22 — Movie-mode check of the encounter
 - [x] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 - [x] T24 — Visual-check fixes: Q before talking shows the dogs, Give them more room moves away from the puppy (added after T22)
+- [ ] T25 — QA fix round 1: contact must really happen, validate before spawning Cooper, budgeted router awaits in tests
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -325,4 +326,16 @@ Verify + QA run automatically: the Sonnet verifier and Codex in parallel, once, 
   - The changed `timings.cooper_start_steps` (4 to 8, found in the frames) SHALL be recorded in A-022.
 - **Tests:** a pre-talk Q test asserting both dog lines appear and match the displayed emotes; a Give-room test where the player has walked around to the opposite side of the stage axis and the gap still grows away from the puppy with the lead sampled every frame; existing tests unchanged and the full suite green.
 - **Status:** done (commit `feat(encounter-emma-cooper): T24`)
+
+### T25 — QA fix round 1 (Codex blockers 1-3; verifier non-blocking notes)
+- **Goal:** Fix the three blockers of QA round 1 (`qa.md`) without a design change.
+- **Depends on:** T24
+- **Files (expected):** `scripts/encounter/encounter_session.gd`, `scripts/encounter/encounter_controller.gd`, `scripts/encounter/encounter_director.gd`, `data/encounters/emma_cooper/tuning.json` (notes only), `tests/encounter/*`
+- **Acceptance:**
+  - WHEN the puppy could not physically meet Cooper (no reachable cell adjacent to him inside his lead), choosing Continue at the close checkpoint SHALL NOT play the contact line, SHALL NOT mark `contact`, and SHALL NOT resolve as `POSITIVE_GREETING` or add the `greeted` tag; it behaves like the tier-2 case (movement resumes, Cooper stays), so the player can still End (`CALM_OBSERVATION`). The controller decides feasibility by a dry run of the same route planning `_contact` uses and passes it to the session in the action event (`contact_possible`). WHEN contact is possible and the tier allows it, the behavior is unchanged, and WHEN `_contact` runs the dogs SHALL end adjacent (Manhattan <= 1).
+  - WHEN the encounter data is invalid (db not valid or tuning missing), `EncounterDirector.build_for_current_world()` SHALL spawn NO Cooper and build no controller, and report an error. WHEN controller `setup()` fails after Cooper was spawned by this build, the director SHALL free that Cooper so no dog is left on the grid without a controller.
+  - Every `await ...router.go_to(...)` in tests/encounter (the fixture and the tests) SHALL have a per-await time budget through one fixture helper, so a stalled transition fails the test instead of hanging until the suite alarm.
+  - `tuning.json` notes for `lock_budget_s` and `staging.retreat_steps` SHALL say they are validated but not used yet (no watchdog, one fixed retreat step).
+- **Tests:** the existing fence test now asserts no contact, no `greeted`, still End -> `CALM_OBSERVATION`; a contact-possible case still reaches `POSITIVE_GREETING` with the dogs adjacent; a director test with an invalid db spawns no Cooper; a director test where setup fails frees the spawned Cooper; a fixture helper test (a go_to that exceeds its budget fails the test, not the suite); full suite and boot smoke green.
+- **Status:** todo
 
