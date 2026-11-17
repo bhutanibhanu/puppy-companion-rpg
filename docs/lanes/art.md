@@ -18,7 +18,7 @@ perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --h
 
 | Step | Exit | Wall time |
 |---|---|---|
-| `--import` | 0 | 2 s (a second fresh clone: 2 s inside the tool sandbox, 3 s outside it) |
+| `--import` | 0 | 3 s outside the tool sandbox (first fresh clone); 2 s inside it (two more fresh clones); 2 s in the worktree |
 | Test suite | 0, `601 passed, 0 failed` | 17 s |
 | Boot smoke (`--quit-after 300`) | 0, zero `ERROR` lines | 2 s |
 
@@ -37,13 +37,13 @@ perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --h
 On this machine `--import` and the GUI editor both hung from 2026-11-05 to 2026-11-16 (D-022, OQ-D6). Stack sample of the stalled
 process (diagnostic, 2026-11-16): 0% CPU, the main thread blocked in `AVCaptureDeviceDiscoverySession` → CoreMediaIO →
 `CMIOExtensionProviderHostContext pluginStates:`, a synchronous XPC call to the macOS camera service that never returned. It is a
-machine-level fault in the camera subsystem, reached by any editor-mode launch, not Godot's import code. The last log line
+machine-level fault in the camera subsystem, observed on `--import` and on the GUI editor (`--editor`); other editor-mode launches are inferred, not tried. It is not Godot's import code. The last log line
 (`Class 'AnchorPresetPicker' is not exposed, skipping.`) is only where the output stopped. It cleared after the owner restarted and
 updated macOS (Darwin 25.3 → 27.2); which of the two fixed it is not known.
 
 Check and first fix:
 1. Run the import under the alarm and `sample <pid> 3` after 20 s. If the stack shows `pluginStates`, it is this fault.
-2. Restart the camera services (`sudo killall cameracaptured VDCAssistant`; launchd restarts them), or reboot, then retry. Unverified as
+2. Restart the camera services (`sudo killall cameracaptured VDCAssistant`; launchd is expected to restart them), or reboot, then retry. Unverified as
    a fix, because the machine was restarted instead.
 3. The test suite and the boot smoke are not editor launches and ran normally throughout.
 
@@ -79,6 +79,8 @@ After cloning (and after pulling new art), import the art once:
 `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import`
 (a few seconds, no editor needed). Until real art lands, the graybox tiles are built in code and the game also runs without it.
 ```
+
+**`docs/technical-design.md` §8**, replace the "Headless `--import` hangs here" bullet with: "Real art needs one scripted headless `--import` per clone or worktree (D-055, `docs/lanes/art.md`). The earlier hang was a blocked macOS camera-service call." (the integrator owns this file).
 
 **`docs/workflow/lanes.md`**, replace lines 107–108 ("Commit `.uid` and `.import` files ... hangs here") with:
 

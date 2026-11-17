@@ -97,10 +97,13 @@ func test_sheets_have_the_expected_size_and_are_not_empty() -> void:
 	assert_eq(human.get_size(), Vector2(64, 128))
 	assert_eq((968 + 1) / 17, 57, "57 tile columns at pitch 17")
 	assert_eq((526 + 1) / 17, 31, "31 tile rows at pitch 17")
-	for tex in [tiles, human]:
-		var img: Image = (tex as Texture2D).get_image()
+	# The headless renderer may return no image from an imported texture, so the pixel check reads the
+	# source PNG (a test-only read; the scene itself uses the imported resources).
+	for path in [TILES, HUMAN]:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		assert_true(img != null and not img.is_empty(), "source PNG readable: " + path)
 		if img != null and not img.is_empty():
-			assert_true(_has_opaque_pixel(img), "sheet has visible pixels")
+			assert_true(_has_opaque_pixel(img), "sheet has visible pixels: " + path)
 
 
 func test_textures_import_lossless_without_mipmaps_and_draw_nearest() -> void:
