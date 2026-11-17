@@ -6,7 +6,7 @@
 	"color": "#c0607a",
 	"dialogue_id": "npc.emma",
 	"lines": ["Oh, hi there! Lovely day for a walk."],
-	"notice_bubble": "Oh, hello!",
+	"notice_bubble": "Aww, is that your puppy? He's adorable!",
 	"route": [
 		{"marker": "waypoint:park_bench", "wait_s": 4.0, "activity": "sit", "face": "down"},
 		{"marker": "waypoint:path_loop_1"},

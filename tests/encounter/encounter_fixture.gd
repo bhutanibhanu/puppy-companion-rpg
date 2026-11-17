@@ -94,6 +94,11 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	puppy.auto_tick = bool(options.get("dogs_tick", false))
 	main.get_overlay().ui = ui
 	main.get_npc_director().ui = ui  # Emma talks and bubbles through the fresh UI
+	# Main installs its own EncounterDirector (T18). Most tests build their own controller or
+	# director from the fixture's actors, so drop Main's before the neighborhood swap. The real
+	# boot (Main's director building the encounter) is covered by test_main_boot and the T20 tests.
+	if options.get("keep_main_director", false) == false and main.get_encounter_director() != null:
+		main.get_encounter_director().queue_free()
 	f["puppy"] = puppy
 	f["player"] = player
 	f["player_mover"] = player.get_mover()

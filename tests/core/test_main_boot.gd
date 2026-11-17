@@ -33,6 +33,7 @@ const Interactable := preload("res://scripts/core/interactable.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
+const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -241,6 +242,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	var overlay: DebugOverlay = main.get_overlay()
 	overlay.ui = ui
 	main.get_npc_director().ui = ui  # NPCs spawned outside talk and bubble through the fresh UI (D-039)
+	main.get_encounter_director().ui = ui  # the encounter's dialogue and toast use the fresh UI too
 	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
 	await _run_walkthrough(main, router, player, puppy, overlay, ui)
 
@@ -390,6 +392,71 @@ func test_main_installs_the_npc_director_while_it_lives() -> void:
 	await _frames(1)
 	assert_false(is_instance_valid(director), "freed with Main")
 	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload untouched")
+	GameState.new_game()
+	GameState.from_dict(saved_state)
+	assert_false(GameState.is_input_locked())
+
+
+## encounter-emma-cooper T18: Main installs the EncounterDirector right after the NpcDirector and
+## before the first go_to, bound to Main's injected router. Idempotent, freed with Main, and the
+## UI autoload stays idle.
+func test_main_installs_the_encounter_director_while_it_lives() -> void:
+	var saved_state: Dictionary = GameState.to_dict()
+	var autoload_ui_built: bool = UI.is_built()
+	var autoload_ui_children: int = UI.get_child_count()
+
+	var router: SceneRouterScript = SceneRouterScript.new()
+	router.name = "BootTestRouter"
+	router.fade_time = FADE
+	_tree().root.add_child(router)
+	var player: PlayerController = PlayerScene.instantiate()
+	player.get_mover().step_time = STEP
+	router.set_player(player)
+	var ui: UIScript = UIScript.new()
+	ui.name = "BootTestUI"
+	_tree().root.add_child(ui)
+
+	# Records whether both directors were in the tree when each swap announced its scene.
+	var directors_at_swap: Array[bool] = []
+	var main: Main = MainScene.instantiate()
+	assert_true(main.get_encounter_director() == null, "no encounter director before _ready")
+	var on_scene_changed := func(_scene_id: String) -> void:
+		var d: Node = main.get_encounter_director()
+		var n: Node = main.get_npc_director()
+		directors_at_swap.append(d != null and d.is_inside_tree() and n != null and n.is_inside_tree()
+				and n.get_index() < d.get_index())
+	Events.scene_changed.connect(on_scene_changed)
+
+	main.router = router
+	_tree().root.add_child(main)  # _ready: ... _install_npcs(), _install_encounters(), go_to("house")
+	main.get_overlay().ui = ui
+	var director: Node = main.get_encounter_director()
+	assert_true(director != null, "installed during _ready")
+	director.set("ui", ui)
+	main.get_npc_director().ui = ui
+	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
+	_inject_ui(router, ui)
+	assert_eq(directors_at_swap, [true] as Array[bool],
+			"both installed (the NPC director first) before the first go_to swapped")
+
+	assert_true(director == main.get_encounter_director(), "the getter keeps returning it")
+	assert_eq(director.get_script(), EncounterDirector)
+	assert_eq(director.get_parent(), main, "a child of Main")
+	assert_eq(director.name, &"EncounterDirector")
+	assert_true(director.call("get_router") == router, "bound to Main's injected router")
+	main.call("_install_encounters")
+	assert_true(main.get_encounter_director() == director, "_install_encounters is idempotent")
+	assert_eq(main.get_children().filter(func(n: Node) -> bool: return n.get_script() == EncounterDirector).size(), 1,
+			"one director")
+	Events.scene_changed.disconnect(on_scene_changed)
+
+	main.queue_free()
+	router.queue_free()
+	ui.queue_free()
+	await _frames(1)
+	assert_false(is_instance_valid(director), "freed with Main")
+	assert_eq(UI.is_built(), autoload_ui_built, "UI autoload untouched")
+	assert_eq(UI.get_child_count(), autoload_ui_children)
 	GameState.new_game()
 	GameState.from_dict(saved_state)
 	assert_false(GameState.is_input_locked())

@@ -24,7 +24,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
 - [x] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
-- [ ] T18 — Main installs the director, boot test, Emma's notice bubble
+- [x] T18 — Main installs the director, boot test, Emma's notice bubble
 - [ ] T19 — Camera: frame the actors only when they don't fit
 - [ ] T20 — Branch integration tests, scene-change cleanup, rollback case
 - [ ] T21 — The test scene with debug keys and tuning reload
@@ -254,7 +254,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `data/npcs/emma.json` `notice_bubble` SHALL be "Aww, is that your puppy? He's adorable!" and nothing else in that file SHALL change. Before this task and again before `/ship`, `git diff main...feat/npc-m2 -- data/npcs/emma.json scripts/npc/npc_actor.gd` SHALL be checked, and when npc-m2 has merged, integration SHALL keep **both** its `step_time_s` and this greeting text, and its one-line speed edit in `configure()` next to the S3/S4 additions.
   - Boot smoke SHALL exit 0 with zero `ERROR` lines, and every existing `test_main_boot.gd` check SHALL pass unchanged.
 - **Tests:** the new `test_main_installs_the_encounter_director_while_it_lives` and the idempotence check; the boot smoke; the existing npc tests that read `emma.json` still pass.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T18`)
 
 ### T19 — Camera: frame the actors only when they don't fit
 - **Goal:** Keep all four actors visible without changing zoom, and add no shake.
