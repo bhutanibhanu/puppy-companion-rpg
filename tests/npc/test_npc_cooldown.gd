@@ -216,3 +216,66 @@ func test_earliest_repeat() -> void:
 	var b2: Array = back_at_7_5["bubbles"]
 	assert_eq(b2.size(), 1, "no second bubble when she returns at 7.5 s, got %s" % [b2])
 	assert_true(_at(back_at_7_5, 7.5)["cd"], "still cooling down when she returns at 7.5 s")
+
+
+# --- QA fix F1: re-arm while NOTICING (one large tick, notice_max_s > cooldown_s) ---
+
+## Drives a fresh routine (Emma held still at a dwell waypoint) through `steps`, each
+## [dt: float, player_cell: Vector2i, repeat: int] (the same tick `repeat` times), and returns the
+## number of bubbles. `numbers` are the routine numbers. No interaction.
+func _count_bubbles(numbers: Dictionary, steps: Array) -> int:
+	var grid := WorldGrid.from_cells(Rect2i(0, 0, 30, 12))
+	var waypoints: Array[Dictionary] = [
+		{"cell": EMMA, "wait_s": 100000.0, "activity": "stand", "face": "down"}]
+	var routine := NpcRoutine.new()
+	assert_true(routine.setup(waypoints, numbers, grid, [], 0, BUBBLE_TEXT), "setup succeeds")
+	var facing: Vector2i = Vector2i.DOWN
+	var bubbles: int = 0
+	for step: Array in steps:
+		for _i: int in range(step[2]):
+			var ctx := {"cell": EMMA, "moving": false, "facing": facing,
+				"player_cell": step[1], "interacting": false}
+			for action: Dictionary in routine.tick(step[0], ctx):
+				if action.has("bubble"):
+					bubbles += 1
+				elif action.has("face"):
+					facing = action["face"]
+	return bubbles
+
+
+## One huge tick (>= cooldown_s) while NOTICING with the player away: the cooldown runs out, the
+## notice ends in the same tick, and the player's return on the next tick gets ONE new greeting.
+func test_large_tick_while_noticing_and_away_rearms_for_the_return() -> void:
+	var one_bubble: int = _count_bubbles(ROUTINE, [[DT, NEAR, 1]])
+	assert_eq(one_bubble, 1, "the first tick greets")
+	var total: int = _count_bubbles(ROUTINE, [
+		[DT, NEAR, 1],     # the greeting; NOTICING begins, the cooldown (8 s) starts
+		[9.0, FAR, 1],     # one huge tick: cooldown over, player away, the notice ends
+		[DT, NEAR, 40],    # she returns: stays near for 4 s
+	])
+	assert_eq(total, 2, "exactly one more bubble for the new approach, got %d in total" % total)
+
+
+## The same huge tick with the player staying near: no repeat greeting, ever.
+func test_large_tick_while_noticing_and_near_gives_no_second_bubble() -> void:
+	var total: int = _count_bubbles(ROUTINE, [
+		[DT, NEAR, 1],
+		[9.0, NEAR, 1],    # cooldown over, but the player never left
+		[DT, NEAR, 100],   # and keeps standing there for 10 s
+	])
+	assert_eq(total, 1, "no second bubble while she stays, got %d" % total)
+
+
+## notice_max_s (12) greater than cooldown_s (4): the cooldown runs out while NOTICING with the
+## player near the whole time. No repeat bubble. Leaving and coming back gives exactly one.
+func test_cooldown_running_out_during_a_long_notice_gives_no_repeat() -> void:
+	var numbers := {"notice_radius": 2, "notice_max_s": 12.0, "cooldown_s": 4.0,
+		"resume_delay_s": 0.5}
+	var staying: int = _count_bubbles(numbers, [[DT, NEAR, 200]])
+	assert_eq(staying, 1, "staying near for 20 s gives one bubble, got %d" % staying)
+	var back: int = _count_bubbles(numbers, [
+		[DT, NEAR, 200],   # 20 s: the cooldown ran out at 4 s, the notice ended at 12 s
+		[DT, FAR, 10],     # leaves for 1 s
+		[DT, NEAR, 100],   # returns and stays 10 s
+	])
+	assert_eq(back, 2, "leaving and returning gives exactly one more, got %d" % back)

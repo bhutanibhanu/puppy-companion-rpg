@@ -64,8 +64,12 @@
 ##  - Near: player_cell is set and Manhattan(player_cell, cell) <= notice_radius.
 ##  - Greeting: armed at setup. Disarmed when NOTICING begins (the bubble is emitted then) and
 ##    when INTERACTING begins (a talk uses up the approach too). It re-arms on the first tick, in
-##    a routine or RETURNING state, on which the cooldown has run out AND the player isn't near
-##    (left the radius, or no player). A player who stays near never gets a second bubble.
+##    any state except INTERACTING (so also NOTICING_PLAYER), on which the cooldown has run out
+##    AND the player isn't near (left the radius, or no player). The NOTICING case matters for one
+##    huge tick that runs the cooldown out while the player is away: the notice ends in that same
+##    tick, and the player's return on the next tick still gets its greeting. A player who stays
+##    near never gets a second bubble (a notice that outlasts the cooldown, notice_max_s >
+##    cooldown_s, doesn't re-arm while the player is near).
 ##  - Cooldown (cooldown_s, PD-5 option (a)): it starts at the greeting bubble, i.e. when NOTICING
 ##    begins (also when the notice has no bubble text). Ending a notice does NOT start or restart
 ##    it: the time left from the bubble keeps running. A conversation starts a FRESH full
@@ -268,9 +272,11 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 		_cooldown_left -= dt
 		if _cooldown_left <= EPSILON:
 			_cooldown_left = 0.0
-	# (2) Re-arm: the cooldown is over AND the player isn't near.
+	# (2) Re-arm: the cooldown is over AND the player isn't near, in any state but INTERACTING.
+	# NOTICING_PLAYER is allowed: a notice ends whenever the player is away, so a huge tick that
+	# runs the cooldown out must not skip the re-arm just before that notice ends.
 	if not _armed and cell != NO_CELL and not is_on_cooldown() and not _is_near(cell, player) \
-			and _state != State.NOTICING_PLAYER and _state != State.INTERACTING:
+			and _state != State.INTERACTING:
 		_armed = true
 	# (3) Interacting wins over everything, in any state.
 	if ctx.get("interacting", false) == true:
