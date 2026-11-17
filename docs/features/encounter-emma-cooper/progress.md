@@ -27,7 +27,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T18 — Main installs the director, boot test, Emma's notice bubble
 - [x] T19 — Camera: frame the actors only when they don't fit
 - [x] T20 — Branch integration tests, scene-change cleanup, rollback case
-- [ ] T21 — The test scene with debug keys and tuning reload
+- [x] T21 — The test scene with debug keys and tuning reload
 - [ ] T22 — Movie-mode check of the encounter
 - [ ] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 
@@ -287,7 +287,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Debug keys SHALL set the puppy's temperament (three presets), set its stats to a low-tier or high-tier preset, restart the encounter (reset `GameState`'s encounter record and flags in the scene only), and **reload `tuning.json` without restarting**.
   - It SHALL change nothing in the real game's boot, and SHALL boot headless with zero `ERROR` lines.
 - **Tests:** the scene instantiates headless; the key handlers set the stats and temperament and reset the record; the tuning reload picks up a changed value and rejects a broken file without half-applying; the boot smoke still passes.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T21`)
 
 ### T22 — Movie-mode check of the encounter
 - **Goal:** See it in frames and record what the tests can't show.
