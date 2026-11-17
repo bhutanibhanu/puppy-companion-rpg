@@ -1569,3 +1569,232 @@ func test_a_new_stressful_concern_leaves_the_other_concerns_state_alone() -> voi
 	assert_eq(m[0].get_concerns("emma")["puppy_hid"], OPEN)
 	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"],
 			{"status": "resolved", "acknowledged": true})
+
+
+# --- T6: select_variant ---
+
+func _variant(m: Array, id: String = "emma") -> Dictionary:
+	return m[0].select_variant(id)
+
+
+func test_variants_constants() -> void:
+	assert_eq(NpcMemory.VARIANTS, ["concern_open", "concern_resolved", "outcome", "met",
+			"first_meeting"] as Array[String])
+	assert_eq(NpcMemory.VARIANT_CONCERN_OPEN, "concern_open")
+	assert_eq(NpcMemory.VARIANT_CONCERN_RESOLVED, "concern_resolved")
+	assert_eq(NpcMemory.VARIANT_OUTCOME, "outcome")
+	assert_eq(NpcMemory.VARIANT_MET, "met")
+	assert_eq(NpcMemory.VARIANT_FIRST_MEETING, "first_meeting")
+
+
+func test_variant_first_meeting_for_an_unknown_npc() -> void:
+	var m := _make()
+	assert_eq(_variant(m), {"variant": "first_meeting"})
+	assert_eq(m[1].npcs, {}, "a read creates nothing")
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_variant_first_meeting_for_a_stored_record_that_never_met() -> void:
+	var m := _make({"emma": {"met": false}})
+	assert_eq(_variant(m), {"variant": "first_meeting"})
+
+
+func test_variant_met_for_a_met_record_without_an_outcome() -> void:
+	var m := _make({"emma": {"met": true, "relationship": "acquaintance"}})
+	assert_eq(_variant(m), {"variant": "met"})
+
+
+func test_variant_met_after_record_met_only() -> void:
+	var m := _make()
+	assert_true(m[0].record_met("emma"))
+	assert_eq(_variant(m), {"variant": "met"})
+
+
+func test_variant_met_when_last_outcome_has_an_unknown_tone_or_is_empty() -> void:
+	var m := _make({
+		"emma": {"met": true, "last_outcome": {"id": "chatted", "tone": "ecstatic"}},
+		"bo": {"met": true, "last_outcome": {}},
+	})
+	assert_eq(_variant(m), {"variant": "met"})
+	assert_eq(_variant(m, "bo"), {"variant": "met"})
+
+
+func test_variant_outcome_from_a_stored_record() -> void:
+	var m := _make({"emma": {"met": true,
+			"last_outcome": {"id": "chatted", "tone": "calm"}}})
+	assert_eq(_variant(m), {"variant": "outcome", "outcome": "chatted", "tone": "calm"})
+
+
+func test_variant_concern_open_from_a_stored_record() -> void:
+	var m := _make({"emma": {"met": true,
+			"last_outcome": {"id": "overwhelmed", "tone": "stressful"},
+			"concerns": {"puppy_overwhelmed": {"status": "open", "acknowledged": false}}}})
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_overwhelmed"})
+
+
+func test_variant_concern_resolved_from_a_stored_record() -> void:
+	var m := _make({"emma": {"met": true,
+			"last_outcome": {"id": "chatted", "tone": "calm"},
+			"concerns": {"puppy_overwhelmed": {"status": "resolved", "acknowledged": false}}}})
+	assert_eq(_variant(m), {"variant": "concern_resolved", "concern": "puppy_overwhelmed"})
+
+
+func test_variant_acknowledged_concerns_fall_through_to_outcome() -> void:
+	var m := _make({"emma": {"met": true,
+			"last_outcome": {"id": "chatted", "tone": "calm"},
+			"concerns": {"a_open": {"status": "open", "acknowledged": true},
+					"b_done": {"status": "resolved", "acknowledged": true}}}})
+	assert_eq(_variant(m), {"variant": "outcome", "outcome": "chatted", "tone": "calm"})
+
+
+func test_variant_acknowledged_concerns_without_an_outcome_fall_to_met() -> void:
+	var m := _make({"emma": {"met": true,
+			"concerns": {"a_open": {"status": "open", "acknowledged": true}}}})
+	assert_eq(_variant(m), {"variant": "met"})
+
+
+func test_variant_worked_example_end_to_end() -> void:
+	var m := _make()
+	# 1. First meeting.
+	assert_eq(_variant(m), {"variant": "first_meeting"})
+	# 2. A stressful interaction with a concern.
+	assert_true(m[0].record_interaction("emma", _stress("e1", "puppy_overwhelmed")))
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_overwhelmed"})
+	assert_eq(m[0].get_relationship("emma"), "acquaintance")
+	# 3. The check-in is delivered: the stressful outcome takes over.
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(_variant(m),
+			{"variant": "outcome", "outcome": "overwhelmed", "tone": "stressful"})
+	# 4. A calm meeting resolves the concern, due exactly once (repeated reads agree).
+	assert_true(m[0].record_interaction("emma",
+			_ix({"event_id": "e2", "outcome": "calm_chat", "tone": "calm"})))
+	var due := {"variant": "concern_resolved", "concern": "puppy_overwhelmed"}
+	assert_eq(_variant(m), due)
+	assert_eq(_variant(m), due)
+	# 5. The recovery is delivered: the calm outcome stays.
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	var calm := {"variant": "outcome", "outcome": "calm_chat", "tone": "calm"}
+	assert_eq(_variant(m), calm)
+	assert_eq(_variant(m), calm)
+
+
+func test_variant_stressful_without_a_concern_gives_the_outcome() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e1", "tone": "stressful",
+			"outcome": "overwhelmed"})))
+	assert_eq(_variant(m),
+			{"variant": "outcome", "outcome": "overwhelmed", "tone": "stressful"})
+
+
+func test_variant_mixed_distress_and_space_gives_concern_open() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e1", "tone": "stressful",
+			"outcome": "overwhelmed", "concern": "puppy_overwhelmed",
+			"tags": ["puppy_became_overwhelmed", "requested_more_space"]})))
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_overwhelmed"})
+
+
+func test_variant_a_boundary_alone_gives_outcome_not_a_concern() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e1", "tone": "calm",
+			"outcome": "declined", "tags": ["greeting_declined_politely"]})))
+	assert_eq(_variant(m), {"variant": "outcome", "outcome": "declined", "tone": "calm"})
+
+
+func test_variant_a_positive_interaction_supersedes_an_earlier_stressful_one() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _ix({"event_id": "e1", "tone": "stressful",
+			"outcome": "overwhelmed"}))
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "positive",
+			"outcome": "petted"})))
+	assert_eq(_variant(m), {"variant": "outcome", "outcome": "petted", "tone": "positive"})
+
+
+func test_variant_positive_resolves_then_acknowledged_gives_the_positive_outcome() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "positive",
+			"outcome": "petted"}))
+	assert_eq(_variant(m), {"variant": "concern_resolved", "concern": "puppy_overwhelmed"})
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	assert_eq(_variant(m), {"variant": "outcome", "outcome": "petted", "tone": "positive"})
+
+
+func test_variant_sorted_id_tie_break_for_open_concerns() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1", "puppy_scared_of_dog"))
+	m[0].record_interaction("emma", _stress("e2", "puppy_hid"))
+	m[0].record_interaction("emma", _stress("e3", "puppy_overwhelmed"))
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_hid"})
+	m[0].acknowledge("emma", "puppy_hid")
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_overwhelmed"})
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_scared_of_dog"})
+
+
+func test_variant_sorted_id_tie_break_for_resolved_concerns() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1", "puppy_scared_of_dog"))
+	m[0].record_interaction("emma", _stress("e2", "puppy_hid"))
+	m[0].record_interaction("emma", _ix({"event_id": "e3", "tone": "calm"}))
+	assert_eq(_variant(m), {"variant": "concern_resolved", "concern": "puppy_hid"})
+	m[0].acknowledge("emma", "puppy_hid")
+	assert_eq(_variant(m), {"variant": "concern_resolved", "concern": "puppy_scared_of_dog"})
+	m[0].acknowledge("emma", "puppy_scared_of_dog")
+	assert_eq(_variant(m)["variant"], "outcome")
+
+
+func test_variant_open_takes_priority_over_resolved() -> void:
+	var m := _make({"emma": {"met": true,
+			"last_outcome": {"id": "overwhelmed", "tone": "stressful"},
+			"concerns": {
+				"a_resolved": {"status": "resolved", "acknowledged": false},
+				"z_open": {"status": "open", "acknowledged": false}}}})
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "z_open"})
+
+
+func test_variant_never_writes_or_emits() -> void:
+	var m := _make({"emma": {"met": true, "tags": ["met_player"],
+			"extra_key": 7,
+			"last_outcome": {"id": "overwhelmed", "tone": "stressful"},
+			"concerns": {"puppy_overwhelmed": {"status": "open", "acknowledged": false}}}})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	_variant(m)
+	_variant(m, "bo")  # an unknown NPC: still no entry
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	assert_false(m[1].npcs.has("bo"))
+
+
+func test_variant_is_deterministic() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1", "puppy_scared_of_dog"))
+	m[0].record_interaction("emma", _stress("e2", "puppy_hid"))
+	var first: Dictionary = _variant(m)
+	for i in 5:
+		assert_eq(_variant(m), first)
+
+
+func test_variant_returned_dictionary_is_independent() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	var got: Dictionary = _variant(m)
+	got["concern"] = "tampered"
+	assert_eq(_variant(m), {"variant": "concern_open", "concern": "puppy_overwhelmed"})
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], OPEN)
+
+
+func test_variant_invalid_id_is_first_meeting_with_an_error() -> void:
+	var m := _make({"emma": {"met": true}})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["", "Emma", "emma smith", "1emma"]:
+		assert_eq(m[0].select_variant(bad), {"variant": "first_meeting"})
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 4)
+	assert_true(errors[0].contains("id"), errors[0])
+	assert_true(errors[1].contains("Emma"), errors[1])
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)

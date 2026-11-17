@@ -1,8 +1,8 @@
-## NPC memory (npc-m2 T1-T5; design.md §3, §4, §5; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## NPC memory (npc-m2 T1-T6; design.md §3, §4, §5; spec 03 §4; DECISIONS D-014, D-017, D-027).
 ## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
 ## script is the reader (T1) and the write path with its writers `record_met` (T2),
 ## `raise_familiarity` (T3), `record_interaction` (T4, with the concern rules of T5) and
-## `acknowledge` (T5). The variant picker arrives in a later task and reuses `_commit`.
+## `acknowledge` (T5), plus the variant picker `select_variant` (T6, a pure read).
 ## A RefCounted, not an autoload (D-004). Reference it as
 ## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
 ## RNG, no nodes (D-014).
@@ -37,6 +37,7 @@
 ##   get_last_outcome(id)           {}      (a copy)
 ##   get_concerns(id)               {}      (a copy)
 ##   get_familiarity(id, subject)   "unfamiliar"
+##   select_variant(id)             {variant: "first_meeting"} (see "Variants" below)
 ##   get_errors()                   messages for rejected calls, in order
 ##
 ## Writes (T2). Every write validates first, builds the new record on a normalized COPY of the
@@ -134,6 +135,21 @@
 ##    ["puppy_became_overwhelmed", "requested_more_space"]} stores the open concern AND both tags,
 ##    emits both signals in tag order, and keeps or sets "acquaintance".
 ##
+## Variants (T6; design §5; spec 06 §2.5). `select_variant(id) -> Dictionary` returns the FIRST
+## variant that applies, always as a Dictionary with a `variant` key (one of VARIANTS):
+##   1. "concern_open"      some concern is open and not acknowledged (the check-in line).
+##                          Also `concern: <concern id>`.
+##   2. "concern_resolved"  some concern is resolved and not acknowledged (the recovery line,
+##                          due once). Also `concern: <concern id>`.
+##   3. "outcome"           `last_outcome` is non-empty. Also `outcome: <outcome id>` and
+##                          `tone: <its tone>` (the latest interaction's).
+##   4. "met"               met, and no outcome recorded.
+##   5. "first_meeting"     otherwise (never met, or an unknown NPC).
+## When several concerns qualify at the same level, the lowest id in sorted order is returned.
+## An invalid NPC id returns {variant: "first_meeting"} and records the usual get_errors()
+## message. The call is deterministic, built on get_record's normalized copy, and never writes
+## and never emits. The dialogue rules (a later task) reuse VARIANTS.
+##
 ## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
 ## changes to `state.npcs` never change a copy already returned.
 ##
@@ -168,6 +184,15 @@ const ID_PATTERN: String = "^[a-z][a-z0-9_]*$"
 const TAG_LEARNED_PUPPY_NAME: String = "learned_puppy_name"
 const TAG_LEARNED_PLAYER_NAME: String = "learned_player_name"
 const TAG_MET_PLAYER: String = "met_player"
+
+## The variant names select_variant can return, in priority order (highest first).
+const VARIANT_CONCERN_OPEN: String = "concern_open"
+const VARIANT_CONCERN_RESOLVED: String = "concern_resolved"
+const VARIANT_OUTCOME: String = "outcome"
+const VARIANT_MET: String = "met"
+const VARIANT_FIRST_MEETING: String = "first_meeting"
+const VARIANTS: Array[String] = [
+	"concern_open", "concern_resolved", "outcome", "met", "first_meeting"]
 
 const RELATIONSHIP_STRANGER: String = "stranger"
 const RELATIONSHIP_ACQUAINTANCE: String = "acquaintance"
@@ -258,6 +283,31 @@ func get_familiarity(id: String, subject: String) -> String:
 	if not _check_id(subject, "subject", id):
 		return FAMILIARITY_UNFAMILIAR
 	return record["familiarity"].get(subject, FAMILIARITY_UNFAMILIAR)
+
+
+## The conversation variant for `id`: the first that applies of concern_open, concern_resolved,
+## outcome, met, first_meeting (see "Variants" in the header). Never writes, never emits. A bad
+## id returns {variant: "first_meeting"} and records an error.
+func select_variant(id: String) -> Dictionary:
+	if not _check_id(id, "id"):
+		return {"variant": VARIANT_FIRST_MEETING}
+	var record: Dictionary = get_record(id)
+	var concerns: Dictionary = record["concerns"]
+	var concern_ids: Array = concerns.keys()
+	concern_ids.sort()
+	for status: String in [CONCERN_OPEN, CONCERN_RESOLVED]:
+		for concern_id: String in concern_ids:
+			var entry: Dictionary = concerns[concern_id]
+			if entry["status"] == status and not entry["acknowledged"]:
+				var variant: String = VARIANT_CONCERN_OPEN if status == CONCERN_OPEN \
+						else VARIANT_CONCERN_RESOLVED
+				return {"variant": variant, "concern": concern_id}
+	var last: Dictionary = record["last_outcome"]
+	if not last.is_empty():
+		return {"variant": VARIANT_OUTCOME, "outcome": last["id"], "tone": last["tone"]}
+	if record["met"]:
+		return {"variant": VARIANT_MET}
+	return {"variant": VARIANT_FIRST_MEETING}
 
 
 ## Every message recorded for a rejected call, in order. Empty when nothing was rejected.
