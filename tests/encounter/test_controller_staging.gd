@@ -10,6 +10,7 @@ const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
 const EncounterFixture := preload("res://tests/encounter/encounter_fixture.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
+const NpcDB := preload("res://scripts/npc/npc_db.gd")
 
 const ENCOUNTER: String = "encounter"
 const GREET: String = "A gradual greeting sounds good"
@@ -172,6 +173,28 @@ func test_greet_stages_from_the_park_bench_with_no_teleport() -> void:
 		assert_true(emma_times[i] - emma_times[i - 1] >= 80, "her step time (0.1 s) was respected")
 	assert_false(cooper_held.has(true), "Cooper stayed a bound follower while she walked")
 	assert_false(covered.has(false), "the lock and the held puppy covered every step")
+	await _end(f, c)
+
+
+## Integration (playtest-1): the same staging at Emma's SHIPPED pace (data/npcs/emma.json, 0.30 s per
+## tile, npc-m2 A-021), which the other tests speed up. Every mover runs at that pace here.
+func test_greet_stages_at_emmas_shipped_pace() -> void:
+	var pace: float = float(NpcDB.load_default().get_def("emma")["step_time_s"])
+	assert_eq(pace, 0.30, "the shipped pace")
+	var f: Dictionary = await EncounterFixture.build(self, {"step_time": pace, "dogs_tick": true})
+	assert_true(f["ok"], "fixture built")
+	var c: EncounterController = _controller(f)
+	var emma_cells: Array[Vector2i] = []
+	var emma_times: Array[int] = []
+	_record(f["emma"].get_mover(), emma_cells, emma_times)
+	var seen: Array[String] = []
+	var left: Array[String] = await _drive(f, GREET, [] as Array[String], _phase(c, "GREETING"), seen)
+	assert_eq(left, [] as Array[String], "every pick used")
+	assert_eq(c.get_phase_name(), "GREETING", "greet -> GREETING at the slow pace")
+	_assert_staged(f, c, "slow greet")
+	assert_false(emma_cells.is_empty(), "this start needs a walk")
+	for i: int in range(1, emma_times.size()):
+		assert_true(emma_times[i] - emma_times[i - 1] >= 250, "her 0.30 s step time was respected")
 	await _end(f, c)
 
 
