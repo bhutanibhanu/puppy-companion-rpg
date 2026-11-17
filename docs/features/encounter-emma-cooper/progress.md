@@ -18,10 +18,10 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T9 — Temporary Cooper spawner (S5)
 - [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - [x] T11 — Controller core: wiring, locks, teardown, the no-swap guard
-- [ ] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
+- [x] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
 - [ ] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
 - [ ] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
-- [ ] T15 — Completion: record, tags flag, stats, signal; once only and consistent
+- [x] T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
 - [ ] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - [ ] T18 — Main installs the director, boot test, Emma's notice bubble
@@ -180,7 +180,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a step is blocked, the controller SHALL retry twice 0.3 s apart, then run `Stage.find` once more from where she stands. WHEN that also fails, or the start check fails, it SHALL release Emma's walk, Cooper, the puppy and the lock, record nothing, and show only watch-here and goodbye.
   - WHEN `Stage.find` returns `{}` at the start, nothing SHALL move.
 - **Tests (real controllers):** a successful staging (Emma at the stage cell, Cooper on his start cell, the dogs 5+ apart, lock popped, puppy released, step times respected); an actor placed on the path (retry, re-plan, then the fallback menu with everything released); a pinched sidewalk never starts the walk; Cooper blocked from his start cell; a mid-leg start.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T12 + T15`)
 
 ### T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
 - **Goal:** Free movement with distance zones, Cooper's surge inside his lead, the puppy's stat-driven reaction, and the checkpoints.
@@ -219,7 +219,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the encounter is cancelled, torn down by a scene change, or freed, nothing SHALL be recorded, no stat SHALL change and no signal SHALL be emitted.
   - WHEN Emma is talked to after completion, her normal dialogue SHALL play and no stat SHALL change.
 - **Tests (real controllers):** the outcome, flag and stats after each outcome; the whole `to_dict()` identical after a second completion attempt; no signal on the second; no signal when cancelled; the saved-state round trip reads the tags; `DECLINED` changes no stat.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T12 + T15`)
 
 ### T16 — Observation cue table, Q builder and the graybox-truth checks
 - **Goal:** Q lines that describe only what is drawn and done, tied to the same state that picks the emote and the move.

@@ -3,8 +3,8 @@
 ## (tests/encounter/encounter_fixture.gd): a fresh SceneRouter and UI injected into Main, the real
 ## player, puppy DogController, Emma NpcActor and Cooper on the real neighborhood. Nothing is
 ## mocked. GameState is restored by EncounterFixture.dispose in every test. The conversation
-## tests drive the fresh UI the way test_encounter_talk.gd does. T11's complete is a placeholder:
-## nothing is recorded (T15 owns that). Every await has a frame or time budget.
+## tests drive the fresh UI the way test_encounter_talk.gd does. Completion (T15) is covered
+## by test_completion.gd. Every await has a frame or time budget.
 extends "res://tests/test_case.gd"
 
 const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
@@ -181,8 +181,8 @@ func test_e_runs_the_conversation_and_decline_completes_without_recording() -> v
 	assert_eq(s.get_state(), EncounterSession.COMPLETE)
 	assert_eq(s.get_outcome(), "DECLINED")
 	assert_eq(s.get_history()["decision"], "decline")
-	assert_false(GameState.is_encounter_completed("emma_cooper"), "T11's complete records nothing")
-	assert_eq(GameState.get_flag("encounter.emma_cooper.tags"), null, "no tags flag")
+	assert_true(GameState.is_encounter_completed("emma_cooper"), "T15: DECLINED is recorded")
+	assert_eq(GameState.get_flag("encounter.emma_cooper.tags"), ["declined_politely"], "T15: the tags flag")
 	assert_false(f["emma"].is_controlled(), "Emma released")
 	assert_false(f["emma"].has_talk_override(), "override cleared")
 	assert_false(_has_lock(), "no encounter lock")
