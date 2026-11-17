@@ -15,7 +15,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [ ] T6 — Pure `EncounterSession` state machine
 - [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
 - [x] T8 — `npc_actor.gd`: the talk override (S4)
-- [ ] T9 — Temporary Cooper spawner (S5)
+- [x] T9 — Temporary Cooper spawner (S5)
 - [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - [ ] T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - [ ] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
@@ -145,7 +145,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN Emma walks, Cooper SHALL follow her trail on the grid. WHEN the world is freed, Cooper SHALL have vacated the grid first (D-020).
   - The file header SHALL say TEMPORARY, name npc-m3 (S6) as the owner of its removal, and say it never touches `GameState`.
 - **Tests:** real `NpcActor` and `DogController`: spawn, no duplicate, follows a 6-step walk, vacates on free, never reads `GameState`; a spawn with no free cell reports an error and spawns nothing.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T9`)
 
 ### T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - **Goal:** Author the conversation as data for the owner's review and play it through the real UI, returning the decisions as visited node ids.
