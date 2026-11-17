@@ -38,13 +38,14 @@
 		"ask_owner_relief": 1
 	},
 	"timings": {
-		"_note": "Seconds, except the two counts. retry_s: pause between blocked-step retries. step_retry_max: retries before a re-plan. settle_timeout_s: longest wait for an actor to stand still. cooper_start_steps: most steps Cooper takes to reach his start cell. react_repeat_s: least time between repeated reaction cues. lock_budget_s: longest the encounter holds an input lock before it gives up and tears down.",
+		"_note": "Seconds, except the two counts. retry_s: pause between blocked-step retries. step_retry_max: retries before a re-plan. settle_timeout_s: longest wait for an actor to stand still. cooper_start_steps: most steps Cooper takes to reach his start cell. react_repeat_s: least time between repeated reaction cues. lock_budget_s: longest the encounter holds an input lock before it gives up and tears down. cooper_surge_steps: most steps Cooper takes toward the puppy at a checkpoint, always inside his lead.",
 		"retry_s": 0.3,
 		"step_retry_max": 2,
 		"settle_timeout_s": 3.0,
 		"cooper_start_steps": 4,
 		"react_repeat_s": 1.0,
-		"lock_budget_s": 120.0
+		"lock_budget_s": 120.0,
+		"cooper_surge_steps": 2
 	},
 	"consequences": {
 		"_note": "Stat changes per outcome id, applied once. OVERWHELMED_RECOVERED replaces OVERWHELMED when the player recovered. DECLINED has no penalty (owner decision 4).",

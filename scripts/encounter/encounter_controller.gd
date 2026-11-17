@@ -50,10 +50,50 @@
 ##   movement_free      pops the "encounter" lock when this controller holds it (no beat is running).
 ##   show_menu          phase "NO_STAGE" (T12): plays "emma_cooper.no_room" through EncounterTalk (it
 ##                      has its own menu, no ui.choose) and answers the session with
-##                      {action, id: watch_here | goodbye, has_room_behind: false}. Other phases
-##                      are T13/T14: push_warning, nothing else.
-##   checkpoint, react, zone_changed, give_room, ask_owner, contact, overwhelmed
-##                      not implemented yet (T13, T14): push_warning, nothing else.
+##                      {action, id: watch_here | goodbye, has_room_behind: false}. Phases
+##                      "OBSERVING" and "GREETING" (T13): _show_menu (see "Observing and
+##                      greeting"). Phase "RECOVERY" is T14: push_warning, nothing else.
+##   react, zone_changed, checkpoint
+##                      T13, see "Observing and greeting".
+##   give_room, ask_owner, contact, overwhelmed
+##                      not implemented yet (T14): push_warning, nothing else.
+##
+## Observing and greeting (T13, design §3 steps 4-5, §5.5, §5.6, §6.1, §6.2). After "staged" the
+## session is OBSERVING or GREETING and a per-frame watcher (_watch_tick, from _process, after the
+## no-swap guard) runs while the controller is not busy and not staging. Each frame it measures
+## the zone, EncounterRules.zone_of(manhattan(puppy, Cooper)), and sends the session {zone, zone,
+## stats: the five stats of the puppy's PuppyState, has_room_behind}; the session fires only when
+## the zone changed, so one event per entry and again on re-entry. `_busy` is true while a scripted
+## beat or a menu runs: the watcher, the repeated cues and the leave rule are off then.
+##   react       (OBSERVING, no pause) puppy.react(the tier's emote kind) and Cooper's emote for his
+##               state (the db's cooper_states emote), nothing else.
+##   zone_changed nothing visible.
+##   checkpoint  movement pauses: the "encounter" lock is pushed and _busy set. Beat 1, the puppy:
+##               puppy.react(kind); at tier 2 (move "retreat") the puppy is held, takes ONE
+##               retreat step away from Cooper (awaited), is released. Beat 2, Cooper, only
+##               while EXCITED or PULLING: cooper.react("excited") and a surge of at most
+##               timings.cooper_surge_steps steps (_surge_route: the cell inside his lead that is
+##               nearest to the puppy, never closer than the zone allows, so the surge never walks
+##               him into the close zone or into contact). Then _show_menu(actions): the labels from
+##               db.get_menus(), `ui.choose(labels, false)`, and the index is mapped back to an id
+##               and answered with {action, id, has_room_behind}.
+## Cooper's lead is a HARD invariant: every scripted Cooper step goes through _cooper_step(next,
+## kind), which refuses a destination farther than staging.lead_reach (Manhattan) from Emma's
+## current cell, a step that is not one adjacent cell, or a Cooper who is not held. Routes are
+## planned over free cells (_route_cells) and each step is one approach(next cell) call, awaited.
+## Cues: every timings.react_repeat_s, while not busy and in OBSERVING or GREETING, the puppy's tier
+## cue (once the tier was read and the zone is not "observation") and Cooper's "excited" while he is
+## EXCITED or PULLING are issued again, so an emote reads as a state, not a flash.
+## Leave rule: while the session is OBSERVING, GREETING or CONTEXT_DECISION and the controller is not
+## busy, manhattan(player, Emma) > leave_radius sends {walked_away}; Emma's "emma_cooper.walked_away"
+## line is shown as a non-blocking bubble above her and the resolve is executed. _complete skips the
+## modal closing dialogue in that case (the player is far away).
+## Public: request_menu() -> bool (Space: only OBSERVING or GREETING, not busy; the menu opens in
+## the background and the return value says whether it did), observe_lines() -> Array[String] (Q:
+## sends {observed} first, builds the view from what the dogs show now and returns
+## EncounterObserve.observe; no stat, no lock, no event), is_observing_allowed(range_cells = -1) ->
+## bool (the controller is live and Emma and Cooper are within observe_range of the player),
+## get_zone() -> String ("" when unknown), is_busy() -> bool.
 ##
 ## Staging (T12, design §3 step 3, §4.1, §5.3, §5.4). The command {stage, mode} runs _stage(mode), a
 ## coroutine; a second stage while one runs is ignored with a warning. It waits (settle_timeout_s)
@@ -118,6 +158,10 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const Stage := preload("res://scripts/encounter/stage.gd")
+const EncounterObserve := preload("res://scripts/encounter/encounter_observe.gd")
+const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const UIScript := preload("res://scripts/core/ui.gd")
 
 ## The input-lock reason (D-018). Exactly what is pushed is popped.
 const LOCK_REASON: String = "encounter"
@@ -131,9 +175,10 @@ const ENCOUNTER_ID: String = "emma_cooper"
 const TAGS_FLAG: String = "encounter.emma_cooper.tags"
 const REASONS: Array[String] = ["completed", "cancelled", "scene_changed", "world_detached",
 		"world_freed", "controller_freed"]
-## Commands handled by T12 to T14 (see the header).
-const LATER_COMMANDS: Array[String] = ["checkpoint", "react", "zone_changed", "give_room",
-		"ask_owner", "contact", "overwhelmed"]
+## Commands that T14 carries out (see the header).
+const LATER_COMMANDS: Array[String] = ["give_room", "ask_owner", "contact", "overwhelmed"]
+const WALKED_AWAY_ID: String = "emma_cooper.walked_away"
+const MENU_PHASES: Array[String] = ["OBSERVING", "GREETING"]
 const DECISIONS: Dictionary = {
 	"decide_decline": "decline", "decide_watch": "watch", "decide_greet": "greet",
 }
@@ -165,6 +210,13 @@ var _connected: bool = false
 var _staging: bool = false
 var _stage_result: Dictionary = {}
 var _last_found: Dictionary = {}  # the Stage.find record the walk ended on (T12)
+var _temperament: String = ""
+var _busy: bool = false  # a scripted beat or a menu runs (T13)
+var _zone: String = ""  # the zone the watcher saw last
+var _repeat_left: float = 0.0
+var _puppy_move: String = "none"  # the last scripted move of each dog (Q reads them)
+var _cooper_move: String = ""
+var _cooper_move_state: String = ""  # the session's Cooper state when _cooper_move was made
 
 
 func _init() -> void:
@@ -175,9 +227,12 @@ func _ready() -> void:
 	set_process(_no_swap)  # per-frame work only while the no-swap guard is on
 
 
-func _process(_delta: float) -> void:
-	if _no_swap and not _torn_down:
-		_clear_swap()
+func _process(delta: float) -> void:
+	if _torn_down:
+		return
+	if _no_swap:
+		_clear_swap()  # first: before anything else this frame
+	_watch_tick(delta)
 
 
 func _exit_tree() -> void:
@@ -244,6 +299,7 @@ func setup(args: Dictionary) -> bool:
 	if _talk_db == null:
 		_talk_db = EncounterTalk.load_default_db()
 	_state = state
+	_temperament = temperament
 	_session = session
 	_is_setup = true
 	_emma.set_talk_override(_on_talk)
@@ -351,13 +407,24 @@ func _execute(commands: Array[Dictionary]) -> void:
 			await _stage(str(cmd.get("mode", "")))
 		elif type == "movement_free":
 			_pop_lock()
+			_busy = false
+			_repeat_left = _timing("react_repeat_s", 1.0)
 		elif type == "show_menu":
-			if str(cmd.get("phase", "")) == "NO_STAGE":
+			var phase: String = str(cmd.get("phase", ""))
+			if phase == "NO_STAGE":
 				await _show_no_room()
+			elif phase in MENU_PHASES:
+				await _show_menu(cmd.get("actions", []))
 			else:
-				push_warning("EncounterController: menu phase '%s' is not implemented yet (T13/T14)" % cmd.get("phase", ""))
+				push_warning("EncounterController: menu phase '%s' is not implemented yet (T14)" % phase)
+		elif type == "react":
+			_do_react(cmd)
+		elif type == "zone_changed":
+			_zone = str(cmd.get("zone", _zone))
+		elif type == "checkpoint":
+			await _do_checkpoint(cmd)
 		elif type in LATER_COMMANDS:
-			push_warning("EncounterController: command '%s' is not implemented yet (T12-T14)" % type)
+			push_warning("EncounterController: command '%s' is not implemented yet (T14)" % type)
 		else:
 			push_warning("EncounterController: unknown command '%s'" % type)
 
@@ -384,7 +451,9 @@ func _complete(cmd: Dictionary) -> void:
 	if ok:
 		completed.emit(id, outcome, tags)
 	# --- end of the block ---
-	if ok:
+	var history: Variant = cmd.get("history", {})
+	var walked_away: bool = history is Dictionary and history.get("walked_away", false) == true
+	if ok and not walked_away:  # a player who walked away is too far for a modal line
 		await EncounterTalk.play(_ui_node(), _talk_db, CLOSING_PREFIX + outcome, _state)
 		if _torn_down:
 			return
@@ -630,11 +699,16 @@ func _stage_cooper() -> bool:
 
 ## The shortest walk (BFS, WorldGrid.neighbors4 order) from `from` to `to` over cells that are not
 ## blocked for `mover_actor` (solid, out of bounds, or occupied by another actor), as the cells to
-## step to (excluding `from`). [] when there is none, or it is longer than `max_len`, or from == to.
-func _route_cells(from: Vector2i, to: Vector2i, max_len: int, mover_actor: Object) -> Array[Vector2i]:
+## step to (excluding `from`). `allow` (optional, cell -> bool) must hold for every cell of the route.
+## [] when there is none, or it is longer than `max_len`, or from == to.
+func _route_cells(from: Vector2i, to: Vector2i, max_len: int, mover_actor: Object,
+		allow: Callable = Callable()) -> Array[Vector2i]:
 	var none: Array[Vector2i] = []
 	var grid: WorldGrid = _emma.get_mover().get_grid() if is_instance_valid(_emma) else null
 	if grid == null or from == to or grid.is_blocked(to, mover_actor):
+		return none
+	var filtered: bool = allow.is_valid()
+	if filtered and not allow.call(to):
 		return none
 	var parent: Dictionary[Vector2i, Vector2i] = {from: from}
 	var depth: Dictionary[Vector2i, int] = {from: 0}
@@ -648,7 +722,8 @@ func _route_cells(from: Vector2i, to: Vector2i, max_len: int, mover_actor: Objec
 		if depth[cell] >= max_len:
 			continue
 		for next: Vector2i in WorldGrid.neighbors4(cell):
-			if parent.has(next) or grid.is_blocked(next, mover_actor):
+			if parent.has(next) or grid.is_blocked(next, mover_actor) \
+					or (filtered and not allow.call(next)):
 				continue
 			parent[next] = cell
 			depth[next] = depth[cell] + 1
@@ -696,6 +771,339 @@ func _has_room_behind() -> bool:
 	if grid == null:
 		return false
 	return not grid.is_blocked(_emma.get_mover().cell + (_stage_result["axis"] as Vector2i))
+
+
+# --- Observing and greeting (T13) --------------------------------------------------------------
+
+## True while a scripted beat or a menu runs (the watcher is off then).
+func is_busy() -> bool:
+	return _busy
+
+
+## The zone of the CURRENT puppy to Cooper distance ("observation", "approach", "close"), "" when it
+## cannot be told (not set up, torn down, an actor gone, no zones tuning).
+func get_zone() -> String:
+	if not _is_setup or _torn_down or not is_instance_valid(_puppy) or not is_instance_valid(_cooper) \
+			or not _db.has_tuning("zones"):
+		return ""
+	var distance: int = WorldGrid.manhattan(_puppy.get_mover().cell, _cooper.get_mover().cell)
+	return EncounterRules.zone_of(distance, _db.get_tuning("zones"))
+
+
+## Space: opens the actions menu in OBSERVING or GREETING when the controller is not busy. The menu
+## runs in the background (the UI is answered by the player); true when it opened.
+func request_menu() -> bool:
+	if not _in_play():
+		return false
+	var state: int = _session.get_state()
+	if state != EncounterSession.OBSERVING and state != EncounterSession.GREETING:
+		return false
+	var commands: Array[Dictionary] = _session.handle({"type": "menu_requested",
+			"has_room_behind": _has_room_behind()})
+	if commands.is_empty():
+		return false
+	_run_commands(commands)
+	return true
+
+
+## Q: the observation lines for what the dogs show now. Sends {observed} first (it only has an effect
+## before the decision), changes no stat, takes no lock, emits nothing.
+func observe_lines() -> Array[String]:
+	var none: Array[String] = []
+	if not _is_setup or _torn_down or _db == null or not is_instance_valid(_puppy) \
+			or not is_instance_valid(_cooper):
+		return none
+	_session.handle({"type": "observed"})
+	var tier: int = _session.get_tier()
+	if tier < 0:  # not read yet: what the stats would give, for display only
+		tier = clampi(EncounterRules.tier_of(_puppy_stats(), _db.get_tuning("tiers")), 0, 2)
+	var cooper_state: String = _session.get_cooper_state()
+	var view: Dictionary = {
+		"zone": get_zone(),
+		"puppy": {"tier": tier, "emote": _puppy.get_emote_text(), "move": _puppy_move},
+		"cooper": {"state": cooper_state, "emote": _cooper.get_emote_text(),
+				"move": _cooper_move_now(cooper_state)},
+	}
+	return EncounterObserve.observe(_db, view)
+
+
+## True while the encounter is live (not torn down, not resolved) and Emma and Cooper are both within
+## `range_cells` (default: the data's observe_range) Manhattan cells of the player.
+func is_observing_allowed(range_cells: int = -1) -> bool:
+	if not _is_setup or _torn_down or _session == null or _session.get_state() >= EncounterSession.RESOLUTION:
+		return false
+	var player: GridMover = _player_mover()
+	if player == null or not is_instance_valid(_emma) or not is_instance_valid(_cooper):
+		return false
+	var limit: int = range_cells
+	if limit < 0:
+		limit = int(_db.get_tuning("observe_range")) if _db.has_tuning("observe_range") else 8
+	return WorldGrid.manhattan(player.cell, _emma.get_mover().cell) <= limit \
+			and WorldGrid.manhattan(player.cell, _cooper.get_mover().cell) <= limit
+
+
+## The controller is set up, live, not staging and not busy, with its actors valid.
+func _in_play() -> bool:
+	return _is_setup and not _torn_down and not _staging and not _busy and _session != null \
+			and is_instance_valid(_emma) and is_instance_valid(_cooper) and is_instance_valid(_puppy)
+
+
+## Runs `commands` as one busy block (a coroutine, usually started without await).
+func _run_commands(commands: Array[Dictionary]) -> void:
+	_busy = true
+	await _execute(commands)
+	if not _torn_down:
+		_busy = false
+
+
+## One frame of the watcher (see the header).
+func _watch_tick(delta: float) -> void:
+	if not _in_play():
+		return
+	var state: int = _session.get_state()
+	if state == EncounterSession.OBSERVING or state == EncounterSession.GREETING \
+			or state == EncounterSession.CONTEXT_DECISION:
+		if _player_left():
+			_walk_away()
+			return
+	if state != EncounterSession.OBSERVING and state != EncounterSession.GREETING:
+		return
+	var zone: String = get_zone()
+	if zone.is_empty():
+		return
+	_zone = zone
+	_repeat_tick(delta)
+	var commands: Array[Dictionary] = _session.handle({"type": "zone", "zone": zone,
+			"stats": _puppy_stats(), "has_room_behind": _has_room_behind()})
+	if not commands.is_empty():
+		_run_commands(commands)
+
+
+## The puppy's five stats from its PuppyState (the injected state's puppy).
+func _puppy_stats() -> Dictionary:
+	var stats: Dictionary = {}
+	var puppy: Variant = _state.get("puppy") if _state != null else null
+	if puppy != null:
+		for stat: String in PuppyState.STATS:
+			stats[stat] = puppy.get_stat(stat)
+	return stats
+
+
+## Re-issues the cues of the states that last (see the header).
+func _repeat_tick(delta: float) -> void:
+	_repeat_left -= delta
+	if _repeat_left > 0.0:
+		return
+	_repeat_left = _timing("react_repeat_s", 1.0)
+	var tier: int = _session.get_tier()
+	if tier >= 0 and _zone != EncounterRules.ZONE_OBSERVATION:
+		_cue_puppy(str(EncounterRules.puppy_reaction(tier, _temperament, _db.get_puppy_tiers()).get("emote", "")))
+	var cooper_state: String = _session.get_cooper_state()
+	if cooper_state == EncounterRules.COOPER_EXCITED or cooper_state == EncounterRules.COOPER_PULLING:
+		_cue_cooper(cooper_state)
+
+
+func _cue_puppy(kind: String) -> void:
+	if not kind.is_empty() and is_instance_valid(_puppy):
+		_puppy.react(kind)
+
+
+## Cooper's emote for `state` (the data's cooper_states table).
+func _cue_cooper(state: String) -> void:
+	var table: Dictionary = _db.get_cooper_states()
+	var entry: Variant = table.get(state)
+	var kind: String = str(entry.get("emote", "")) if entry is Dictionary else ""
+	if not kind.is_empty() and is_instance_valid(_cooper):
+		_cooper.react(kind)
+
+
+## What Cooper's last scripted move was, as the cue table names it: that move while the session's
+## Cooper state is still the one it was made in, else "still" while he is held, else "none".
+func _cooper_move_now(cooper_state: String) -> String:
+	if not _cooper_move.is_empty() and _cooper_move_state == cooper_state:
+		return _cooper_move
+	return "still" if is_instance_valid(_cooper) and _cooper.is_held() else "none"
+
+
+## The session's react command (OBSERVING, no pause): the two emotes, nothing else.
+func _do_react(cmd: Dictionary) -> void:
+	var reaction: Variant = cmd.get("reaction", {})
+	_cue_puppy(str(reaction.get("emote", "")) if reaction is Dictionary else "")
+	_cue_cooper(str(cmd.get("cooper_state", "")))
+	_repeat_left = _timing("react_repeat_s", 1.0)
+
+
+## The session's checkpoint command (see the header): the puppy's beat, Cooper's beat, the menu.
+func _do_checkpoint(cmd: Dictionary) -> void:
+	_busy = true
+	_push_lock()
+	var reaction: Variant = cmd.get("reaction", {})
+	var react: Dictionary = reaction if reaction is Dictionary else {}
+	_puppy_move = "none"
+	_cue_puppy(str(react.get("emote", "")))
+	if str(react.get("move", "none")) == "retreat":
+		await _puppy_back_up()
+		if _torn_down:
+			return
+	var cooper_state: String = str(cmd.get("cooper_state", ""))
+	if cooper_state == EncounterRules.COOPER_EXCITED or cooper_state == EncounterRules.COOPER_PULLING:
+		_cue_cooper(cooper_state)
+		await _cooper_surge(str(cmd.get("zone", "")))
+		if _torn_down:
+			return
+	_repeat_left = _timing("react_repeat_s", 1.0)
+	await _show_menu(cmd.get("actions", []))
+
+
+## Tier 2: the puppy is held and takes ONE step away from Cooper, then it is released.
+func _puppy_back_up() -> void:
+	if not is_instance_valid(_puppy) or not is_instance_valid(_cooper):
+		return
+	var mover: GridMover = _puppy.get_mover()
+	await _wait_still(mover)
+	if _torn_down or not is_instance_valid(_puppy):
+		return
+	var was_held: bool = _puppy.is_held()
+	_puppy.hold()
+	_after_rebind()
+	if _puppy.retreat(_cooper.get_mover().cell):
+		_puppy_move = "retreat"
+		await _wait_step(mover, 3.0 * mover.step_time + 0.5)
+	if _torn_down or not is_instance_valid(_puppy):
+		return
+	if not was_held:
+		_puppy.release()
+		_after_rebind()
+
+
+## Cooper's surge: up to timings.cooper_surge_steps steps along _surge_route, each awaited.
+func _cooper_surge(zone: String) -> void:
+	var steps: int = int(_timing("cooper_surge_steps", 2.0))
+	if steps <= 0 or not is_instance_valid(_cooper) or not is_instance_valid(_emma) \
+			or not is_instance_valid(_puppy) or not _cooper.is_held():
+		return
+	var mover: GridMover = _cooper.get_mover()
+	for next: Vector2i in _surge_route(zone, steps):
+		if _torn_down or not _cooper_step(next, "approach"):
+			return
+		if not await _wait_step(mover, 3.0 * mover.step_time + 0.5):
+			return
+
+
+## The route (cells to step to, from Cooper's cell) to the cell INSIDE his lead that is nearest to the
+## puppy, in at most `max_steps` steps and over free cells that are all inside the lead. The target
+## and every cell on the way stay at least as far from the puppy as the zone allows (approach_min
+## from an approach checkpoint, close_max otherwise, never more than the distance now), so a surge
+## never walks him into the close zone or into contact. [] when no cell is closer than he stands.
+func _surge_route(zone: String, max_steps: int) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	var lead: int = _lead_reach()
+	var emma_cell: Vector2i = _emma.get_mover().cell
+	var from: Vector2i = _cooper.get_mover().cell
+	var puppy_cell: Vector2i = _puppy.get_mover().cell
+	var now: int = WorldGrid.manhattan(from, puppy_cell)
+	var zones: Dictionary = _db.get_tuning("zones")
+	var floor_d: int = mini(now, int(zones["approach_min"]) if zone == EncounterRules.ZONE_APPROACH
+			else int(zones["close_max"]))
+	var allow: Callable = func(cell: Vector2i) -> bool:
+		return cell != emma_cell and WorldGrid.manhattan(cell, emma_cell) <= lead \
+				and WorldGrid.manhattan(cell, puppy_cell) >= floor_d
+	var best_d: int = now
+	for dy: int in range(-lead, lead + 1):
+		for dx: int in range(-lead, lead + 1):
+			if absi(dx) + absi(dy) > lead:
+				continue
+			var cell: Vector2i = emma_cell + Vector2i(dx, dy)
+			var d: int = WorldGrid.manhattan(cell, puppy_cell)
+			if cell == from or d >= now or d > best_d:
+				continue
+			var route: Array[Vector2i] = _route_cells(from, cell, max_steps, _cooper, allow)
+			if route.is_empty() or (d == best_d and not best.is_empty() and route.size() >= best.size()):
+				continue
+			best = route
+			best_d = d
+	return best
+
+
+## Emma's lead: how far (Manhattan) Cooper may be from her cell.
+func _lead_reach() -> int:
+	var staging: Variant = _db.get_tuning("staging") if _db.has_tuning("staging") else {}
+	return int(staging.get("lead_reach", 2)) if staging is Dictionary else 2
+
+
+## THE ONE PLACE Cooper moves in the encounter after staging (T13, T14): one adjacent cell by one
+## approach(next) call. Refused (false, nothing happens) when `next` is farther than the lead from
+## Emma's current cell, is not one adjacent cell, or Cooper is not held. `kind` is the move the Q
+## cue table names for it ("approach" or "retreat").
+func _cooper_step(next: Vector2i, kind: String) -> bool:
+	if _torn_down or not is_instance_valid(_cooper) or not is_instance_valid(_emma) or not _cooper.is_held():
+		return false
+	if WorldGrid.manhattan(next, _cooper.get_mover().cell) != 1:
+		return false
+	if WorldGrid.manhattan(next, _emma.get_mover().cell) > _lead_reach():
+		return false  # the lead is a hard invariant
+	if not _cooper.approach(next):
+		return false
+	_cooper_move = kind
+	_cooper_move_state = _session.get_cooper_state()
+	return true
+
+
+## Lists the actions (ids of the db's menus) on the UI facade, maps the pick back to an id and
+## answers the session with it. A pick of nothing (the ui is gone) cancels the encounter.
+func _show_menu(actions: Array) -> void:
+	var ids: Array[String] = []
+	var labels: PackedStringArray = PackedStringArray()
+	var menus: Dictionary = _db.get_menus()
+	for action: Variant in actions:
+		var id: String = str(action)
+		var entry: Variant = menus.get(id)
+		ids.append(id)
+		labels.append(str(entry.get("label", id)) if entry is Dictionary else id)
+	var ui: UIScript = _ui_node() as UIScript
+	if ids.is_empty() or ui == null:
+		teardown("cancelled")
+		return
+	var index: int = await ui.choose(labels, false)
+	if _torn_down:
+		return
+	if index < 0 or index >= ids.size():
+		teardown("cancelled")
+		return
+	await _execute(_session.handle({"type": "action", "id": ids[index],
+			"has_room_behind": _has_room_behind()}))
+
+
+## True when the player is farther than leave_radius from Emma.
+func _player_left() -> bool:
+	var player: GridMover = _player_mover()
+	if player == null or not _db.has_tuning("leave_radius"):
+		return false
+	return WorldGrid.manhattan(player.cell, _emma.get_mover().cell) > int(_db.get_tuning("leave_radius"))
+
+
+## The player walked away: Emma says goodbye in a bubble and the encounter resolves (walked_away).
+func _walk_away() -> void:
+	_busy = true
+	var commands: Array[Dictionary] = _session.handle({"type": "walked_away"})
+	if commands.is_empty():
+		_busy = false
+		return
+	var text: String = _talk_line(WALKED_AWAY_ID)
+	if not text.is_empty() and is_instance_valid(_emma):
+		_ui_node().call("bubble", _emma, text)
+	await _execute(commands)
+	if not _torn_down:
+		_busy = false
+
+
+## The first panel of a dialogue's first node, tokens filled in ("" when there is none).
+func _talk_line(dialogue_id: String) -> String:
+	var runner: DialogueRunner = DialogueRunner.new(_talk_db, _state)
+	if not runner.start(dialogue_id):
+		return ""
+	var lines: PackedStringArray = runner.current().get("text", PackedStringArray())
+	return lines[0] if not lines.is_empty() else ""
 
 
 # --- Input lock --------------------------------------------------------------------------------

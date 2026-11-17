@@ -19,7 +19,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
 - [x] T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - [x] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
-- [ ] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
+- [x] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
 - [ ] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
 - [x] T15 — Completion: record, tags flag, stats, signal; once only and consistent
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
@@ -193,7 +193,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the player leaves beyond `leave_radius` from Emma, the encounter SHALL end politely with the `walked_away` fact. Cooper SHALL never stand outside his lead.
   - The tier SHALL be read once on entering the approach zone, and temperament SHALL change only the tier 0 emote.
 - **Tests (real controllers):** each tier shows its emote and its move (checked on the real dogs' `get_emote_text()` and cells); the zone events fire once per entry and again on re-entry; Cooper's cells never exceed the lead over a long scripted approach; the menu for each Cooper state; Space in each state; `leave_radius`; no swap while walking into the puppy.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T13`)
 
 ### T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
 - **Goal:** The actions that change the situation, each visible and lasting, and the safe retreat.

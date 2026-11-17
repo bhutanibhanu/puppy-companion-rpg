@@ -115,6 +115,7 @@ const TUNING_SCHEMA: Dictionary = {
 		"retry_s": ["float", 0.0, 3600.0], "step_retry_max": ["int", 1, 100],
 		"settle_timeout_s": ["float", 0.0, 3600.0], "cooper_start_steps": ["int", 1, 100],
 		"react_repeat_s": ["float", 0.0, 3600.0], "lock_budget_s": ["float", 0.0, 3600.0],
+		"cooper_surge_steps": ["int", 0, 100],
 	},
 }
 const TUNING_KEYS: Array[String] = ["zones", "staging", "leave_radius", "observe_range", "tiers",
