@@ -10,12 +10,12 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 
 ## Task list
 
-- [ ] T1 — NpcMemory: record shape, normalization, read API
-- [ ] T2 — NpcMemory: the write path and `record_met`
-- [ ] T3 — Puppy familiarity (raise-only)
-- [ ] T4 — `record_interaction`: outcome, tags, relationship, idempotence
-- [ ] T5 — Concerns: open, boundary rules, resolve, acknowledge
-- [ ] T6 — `select_variant`: the fixed priority
+- [x] T1 (86cd7a9) — NpcMemory: record shape, normalization, read API
+- [x] T2 (76eba2a) — NpcMemory: the write path and `record_met`
+- [x] T3 (6ad8464) — Puppy familiarity (raise-only)
+- [x] T4 (8ac5d84) — `record_interaction`: outcome, tags, relationship, idempotence
+- [x] T5 (f5d6fe4) — Concerns: open, boundary rules, resolve, acknowledge
+- [x] T6 (5d47ef8) — `select_variant`: the fixed priority
 - [ ] T7 — World-phase setter
 - [ ] T8 — `step_time_s` in the NPC data loader
 - [ ] T9 — The actor takes `step_time_s`; Emma at 0.30
@@ -70,7 +70,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN an NPC id is empty or doesn't match `^[a-z][a-z0-9_]*$`, reads SHALL return the defaults and record a message in `get_errors()` (and `push_error`).
   - A stored `relationship` of `familiar` or `friendly` SHALL be returned as stored (reserved names are readable). Any other string normalizes to `stranger`.
 - **Tests:** defaults with no write; normalization of every field (wrong type, missing, junk, float-to-int, unknown key kept); copy independence both ways; each read for unknown and populated NPCs; bad id; reserved relationship names readable.
-- **Status:** todo
+- **Status:** done (86cd7a9)
 
 ### T2 — NpcMemory: the write path and `record_met`
 - **Goal:** One validated, all-or-nothing write path that emits signals afterwards, and the first writer, `record_met`.
@@ -83,7 +83,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The write path SHALL build the new record on a copy, store it with a single assignment to `state.npcs[id]`, and emit one `npc_event_recorded` per newly added tag only after that assignment, in tag order. It SHALL keep unknown extra keys on the stored record.
   - A stored `friendly` or `familiar` relationship SHALL never be changed by `record_met`.
 - **Tests:** first call (record, relationship, tag, one signal, signal arrives after the state is readable), repeat call, bad id leaves `state.npcs` byte-identical, reserved relationship untouched, unknown keys preserved, interactions still 0.
-- **Status:** todo
+- **Status:** done (76eba2a)
 
 ### T3 — Puppy familiarity (raise-only)
 - **Goal:** Per-subject puppy familiarity on the NPC record with the three levels, raise-only.
@@ -97,7 +97,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a person and a dog are both recorded on one NPC (`emma`, `cooper`), each SHALL keep its own level.
   - Writing familiarity SHALL NOT change `met`, `relationship`, `tags` or `interactions`, and SHALL NOT emit `npc_event_recorded`.
 - **Tests:** raise, equal, lower, invalid level, invalid subject, two subjects independent, no side effects on other fields, no signal.
-- **Status:** todo
+- **Status:** done (6ad8464)
 
 ### T4 — `record_interaction`: outcome, tags, relationship, idempotence
 - **Goal:** The S7 entry point without concerns: validate, dedupe by `event_id`, record the outcome, tags, relationship and familiarity.
@@ -113,7 +113,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the same tag is listed twice in one interaction, it SHALL be stored and emitted once.
   - (Concern handling arrives in T5. Until then a non-empty `concern` is validated for shape only and has no effect.)
 - **Tests:** every rejection leaves `state.npcs` identical and names the field; replay of one `event_id` (no second count, no signal); first-time and repeat-NPC cases; a calm decline with only `greeting_declined_politely` stays valid and keeps the relationship; signal order; duplicate tags; reserved relationship; familiarity equal/lower in an interaction.
-- **Status:** todo
+- **Status:** done (8ac5d84)
 
 ### T5 — Concerns: open, boundary rules, resolve, acknowledge
 - **Goal:** The concern life cycle, with the corrected boundary rules (owner decision 2).
@@ -130,7 +130,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `acknowledge(id, concern_id)` is called on an open unacknowledged concern, or a resolved unacknowledged one, it SHALL set `acknowledged: true` (status unchanged) and return true. WHEN the concern is unknown or already acknowledged, it SHALL return false, change nothing and name the reason in `get_errors()`.
   - A new stressful concern SHALL NOT affect other concerns' state.
 - **Tests:** open; reopen after resolve; calm/positive resolve all open; stressful without concern; rejection of concern with calm and with positive; rejection of a boundary-tag concern id; boundary tag alone (calm and stressful-without-concern) leaves no concern and a healthy relationship; **the mixed case** with both tags, both signals, concern open; acknowledge for open and for resolved; repeat acknowledge; unknown concern; two concerns at once.
-- **Status:** todo
+- **Status:** done (f5d6fe4)
 
 ### T6 — `select_variant`: the fixed priority
 - **Goal:** The deterministic variant order from the plan (06 §2.5).
@@ -143,7 +143,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A later positive interaction SHALL supersede an earlier stressful one: the `outcome` variant's id and tone are the latest's.
   - The call SHALL be deterministic and SHALL NOT write.
 - **Tests:** all five variants; the design's worked example (first meeting → stressful+concern → check-in acknowledged → calm resolves → recovery acknowledged → outcome); sorted-id tie-break; a stressful interaction without concern gives `outcome`; `record_met` only gives `met`; no write on read; determinism over repeated calls.
-- **Status:** todo
+- **Status:** done (5d47ef8)
 
 ### T7 — World-phase setter
 - **Goal:** The npc lane's writer for `GameState.world_phase` (A-001), emitting the existing signal.
