@@ -1,0 +1,56 @@
+{
+	"_note": "npc-m2 T13 fixture (tests/npc/test_npc_memory_dialogue.gd). Fixture dialogue only: nothing here is production data. The variants for one NPC are mutually exclusive (the memory selects exactly one), so their order carries no meaning. Every line has a unique phrase so a test can tell which one played.",
+	"dialogues": [
+		{
+			"id": "fixture.emma",
+			"start": "first_meeting",
+			"variants": [
+				{"if": {"npc": "emma", "variant": "concern_open"}, "start": "check_in"},
+				{"if": {"npc": "emma", "variant": "concern_resolved"}, "start": "recovery"},
+				{"if": {"npc": "emma", "variant": "outcome", "tone": "positive"}, "start": "outcome_positive"},
+				{"if": {"npc": "emma", "variant": "outcome", "tone": "calm"}, "start": "outcome_calm"},
+				{"if": {"npc": "emma", "variant": "outcome", "tone": "stressful"}, "start": "outcome_stressful"},
+				{"if": {"npc": "emma", "variant": "met"}, "start": "met"}
+			],
+			"nodes": {
+				"first_meeting": {"speaker": "Emma", "text": "FIRST: Hi, I don't think we've met."},
+				"met": {"speaker": "Emma", "text": "MET: Good to see you again."},
+				"outcome_positive": {"speaker": "Emma", "text": "POSITIVE: That was such a happy hello last time."},
+				"outcome_calm": {"speaker": "Emma", "text": "CALM: Nice and easy, like last time."},
+				"outcome_stressful": {"speaker": "Emma", "text": "STRESSFUL: I hope today goes smoother than last time."},
+				"check_in": {
+					"speaker": "Emma",
+					"text": "CHECK-IN: Was the little one all right after that?",
+					"effects": [{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}]
+				},
+				"recovery": {
+					"speaker": "Emma",
+					"text": "RECOVERY: Oh good, you both look much calmer now.",
+					"effects": [{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}]
+				}
+			}
+		},
+		{
+			"id": "fixture.emma_name",
+			"start": "asks",
+			"variants": [
+				{"if": {"npc": "emma", "tag": "learned_puppy_name"}, "start": "knows"}
+			],
+			"nodes": {
+				"asks": {"speaker": "Emma", "text": "ASKS: Oh, is that your puppy?"},
+				"knows": {"speaker": "Emma", "text": "KNOWS: There's {puppy}!"}
+			}
+		},
+		{
+			"id": "fixture.emma_player",
+			"start": "asks",
+			"variants": [
+				{"if": {"npc": "emma", "tag": "learned_player_name"}, "start": "knows"}
+			],
+			"nodes": {
+				"asks": {"speaker": "Emma", "text": "ASKS-YOU: Hello, and you are?"},
+				"knows": {"speaker": "Emma", "text": "KNOWS-YOU: Hello, {player}!"}
+			}
+		}
+	]
+}

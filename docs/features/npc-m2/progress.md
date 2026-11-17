@@ -19,9 +19,9 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T7 (296c28a) — World-phase setter
 - [x] T8 (b8cbcbd) — `step_time_s` in the NPC data loader
 - [x] T9 (9657fc1) — The actor takes `step_time_s`; Emma at 0.30
-- [ ] T10 — Cooldown from the greeting bubble, `start_cooldown()`
-- [ ] T11 — Cooldown case tests: early, late, staying, talking
-- [ ] T12 — Memory-aware dialogue forms (`npc` condition, `npc_event` effect)
+- [x] T10 (be413d3) — Cooldown from the greeting bubble, `start_cooldown()`
+- [x] T11 (b7078b0) — Cooldown case tests: early, late, staying, talking
+- [x] T12 (414673e) — Memory-aware dialogue forms (`npc` condition, `npc_event` effect)
 - [ ] T13 — Fixture-dialogue proof of the seam, incl. learned-name gate
 - [ ] T14 — Serialization round-trip tests (07 §1)
 - [ ] T15 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
@@ -195,7 +195,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The routine's header comment, the cooldown wording in `ROUTINE_DEFAULTS`' comment, and every statement that said "starts when the notice ends" SHALL say "starts at the greeting bubble".
   - Existing routine tests that pinned the old start time SHALL be updated to the new timeline in the same commit; every other routine test is unchanged and green.
 - **Tests:** the updated pins; `start_cooldown()` alone (fresh timer, disarmed, repeatable); no restart on a notice ending by leaving and by the 6 s cap; a talk with no notice still starts a fresh cooldown on close; a notice with no bubble text still starts the cooldown.
-- **Status:** todo
+- **Status:** done (be413d3)
 
 ### T11 — Cooldown case tests: early, late, staying, talking
 - **Goal:** The owner's four required cases (plus the earliest repeat), end to end through the real routine with Emma's numbers.
@@ -209,7 +209,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **Earliest repeat:** leaving at 0.2 and returning at 8.1 gives a second bubble about 8 s after the first, not earlier.
   - The tests drive the real `NpcRoutine` with the routine numbers of the shipped Emma (radius 2, notice cap 6 s, cooldown 8 s), with the player positions scripted in the test and Emma held still at a waypoint.
 - **Tests:** the five scripted timelines above, asserting bubble counts and times and the cooldown / armed flags at the checkpoints.
-- **Status:** todo
+- **Status:** done (b7078b0)
 
 ### T12 — Memory-aware dialogue forms (`npc` condition, `npc_event` effect)
 - **Goal:** Register the memory forms on a `DialogueRules` so dialogue data can use them. The production wiring is npc-m3's.
@@ -222,7 +222,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Effect `{"npc_event": {"npc": id, "acknowledge": concern_id}}` SHALL call `acknowledge`. `{"npc_event": {"npc": id, "met": true}}` SHALL call `record_met`. `{"npc_event": {"npc": id, "interaction": {...}}}` SHALL call `record_interaction` with that dictionary. Each SHALL return the applier result the rules API expects, and an invalid body SHALL fail validation naming the field.
   - Built-in forms SHALL still work, and a second `register` call on the same rules SHALL fail without changing anything (built-in and earlier forms can't be overridden).
 - **Tests:** each condition form true and false across the variants; tie to `select_variant`; validators (valid and every invalid shape); each effect form's memory result; re-registration; a DB loaded from a data dictionary with the rules accepts a valid `npc` form and skips a dialogue with an invalid one, reporting it in `get_errors()`.
-- **Status:** todo
+- **Status:** done (414673e)
 
 ### T13 — Fixture-dialogue proof of the seam, incl. learned-name gate
 - **Goal:** Show the extension working end to end with fixture dialogue only, as the repeatable first-meeting / repeat-meeting test method (spec 03 §14, OQ-D2).
