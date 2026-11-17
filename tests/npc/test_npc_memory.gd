@@ -1,4 +1,4 @@
-## npc-m2 T1-T2 (and later): NpcMemory record shape, normalization, the read API and the writers
+## npc-m2 T1-T3 (and later): NpcMemory record shape, normalization, the read API and the writers
 ## (design §3, §4). Every test injects fresh GameState / Events instances, so the autoloads are
 ## never touched. The read tests put records straight into `state.npcs`, including the shapes a
 ## JSON round trip or a hand-edited save could produce; the writer tests go through the API.
@@ -616,3 +616,209 @@ func test_record_met_leaves_other_npcs_alone() -> void:
 	assert_true(m[0].record_met("emma"))
 	assert_eq(var_to_str(m[1].npcs["cooper"]), before)
 	assert_eq(m[1].npcs.size(), 2)
+
+
+# --- T3: raise_familiarity ---
+
+func test_raise_familiarity_absent_to_met() -> void:
+	var m := _make()
+	assert_eq(m[0].raise_familiarity("wilson", "emma", "met"), true)
+	assert_eq(m[0].get_familiarity("wilson", "emma"), "met")
+	assert_eq(m[1].npcs["wilson"]["familiarity"], {"emma": "met"})
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_raise_familiarity_creates_a_default_record_without_met() -> void:
+	var m := _make()
+	assert_true(m[0].raise_familiarity("wilson", "cooper", "met"))
+	var expected: Dictionary = _defaults()
+	expected["familiarity"] = {"cooper": "met"}
+	assert_eq(m[1].npcs["wilson"], expected)
+	assert_eq(m[0].has_met("wilson"), false)
+
+
+func test_raise_familiarity_met_to_comfortable() -> void:
+	var m := _make()
+	assert_true(m[0].raise_familiarity("wilson", "emma", "met"))
+	assert_true(m[0].raise_familiarity("wilson", "emma", "comfortable"))
+	assert_eq(m[0].get_familiarity("wilson", "emma"), "comfortable")
+
+
+func test_raise_familiarity_absent_straight_to_comfortable() -> void:
+	var m := _make()
+	assert_true(m[0].raise_familiarity("wilson", "emma", "comfortable"))
+	assert_eq(m[0].get_familiarity("wilson", "emma"), "comfortable")
+
+
+func test_raise_familiarity_equal_is_a_silent_no_op() -> void:
+	for level: String in ["met", "comfortable"]:
+		var m := _make({"wilson": {"familiarity": {"emma": level}, "future": 1}})
+		var before: String = var_to_str(m[1].npcs)
+		assert_eq(m[0].raise_familiarity("wilson", "emma", level), false, level)
+		assert_eq(var_to_str(m[1].npcs), before, "state.npcs byte-identical for equal %s" % level)
+		assert_eq(m[0].get_errors().size(), 0, "no error for the raise-only rule")
+
+
+func test_raise_familiarity_lower_is_a_silent_no_op() -> void:
+	var cases: Array = [["comfortable", "met"], ["comfortable", "unfamiliar"], ["met", "unfamiliar"]]
+	for c: Array in cases:
+		var m := _make({"wilson": {"familiarity": {"emma": c[0]}}})
+		var before: String = var_to_str(m[1].npcs)
+		assert_eq(m[0].raise_familiarity("wilson", "emma", c[1]), false, "%s -> %s" % c)
+		assert_eq(var_to_str(m[1].npcs), before)
+		assert_eq(m[0].get_familiarity("wilson", "emma"), c[0])
+		assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_raise_familiarity_unfamiliar_for_an_absent_subject_is_equal_so_false() -> void:
+	var m := _make()
+	assert_eq(m[0].raise_familiarity("wilson", "emma", "unfamiliar"), false)
+	assert_eq(m[1].npcs, {}, "no entry is created")
+	var m2 := _make({"wilson": {"familiarity": {"cooper": "met"}}})
+	var before: String = var_to_str(m2[1].npcs)
+	assert_eq(m2[0].raise_familiarity("wilson", "emma", "unfamiliar"), false)
+	assert_eq(var_to_str(m2[1].npcs), before)
+	assert_eq(m2[0].get_errors().size(), 0)
+
+
+func test_raise_familiarity_invalid_level_names_the_field_and_writes_nothing() -> void:
+	var m := _make({"wilson": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["", "Met", "best_friends", "met ", "familiar", "friendly"]:
+		assert_eq(m[0].raise_familiarity("wilson", "emma", bad), false, bad)
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 6)
+	for e: String in errors:
+		assert_true(e.begins_with("npc 'wilson': level: "), e)
+	assert_true(errors[2].contains("best_friends"), errors[2])
+
+
+func test_raise_familiarity_invalid_subject_names_the_field_and_writes_nothing() -> void:
+	var m := _make({"wilson": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["Emma", "", "a b", "1emma", "emma\n", "_emma"]:
+		assert_eq(m[0].raise_familiarity("wilson", bad, "comfortable"), false, bad.c_escape())
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 6)
+	for e: String in errors:
+		assert_true(e.begins_with("npc 'wilson': subject: "), e)
+	assert_eq(errors[1], "npc 'wilson': subject: must not be empty")
+
+
+func test_raise_familiarity_invalid_npc_id_names_the_field_and_writes_nothing() -> void:
+	var m := _make({"wilson": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	for bad: String in ["", "Wilson", "1w", "w\n", "a b"]:
+		assert_eq(m[0].raise_familiarity(bad, "emma", "met"), false, bad.c_escape())
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 5)
+	assert_eq(errors[0], "npc '': id: must not be empty")
+	assert_true(errors[1].begins_with("npc 'Wilson': id: must match "), errors[1])
+
+
+func test_raise_familiarity_a_person_and_a_dog_keep_independent_levels() -> void:
+	var m := _make()
+	assert_true(m[0].raise_familiarity("wilson", "emma", "comfortable"))
+	assert_true(m[0].raise_familiarity("wilson", "cooper", "met"))
+	assert_eq(m[0].get_familiarity("wilson", "emma"), "comfortable")
+	assert_eq(m[0].get_familiarity("wilson", "cooper"), "met")
+	assert_true(m[0].raise_familiarity("wilson", "cooper", "comfortable"))
+	assert_eq(m[0].get_familiarity("wilson", "emma"), "comfortable")
+	assert_eq(m[1].npcs["wilson"]["familiarity"], {"emma": "comfortable", "cooper": "comfortable"})
+	assert_false(m[0].raise_familiarity("wilson", "emma", "met"), "lower for one subject")
+	assert_eq(m[0].get_familiarity("wilson", "cooper"), "comfortable")
+
+
+func test_raise_familiarity_leaves_other_subjects_untouched() -> void:
+	var m := _make({"wilson": {"familiarity": {"emma": "met", "cooper": "comfortable"}}})
+	assert_true(m[0].raise_familiarity("wilson", "rex", "met"))
+	assert_eq(m[1].npcs["wilson"]["familiarity"],
+			{"emma": "met", "cooper": "comfortable", "rex": "met"})
+
+
+func test_raise_familiarity_has_no_side_effects_and_emits_nothing() -> void:
+	var stored: Dictionary = _full()
+	var m := _make({"wilson": stored.duplicate(true)})
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].raise_familiarity("wilson", "cooper", "comfortable"))
+	var expected: Dictionary = _full()
+	expected["familiarity"] = {"emma": "met", "cooper": "comfortable"}
+	assert_eq(m[1].npcs["wilson"], expected)
+	var rec: Dictionary = m[1].npcs["wilson"]
+	assert_eq(rec["met"], true)
+	assert_eq(rec["relationship"], "acquaintance")
+	assert_eq(rec["tags"], stored["tags"])
+	assert_eq(rec["interactions"], 2)
+	assert_eq(rec["completed"], stored["completed"])
+	assert_eq(rec["last_outcome"], stored["last_outcome"])
+	assert_eq(rec["concerns"], stored["concerns"])
+	assert_eq(log.size(), 0, "no npc_event_recorded for familiarity")
+
+
+func test_raise_familiarity_on_an_unmet_npc_does_not_set_met_or_relationship() -> void:
+	var m := _make({"wilson": _defaults()})
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].raise_familiarity("wilson", "emma", "met"))
+	assert_eq(m[0].has_met("wilson"), false)
+	assert_eq(m[0].get_relationship("wilson"), "stranger")
+	assert_eq(m[0].get_record("wilson")["tags"], [] as Array[String])
+	assert_eq(m[0].get_record("wilson")["interactions"], 0)
+	assert_eq(log.size(), 0)
+
+
+func test_raise_familiarity_leaves_reserved_relationships_untouched() -> void:
+	for relationship: String in ["friendly", "familiar"]:
+		var m := _make({"wilson": {"met": true, "relationship": relationship}})
+		assert_true(m[0].raise_familiarity("wilson", "emma", "comfortable"), relationship)
+		assert_eq(m[1].npcs["wilson"]["relationship"], relationship)
+		assert_eq(m[1].npcs["wilson"]["met"], true)
+
+
+func test_raise_familiarity_keeps_unknown_keys() -> void:
+	var m := _make({"wilson": {"future_field": {"a": [1, 2]}, "note": "keep", "score": 2.0}})
+	assert_true(m[0].raise_familiarity("wilson", "emma", "met"))
+	var rec: Dictionary = m[1].npcs["wilson"]
+	assert_eq(rec["future_field"], {"a": [1, 2]})
+	assert_eq(rec["note"], "keep")
+	assert_eq(rec["score"], 2.0)
+	assert_eq(rec["familiarity"], {"emma": "met"})
+
+
+func test_raise_familiarity_leaves_other_npcs_alone() -> void:
+	var m := _make({"cooper": _full()})
+	var before: String = var_to_str(m[1].npcs["cooper"])
+	assert_true(m[0].raise_familiarity("wilson", "emma", "met"))
+	assert_eq(var_to_str(m[1].npcs["cooper"]), before)
+	assert_eq(m[1].npcs.size(), 2)
+
+
+func test_raise_familiarity_then_record_met_still_records_the_first_meeting() -> void:
+	var m := _make()
+	assert_true(m[0].raise_familiarity("wilson", "emma", "met"))
+	assert_true(m[0].record_met("wilson"))
+	assert_eq(m[1].npcs["wilson"]["familiarity"], {"emma": "met"})
+	assert_true(m[0].raise_familiarity("wilson", "emma", "comfortable"))
+	assert_eq(m[1].npcs["wilson"]["tags"], ["met_player"] as Array[String])
+	assert_eq(m[1].npcs["wilson"]["relationship"], "acquaintance")
+
+
+func test_raise_familiarity_in_helper_applies_the_rule_to_a_record_being_built() -> void:
+	var record: Dictionary = NpcMemory.default_record()
+	assert_eq(NpcMemory.raise_familiarity_in(record, "emma", "met"), true)
+	assert_eq(NpcMemory.raise_familiarity_in(record, "emma", "met"), false)
+	assert_eq(NpcMemory.raise_familiarity_in(record, "emma", "unfamiliar"), false)
+	assert_eq(NpcMemory.raise_familiarity_in(record, "emma", "comfortable"), true)
+	assert_eq(NpcMemory.raise_familiarity_in(record, "cooper", "unfamiliar"), false)
+	assert_eq(record["familiarity"], {"emma": "comfortable"})
+	var expected: Dictionary = NpcMemory.default_record()
+	expected["familiarity"] = {"emma": "comfortable"}
+	assert_eq(record, expected, "only familiarity changed")

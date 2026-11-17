@@ -1,8 +1,8 @@
-## NPC memory (npc-m2 T1-T2; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## NPC memory (npc-m2 T1-T3; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
 ## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
-## script is the reader (T1) and the write path with its first writer, `record_met` (T2). The
-## other writers (familiarity, `record_interaction`, concerns, `acknowledge`) and the variant
-## picker arrive in later tasks and reuse `_commit`.
+## script is the reader (T1) and the write path with its writers `record_met` (T2) and
+## `raise_familiarity` (T3). The other writers (`record_interaction`, concerns, `acknowledge`)
+## and the variant picker arrive in later tasks and reuse `_commit`.
 ## A RefCounted, not an autoload (D-004). Reference it as
 ## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
 ## RNG, no nodes (D-014).
@@ -53,6 +53,22 @@
 ##                                  change and no signal, when the NPC is already met (a repeat
 ##                                  call, or met another way). A bad id returns false and records
 ##                                  an error in get_errors().
+##   raise_familiarity(id, subject, level) -> bool
+##                                  the PUPPY's familiarity with `subject` (a person or dog id,
+##                                  e.g. "emma", "cooper"), raise-only. Levels in order:
+##                                  unfamiliar < met < comfortable; an absent subject counts as
+##                                  "unfamiliar". A level above the stored one is stored and
+##                                  returns true, other subjects untouched. A level equal to or
+##                                  below it returns false and changes nothing (no error: that is
+##                                  the raise-only rule; this includes "unfamiliar" for an absent
+##                                  subject, which creates nothing). An invalid NPC id, subject or
+##                                  level returns false, writes nothing, and records an error
+##                                  naming the field ("id", "subject" or "level"). It changes only
+##                                  `familiarity` (never met, relationship, tags or interactions;
+##                                  an NPC with no entry gets the default record plus the
+##                                  familiarity) and emits no signal. T4's `record_interaction`
+##                                  applies each of its `familiarity` entries with the same rule
+##                                  through the static helper `raise_familiarity_in`.
 ##
 ## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
 ## changes to `state.npcs` never change a copy already returned.
@@ -197,7 +213,37 @@ func record_met(id: String) -> bool:
 	return true
 
 
+## Raises the puppy's familiarity with `subject` (see the header). Returns true only when it
+## changed the record.
+func raise_familiarity(id: String, subject: String, level: String) -> bool:
+	if not _check_id(id, "id"):
+		return false
+	if not _check_id(subject, "subject", id):
+		return false
+	if not _check_level(level, id):
+		return false
+	var record: Dictionary = get_record(id)
+	if not Self.raise_familiarity_in(record, subject, level):
+		return false
+	_commit(id, record, [] as Array[String])
+	return true
+
+
 # --- Record shape (static, reusable by the write path) ---
+
+## The raise-only rule on a record being built (a normalized copy, never the stored one).
+## `subject` and `level` must already be validated. Stores `level` in `record["familiarity"]`
+## and returns true only when it is above the current level (absent counts as "unfamiliar");
+## an equal or lower level changes nothing and returns false. Touches nothing else, and emits
+## nothing. `record_interaction` (T4) calls this once per `familiarity` entry.
+static func raise_familiarity_in(record: Dictionary, subject: String, level: String) -> bool:
+	var familiarity: Dictionary = record["familiarity"]
+	var current: String = familiarity.get(subject, FAMILIARITY_UNFAMILIAR)
+	if FAMILIARITY_LEVELS.find(level) <= FAMILIARITY_LEVELS.find(current):
+		return false
+	familiarity[subject] = level
+	return true
+
 
 ## A fresh default record (what an unknown NPC reads as).
 static func default_record() -> Dictionary:
@@ -336,6 +382,18 @@ func _check_id(value: String, field: String, npc: String = "") -> bool:
 	else:
 		problem = "must match %s, got \"%s\"" % [ID_PATTERN, value]
 	var message: String = "npc '%s': %s: %s" % [who, field, problem]
+	_errors.append(message)
+	push_error("NpcMemory: " + message)
+	return false
+
+
+## True when `level` is one of FAMILIARITY_LEVELS. Otherwise records
+## "npc '<npc>': level: <problem>" and returns false.
+func _check_level(level: String, npc: String) -> bool:
+	if level in FAMILIARITY_LEVELS:
+		return true
+	var message: String = "npc '%s': level: must be one of %s, got \"%s\"" % [
+			npc, ", ".join(FAMILIARITY_LEVELS), level]
 	_errors.append(message)
 	push_error("NpcMemory: " + message)
 	return false
