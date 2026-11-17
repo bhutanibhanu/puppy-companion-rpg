@@ -17,7 +17,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T8 — `npc_actor.gd`: the talk override (S4)
 - [x] T9 — Temporary Cooper spawner (S5)
 - [x] T10 — Emma's dialogue data and the `EncounterTalk` presenter
-- [ ] T11 — Controller core: wiring, locks, teardown, the no-swap guard
+- [x] T11 — Controller core: wiring, locks, teardown, the no-swap guard
 - [ ] T12 — Controller: conversation → staging, Cooper's setup, blocked staging
 - [ ] T13 — Controller: observing and greeting, zones, tier reactions, checkpoints, Space menu
 - [ ] T14 — Controller: Give them more room (lasting), Ask Emma, overwhelm and recovery, contact
@@ -168,7 +168,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `teardown(reason)` is called for any reason (`completed`, `cancelled`, `scene_changed`, `world_freed`, `controller_freed`), it SHALL, once: pop the `"encounter"` lock only if held, clear the override, release Emma, release Cooper and the puppy if held, restore the swap partner, disconnect signals. A second call SHALL do nothing and SHALL NOT warn about an unheld lock.
   - WHILE the encounter is past CONVERSATION, the player mover's `swap_partner` SHALL be null after every `hold`, `release` and `setup_follow` the controller makes and at every frame (a `_process` with a very low `process_priority`). WHEN torn down it SHALL be restored to the puppy's mover if the puppy is bound to the player, else null.
 - **Tests (real controllers):** override set and cleared; each teardown reason in turn leaves no `"encounter"` lock, the player moving, Emma back on her routine; teardown twice; the swap guard after a release and after the dog's scene-change handler; swap restored (a step into the idle puppy swaps again).
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T11`)
 
 ### T12 — Controller: conversation → staging, Cooper's setup, blocked staging
 - **Goal:** The staging walk, with Cooper following until Emma arrives and then held on his start cell, and the kind fallback when there is no room.
