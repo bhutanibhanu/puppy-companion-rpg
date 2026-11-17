@@ -43,6 +43,7 @@ PR #5._
   from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-039); NPCs put
   themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
   T9 follow-up and two QA fix rounds, one commit each. Integrated with `main` after world-m1 and display-fill.
+- **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **Tests:** 593 headless tests pass on `main` (after PR #5). The boot smoke exits 0 with no `ERROR` lines (run
   2026-11-11 on the merged `main`).
 
