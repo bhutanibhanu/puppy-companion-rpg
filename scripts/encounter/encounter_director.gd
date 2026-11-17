@@ -35,8 +35,14 @@
 ## controller makes a second call a no-op (true).
 ## Cancellation: a controller that tears down with reason "cancelled" while the encounter is not
 ## completed is replaced by a new one on the next frame (Emma and the world still valid), so the
-## conversation can be started again. Every other reason (completed, scene_changed, world_detached,
-## world_freed, controller_freed) rebuilds nothing.
+## conversation can be started again. A controller that tears down with reason "scene_changed" or
+## "world_detached" while the encounter is not completed (T20) waits, polling process frames within
+## SWAP_WAIT_S, until the router is no longer transitioning. When the router's world is then the
+## SAME world as at teardown and Emma is valid, in the tree and placed (and Cooper is back on the grid:
+## the CooperKeeper puts him back), it replaces the controller, so the encounter is available again
+## after a FAILED swap that the router rolled back. A swap that succeeded changed the world (the old
+## one is freed), so nothing is rebuilt there (scene_changed builds for the neighborhood itself).
+## "completed", "world_freed" and "controller_freed" rebuild nothing.
 ##
 ## Queries: get_controller() (the current controller or null), is_active() (a controller exists and
 ## reports active), get_router(), get_db(), get_errors() (every problem, also push_error'ed).
@@ -61,6 +67,10 @@ const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 ## The scene Emma lives in (data/npcs/emma.json "scene"; the encounter data has no scene key).
 const NPC_SCENE: String = "neighborhood"
 const CANCELLED: String = "cancelled"
+const SCENE_CHANGED: String = "scene_changed"
+const WORLD_DETACHED: String = "world_detached"
+## Longest wait, in seconds, for a router swap to end before deciding whether to rebuild.
+const SWAP_WAIT_S: float = 5.0
 
 ## Emitted once per completion: the controller's `completed`, forwarded.
 signal encounter_completed(encounter_id: String, outcome: String, tags: PackedStringArray)
@@ -256,11 +266,16 @@ func _on_controller_completed(encounter_id: String, outcome: String, tags: Packe
 
 
 func _on_controller_teardown(reason: String, controller: EncounterController) -> void:
-	if reason != CANCELLED or controller != _controller:
+	if controller != _controller:
+		return
+	if reason != CANCELLED and reason != SCENE_CHANGED and reason != WORLD_DETACHED:
 		return
 	if _state().call("is_encounter_completed", get_db().get_encounter_id()):
 		return
-	_rebuild_after_cancel(controller)
+	if reason == CANCELLED:
+		_rebuild_after_cancel(controller)
+	else:
+		_rebuild_after_swap(controller)
 
 
 ## A cancelled conversation: next frame, replace the controller so E starts it again.
@@ -271,6 +286,50 @@ func _rebuild_after_cancel(old: EncounterController) -> void:
 	await get_tree().process_frame
 	if not is_inside_tree() or old != _controller or not is_instance_valid(old) \
 			or not is_instance_valid(world) or get_router().call("get_world") != world:
+		return
+	_drop_controller()
+	build_for_current_world()
+
+
+## The world left the tree during a router swap. Once the swap is over, a rollback leaves the same
+## world and Emma on the grid again: replace the controller so E starts the encounter again. A
+## successful swap changed the world: nothing to do here.
+func _rebuild_after_swap(old: EncounterController) -> void:
+	if not is_inside_tree():
+		return
+	var world: Node = get_router().call("get_world")
+	var deadline: int = Time.get_ticks_msec() + int(SWAP_WAIT_S * 1000.0)
+	await get_tree().process_frame  # the exit is over (and a rollback has re-added the world)
+	var emma: Node = null
+	while Time.get_ticks_msec() < deadline:
+		if not is_inside_tree() or old != _controller or not is_instance_valid(old) \
+				or not is_instance_valid(world):
+			return  # dropped, replaced, or a successful swap freed the world
+		if get_router().call("is_transitioning"):
+			await get_tree().process_frame
+			continue
+		if get_router().call("get_world") != world:
+			return  # a successful swap changed the world
+		emma = _find_emma(get_db().get_npc_id())
+		if emma == null or not emma.is_inside_tree():
+			return  # Emma is gone: nothing to rebuild with
+		if emma.call("is_placed"):
+			break
+		await get_tree().process_frame  # she re-registers a frame later when her cell was taken
+	if emma == null or not emma.call("is_placed"):
+		return
+	if _state().call("is_encounter_completed", get_db().get_encounter_id()):
+		return
+	# The keeper (CooperKeeper) re-registers Cooper a frame after the world re-enters the tree.
+	var cooper_ready: Callable = func() -> bool:
+		var dog: Node = TempCooper.find(world)
+		return dog != null and dog.call("get_mover").get_grid() != null
+	while not cooper_ready.call() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if not is_inside_tree() or old != _controller or not is_instance_valid(world):
+			return
+	if not cooper_ready.call():
+		_error("Cooper is not back on the grid after the failed swap; no encounter in this world")
 		return
 	_drop_controller()
 	build_for_current_world()

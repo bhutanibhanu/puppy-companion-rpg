@@ -465,8 +465,10 @@ func test_a_cancelled_conversation_rebuilds_a_working_controller() -> void:
 	await _end(f, d)
 
 
+## scene_changed and world_detached DO rebuild when the world and Emma survive (a rolled-back swap, T20):
+## see tests/encounter/test_rollback.gd and test_cleanup.gd.
 func test_other_teardown_reasons_do_not_rebuild() -> void:
-	for reason: String in ["scene_changed", "world_detached", "world_freed", "controller_freed"]:
+	for reason: String in ["world_freed", "controller_freed"]:
 		var f: Dictionary = await EncounterFixture.build(self)
 		var d: EncounterDirector = _director(f)
 		assert_true(d.build_for_current_world(), reason + ": built")

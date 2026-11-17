@@ -26,7 +26,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - [x] T18 — Main installs the director, boot test, Emma's notice bubble
 - [x] T19 — Camera: frame the actors only when they don't fit
-- [ ] T20 — Branch integration tests, scene-change cleanup, rollback case
+- [x] T20 — Branch integration tests, scene-change cleanup, rollback case
 - [ ] T21 — The test scene with debug keys and tuning reload
 - [ ] T22 — Movie-mode check of the encounter
 - [ ] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
@@ -276,7 +276,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a swap is **forced to fail and roll back** (not just recorded) mid-encounter, the result SHALL be **safe cancellation or safe restoration**: nothing recorded, no stat change, no signal; Emma back on the grid on her routine; **Cooper back on the grid as her bound follower**; the puppy placed and released; no `"encounter"` lock; the player able to move and to talk to Emma normally. Leaving Cooper off the grid SHALL fail the task, not be recorded as a finding. The repair SHALL stay inside encounter-owned paths: the controller cancels when Emma leaves the tree (`world_detached`), and a helper attached by `temp_cooper_spawner.gd` re-registers Cooper beside Emma when he re-enters the tree. IF a shared contract (the router or `DogController`) must change, the build SHALL stop and ask the owner.
   - Temperament SHALL never change an outcome across a three-temperament × stat grid.
 - **Tests:** the branch matrix above; each teardown reason's restored controls; a forced rollback (find the technique in the existing router and npc rollback tests) asserting every item above; the temperament grid; one Cooper per world across a re-entry.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T20`)
 
 ### T21 — The test scene with debug keys and tuning reload
 - **Goal:** Let the owner reach any branch in seconds and adjust the numbers after playing (spec 02 §14 last line; owner decision 6).

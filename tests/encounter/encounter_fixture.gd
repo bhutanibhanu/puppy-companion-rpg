@@ -19,6 +19,8 @@
 ##     dogs_tick     bool      default false: the puppy and Cooper do NOT tick their own brain
 ##                             (no idle sniff wandering; reactions don't run out). true = the
 ##                             real boot's auto_tick.
+##     keep_main_director bool default false: keep Main's own EncounterDirector (on the fresh UI), so the
+##                             neighborhood swap builds the encounter through the real boot path.
 ##     emma_ticks    bool      default false: Emma's routine is PARKED (auto_tick off), so she
 ##                             never wanders off or bubbles during a test. The encounter
 ##                             controller does not need her routine; set true, or call
@@ -99,6 +101,8 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	# boot (Main's director building the encounter) is covered by test_main_boot and the T20 tests.
 	if options.get("keep_main_director", false) == false and main.get_encounter_director() != null:
 		main.get_encounter_director().queue_free()
+	elif main.get_encounter_director() != null:
+		main.get_encounter_director().ui = ui  # the real boot path, on the fresh UI (T20)
 	f["puppy"] = puppy
 	f["player"] = player
 	f["player_mover"] = player.get_mover()
@@ -112,6 +116,9 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	f["world"] = world
 	f["grid"] = world.call("get_grid")
 	for node: Node in tree.get_nodes_in_group(Interactable.GROUP):
+		var npc: NpcActor = node.get_parent() as NpcActor
+		if npc != null and npc.has_talk_override():
+			continue  # Main's own director already built the encounter: keep Emma's override facade
 		if world.is_ancestor_of(node):
 			node.set("ui", ui)  # keep the UI autoload idle
 	var emma: NpcActor = main.get_npc_director().get_npc("emma") as NpcActor

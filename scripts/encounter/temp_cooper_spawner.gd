@@ -22,7 +22,9 @@
 ## order) that is not blocked and not a door or spawn cell (NpcActor.reserved_cells). With no
 ## such cell, or if setup_follow fails, the instance is freed at once (so it never stays on the
 ## grid) and the call errors and returns null. The dog keeps its default auto_tick, so it ticks
-## itself.
+## itself. A CooperKeeper child (cooper_keeper.gd) is attached to him: when a failed scene swap is
+## rolled back and his world re-enters the tree, it puts him back on the grid beside Emma as her
+## bound follower (T20).
 ##
 ## find(world) -> Node: the existing Cooper under the world's Actors, or null.
 ##
@@ -37,6 +39,7 @@ const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const CooperKeeper := preload("res://scripts/encounter/cooper_keeper.gd")
 
 const DOG_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 const NODE_NAME: String = "Cooper"
@@ -78,6 +81,7 @@ static func spawn(world: Node, emma: Node, db: EncounterDB = null) -> Node:
 		dog.free()
 		push_error("TempCooper.spawn: setup_follow failed at %s" % [cell])
 		return null
+	CooperKeeper.attach(dog, npc)  # puts him back on the grid after a rolled-back scene swap
 	return dog
 
 
