@@ -1,6 +1,6 @@
 # npc-m2: NPC memory, world phase, Emma's pace, cooldown check
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-8, AC-11 · beats 3 · pending: none (PD-5 was chosen by the owner at checkpoint 1, 2026-11-16; mvp-plan §0 still lists it until the planning chat records it)
+Plan alignment: mvp-plan @ d2f5aac · serves AC-8, AC-11 · beats 3 · pending: none (PD-5 was chosen by the owner at checkpoint 1, 2026-11-16; mvp-plan §0 still lists it until the planning chat records it)
 
 _Lane: npc. Branch `feat/npc-m2`. Status: **approved by the owner with amendments (checkpoint 1,
 2026-11-16), amendments applied.** The owner's answers are in section 10. The memory API this lane
@@ -375,11 +375,11 @@ Also: `WorldPhase.set_phase(phase) -> bool` (`scripts/npc/world_phase.gd`), the 
 
 ## 12. Decisions and assumptions to record (`planned (npc-m2)`)
 
-- **D-043** (next free id; the second branch to merge renumbers, lanes.md §7): memory record shape,
+- **D-044** (next free id; the second branch to merge renumbers, lanes.md §7): memory record shape,
   the `NpcMemory` API, idempotent events by `event_id`, learned names as tags, the boundary rules
   (a concern needs explicit genuine distress, and a record may hold both) and the variant priority.
-- **D-044**: the world-phase setter (resolves A-001 for the setter half).
-- **D-045**: the cooldown starts at the greeting bubble (PD-5 (a), amends A-016's wording), a
+- **D-045**: the world-phase setter (resolves A-001 for the setter half).
+- **D-046**: the cooldown starts at the greeting bubble (PD-5 (a), amends A-016's wording), a
   conversation starts a fresh one when it closes, plus the public `start_cooldown()`.
 - **A-019**: concern life cycle, and "a later positive or calm interaction resolves every open
   concern". Reversible.

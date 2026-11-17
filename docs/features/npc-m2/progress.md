@@ -5,7 +5,7 @@ _Status: **awaiting owner approval (checkpoint 2).** After approval the build ru
 (CLAUDE.md "Milestone mode"): one commit per task after the coordinator reruns the suite (plus the
 boot smoke when scenes or boot code change), then Verify + QA, then `/ship`._
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-8, AC-11 · beats 3 · pending: none (PD-5 chosen by
+Plan alignment: mvp-plan @ d2f5aac · serves AC-8, AC-11 · beats 3 · pending: none (PD-5 chosen by
 the owner; the planning chat records it in `mvp-plan.md` §0)
 
 ## Task list
@@ -256,7 +256,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T14, T11
 - **Files (expected):** `docs/DECISIONS.md`, `docs/OPEN_QUESTIONS.md`, `docs/lanes/npc.md`
 - **Acceptance:**
-  - `DECISIONS.md` gains **D-043** (memory shape, `NpcMemory` API, idempotence by `event_id`, learned names as tags, the boundary rules, the priority), **D-044** (the world-phase setter), **D-045** (cooldown from the bubble, a fresh cooldown after a conversation, `start_cooldown()`), and **A-019**, **A-020**, **A-021** (concern life cycle; raise-only familiarity; Emma's 0.30 pace), all `planned (npc-m2)`, using the next free ids (renumbered if another branch took them). The A-016 row notes it is amended by D-045.
+  - `DECISIONS.md` gains **D-044** (memory shape, `NpcMemory` API, idempotence by `event_id`, learned names as tags, the boundary rules, the priority), **D-045** (the world-phase setter), **D-046** (cooldown from the bubble, a fresh cooldown after a conversation, `start_cooldown()`), and **A-019**, **A-020**, **A-021** (concern life cycle; raise-only familiarity; Emma's 0.30 pace), all `planned (npc-m2)`, using the next free ids (renumbered if another branch took them). The A-016 row notes it is amended by D-046.
   - `OPEN_QUESTIONS.md`: OQ-D2 moves to Resolved with a pointer to the fixture-dialogue and round-trip tests. OQ-G9 stays open with the plan's priority recorded as the working assumption.
   - `docs/lanes/npc.md` gets an npc-m2 section: what shipped, the final published API (amended if the build changed any name, and any such change flagged), the T12 wording deviation (`interaction` form), the cooldown change and its numbers, the test method, and the backlog (the four cleanup items plus `met` from ordinary conversations, dialogue wiring and routine-by-phase for npc-m3). It states "Contract changes: none in `scripts/core/`".
   - The S3 ownership statement and the `start_cooldown()` offer for the encounter lane are in the notes.

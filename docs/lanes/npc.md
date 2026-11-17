@@ -285,7 +285,7 @@ marker-contract routes; `NpcDirector.get_errors()` carrying route errors (QA rou
 
 ## npc-m2: what shipped (build complete 2026-11-17)
 
-_Decisions D-043, D-044, D-045 and assumptions A-019, A-020, A-021 are `planned (npc-m2)` in
+_Decisions D-044, D-045, D-046 and assumptions A-019, A-020, A-021 are `planned (npc-m2)` in
 `DECISIONS.md`, and flip to `active` at merge. The published API above is unchanged except where
 this section says so._
 
@@ -300,7 +300,7 @@ this section says so._
   converted: pass the `GameState.WORLD_PHASES` Strings.
 - **`scripts/npc/npc_dialogue_rules.gd`**: `register(rules, memory)`, atomic. The `npc_event` effect
   applier returns `{npc_event: "acknowledge"|"met"|"interaction", npc, applied: bool}`.
-- **`scripts/npc/npc_routine.gd`**: the cooldown change (D-045) and `start_cooldown()`.
+- **`scripts/npc/npc_routine.gd`**: the cooldown change (D-046) and `start_cooldown()`.
 - **`scripts/npc/npc_db.gd`**: the `step_time_s` key (`DEFAULT_STEP_TIME_S` 0.15, `MAX_STEP_TIME_S` 2.0).
 - **`scripts/npc/npc_actor.gd`**: one change, in `configure()` (the mover's `step_time` from the
   def). **None of the encounter lane's S3 functions are touched.**
@@ -314,7 +314,7 @@ this section says so._
 - **Design wording changed once:** design §6's "tag-recording" dialogue effect is built as the
   `interaction` body of `npc_event` (the owner approved this at checkpoint 2). There is no
   `record_tag` call.
-- **Cooldown (D-045), the numbers.** Emma's notice radius 2, notice cap 6 s, cooldown 8 s. The first
+- **Cooldown (D-046), the numbers.** Emma's notice radius 2, notice cap 6 s, cooldown 8 s. The first
   bubble is at 0 s. Staying nearby: the cooldown ends at 8 s and she never greets again. Leave at 3
   and return at 6: nothing, and nothing when it ends at 8 either. Leave at 3 and return at 12: a
   bubble at 12. Talk from 1 to 4: a fresh 8 s from 4, ending at 12. Earliest repeat: about 8 s
