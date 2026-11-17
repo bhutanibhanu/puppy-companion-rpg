@@ -47,6 +47,10 @@
 		"lock_budget_s": 120.0,
 		"cooper_surge_steps": 2
 	},
+	"camera": {
+		"_note": "Margin in pixels kept around the four actors when the controller checks that they fit the view at zoom 1 (CameraFraming.fits). Only when they don't fit does the camera frame them. The zoom never changes.",
+		"fit_margin_px": 32
+	},
 	"consequences": {
 		"_note": "Stat changes per outcome id, applied once. OVERWHELMED_RECOVERED replaces OVERWHELMED when the player recovered. DECLINED has no penalty (owner decision 4).",
 		"POSITIVE_GREETING": {"confidence": 4, "social_comfort": 5, "bond": 1, "energy": -4},

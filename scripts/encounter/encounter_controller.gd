@@ -175,13 +175,31 @@
 ## when the session is neither resolved nor COMPLETE it is told {cancel}; the "encounter" lock is
 ## popped when held; Emma's talk override is cleared and her control released (a freed actor is
 ## skipped); Cooper and the puppy are released when held; the swap partner is restored; the camera
-## helper is released (_release_camera, nothing yet, T19); every connection the controller made is
+## helper is released (_release_camera, T19); every connection the controller made is
 ## disconnected; teardown_done(reason) is emitted. Triggers: the caller (completion,
 ## cancellation); Events.scene_changed while the router is transitioning ("scene_changed");
 ## Emma's tree_exiting ("scene_changed" while the router is transitioning, "world_freed" when Emma
 ## or her world is queued for deletion, else "world_detached": a failed swap or a detached world;
 ## T20 adds the Cooper repair); the controller leaving the tree or being freed
 ## ("controller_freed"). Cooper or the puppy becoming invalid never crashes it.
+##
+## Camera (T19, design §5.9). The controller owns one CameraFocus helper (scripts/world/camera_focus.gd),
+## added in setup() as a CHILD OF THE CONTROLLER (which sits under the director), so it lives outside
+## the world and is freed with the controller. Its router is the controller's router. The zoom is
+## ALWAYS 1: this code never passes another zoom and never touches camera.zoom (OQ-D7 stays future).
+## _update_camera() runs from _watch_tick at most every CAMERA_CHECK_S (0.25 s), also while the
+## controller is busy or the player is locked, and only while the session is OBSERVING, GREETING or
+## CONTEXT_DECISION. points = the player, puppy, Emma and Cooper as Node2D targets (tracked live);
+## view = the router camera's get_view_size() (view_size_override, when non-zero, wins: a test hook);
+## margin = tuning camera.fit_margin_px (32 when the tuning has none). When
+## CameraFraming.fits(points, view, 1, margin) is true the camera stays on the player (a focused
+## helper is released and focus is never called); when false it calls helper.focus(targets, 1),
+## which keeps tracking the four actors every frame, and a later check that fits again releases it.
+## In any other state (AVAILABLE, CONVERSATION, SETUP, RESOLUTION, COMPLETE) the controller makes
+## no camera call except releasing a focus that is still held (resolution). The camera is never
+## left framed after teardown, whatever the reason: _release_camera() (helper.release(), idempotent)
+## runs in teardown() and the helper itself also releases on a scene change and when it leaves the
+## tree. It adds no shake: the camera is only re-aimed at the bounding center of the actors.
 extends Node
 
 const Self := preload("res://scripts/encounter/encounter_controller.gd")
@@ -199,6 +217,8 @@ const EncounterObserve := preload("res://scripts/encounter/encounter_observe.gd"
 const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const UIScript := preload("res://scripts/core/ui.gd")
+const CameraFocus := preload("res://scripts/world/camera_focus.gd")
+const CameraFraming := preload("res://scripts/world/camera_framing.gd")
 
 ## The input-lock reason (D-018). Exactly what is pushed is popped.
 const LOCK_REASON: String = "encounter"
@@ -221,6 +241,8 @@ const EMOTE_CLEAR_BUDGET_S: float = 2.5
 const CONTACT_PAUSE_S: float = 0.5
 const CONTACT_PUPPY_STEPS: int = 3
 const WALKED_AWAY_ID: String = "emma_cooper.walked_away"
+const CAMERA_CHECK_S: float = 0.25
+const CAMERA_MARGIN_FALLBACK_PX: int = 32
 const MENU_PHASES: Array[String] = ["OBSERVING", "GREETING", "RECOVERY"]
 const DECISIONS: Dictionary = {
 	"decide_decline": "decline", "decide_watch": "watch", "decide_greet": "greet",
@@ -260,6 +282,11 @@ var _repeat_left: float = 0.0
 var _puppy_move: String = "none"  # the last scripted move of each dog (Q reads them)
 var _cooper_move: String = ""
 var _cooper_move_state: String = ""  # the session's Cooper state when _cooper_move was made
+var _camera_focus: Node = null  # the CameraFocus helper, a child of this controller (T19)
+var _camera_timer: float = 0.0  # seconds until the next fit check; 0 = check on the next frame
+
+## Test hook: when non-zero, the fit check uses this view size instead of the camera's.
+var view_size_override: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -351,6 +378,10 @@ func setup(args: Dictionary) -> bool:
 	if not _emma.tree_exiting.is_connected(_on_emma_exiting):
 		_emma.tree_exiting.connect(_on_emma_exiting)
 	_connected = true
+	_camera_focus = CameraFocus.new()
+	_camera_focus.name = "CameraFocus"
+	_camera_focus.router = _router  # null = the SceneRouter autoload
+	add_child(_camera_focus)
 	return true
 
 
@@ -907,6 +938,7 @@ func _run_commands(commands: Array[Dictionary]) -> void:
 
 ## One frame of the watcher (see the header).
 func _watch_tick(delta: float) -> void:
+	_camera_tick(delta)
 	if not _in_play():
 		return
 	var state: int = _session.get_state()
@@ -926,6 +958,61 @@ func _watch_tick(delta: float) -> void:
 			"stats": _puppy_stats(), "has_room_behind": _has_room_behind()})
 	if not commands.is_empty():
 		_run_commands(commands)
+
+
+## The camera check, throttled to CAMERA_CHECK_S and off once the controller is torn down.
+func _camera_tick(delta: float) -> void:
+	if not _is_setup or _torn_down or _session == null:
+		return
+	_camera_timer -= delta
+	if _camera_timer > 0.0:
+		return
+	_camera_timer = CAMERA_CHECK_S
+	_update_camera()
+
+
+## Frames the four actors at zoom 1 only when they don't fit the view (see "Camera" in the header).
+func _update_camera() -> void:
+	if _camera_focus == null or not is_instance_valid(_camera_focus):
+		return
+	var state: int = _session.get_state() if _session != null else EncounterSession.AVAILABLE
+	if state != EncounterSession.OBSERVING and state != EncounterSession.GREETING \
+			and state != EncounterSession.CONTEXT_DECISION:
+		_release_camera()  # a no-op unless a focus is held (resolution)
+		return
+	var targets: Array = []
+	for actor: Variant in [_player, _puppy, _emma, _cooper]:
+		if is_instance_valid(actor) and actor is Node2D:
+			targets.append(actor)
+	if targets.size() < 4:
+		return
+	var view: Vector2 = _camera_view_size()
+	if view.x <= 0.0 or view.y <= 0.0:
+		return
+	var points: Array[Vector2] = []
+	for node: Variant in targets:
+		points.append((node as Node2D).global_position)
+	if CameraFraming.fits(points, view, 1, _camera_margin()):
+		_release_camera()  # they fit: the camera stays on the player
+	else:
+		_camera_focus.focus(targets, 1)  # zoom is always 1
+
+
+## The view size the fit check uses: the override, else the router camera's. ZERO when no world.
+func _camera_view_size() -> Vector2:
+	if view_size_override != Vector2.ZERO:
+		return view_size_override
+	var router: Node = _router if _router != null and is_instance_valid(_router) else SceneRouter
+	if router.call("get_world") == null:
+		return Vector2.ZERO
+	var camera: Object = router.call("get_camera")
+	return camera.call("get_view_size") if camera != null else Vector2.ZERO
+
+
+func _camera_margin() -> int:
+	if _db != null and _db.has_tuning("camera"):
+		return int(_db.get_tuning("camera").get("fit_margin_px", CAMERA_MARGIN_FALLBACK_PX))
+	return CAMERA_MARGIN_FALLBACK_PX
 
 
 ## The puppy's five stats from its PuppyState (the injected state's puppy).
@@ -1506,9 +1593,10 @@ func teardown(reason: String) -> void:
 	teardown_done.emit(reason)
 
 
-## Seam for T19: release the camera focus helper. There is none yet.
+## Hands the camera back to the player (the helper's release, idempotent and safe when freed).
 func _release_camera() -> void:
-	pass
+	if _camera_focus != null and is_instance_valid(_camera_focus):
+		_camera_focus.release()
 
 
 func _disconnect_all() -> void:

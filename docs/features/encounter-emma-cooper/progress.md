@@ -25,7 +25,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T16 — Observation cue table, Q builder and the graybox-truth checks
 - [x] T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
 - [x] T18 — Main installs the director, boot test, Emma's notice bubble
-- [ ] T19 — Camera: frame the actors only when they don't fit
+- [x] T19 — Camera: frame the actors only when they don't fit
 - [ ] T20 — Branch integration tests, scene-change cleanup, rollback case
 - [ ] T21 — The test scene with debug keys and tuning reload
 - [ ] T22 — Movie-mode check of the encounter
@@ -264,7 +264,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the four actors fit the view at zoom 1 (`CameraFraming.fits`), the director SHALL leave the camera on the player and call nothing on `CameraFocus`.
   - WHEN they don't fit, it SHALL call `CameraFocus.focus(points, 1)` and SHALL never change the zoom. It SHALL release on resolution, on a scene change and on teardown, and the helper SHALL live under the director, not the world.
 - **Tests (real world):** fits → no focus; a stage near the map edge forces focus and the zoom stays 1; release on each teardown reason leaves the camera on the player at zoom 1.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T19`)
 
 ### T20 — Branch integration tests, scene-change cleanup, rollback case
 - **Goal:** Prove every spec branch from E on Emma to the outcome, with the real UI and controllers, and the clean-up paths.

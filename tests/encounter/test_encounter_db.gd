@@ -113,6 +113,7 @@ func test_shipped_tuning_holds_the_designed_numbers() -> void:
 	assert_eq(db.get_tuning("pressure")["overwhelm_limit_tier2"], 2)
 	assert_eq(db.get_tuning("timings")["retry_s"], 0.3)
 	assert_eq(db.get_tuning("timings")["cooper_surge_steps"], 2)
+	assert_eq(db.get_tuning("camera"), {"fit_margin_px": 32})
 	assert_eq(db.get_consequence("DECLINED"), {})
 	assert_eq(db.get_consequence("POSITIVE_GREETING"), {"confidence": 4, "social_comfort": 5, "bond": 1, "energy": -4})
 	assert_eq(db.get_consequence("OVERWHELMED_RECOVERED")["stress"], 3)
@@ -352,6 +353,24 @@ func test_cooper_surge_steps_is_validated() -> void:
 	var zero := _tuning()
 	zero["timings"]["cooper_surge_steps"] = 0
 	assert_eq(_db(_encounter(), zero).get_tuning("timings")["cooper_surge_steps"], 0)
+
+
+func test_camera_fit_margin_is_validated() -> void:
+	var missing_section := _tuning()
+	missing_section.erase("camera")
+	_assert_error(_db(_encounter(), missing_section), [SRC, "tuning.camera", "missing section"])
+	var missing := _tuning()
+	missing["camera"].erase("fit_margin_px")
+	_assert_error(_db(_encounter(), missing), [SRC, "tuning.camera.fit_margin_px", "missing"])
+	var bad := _tuning()
+	bad["camera"]["fit_margin_px"] = 1.5
+	_assert_error(_db(_encounter(), bad), [SRC, "tuning.camera.fit_margin_px", "whole"])
+	var neg := _tuning()
+	neg["camera"]["fit_margin_px"] = -1
+	_assert_error(_db(_encounter(), neg), [SRC, "tuning.camera.fit_margin_px", "range"])
+	var zero := _tuning()
+	zero["camera"]["fit_margin_px"] = 0
+	assert_eq(_db(_encounter(), zero).get_tuning("camera")["fit_margin_px"], 0)
 
 
 func test_zone_ordering_broken() -> void:

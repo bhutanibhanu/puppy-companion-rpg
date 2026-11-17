@@ -33,7 +33,7 @@
 ## contains, only observation lines and distance phrases for a digit.
 ##
 ## tuning.json: the sections and keys in TUNING_SCHEMA (zones, staging, leave_radius,
-## observe_range, tiers, pressure, timings) plus `consequences`: one {stat: number} per outcome
+## observe_range, tiers, pressure, timings, camera) plus `consequences`: one {stat: number} per outcome
 ## id and OUTCOME_RECOVERED, with stat names from PuppyState.STATS. Ints stay ints, timings are
 ## floats. Zones must satisfy observation_min > approach_max >= approach_min > close_max >= 1, and
 ## the pressure limits min_limit <= overwhelm_limit_tier2 <= overwhelm_limit.
@@ -117,9 +117,12 @@ const TUNING_SCHEMA: Dictionary = {
 		"react_repeat_s": ["float", 0.0, 3600.0], "lock_budget_s": ["float", 0.0, 3600.0],
 		"cooper_surge_steps": ["int", 0, 100],
 	},
+	"camera": {
+		"fit_margin_px": ["int", 0, 1000],
+	},
 }
 const TUNING_KEYS: Array[String] = ["zones", "staging", "leave_radius", "observe_range", "tiers",
-		"pressure", "timings", "consequences"]
+		"pressure", "timings", "camera", "consequences"]
 const STAT_DELTA_LIMIT: float = 100.0
 
 var _encounter_id: String = ""
