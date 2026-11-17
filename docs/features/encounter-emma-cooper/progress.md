@@ -2,7 +2,7 @@
 
 _Plan generated 2026-11-16 from design.md (at `add002b`) · 23 tasks · milestone mode. **Approved by the owner at checkpoint 2 with five adjustments, applied 2026-11-16 (T2, T10, T14, T16, T18, T20 and design §12).** Verified tasks commit without per-task approval; the PR is opened and not merged._
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 · beats 3 · pending: PD-4 (not used)
+Plan alignment: mvp-plan @ d2f5aac · serves AC-5, AC-6, AC-7 · beats 3 · pending: PD-4 (not used)
 
 Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`), the boot smoke when scenes or boot code changed, and one commit. Each new script carries a header contract. "Real controllers" means the real `PlayerController`, `DogController` and `NpcActor` on the real neighborhood world with a fresh `SceneRouter` and `UI` injected (pattern: `tests/core/test_main_boot.gd`), never mocks.
 

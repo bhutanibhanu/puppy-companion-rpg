@@ -1,6 +1,6 @@
 # Design: encounter-emma-cooper (Slice A)
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 (and gives AC-8 and AC-10 their inputs through S1/S9) · beats 3 (Emma & Cooper) · pending: PD-4 (not used: the leash's attached state is never read), PD-1/PD-5/PD-6 (not touched here; PD-5 is npc-m2's)
+Plan alignment: mvp-plan @ d2f5aac · serves AC-5, AC-6, AC-7 (and gives AC-8 and AC-10 their inputs through S1/S9) · beats 3 (Emma & Cooper) · pending: PD-4 (not used: the leash's attached state is never read), PD-1/PD-5/PD-6 (not touched here; PD-5 is npc-m2's)
 
 _Lane: encounter. Branch `feat/encounter-emma-cooper`, worktree `../puppy-companion-rpg-encounter-emma-cooper`._
 
