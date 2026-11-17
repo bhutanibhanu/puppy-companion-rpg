@@ -1,8 +1,8 @@
-## NPC memory (npc-m2 T1-T4; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## NPC memory (npc-m2 T1-T5; design.md §3, §4, §5; spec 03 §4; DECISIONS D-014, D-017, D-027).
 ## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
 ## script is the reader (T1) and the write path with its writers `record_met` (T2),
-## `raise_familiarity` (T3) and `record_interaction` (T4). Concern handling, `acknowledge` and
-## the variant picker arrive in later tasks and reuse `_commit`.
+## `raise_familiarity` (T3), `record_interaction` (T4, with the concern rules of T5) and
+## `acknowledge` (T5). The variant picker arrives in a later task and reuses `_commit`.
 ## A RefCounted, not an autoload (D-004). Reference it as
 ## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
 ## RNG, no nodes (D-014).
@@ -83,9 +83,10 @@
 ##                                      default {}; ids and levels as for raise_familiarity
 ##                                    concern: String, optional. Omitted or "" means "no
 ##                                      concern" and is valid (owner clarification); any other
-##                                      value that is not a snake_case String is rejected.
-##                                      Until T5 a concern is validated for shape only and has
-##                                      NO effect on the stored record.
+##                                      value that is not a snake_case String is rejected. A
+##                                      non-empty concern is also rejected when `tone` is not
+##                                      "stressful", and when it is itself a BOUNDARY_TAGS id
+##                                      (a boundary is never a concern). See "Concerns" below.
 ##                                  Validation runs first and a bad call (invalid NPC id, a bad
 ##                                  or missing field, an unknown key) returns false, writes
 ##                                  nothing, emits nothing, and records an error naming the
@@ -104,7 +105,34 @@
 ##                                  true. It emits npc_event_recorded(id, tag) once per newly
 ##                                  added tag, in stored order, after the record is stored;
 ##                                  never for a tag already present, and a tag listed twice in
-##                                  one interaction is stored and emitted once.
+##                                  one interaction is stored and emitted once. Concern effects
+##                                  are applied in the same single store (see "Concerns").
+##
+##   acknowledge(id, concern_id) -> bool
+##                                  marks a concern's line as delivered. On an open or a resolved
+##                                  concern that is not yet acknowledged it sets
+##                                  `acknowledged = true` (status unchanged), stores the record
+##                                  once and returns true. It returns false, changes nothing and
+##                                  records "npc '<id>': concern: <reason>" in get_errors() (and
+##                                  push_error) when the concern is unknown (including an NPC
+##                                  with no entry, which is NOT created) or already acknowledged.
+##                                  An invalid NPC id or concern id is rejected the same way. It
+##                                  touches only that one concern's `acknowledged` (never met,
+##                                  relationship, tags, interactions, completed or last_outcome)
+##                                  and emits nothing (no tags).
+##
+## Concerns (design §4, §5; owner decision 2). A concern comes ONLY from an explicit `concern`
+## id sent with tone "stressful". Tags never open a concern, and nothing lowers a relationship.
+## BOUNDARY_TAGS ("greeting_declined_politely", "requested_more_space") are ordinary tags: a
+## decline alone opens nothing and costs nothing. For a valid, new interaction:
+##  - tone "stressful" + non-empty concern X: concerns[X] = {open, acknowledged false}. This also
+##    resets a resolved or acknowledged X; other concerns are untouched.
+##  - tone "positive" or "calm": EVERY open concern becomes {resolved, acknowledged false};
+##    concerns already resolved stay exactly as they are (acknowledged kept).
+##  - tone "stressful" with no concern: records outcome and tags, resolves nothing.
+##  - Mixed case, valid: {tone "stressful", concern "puppy_overwhelmed", tags
+##    ["puppy_became_overwhelmed", "requested_more_space"]} stores the open concern AND both tags,
+##    emits both signals in tag order, and keeps or sets "acquaintance".
 ##
 ## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
 ## changes to `state.npcs` never change a copy already returned.
@@ -156,6 +184,10 @@ const TONES: Array[String] = ["positive", "calm", "stressful"]
 const CONCERN_OPEN: String = "open"
 const CONCERN_RESOLVED: String = "resolved"
 const CONCERN_STATUSES: Array[String] = ["open", "resolved"]
+
+## Tags for a player's boundary (a polite decline, a request for space). They are never a
+## concern, never a penalty: a concern id may not be one of these (T5).
+const BOUNDARY_TAGS: Array[String] = ["greeting_declined_politely", "requested_more_space"]
 
 ## In order, lowest first.
 const FAMILIARITY_UNFAMILIAR: String = "unfamiliar"
@@ -295,7 +327,28 @@ func record_interaction(id: String, interaction: Dictionary) -> bool:
 	var familiarity: Dictionary = interaction.get("familiarity", {})
 	for subject: String in familiarity:
 		Self.raise_familiarity_in(record, subject, familiarity[subject])
+	Self.apply_concern_rules(record, interaction["tone"], interaction.get("concern", ""))
 	_commit(id, record, added)
+	return true
+
+
+## Marks a concern's line as delivered (see the header). Returns true only when it changed the
+## record.
+func acknowledge(id: String, concern_id: String) -> bool:
+	if not _check_id(id, "id"):
+		return false
+	if not _check_id(concern_id, "concern", id):
+		return false
+	var record: Dictionary = get_record(id)
+	var concerns: Dictionary = record["concerns"]
+	if not concerns.has(concern_id):
+		_reject(id, "concern", "unknown concern '%s'" % concern_id)
+		return false
+	if concerns[concern_id]["acknowledged"]:
+		_reject(id, "concern", "concern '%s' is already acknowledged" % concern_id)
+		return false
+	concerns[concern_id]["acknowledged"] = true
+	_commit(id, record, [] as Array[String])
 	return true
 
 
@@ -313,6 +366,23 @@ static func raise_familiarity_in(record: Dictionary, subject: String, level: Str
 		return false
 	familiarity[subject] = level
 	return true
+
+
+## The concern life cycle on a record being built (a normalized copy, never the stored one).
+## `tone` and `concern` must already be validated (stressful-only, never a boundary tag).
+## Stressful + non-empty `concern`: that concern becomes {open, acknowledged false} (resetting an
+## old one, other concerns untouched). Positive or calm: every open concern becomes
+## {resolved, acknowledged false}; resolved ones are left exactly as they are. Stressful with no
+## concern: nothing. Touches only `record["concerns"]`.
+static func apply_concern_rules(record: Dictionary, tone: String, concern: String) -> void:
+	var concerns: Dictionary = record["concerns"]
+	if tone == TONE_STRESSFUL:
+		if not concern.is_empty():
+			concerns[concern] = {"status": CONCERN_OPEN, "acknowledged": false}
+		return
+	for key: String in concerns:
+		if concerns[key]["status"] == CONCERN_OPEN:
+			concerns[key] = {"status": CONCERN_RESOLVED, "acknowledged": false}
 
 
 ## A fresh default record (what an unknown NPC reads as).
@@ -509,6 +579,15 @@ func _validate_interaction(id: String, interaction: Dictionary) -> bool:
 		if not (concern is String and concern.is_empty()) and not is_valid_id(concern):
 			return _reject(id, "concern",
 					"must be omitted, \"\" or match %s, got %s" % [ID_PATTERN, _show(concern)])
+		if concern is String and not concern.is_empty():
+			if tone != TONE_STRESSFUL:
+				return _reject(id, "concern",
+						"needs tone \"%s\" (only genuine distress opens a concern), got \"%s\"" % [
+						TONE_STRESSFUL, tone])
+			if concern in BOUNDARY_TAGS:
+				return _reject(id, "concern",
+						"'%s' is a boundary tag and a boundary is never a concern (%s)" % [
+						concern, ", ".join(BOUNDARY_TAGS)])
 	return true
 
 

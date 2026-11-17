@@ -1203,3 +1203,369 @@ func test_record_met_after_record_interaction_returns_false() -> void:
 	assert_eq(m[0].record_met("emma"), false)
 	assert_eq(var_to_str(m[1].npcs), before)
 	assert_eq(log.size(), 0)
+
+
+# --- T5: concerns, boundary rules, acknowledge ---
+
+const OPEN := {"status": "open", "acknowledged": false}
+const RESOLVED := {"status": "resolved", "acknowledged": false}
+
+
+## A stressful interaction that files `concern` (default "puppy_overwhelmed").
+func _stress(event_id: String, concern: String = "puppy_overwhelmed") -> Dictionary:
+	return _ix({"event_id": event_id, "tone": "stressful", "outcome": "overwhelmed",
+			"concern": concern})
+
+
+func test_constants_t5() -> void:
+	assert_eq(NpcMemory.BOUNDARY_TAGS,
+			["greeting_declined_politely", "requested_more_space"] as Array[String])
+
+
+func test_concern_stressful_with_a_concern_opens_it() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _stress("e1")))
+	assert_eq(m[1].npcs["emma"]["concerns"], {"puppy_overwhelmed": OPEN})
+	assert_eq(m[0].get_concerns("emma"), {"puppy_overwhelmed": OPEN})
+	assert_eq(m[1].npcs["emma"]["relationship"], "acquaintance")
+	assert_eq(m[1].npcs["emma"]["last_outcome"], {"id": "overwhelmed", "tone": "stressful"})
+	assert_eq(m[0].get_errors().size(), 0)
+	assert_eq(log.size(), 1, "only met_player: a concern is not a tag")
+
+
+func test_concern_reopen_after_resolve_resets_to_open_unacknowledged() -> void:
+	var m := _make()
+	assert_true(m[0].record_interaction("emma", _stress("e1")))
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"})))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], RESOLVED)
+	assert_true(m[0].record_interaction("emma", _stress("e3")))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], OPEN)
+
+
+func test_concern_reopen_after_resolved_and_acknowledged_resets() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "positive"}))
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"],
+			{"status": "resolved", "acknowledged": true})
+	assert_true(m[0].record_interaction("emma", _stress("e3")))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], OPEN)
+
+
+func test_concern_reopen_while_open_and_acknowledged_resets_acknowledged() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_true(m[0].record_interaction("emma", _stress("e2")))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], OPEN)
+
+
+func test_concern_calm_resolves_every_open_concern() -> void:
+	var m := _make({"emma": _full()})
+	m[1].npcs["emma"]["concerns"]["second_worry"] = OPEN.duplicate()
+	assert_true(m[0].record_interaction("emma", _ix({"tone": "calm"})))
+	assert_eq(m[0].get_concerns("emma"),
+			{"puppy_overwhelmed": RESOLVED, "second_worry": RESOLVED})
+
+
+func test_concern_positive_resolves_every_open_concern() -> void:
+	var m := _make({"emma": _full()})
+	m[1].npcs["emma"]["concerns"]["second_worry"] = OPEN.duplicate()
+	assert_true(m[0].record_interaction("emma", _ix({"tone": "positive"})))
+	assert_eq(m[0].get_concerns("emma"),
+			{"puppy_overwhelmed": RESOLVED, "second_worry": RESOLVED})
+
+
+func test_concern_open_and_acknowledged_resolves_unacknowledged() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"})))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], RESOLVED,
+			"a new recovery line is due")
+
+
+func test_concern_already_resolved_ones_stay_exactly_as_they_are() -> void:
+	var m := _make({"emma": _full()})
+	m[1].npcs["emma"]["concerns"] = {
+		"old_acked": {"status": "resolved", "acknowledged": true},
+		"old_unacked": {"status": "resolved", "acknowledged": false},
+		"live": {"status": "open", "acknowledged": true},
+	}
+	assert_true(m[0].record_interaction("emma", _ix({"tone": "calm"})))
+	assert_eq(m[0].get_concerns("emma"), {
+		"old_acked": {"status": "resolved", "acknowledged": true},
+		"old_unacked": RESOLVED,
+		"live": RESOLVED,
+	})
+
+
+func test_concern_stressful_without_a_concern_resolves_nothing() -> void:
+	var m := _make({"emma": _full()})
+	m[1].npcs["emma"]["concerns"]["done_one"] = {"status": "resolved", "acknowledged": true}
+	assert_true(m[0].record_interaction("emma", _ix({"tone": "stressful", "outcome": "spooked"})))
+	assert_eq(m[0].get_concerns("emma"), {
+		"puppy_overwhelmed": OPEN,
+		"done_one": {"status": "resolved", "acknowledged": true},
+	})
+	assert_eq(m[1].npcs["emma"]["last_outcome"], {"id": "spooked", "tone": "stressful"})
+	assert_eq(m[1].npcs["emma"]["interactions"], 3)
+	# An explicit empty concern behaves the same.
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "x2", "tone": "stressful",
+			"concern": ""})))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], OPEN)
+
+
+func test_concern_rejected_with_tone_calm_or_positive() -> void:
+	_assert_rejected(_ix({"tone": "calm", "concern": "puppy_overwhelmed"}), "concern",
+			"concern with calm")
+	_assert_rejected(_ix({"tone": "positive", "concern": "puppy_overwhelmed"}), "concern",
+			"concern with positive")
+
+
+func test_concern_rejected_when_the_id_is_a_boundary_tag() -> void:
+	for tag: String in NpcMemory.BOUNDARY_TAGS:
+		_assert_rejected(_ix({"tone": "stressful", "concern": tag}), "concern",
+				"boundary concern " + tag)
+	# Naming the rule.
+	var m := _make()
+	assert_false(m[0].record_interaction("emma", _ix({"tone": "stressful",
+			"concern": "requested_more_space"})))
+	assert_true(m[0].get_errors()[0].contains("boundary"), m[0].get_errors()[0])
+	assert_eq(m[1].npcs, {}, "nothing created")
+
+
+func test_concern_tone_rule_error_names_the_rule() -> void:
+	var m := _make()
+	assert_false(m[0].record_interaction("emma", _ix({"tone": "calm",
+			"concern": "puppy_overwhelmed"})))
+	assert_true(m[0].get_errors()[0].contains("stressful"), m[0].get_errors()[0])
+
+
+func test_concern_rejection_leaves_existing_concerns_alone() -> void:
+	var m := _make({"emma": _full()})
+	var before: String = var_to_str(m[1].npcs)
+	assert_false(m[0].record_interaction("emma", _ix({"tone": "calm",
+			"concern": "other_worry"})))
+	assert_eq(var_to_str(m[1].npcs), before, "the open concern was not resolved either")
+
+
+func test_concern_boundary_tag_alone_with_calm_opens_nothing_and_keeps_relationship() -> void:
+	for start: String in ["acquaintance", "friendly"]:
+		var seed := _full()
+		seed["relationship"] = start
+		seed["concerns"] = {}
+		var m := _make({"emma": seed})
+		for tag: String in NpcMemory.BOUNDARY_TAGS:
+			assert_true(m[0].record_interaction("emma", _ix({"event_id": "d_" + tag,
+					"tone": "calm", "outcome": "declined", "tags": [tag]})), tag)
+		assert_eq(m[0].get_concerns("emma"), {})
+		assert_eq(m[0].get_relationship("emma"), start, "never lowered")
+		assert_true(m[0].has_tag("emma", "greeting_declined_politely"))
+		assert_true(m[0].has_tag("emma", "requested_more_space"))
+		assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_concern_boundary_tag_with_stressful_and_no_concern_opens_nothing() -> void:
+	for start: String in ["stranger", "acquaintance", "friendly"]:
+		var seed := _full()
+		seed["relationship"] = start
+		seed["concerns"] = {}
+		var m := _make({"emma": seed})
+		assert_true(m[0].record_interaction("emma", _ix({"tone": "stressful",
+				"outcome": "wanted_space", "tags": ["requested_more_space"]})), start)
+		assert_eq(m[0].get_concerns("emma"), {}, start)
+		var expected: String = "acquaintance" if start == "stranger" else start
+		assert_eq(m[0].get_relationship("emma"), expected, start)
+
+
+func test_concern_mixed_case_stores_the_open_concern_and_both_tags() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({
+			"tone": "stressful", "outcome": "overwhelmed", "concern": "puppy_overwhelmed",
+			"tags": ["puppy_became_overwhelmed", "requested_more_space"]})))
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["concerns"], {"puppy_overwhelmed": OPEN})
+	assert_eq(rec["tags"], ["met_player", "puppy_became_overwhelmed", "requested_more_space"]
+			as Array[String])
+	assert_eq(rec["relationship"], "acquaintance")
+	assert_eq(m[0].get_errors().size(), 0)
+	assert_eq(log.size(), 3)
+	assert_eq(log[0]["tag"], "met_player")
+	assert_eq(log[1]["tag"], "puppy_became_overwhelmed")
+	assert_eq(log[2]["tag"], "requested_more_space")
+	for entry: Dictionary in log:
+		assert_eq(entry["record"]["concerns"], {"puppy_overwhelmed": OPEN},
+				"concern is stored before any signal")
+
+
+func test_concern_mixed_case_on_a_met_npc_emits_exactly_the_two_tags_in_order() -> void:
+	var seed := _full()
+	seed["concerns"] = {}
+	seed["tags"] = ["met_player"]
+	var m := _make({"emma": seed})
+	var log: Array = _watch(m[1], m[2])
+	assert_true(m[0].record_interaction("emma", _ix({
+			"tone": "stressful", "concern": "puppy_overwhelmed",
+			"tags": ["puppy_became_overwhelmed", "requested_more_space"]})))
+	assert_eq(log.size(), 2)
+	assert_eq(log[0]["tag"], "puppy_became_overwhelmed")
+	assert_eq(log[1]["tag"], "requested_more_space")
+	assert_eq(m[0].get_concerns("emma"), {"puppy_overwhelmed": OPEN})
+	assert_eq(m[0].get_relationship("emma"), "acquaintance")
+
+
+func test_concern_a_replayed_event_changes_no_concern() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"})))
+	var before: String = var_to_str(m[1].npcs)
+	assert_false(m[0].record_interaction("emma", _stress("e1")), "replay")
+	assert_false(m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"})))
+	assert_eq(var_to_str(m[1].npcs), before)
+
+
+func test_concern_does_not_touch_other_npcs() -> void:
+	var m := _make({"wilson": _full()})
+	m[0].record_interaction("emma", _stress("e1"))
+	assert_eq(m[0].get_concerns("wilson"), {"puppy_overwhelmed": OPEN})
+	m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"}))
+	assert_eq(m[0].get_concerns("wilson"), {"puppy_overwhelmed": OPEN}, "wilson's is still open")
+
+
+# --- acknowledge ---
+
+func test_acknowledge_an_open_concern() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	m[0].record_interaction("emma", _stress("e1"))
+	var log_size: int = log.size()
+	var before: Dictionary = m[1].npcs["emma"].duplicate(true)
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	var rec: Dictionary = m[1].npcs["emma"]
+	assert_eq(rec["concerns"], {"puppy_overwhelmed": {"status": "open", "acknowledged": true}})
+	for key: String in ["met", "relationship", "tags", "interactions", "completed",
+			"last_outcome", "familiarity"]:
+		assert_eq(rec[key], before[key], key)
+	assert_eq(log.size(), log_size, "no signal")
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_acknowledge_a_resolved_concern_keeps_the_status() -> void:
+	var m := _make()
+	var log: Array = _watch(m[1], m[2])
+	m[0].record_interaction("emma", _stress("e1"))
+	m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"}))
+	var log_size: int = log.size()
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(m[1].npcs["emma"]["concerns"],
+			{"puppy_overwhelmed": {"status": "resolved", "acknowledged": true}})
+	assert_eq(log.size(), log_size)
+	assert_eq(m[1].npcs["emma"]["interactions"], 2)
+	assert_eq(m[1].npcs["emma"]["last_outcome"], {"id": "chatted", "tone": "calm"})
+
+
+func test_acknowledge_twice_returns_false_with_an_error_and_changes_nothing() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1"))
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	var before: String = var_to_str(m[1].npcs)
+	assert_false(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(var_to_str(m[1].npcs), before)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 1)
+	assert_true(errors[0].begins_with("npc 'emma': concern: "), errors[0])
+	assert_true(errors[0].contains("already acknowledged"), errors[0])
+
+
+func test_acknowledge_an_unknown_concern_returns_false_with_an_error() -> void:
+	var m := _make({"emma": _full()})
+	var before: String = var_to_str(m[1].npcs)
+	assert_false(m[0].acknowledge("emma", "no_such_concern"))
+	assert_eq(var_to_str(m[1].npcs), before)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 1)
+	assert_true(errors[0].begins_with("npc 'emma': concern: "), errors[0])
+	assert_true(errors[0].contains("unknown"), errors[0])
+
+
+func test_acknowledge_an_unknown_npc_is_false_and_creates_no_entry() -> void:
+	var m := _make()
+	assert_false(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(m[1].npcs, {}, "no entry created")
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 1)
+	assert_true(errors[0].begins_with("npc 'emma': concern: "), errors[0])
+
+
+func test_acknowledge_invalid_ids_are_rejected() -> void:
+	var m := _make({"emma": _full()})
+	var log: Array = _watch(m[1], m[2])
+	var before: String = var_to_str(m[1].npcs)
+	assert_false(m[0].acknowledge("Emma", "puppy_overwhelmed"))
+	assert_false(m[0].acknowledge("", "puppy_overwhelmed"))
+	assert_false(m[0].acknowledge("emma", "Puppy Overwhelmed"))
+	assert_false(m[0].acknowledge("emma", ""))
+	assert_eq(var_to_str(m[1].npcs), before)
+	assert_eq(log.size(), 0)
+	var errors: PackedStringArray = m[0].get_errors()
+	assert_eq(errors.size(), 4)
+	assert_true(errors[0].begins_with("npc 'Emma': id: "), errors[0])
+	assert_true(errors[2].begins_with("npc 'emma': concern: "), errors[2])
+	assert_true(errors[3].begins_with("npc 'emma': concern: "), errors[3])
+
+
+func test_acknowledge_keeps_unknown_keys_and_other_npcs() -> void:
+	var seed := _full()
+	seed["future_key"] = {"x": 1}
+	var m := _make({"emma": seed, "wilson": _full()})
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(m[1].npcs["emma"]["future_key"], {"x": 1})
+	assert_eq(m[1].npcs["wilson"], _full())
+
+
+func test_two_concerns_resolve_together_and_acknowledge_one_at_a_time() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1", "puppy_overwhelmed"))
+	m[0].record_interaction("emma", _stress("e2", "puppy_scared_of_dog"))
+	assert_eq(m[0].get_concerns("emma"),
+			{"puppy_overwhelmed": OPEN, "puppy_scared_of_dog": OPEN})
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"],
+			{"status": "open", "acknowledged": true})
+	assert_eq(m[0].get_concerns("emma")["puppy_scared_of_dog"], OPEN)
+	# Calm resolves both; the acknowledged one comes back unacknowledged.
+	assert_true(m[0].record_interaction("emma", _ix({"event_id": "e3", "tone": "calm"})))
+	assert_eq(m[0].get_concerns("emma"),
+			{"puppy_overwhelmed": RESOLVED, "puppy_scared_of_dog": RESOLVED})
+	assert_true(m[0].acknowledge("emma", "puppy_scared_of_dog"))
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"], RESOLVED)
+	assert_eq(m[0].get_concerns("emma")["puppy_scared_of_dog"],
+			{"status": "resolved", "acknowledged": true})
+	assert_true(m[0].acknowledge("emma", "puppy_overwhelmed"))
+	assert_false(m[0].acknowledge("emma", "puppy_overwhelmed"))
+
+
+func test_a_new_stressful_concern_leaves_the_other_concerns_state_alone() -> void:
+	var m := _make()
+	m[0].record_interaction("emma", _stress("e1", "puppy_overwhelmed"))
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	m[0].record_interaction("emma", _ix({"event_id": "e2", "tone": "calm"}))
+	m[0].acknowledge("emma", "puppy_overwhelmed")
+	# puppy_overwhelmed is resolved + acknowledged. A different concern opens.
+	assert_true(m[0].record_interaction("emma", _stress("e3", "puppy_scared_of_dog")))
+	assert_eq(m[0].get_concerns("emma"), {
+		"puppy_overwhelmed": {"status": "resolved", "acknowledged": true},
+		"puppy_scared_of_dog": OPEN,
+	})
+	# And a third while the second is open and acknowledged.
+	m[0].acknowledge("emma", "puppy_scared_of_dog")
+	assert_true(m[0].record_interaction("emma", _stress("e4", "puppy_hid")))
+	assert_eq(m[0].get_concerns("emma")["puppy_scared_of_dog"],
+			{"status": "open", "acknowledged": true})
+	assert_eq(m[0].get_concerns("emma")["puppy_hid"], OPEN)
+	assert_eq(m[0].get_concerns("emma")["puppy_overwhelmed"],
+			{"status": "resolved", "acknowledged": true})
