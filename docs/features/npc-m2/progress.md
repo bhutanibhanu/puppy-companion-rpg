@@ -25,8 +25,8 @@ the owner; the planning chat records it in `mvp-plan.md` §0)
 - [x] T13 (c845208) — Fixture-dialogue proof of the seam, incl. learned-name gate
 - [x] T14 (7f15eaa) — Serialization round-trip tests (07 §1)
 - [x] T15 (9082d3f) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes
-- [ ] T16 — Sync docs: lanes.md §10, technical-design, DEV_STATUS
-- [ ] T17 — Final verification: suite, boot smoke, pace check, ownership check
+- [x] T16 (87de7b1) — Sync docs: lanes.md §10, technical-design, DEV_STATUS
+- [x] T17 (verification-log) — Final verification: suite, boot smoke, pace check, ownership check
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -273,7 +273,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `DEV_STATUS.md` has npc-m2's row: what works, the test count, the open items (PD-5 recorded by the planning chat, Emma's pace judged in play).
   - `GAME_DESIGN.md` and `mvp-plan.md` are untouched.
 - **Tests:** none — docs only. Names are checked against the code.
-- **Status:** todo
+- **Status:** done (87de7b1)
 
 ### T17 — Final verification: suite, boot smoke, pace check, ownership check
 - **Goal:** Prove the whole lane on this branch before Verify + QA.
@@ -288,4 +288,35 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - No Godot process is left running.
   - The phase boundary check (`git fetch`, `git diff --stat bd592c8 origin/main -- <planning docs>`) runs before Verify + QA, and `origin/main` is merged if the encounter lane or anything else has landed that affects this lane.
 - **Tests:** none — verification only (no source change).
-- **Status:** todo
+- **Status:** done (verification-log)
+
+## Verification log (T17, 2026-11-17)
+
+- **Suite:** `858 passed, 0 failed`, exit 0, on the branch merged with `origin/main` (`d2f5aac`),
+  with no `ObjectDB` leak and no "resources still in use" lines. Baseline on `main`: 593.
+  The 265 new tests: `NpcMemory` (T1–T6), `WorldPhase` (T7), `NpcDB` / actor (T8–T9), routine and
+  cooldown cases (T10–T11), dialogue rules and fixture dialogue (T12–T13), serialization (T14).
+- **Boot smoke:** `--quit-after 300`, exit 0, zero `ERROR` lines (also run after T9 and after the
+  merge).
+- **Pace in the real game** (a throwaway probe booting `Main`, going to the neighborhood and timing
+  Emma's real route with the shipped `emma.json`, 40 s): `step_time` 0.3, `notice_radius` 2, **80
+  steps, 75 back-to-back gaps: min 0.302 s, median 0.304 s, mean 0.304 s, max 0.311 s, about 3.3
+  tiles per second** (the player walks 6.7). Whether that pace is comfortable is for the owner's
+  play check (A-021).
+- **Cooldown** (`tests/npc/test_npc_cooldown.gd`, the real routine with Emma's numbers): staying
+  nearby, bubble at 0 and the cooldown ends at 8.0 with no repeat; early return (leave 3, back 6):
+  none at 6 or 8, then one bubble at 13 after leaving again; late return (leave 3, back 12): armed
+  from 8, one bubble at 12; talking (1 to 4): a fresh 8 s ending at 12, a bubble only after
+  leaving and returning after 12; earliest repeat: a second bubble at 8.1, none at 7.5.
+- **Ownership:** `git diff --name-only origin/main...HEAD` touches only `scripts/npc/`,
+  `data/npcs/`, `tests/npc/`, `tests/fixtures/npc/`, `docs/features/npc-m2/`, `docs/lanes/npc.md`,
+  and the sync docs (`DECISIONS`, `OPEN_QUESTIONS`, `DEV_STATUS`, `technical-design`, and the
+  additive `lanes.md` §10 rows). **No `scripts/core/`, `scripts/dialogue/`, `data/dialogue/`,
+  `main.gd`, `project.godot`, `GAME_DESIGN.md` or `mvp-plan.md`.**
+- **S3:** the whole `npc_actor.gd` code change is the speed lines in `configure()` (plus comments).
+- **Phase boundary:** `origin/main` moved to `d2f5aac` (spec 05 art direction, PD-6 settled, the art
+  lane's row). None of it touches npc scope or a contract this lane uses. It took **D-043**, so this
+  branch renumbered to **D-044 to D-046** (lanes.md §7) and the alignment sha is now `d2f5aac`.
+  Merged `origin/main` (one conflict, `DECISIONS.md`, resolved by ordering only).
+- **Left running:** nothing of this lane's. (Another session's Godot `--import` in a fresh-clone
+  scratch directory was observed and left alone.)
