@@ -2,7 +2,7 @@
 
 _Plan generated 2026-11-16 from design.md (revision 2, approved with answers) · 21 tasks · supervised build, milestone mode after approval_
 
-**Status: awaiting the owner's second checkpoint (approval of this plan). Nothing is built before it.**
+**Status: plan approved by the owner (commit 4f808c9). Build in progress, milestone mode.**
 
 Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 (the art for every beat) · pending: PD-1 (final acceptance of the 2× indoor framing)
 
@@ -28,7 +28,7 @@ Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 
 ## Task list
 
 PR 1
-- [ ] T1 — Import diagnosis (G1)
+- [x] T1 — Import diagnosis (G1)
 - [ ] T2 — Import-proof scene, font import settings and test
 - [ ] T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
 - [ ] T4 — PR 1: docs, QA, ship
@@ -67,7 +67,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - IF no diagnostic yields a reliable step, the system SHALL stop and report the next concrete diagnostic, and SHALL NOT repeat an experiment already run, add a fallback loader, or start other art work.
   - After every run, no Godot process started by this task remains (`pgrep` checked; another lane's process is never killed).
 - **Tests:** none, this is investigation. Its output feeds T3.
-- **Status:** blocked (waiting for the owner's OK)
+- **Status:** done (2026-11-17). Result:
+  - **Cause (diagnostic (a), stack sample):** the main thread of the headless `--import` sat at 0% CPU, blocked in macOS camera-device discovery (`AVCaptureDeviceDiscoverySession` → CoreMediaIO → `CMIOExtensionProviderHostContext pluginStates:`, a synchronous XPC call that never got a reply). The "Regenerating editor help cache" line was just the last output before that call. Godot's import code was not looping.
+  - **Diagnostic (b):** the GUI editor (`--editor`) on a scratch clone stalled on the same call (same frame, 0.1% CPU after 45 s, `.godot/imported` empty). So a manual editor open was never a workaround.
+  - **Fix:** the owner restarted and updated the Mac (Darwin 25.3 → 27.2; camera daemons freshly started). Two separate fresh clones, no `.godot`, then imported headless: exit 0 in 3 s (unsandboxed) and 2 s (inside the tool sandbox); `.godot/imported` filled and a `.import` file was written for each probe file.
+  - **Not isolated:** the restart and the OS update happened together, so which one cleared the stuck camera service is unknown. If the hang returns, a camera-daemon restart is the first thing to try. Recorded for T3 / D-055.
 
 ### T2 — Import-proof scene, font import settings and test
 - **Goal:** the tile sheet, a human sheet and Monogram load through actual scene resources, asserted by a test.
@@ -126,7 +130,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN the test scans `assets/` (excluding `assets/audio/` and the generated `placeholder_tiles.png`), every file SHALL appear in `CREDITS.md` and every file named there SHALL exist.
   - Each `CREDITS.md` row SHALL give asset, author, source, licence, version, files, changes and where credited; baked grades SHALL be stated as modifications of CC0 art.
-  - Sheet files SHALL have the expected pixel sizes, 16-px multiples where tiles, transparency preserved, nearest filter, mipmaps off.
+  - Sheet files SHALL have the expected pixel sizes, transparency preserved, nearest filter, mipmaps off. Packed tile sheets with atlas spacing (for example the 968×526 Kenney sheet: 16 px tiles, 1 px gap, pitch 17) are validated against their actual dimensions and pitch; overall dimensions need not be multiples of 16.
   - Only files used in this PR are imported. The nine discovery animals are not imported here (see Open points below).
 - **Tests:** `test_assets_credits` (both directions), `test_sheet_formats` (sizes, alpha, import flags).
 - **Status:** todo
@@ -314,6 +318,6 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 
 ## Open points the plan does not decide
 
-- **Discovery animals (nine Frakassets critters, CC BY 4.0, "ready" in the manifest):** world-m2 owns the discoveries, so this plan imports none and builds no placement. If you want the sheets imported and credited in PR 2, say so and I add them as a task.
-- **Player kneel pose:** needed only if opening-flow shows the kneel visually; text-only is the fallback. Not planned; I add it as a task only on opening-flow's request.
+- **Discovery animals (decided, owner 2026-11-17):** left out of PR 2. The nine Frakassets critters (manifest item N16, CC BY 4.0, credit "Frakassets", unmodified 16 px sheets with idle, walk, happy and sleep in four directions) sit in the package at `package/s*/frakassets/critters/`. Their paths and attribution requirements are recorded in `docs/lanes/art.md` (T3) for world-m2, which owns the discoveries.
+- **Player kneel pose (decided):** stays conditional on opening-flow. I add a task only on opening-flow's request; text-only is the fallback.
 - **Corgi and Beagle, long female hair, optional dog animations:** outside both PRs.
