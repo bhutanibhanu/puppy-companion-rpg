@@ -44,11 +44,12 @@ sections below and is not on `main`._
   from `data/npcs/` by an `NpcDirector` that Main installs (contract change D-039); NPCs put
   themselves back on the grid after a failed transition (D-038, resolves OQ-D13). 10 tasks plus a
   T9 follow-up and two QA fix rounds, one commit each. Integrated with `main` after world-m1 and display-fill.
-- **encounter-emma-cooper:** built on `feat/encounter-emma-cooper` (not merged, no PR yet). Slice A of the
+- **encounter-emma-cooper:** built on `feat/encounter-emma-cooper` (not merged; PR open for the owner). Slice A of the
   first outing: the Emma and Cooper encounter on the graybox (design: `docs/features/encounter-emma-cooper/design.md`,
-  lane notes: `docs/lanes/encounter.md`). 23 tasks: T1-T21 are committed one per task, T22 is the movie-mode
-  check (it writes the owner's manual checklist, `docs/features/encounter-emma-cooper/visual-check.md`) and T23 is
-  these docs. **Built on the graybox and not yet playtested by the owner.** Verify and QA are still to run. Contract
+  lane notes: `docs/lanes/encounter.md`). 25 tasks, one commit each (T22 is the movie-mode check and the owner's
+  manual checklist, `docs/features/encounter-emma-cooper/visual-check.md`; T24 and T25 are fixes from that check and
+  from QA round 1, plus a contact-rollback fix in round 2). **Built on the graybox and not yet playtested by the owner.**
+  QA record: `docs/features/encounter-emma-cooper/qa.md`. Contract
   changes outside the lane's paths, known limits and merge notes are in `docs/lanes/encounter.md`.
 - **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **Tests:** 593 headless tests pass on `main` (after PR #5). The boot smoke exits 0 with no `ERROR` lines (run
@@ -68,7 +69,7 @@ early December 2026.
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
 | **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
-| encounter-emma-cooper | `feat/encounter-emma-cooper` | **built, not merged** (T1-T21 committed; T22 visual check and T23 docs written next to this; verify and QA still to run) | Slice A on the graybox: Emma and Cooper encounter, five outcomes (`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`), 13 tags in the flag `encounter.emma_cooper.tags`, Q observe, Space actions, test scene `scenes/debug/encounter_test.tscn`. D-047..D-059 and A-022..A-025 are `planned (encounter-emma-cooper)` in this branch. These ids clash with `main` (D-047 is art direction) and with npc-m2's open PR #7 (D-048..D-050, A-022..A-024), so whichever lane merges second renumbers its rows and the comments that cite them (`docs/lanes/encounter.md`, "Integration notes"). Not yet playtested by the owner. Lane notes: `docs/lanes/encounter.md`. Seam: lanes.md §10/§11. |
+| encounter-emma-cooper | `feat/encounter-emma-cooper` | **built, QA done (verifier SHIP; Codex SHIP after 2 fix rounds), PR open for the owner, not merged** | Slice A on the graybox: Emma and Cooper encounter, five outcomes (`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`), 13 tags in the flag `encounter.emma_cooper.tags`, Q observe, Space actions, test scene `scenes/debug/encounter_test.tscn`. D-047..D-059 and A-022..A-025 are `planned (encounter-emma-cooper)` in this branch. These ids were renumbered at the 2026-11-17 merge of `origin/main` to sit after `main`'s D-043 (art direction) and npc-m2's open PR #7 (D-044..D-046, A-019..A-021). If another lane takes them first, whoever merges second renumbers (`docs/lanes/encounter.md`, "Integration notes"). Not yet playtested by the owner. Lane notes: `docs/lanes/encounter.md`. Seam: lanes.md §10/§11. |
 | npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
 | art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
@@ -184,9 +185,9 @@ use the real `PlayerController`, `DogController` and `NpcActor` on the real neig
 `SceneRouter` and `UI` (shared fixture `tests/encounter/encounter_fixture.gd`), never mocks. They cover every
 outcome branch, cleanup for each teardown reason, the camera, the test scene, and a **forced router rollback**
 (`go_to` into a world that refuses the player, so the router frees the new world and re-adds the old one) that
-must leave Emma, Cooper, the puppy and the controls usable. At the last run: **980 passed, 0 failed**, wall
+must leave Emma, Cooper, the puppy and the controls usable. At the last run: **995 passed, 0 failed**, wall
 time about 89 s against the 120 s alarm in `CLAUDE.md` (little headroom: OQ-D16), and the boot smoke exited 0
-with zero `ERROR` lines. A movie-mode check of the real encounter is T22 (`visual-check.md`).
+with zero `ERROR` lines. A movie-mode check of the real encounter was done in T22 (`visual-check.md`).
 
 **Known limits** (full list and follow-ups in `docs/lanes/encounter.md`): the staging search can pick a spot with
 a fence between the dogs (OQ-D14); the 5th opening-menu option needs the arrow keys (OQ-D15); Q for a tier-2 puppy
@@ -236,7 +237,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 
 | Command | Expect |
 |---|---|
-| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. **980 passed, 0 failed** on `feat/encounter-emma-cooper` (not merged), exit 0, wall time about 89 s against the 120 s alarm, boot smoke exit 0 with zero `ERROR` lines. |
+| `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. **995 passed, 0 failed** on `feat/encounter-emma-cooper` (not merged), exit 0, wall time about 89 s against the 120 s alarm, boot smoke exit 0 with zero `ERROR` lines. |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |

@@ -17,7 +17,7 @@ lane's chat can read it now with `git show feat/encounter-emma-cooper:docs/lanes
 
 - Tasks T1-T21 are committed, one per task. T22 (movie-mode check and `visual-check.md`) and T23 (these docs) are
   written next to this file. Verify and Codex QA have **not** run yet. The PR is not open.
-- Tests at the last full run: **980 passed, 0 failed**, wall time about 89 s against the 120 s alarm in
+- Tests at the last full run: **995 passed, 0 failed**, wall time about 89 s against the 120 s alarm in
   `CLAUDE.md` (see follow-up (h)). Boot smoke: exit 0, zero `ERROR` lines.
 - **Built on the graybox and not yet playtested by the owner.** All numbers (`tuning.json`) and all wording
   (`dialogue.json`, `encounter.json`) are provisional dev drafts (A-022, A-023).
@@ -261,12 +261,12 @@ at zoom 1, and the encounter can start again. Recording that Cooper stayed off t
 - **npc-m2 and `data/npcs/emma.json`.** npc-m2 edits the `_note` and adds `step_time_s`. I change `notice_bubble`.
   Keep both: their speed, my greeting text. Also keep my one-line edit to `tests/npc/test_npc_db.gd` (the bubble
   string), or take npc-m2's version of that file and re-apply that one assertion.
-- **Decision and assumption ids.** This branch holds D-047..D-059 and A-022..A-025. `main` already has D-047 (art
-  direction, spec 05), so these move up by at least one: D-047..D-059 → D-048..D-056, and every comment or doc that
-  cites them (in `scripts/encounter/`, `tests/encounter/`, `data/encounters/`, `docs/`) must change with them. npc-m2's
-  open PR #7 also uses D-048..D-050 and A-022..A-024 (checked in `git show feat/npc-m2:docs/DECISIONS.md`), so
-  whichever of the two merges second renumbers its rows past the other's. OQ-D14..OQ-D16 may clash the same way.
-  A search for `D-04` and `D-05` over the encounter paths finds the citations.
+- **Decision and assumption ids.** This branch holds D-047..D-059 and A-022..A-025. They were renumbered on 2026-11-17
+  (when `origin/main` was merged) to sit after `main`'s D-043 (art direction, spec 05) and npc-m2's open PR #7
+  (D-044..D-046, A-019..A-021, checked in `git show feat/npc-m2:docs/DECISIONS.md`), so the two PRs can merge in either
+  order without a clash. If a third lane takes these ids first, whoever merges second renumbers its rows and every comment
+  or doc that cites them (in `scripts/encounter/`, `tests/encounter/`, `data/encounters/`, `docs/`). OQ-D14..OQ-D16 and
+  OQ-G17..OQ-G20 are new ids on this branch, and npc-m2 adds none (it edits OQ-G9 and OQ-D2 only).
 - **opening-flow** must keep the install order in "Contract changes".
 - **`docs/lanes/encounter.md` (this file) and the other docs** reach `main` with the branch. DEV_STATUS, DECISIONS and
   OPEN_QUESTIONS rows are `planned (encounter-emma-cooper)`: flip them to `active` when it merges.

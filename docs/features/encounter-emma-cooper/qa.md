@@ -3,6 +3,29 @@
 Newest round on top. One initial review per lane (Sonnet verifier and Codex in parallel), then targeted verification of fixes
 (CLAUDE.md "QA rule", mvp-plan §9).
 
+## Verdict: SHIP (2026-11-17)
+
+Verifier SHIP (round 1). Codex SHIP after two fix rounds (targeted verification each time). Full suite **995 passed, 0 failed**, boot smoke
+exit 0 with zero ERROR lines, on the merged tree (branch plus `origin/main` at `d2f5aac`).
+
+## Fix round 2 (targeted verification, Codex, fix diff `5a1a6cd..580bde5`): SHIP
+
+Codex's remaining item was blocker 1: a contact whose planned step fails at execution time (after the dry run said possible) could still
+record `POSITIVE_GREETING` and the `greeted` tag. Fixed by the session event `contact_failed` (valid only while a contact resolution is
+pending; it reverts to GREETING), `_contact()` returning whether the dogs really ended adjacent, and the controller dropping the queued
+`resolve` for a contact that did not happen. Codex: FIXED, no new blocker, no non-blocking issues introduced. Tests: 3 session tests, the
+execution-time failure test with a documented test seam, and the restored "recorded once" assertion. Full suite 995 passed.
+
+## Fix round 1 (targeted verification, Codex, fix diff `d78eed8..5a1a6cd`): blocker 1 partly fixed, blockers 2 and 3 FIXED
+
+- Blocker 2 (spawning Cooper before validating the data): FIXED. `_data_ok()` runs before any spawn, and a Cooper spawned by a build whose
+  controller setup fails is freed.
+- Blocker 3 (unbudgeted `go_to` awaits in tests): FIXED. One fixture helper with a time budget; the forced-rollback call still returns the
+  router's real `false`.
+- Blocker 1 (a fence kept the dogs apart but `POSITIVE_GREETING` was recorded): the dry run `_contact_possible()` fixed the fence case;
+  Codex found the execution-time residual, fixed in round 2.
+- Also fixed: the `lock_budget_s` and `retreat_steps` notes in `tuning.json` (validated but not used yet).
+
 ## Round 1 (initial review, 2026-11-17, reviewed at `3521759`)
 
 ### Verifier (Sonnet): SHIP, no blockers
