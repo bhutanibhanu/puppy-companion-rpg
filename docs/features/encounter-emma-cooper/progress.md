@@ -9,7 +9,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 ## Task list
 - [x] T1 — Record decisions, open questions and the lanes.md S1–S9 rows
 - [x] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
-- [ ] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
+- [x] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - [ ] T5 — Pure `Stage.find` (staging search)
 - [ ] T6 — Pure `EncounterSession` state machine
@@ -73,7 +73,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN given a temperament id, `tier0_emote(temperament)` SHALL return `excited` for playful and `curious` otherwise, and the temperament SHALL never change a threshold or an outcome (a grid check).
   - Cooper's transitions (`CALM → EXCITED → PULLING → SETTLED → GREETING`) SHALL be a pure function of (state, event).
 - **Tests:** zones at every distance 0–9; tier over a stat grid; limit and clamp; temperament grid; every Cooper transition and every illegal one.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T3`)
 
 ### T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - **Goal:** Decide the outcome, derive the tags, look up the consequences and the menu, deterministically.
