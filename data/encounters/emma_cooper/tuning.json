@@ -1,0 +1,58 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL playtest tuning (A-019), not gameplay decisions. Every number of the Emma and Cooper encounter lives in this file, separate from logic and dialogue (spec 02 §11), and the test scene can reload it. Distances are Manhattan cells, timings are seconds, stat changes are applied once per game when the encounter completes. Read by scripts/encounter/encounter_db.gd.",
+	"zones": {
+		"_note": "Manhattan distance between the puppy and Cooper (spec 02 §5). observation: >= observation_min. approach: approach_min..approach_max. close: 1..close_max.",
+		"observation_min": 5,
+		"approach_min": 3,
+		"approach_max": 4,
+		"close_max": 2
+	},
+	"staging": {
+		"_note": "Stage.find (design §4.1). walk_max: most steps Emma walks to the stage. observe_min plus staging_margin: least distance from Cooper's start cell to the puppy. lead_reach: how far Cooper may be from Emma. back_room: free cells needed behind Emma. step_back_cells: steps Emma takes in Give them more room. retreat_steps: steps a tier 2 puppy backs up.",
+		"walk_max": 8,
+		"observe_min": 5,
+		"staging_margin": 1,
+		"lead_reach": 2,
+		"back_room": 2,
+		"step_back_cells": 2,
+		"retreat_steps": 2
+	},
+	"leave_radius": 9,
+	"observe_range": 8,
+	"tiers": {
+		"_note": "Reaction tier = one point for each condition that holds, capped at tier_cap. Thresholds are on the 0..100 stat scale.",
+		"stress_gte": 50,
+		"confidence_lte": 40,
+		"social_comfort_lte": 40,
+		"energy_lte": 30,
+		"tier_cap": 2
+	},
+	"pressure": {
+		"_note": "Pressure reaching overwhelm_limit (overwhelm_limit_tier2 at tier 2, never below min_limit) makes Emma step in and the outcome OVERWHELMED.",
+		"overwhelm_limit": 3,
+		"overwhelm_limit_tier2": 2,
+		"min_limit": 1,
+		"continue_pressure": 1,
+		"give_room_relief": 1,
+		"ask_owner_relief": 1
+	},
+	"timings": {
+		"_note": "Seconds, except the two counts. retry_s: pause between blocked-step retries. step_retry_max: retries before a re-plan. settle_timeout_s: longest wait for an actor to stand still. cooper_start_steps: most steps Cooper takes to reach his start cell. react_repeat_s: least time between repeated reaction cues. lock_budget_s: longest the encounter holds an input lock before it gives up and tears down.",
+		"retry_s": 0.3,
+		"step_retry_max": 2,
+		"settle_timeout_s": 3.0,
+		"cooper_start_steps": 4,
+		"react_repeat_s": 1.0,
+		"lock_budget_s": 120.0
+	},
+	"consequences": {
+		"_note": "Stat changes per outcome id, applied once. OVERWHELMED_RECOVERED replaces OVERWHELMED when the player recovered. DECLINED has no penalty (owner decision 4).",
+		"POSITIVE_GREETING": {"confidence": 4, "social_comfort": 5, "bond": 1, "energy": -4},
+		"CALM_OBSERVATION": {"confidence": 2, "social_comfort": 1, "stress": -2},
+		"SUCCESSFUL_INTERVENTION": {"bond": 4, "stress": -3, "confidence": 1},
+		"OVERWHELMED": {"stress": 8, "confidence": -3, "social_comfort": -3},
+		"OVERWHELMED_RECOVERED": {"stress": 3, "confidence": -1, "social_comfort": -1, "bond": 1},
+		"DECLINED": {}
+	}
+}

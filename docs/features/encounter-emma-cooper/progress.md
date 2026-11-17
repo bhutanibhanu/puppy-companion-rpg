@@ -8,7 +8,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 
 ## Task list
 - [x] T1 — Record decisions, open questions and the lanes.md S1–S9 rows
-- [ ] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
+- [x] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
 - [ ] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - [ ] T5 — Pure `Stage.find` (staging search)
@@ -60,7 +60,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN an observation line contains a digit, the loader SHALL reject that row (spec 02 §7: no numbers or ratings). The loader SHALL NOT reject any text for the words it contains (owner adjustment 2).
   - `encounter.json` SHALL carry the encounter id `emma_cooper`, the outcome list of S1 and the tag list of S9 exactly as in `docs/lanes/encounter.md`.
 - **Tests:** a valid load; one test per broken piece (bad id, unknown tag/outcome/emote/cue, a digit in an observation line, non-numeric tuning, a missing file); a test that ordinary words like "tired", "ears" and "tail" load without error in dialogue and closing lines; a test that the shipped ids equal the published lists.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T2`)
 
 ### T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - **Goal:** The deterministic core of the distance and reaction logic, with no nodes.
