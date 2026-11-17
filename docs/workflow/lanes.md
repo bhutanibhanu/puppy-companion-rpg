@@ -104,8 +104,9 @@ Changing any of these goes through the contract-change protocol (§6):
   without a handler, or when the handler returns anything but `true`, `UI.play_dialogue` plays
   the placeholder `lines`. The dialogue lane keys `data/dialogue/` by those ids and never edits
   world scenes.
-- **Commit `.uid` and `.import` files.** `.godot/` is gitignored. Real PNGs must be imported
-  through the editor, because headless `--import` hangs here (D-022, OQ-D6).
+- **Commit `.uid` and `.import` files** (never ignore `*.uid`). `.godot/` is gitignored. Real PNGs
+  and fonts need one scripted headless import per clone or worktree, in every lane (D-060,
+  `docs/lanes/art.md`). CI and export coverage of that step is still open (OQ-D6).
 - **Ownership check before merge:** `git diff --stat main...feat/<slug>` must touch only the
   lane's paths plus listed contract changes and its own sync-doc rows.
 - **Main stays runnable after every merge:** suite and boot smoke green (§9).
@@ -162,7 +163,7 @@ The rules are in `CLAUDE.md` ("Sync docs"). Per lane:
 | Grid | Actors `vacate()` (or `GridMover.release()`, which runs on leaving the tree) before being freed. Blocked steps only turn; nobody pushes anybody. | D-020, D-012 |
 | Camera | After changing `FollowCamera.zoom`, call `refresh()`. Only integer zoom keeps pixels uniform (OQ-D7). Resizes refresh the limits automatically. | D-023 |
 | View size | The view can be larger than 480×270 (aspect `expand`, D-037). Read it from `get_viewport_rect()` or `FollowCamera.get_view_size()`, never from the project setting. Headless tests see 480×270 (the runner pins `keep`). | D-037 |
-| Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs are imported through the editor (headless `--import` hangs). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-022 |
+| Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs and fonts need one scripted import per clone or worktree, in every lane (D-060). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-060 |
 | Tests | Files are `tests/**/test_*.gd` extending `res://tests/test_case.gd`, with `test_*` methods (`assert_eq` is strict on types, plus `assert_true`, `assert_false`, `assert_has`). Error paths are asserted through `get_errors()` (the runner doesn't fail on `push_error`, but does on a `SCRIPT ERROR`). | D-015, D-027 |
 | Test isolation | Every `await` has a frame or time budget (see `_wait_until` in `tests/core/test_main_boot.gd`). Use fresh `preload("res://scripts/core/scene_router.gd").new()` / `ui.gd` instances and inject them (`Main.router`, `Interactable.ui`, `DebugOverlay.router`/`ui`, `Door.router`, `DogController.attach_to_player(router)`). Any test that loads a world with Interactables injects a fresh UI into them (`node.set("ui", ui)`), or `test_ui_queue.gd`'s autoload-idle test fails. A test that changes `GameState` restores it: `var saved := GameState.to_dict()` … `GameState.new_game()` + `GameState.from_dict(saved)`. | D-027, T12 |
 

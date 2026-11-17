@@ -340,16 +340,17 @@ No new autoloads (D-004). State goes into the `GameState` slots the foundation r
 
 ## 8. Environment constraints (known)
 
-- **Headless `--import` hangs here** (killed at 90 s, only an empty `.godot/imported/`).
-  `.godot/` is gitignored, so a fresh clone has no imported resources (D-017, D-022). Two
-  consequences follow:
+- **Real art needs one scripted headless `--import` per clone or worktree** (D-060,
+  `docs/lanes/art.md`). The earlier hang (killed at 90 s, only an empty `.godot/imported/`) was a
+  blocked macOS camera-service call, cleared by a restart and update. `.godot/` is gitignored, so a
+  fresh clone has no imported resources until that step runs (D-017, D-022). Consequences:
   - **No `class_name`** for cross-referenced scripts. The global class cache lives in
     `.godot/`, and only the editor or an import pass writes it. Use `preload` paths (D-017).
-  - **No imported assets at runtime yet.** A committed PNG can't be `load()`ed from a fresh
-    clone, so the graybox TileSet is built in code (`placeholder_tileset.gd`) and actors are
-    ColorRects (D-022). Real art must be imported through the editor (see
-    [`visual-direction.md`](visual-direction.md)). How tests and exports handle imported art
-    is open (OQ-D6).
+  - **Imported assets need the step first.** A committed PNG can't be `load()`ed from a clone
+    that hasn't run it. The graybox TileSet is still built in code (`placeholder_tileset.gd`) and
+    actors are ColorRects (D-022); real art arrives with art-pass-1 (see
+    [`visual-direction.md`](visual-direction.md)). Commit `.import` and `.uid` files. How CI and
+    exports run the step is still open (OQ-D6, OQ-D5, OQ-D3).
 - **Text scenes:** `.tscn` files are hand-written and reviewed in diffs. Keep node paths
   stable (`GridMover`, `Actors`, `Tiles`, `Body`), because code looks them up by name.
 - **Export templates aren't installed** on this machine (no
