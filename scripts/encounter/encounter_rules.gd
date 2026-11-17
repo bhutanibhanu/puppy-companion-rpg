@@ -1,14 +1,20 @@
-## Pure rules A of the Emma and Cooper encounter (encounter-emma-cooper T3; design §5.5, §6.1,
-## §6.2). Zones, the puppy's reaction tier, overwhelm pressure and Cooper's state machine. A
-## RefCounted holding only `static func`s: no node, no autoload, no GameState, no file reads, no
-## RNG. Every number comes in as a dictionary the caller got from EncounterDB (get_tuning(name),
-## get_puppy_tiers()). Same inputs always give the same output.
+## Pure rules of the Emma and Cooper encounter (encounter-emma-cooper T3 and T4; design §5.5,
+## §6.1 to §6.5). Part A: zones, the puppy's reaction tier, overwhelm pressure and Cooper's state
+## machine. Part B: outcome, tags, consequences, menu availability and the once-only completion
+## block. A RefCounted holding only `static func`s: no node, no autoload, no file reads, no RNG.
+## Every number comes in as a dictionary the caller got from EncounterDB (get_tuning(name),
+## get_puppy_tiers(), get_tuning("consequences"), get_tags()). Same inputs always give the same
+## output. The one function that writes state is `complete()`, which writes to the GameState
+## instance it is handed (duck-typed, never the autoload by name).
+## A temperament never enters any function here except the puppy_reaction emote (design §6.1).
 ## Reference it as `const EncounterRules := preload("res://scripts/encounter/encounter_rules.gd")` (D-017).
 ##
 ## Constants: ZONE_OBSERVATION / ZONE_APPROACH / ZONE_CLOSE (zone names), COOPER_CALM /
 ## COOPER_EXCITED / COOPER_PULLING / COOPER_SETTLED / COOPER_GREETING (Cooper's states, the same
 ## strings as EncounterDB.COOPER_STATES), EV_PUPPY_IN_APPROACH / EV_PLAYER_CONTINUES /
-## EV_ASK_OWNER / EV_GIVE_ROOM / EV_CONTACT / EV_RESET (Cooper's events).
+## EV_ASK_OWNER / EV_GIVE_ROOM / EV_CONTACT / EV_RESET (Cooper's events), OUTCOME_* (the five
+## outcome ids, the same strings as EncounterDB.OUTCOMES), OUTCOME_RECOVERED_KEY (the consequences
+## key for an overwhelmed-then-recovered puppy), PHASE_* (the menu phases).
 ##
 ## Functions:
 ##  distance(a: Vector2i, b: Vector2i) -> int
@@ -51,6 +57,41 @@
 ##   CALM, EXCITED, PULLING or SETTLED --contact--> GREETING (the caller decides when contact
 ##       happens, this only allows it)
 ##   any state --reset--> CALM
+##
+## Part B (T4). The `history` Dictionary is what the session recorded; all keys are optional and a
+## missing key means false (or "" for `decision`). `decision`: "decline" | "watch" | "greet" | "".
+## Bools: asked_experience, asked_excited (Emma's two optional questions), observed_before_decision
+## (Q used before the decision), watch_only (the no-room "watch here" branch), staged, unease_shown,
+## continued_while_uneasy (a Continue chosen while the puppy showed unease), gave_room, asked_owner,
+## ended, contact, limit_reached, recovered, acted_before_limit (Give room, Ask Emma or End chosen
+## after unease was shown and before the limit), walked_away.
+##
+##  decide_outcome(history: Dictionary) -> String
+##      Design §6.3, first match wins: decision "decline" -> DECLINED; limit_reached ->
+##      OVERWHELMED; contact -> POSITIVE_GREETING; unease_shown and acted_before_limit ->
+##      SUCCESSFUL_INTERVENTION; else CALM_OBSERVATION (watch-and-end, a greeting ended or given
+##      room with no unease and no contact, and walking away from a calm state).
+##  derive_tags(history: Dictionary, vocabulary: Array) -> Array[String]
+##      Only tags in `vocabulary` (pass EncounterDB.get_tags()), in vocabulary order, no
+##      duplicates, defined as in docs/lanes/encounter.md. `stepped_back` means the player gave
+##      them more room (Emma led Cooper back), NOT that the player moved.
+##  consequences(outcome: String, recovered: bool, consequences_cfg: Dictionary) -> Dictionary
+##      `consequences_cfg` is get_tuning("consequences"). Returns a copy of the stat deltas: the
+##      OVERWHELMED_RECOVERED entry when outcome is OVERWHELMED and recovered, DECLINED gives {}
+##      (no penalty). An unknown outcome returns {} with a push_warning.
+##  menu(state: Dictionary) -> Array[String]
+##      Action ids that apply, in this order. `state`: phase (PHASE_OBSERVING / PHASE_GREETING /
+##      PHASE_RECOVERY / PHASE_NO_STAGE), cooper_state, has_room_behind, staged, checkpoint.
+##      GREETING: continue (only at a checkpoint), give_room (only with room behind), ask_owner
+##      (only while Cooper is EXCITED or PULLING), end. OBSERVING: keep_watching, say_hi (only when
+##      staged), end. RECOVERY: give_room (only with room behind), ask_owner, end. NO_STAGE:
+##      watch_here, goodbye. Unknown phase gives [].
+##  complete(state: Object, encounter_id, outcome, tags_flag, tags: Array, deltas: Dictionary) -> bool
+##      The once-only block, synchronous, never emits. `state` is a GameState (autoload or a fresh
+##      instance). Calls state.record_encounter first. When that returns false, returns false and
+##      changes nothing. Otherwise sets the tags flag (a plain Array of Strings), then applies the
+##      deltas to state.puppy (skipped when empty) and returns true. The controller emits its signal
+##      after a true return.
 extends RefCounted
 
 const Self := preload("res://scripts/encounter/encounter_rules.gd")
@@ -87,6 +128,18 @@ const COOPER_TRANSITIONS: Dictionary = {
 }
 
 const TIER_MAX: int = 2
+
+const OUTCOME_POSITIVE_GREETING: String = "POSITIVE_GREETING"
+const OUTCOME_CALM_OBSERVATION: String = "CALM_OBSERVATION"
+const OUTCOME_SUCCESSFUL_INTERVENTION: String = "SUCCESSFUL_INTERVENTION"
+const OUTCOME_OVERWHELMED: String = "OVERWHELMED"
+const OUTCOME_DECLINED: String = "DECLINED"
+const OUTCOME_RECOVERED_KEY: String = "OVERWHELMED_RECOVERED"
+
+const PHASE_OBSERVING: String = "OBSERVING"
+const PHASE_GREETING: String = "GREETING"
+const PHASE_RECOVERY: String = "RECOVERY"
+const PHASE_NO_STAGE: String = "NO_STAGE"
 
 
 # --- Zones ---
@@ -151,3 +204,111 @@ static func cooper_next(state: String, event: String) -> String:
 	if not cooper_can(state, event):
 		return state
 	return COOPER_TRANSITIONS[event][state]
+
+
+# --- Outcome, tags, consequences (design §6.3 to §6.5) ---
+
+static func _flag(history: Dictionary, key: String) -> bool:
+	return history.get(key, false) == true
+
+
+static func decide_outcome(history: Dictionary) -> String:
+	if str(history.get("decision", "")) == "decline":
+		return OUTCOME_DECLINED
+	if _flag(history, "limit_reached"):
+		return OUTCOME_OVERWHELMED
+	if _flag(history, "contact"):
+		return OUTCOME_POSITIVE_GREETING
+	if _flag(history, "unease_shown") and _flag(history, "acted_before_limit"):
+		return OUTCOME_SUCCESSFUL_INTERVENTION
+	return OUTCOME_CALM_OBSERVATION
+
+
+static func derive_tags(history: Dictionary, vocabulary: Array) -> Array[String]:
+	var decision: String = str(history.get("decision", ""))
+	var limit: bool = _flag(history, "limit_reached")
+	var contact: bool = _flag(history, "contact")
+	var held: Dictionary = {
+		"asked_questions": _flag(history, "asked_experience") or _flag(history, "asked_excited"),
+		"observed_first": _flag(history, "observed_before_decision"),
+		"declined_politely": decision == "decline",
+		"watched_from_distance": decision == "watch" or _flag(history, "watch_only"),
+		"approached_gradually": decision == "greet" and _flag(history, "staged")
+				and not _flag(history, "continued_while_uneasy"),
+		"noticed_discomfort": _flag(history, "unease_shown") and _flag(history, "acted_before_limit"),
+		# stepped_back means the player GAVE THEM MORE ROOM (Emma led Cooper back). The player
+		# did not move backward, and no text may claim they did.
+		"stepped_back": _flag(history, "gave_room"),
+		"asked_owner": _flag(history, "asked_owner"),
+		"ended_early": _flag(history, "ended") and not contact,
+		"pushed_past_discomfort": limit,
+		"recovered": limit and _flag(history, "recovered"),
+		"greeted": contact,
+		"walked_away": _flag(history, "walked_away"),
+	}
+	var tags: Array[String] = []
+	for entry: Variant in vocabulary:
+		var tag: String = str(entry)
+		if held.get(tag, false) == true and not tags.has(tag):
+			tags.append(tag)
+	return tags
+
+
+static func consequences(outcome: String, recovered: bool, consequences_cfg: Dictionary) -> Dictionary:
+	var key: String = outcome
+	if outcome == OUTCOME_OVERWHELMED and recovered:
+		key = OUTCOME_RECOVERED_KEY
+	var entry: Variant = consequences_cfg.get(key)
+	if entry is Dictionary:
+		return entry.duplicate(true)
+	if outcome == OUTCOME_DECLINED:
+		return {}
+	push_warning("EncounterRules.consequences: no consequences for outcome \"%s\"" % outcome)
+	return {}
+
+
+# --- Menu availability ---
+
+static func menu(state: Dictionary) -> Array[String]:
+	var phase: String = str(state.get("phase", ""))
+	var room: bool = state.get("has_room_behind", false) == true
+	var ids: Array[String] = []
+	match phase:
+		PHASE_GREETING:
+			var cooper: String = str(state.get("cooper_state", ""))
+			if state.get("checkpoint", false) == true:
+				ids.append("continue")
+			if room:
+				ids.append("give_room")
+			if cooper == COOPER_EXCITED or cooper == COOPER_PULLING:
+				ids.append("ask_owner")
+			ids.append("end")
+		PHASE_OBSERVING:
+			ids.append("keep_watching")
+			if state.get("staged", false) == true:
+				ids.append("say_hi")
+			ids.append("end")
+		PHASE_RECOVERY:
+			if room:
+				ids.append("give_room")
+			ids.append("ask_owner")
+			ids.append("end")
+		PHASE_NO_STAGE:
+			ids.append("watch_here")
+			ids.append("goodbye")
+	return ids
+
+
+# --- The once-only completion block ---
+
+static func complete(state: Object, encounter_id: String, outcome: String, tags_flag: String,
+		tags: Array, deltas: Dictionary) -> bool:
+	if not state.record_encounter(encounter_id, outcome):
+		return false
+	var plain: Array = []
+	for tag: Variant in tags:
+		plain.append(str(tag))
+	state.set_flag(tags_flag, plain)
+	if not deltas.is_empty():
+		state.puppy.apply(deltas)
+	return true

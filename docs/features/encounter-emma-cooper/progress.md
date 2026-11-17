@@ -10,7 +10,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T1 — Record decisions, open questions and the lanes.md S1–S9 rows
 - [x] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
 - [x] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
-- [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
+- [x] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
 - [x] T5 — Pure `Stage.find` (staging search)
 - [ ] T6 — Pure `EncounterSession` state machine
 - [x] T7 — `npc_actor.gd`: take, step and release control of Emma (S3)
@@ -86,7 +86,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `menu(state)` SHALL return only the actions that apply: Give them more room only when there is room behind Emma, Ask Emma only while Cooper is `EXCITED` or `PULLING`, End always in GREETING and OBSERVING.
   - `complete(game_state, id, outcome, tags, deltas) -> bool` SHALL call `record_encounter` first and, only if it returned true, write the tags flag then apply the deltas. WHEN it returns false it SHALL change nothing.
 - **Tests:** every branch's outcome and tag set (decline, watch, greet-calm, greet-contact, give-room intervention, ask-owner, end early, overwhelmed, overwhelmed + recovered, walked away); the menu per state; consequence lookup incl. `DECLINED`; `complete()` run twice leaves `to_dict()` identical after the second run (fresh `GameState` instance).
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T4`)
 
 ### T5 — Pure `Stage.find` (staging search)
 - **Goal:** Find where Emma can walk to so the dogs start 5+ apart with room and a safe retreat, from the actual positions.
@@ -224,7 +224,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ### T16 — Observation cue table, Q builder and the graybox-truth checks
 - **Goal:** Q lines that describe only what is drawn and done, tied to the same state that picks the emote and the move.
 - **Depends on:** T2, T3
-- **Files (expected):** `data/encounters/emma_cooper/encounter.json` (cue table), `scripts/encounter/encounter_rules.gd` (the builder), `tests/encounter/test_observation.gd`
+- **Files (expected):** `data/encounters/emma_cooper/encounter.json` (cue table, unchanged: T2 already covers it), `scripts/encounter/encounter_observe.gd` (the builder, its own file so it did not clash with T4), `tests/encounter/test_observation.gd`
 - **Acceptance:**
   - WHEN given the dogs' current shown emote, held action and the zone, `observe(...)` SHALL find the cue row and return the puppy line, Cooper's line and a distance phrase in words (far apart / a few steps apart / right next to each other), with no numbers.
   - EVERY row SHALL have a cue naming a drawn emote kind that exists in `behavior.json` and/or a move that exists in the hooks, a non-empty line and no digits. It SHALL NOT use `DogController.describe()`. There SHALL be no word filter (owner adjustment 2); the discipline is the cue table, these focused tests and the visual review (T22).
