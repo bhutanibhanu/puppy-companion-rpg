@@ -1,6 +1,6 @@
 {
 	"_provisional": true,
-	"_note": "PROVISIONAL playtest tuning (A-019), not gameplay decisions. Every number of the Emma and Cooper encounter lives in this file, separate from logic and dialogue (spec 02 §11), and the test scene can reload it. Distances are Manhattan cells, timings are seconds, stat changes are applied once per game when the encounter completes. Read by scripts/encounter/encounter_db.gd.",
+	"_note": "PROVISIONAL playtest tuning (A-022), not gameplay decisions. Every number of the Emma and Cooper encounter lives in this file, separate from logic and dialogue (spec 02 §11), and the test scene can reload it. Distances are Manhattan cells, timings are seconds, stat changes are applied once per game when the encounter completes. Read by scripts/encounter/encounter_db.gd.",
 	"zones": {
 		"_note": "Manhattan distance between the puppy and Cooper (spec 02 §5). observation: >= observation_min. approach: approach_min..approach_max. close: 1..close_max.",
 		"observation_min": 5,

@@ -2,7 +2,7 @@
 
 Notes for the encounter lane (`scripts/encounter/`, `data/encounters/`,
 `scenes/debug/encounter_test.tscn`, `tests/encounter/`). Decisions live in `docs/DECISIONS.md`
-(D-043..D-055, A-019..A-022, all `planned (encounter-emma-cooper)` until the branch merges); this file points
+(D-047..D-059, A-022..A-025, all `planned (encounter-emma-cooper)` until the branch merges); this file points
 at them. The text below is **as built** on `feat/encounter-emma-cooper` (written after T21).
 
 Design: [`docs/features/encounter-emma-cooper/design.md`](../features/encounter-emma-cooper/design.md)
@@ -20,7 +20,7 @@ lane's chat can read it now with `git show feat/encounter-emma-cooper:docs/lanes
 - Tests at the last full run: **980 passed, 0 failed**, wall time about 89 s against the 120 s alarm in
   `CLAUDE.md` (see follow-up (h)). Boot smoke: exit 0, zero `ERROR` lines.
 - **Built on the graybox and not yet playtested by the owner.** All numbers (`tuning.json`) and all wording
-  (`dialogue.json`, `encounter.json`) are provisional dev drafts (A-019, A-020).
+  (`dialogue.json`, `encounter.json`) are provisional dev drafts (A-022, A-023).
 - Where the data is: `data/encounters/emma_cooper/{encounter,tuning,dialogue}.json`. The lane's tests are in
   `tests/encounter/` (21 test files plus a shared fixture, a flow helper and `rollback_scenes.json`).
 
@@ -119,7 +119,7 @@ The full contract is in the file header. In short:
 
 ### `EncounterDirector` and `EncounterController`
 
-`scripts/encounter/encounter_director.gd` (Node, child of Main named `EncounterDirector`, D-048):
+`scripts/encounter/encounter_director.gd` (Node, child of Main named `EncounterDirector`, D-052):
 
 - Injectable (all optional, set before the first swap): `router`, `ui`, `db`, `talk_db`, `npc_director`,
   `puppy`, `state`. Defaults: the `SceneRouter` / `UI` / `GameState` autoloads, `EncounterDB.load_default()`, and
@@ -148,7 +148,7 @@ The full contract is in the file header. In short:
   `controller_freed`. One `teardown(reason)` releases the input lock `encounter`, Emma's talk override and control,
   Cooper's and the puppy's holds, the no-swap guard and the camera helper, and disconnects everything it connected.
 - The input lock reason `encounter` is held from staging to the end. The player/puppy swap (D-024) is off from
-  staging to the end (D-049).
+  staging to the end (D-053).
 - The Q lines are built by `scripts/encounter/encounter_observe.gd` (a static, pure `observe(db, view)`), from the
   cue table in `encounter.json` and what the dogs show at that moment. `DogController.describe()` is never used.
 
@@ -189,7 +189,7 @@ Everything outside `scripts/encounter/`, `data/encounters/`, `scenes/debug/`, `t
 | File | Exact change | Why | Lanes affected |
 |---|---|---|---|
 | `scripts/npc/npc_actor.gd` | The S3/S4 methods above (about 130 lines, additive). Three small edits in existing code: `tick()` feeds `interacting = _controlled or busy` and returns after the routine's timers while controlled, `_exit_tree()` calls `clear_talk_override()`, and `_apply_ui()` points the Interactable at the actor while an override is set. Tests: `tests/encounter/test_npc_control.gd`, `test_npc_talk_override.gd`. | Take control of Emma, and let the encounter take the talk. | npc: npc-m2 (PR #7) edits `configure()` (one line, speed) in the same file. The second to merge keeps both sides. |
-| `scripts/core/main.gd` | `_install_encounters()` (idempotent) adds an `EncounterDirector` child named `EncounterDirector`, bound to Main's router. `get_encounter_director()` (null before `_ready`). Called in `_ready()` right after `_install_npcs()`, before the first `go_to`. | Installs the encounter without a fifth autoload (D-004, D-048). | **opening-flow must keep this order** when it replaces `_ready()`: `WindowFit.fit` → `_install_dialogue()` → `_install_npcs()` → `_install_encounters()` → first `go_to`. |
+| `scripts/core/main.gd` | `_install_encounters()` (idempotent) adds an `EncounterDirector` child named `EncounterDirector`, bound to Main's router. `get_encounter_director()` (null before `_ready`). Called in `_ready()` right after `_install_npcs()`, before the first `go_to`. | Installs the encounter without a fifth autoload (D-004, D-052). | **opening-flow must keep this order** when it replaces `_ready()`: `WindowFit.fit` → `_install_dialogue()` → `_install_npcs()` → `_install_encounters()` → first `go_to`. |
 | `tests/core/test_main_boot.gd` | One new test (`test_main_installs_the_encounter_director_while_it_lives`) and one line in the existing walkthrough that injects the fresh UI into the director. | Same as npc-m1's edit. | integrator (owns the test). |
 | `tests/npc/test_npc_db.gd` | One assertion line: Emma's `notice_bubble`. | Follows the `emma.json` change. | npc. |
 | `data/npcs/emma.json` | `notice_bubble` → "Aww, is that your puppy? He's adorable!" (spec 02 §8). One string. | The intro speech bubble is the spec's line. | npc: npc-m2 also edits this file (`_note` and `step_time_s`). Integration keeps **both**: their speed and my greeting text. |
@@ -205,7 +205,7 @@ router re-places only the player, persistent actors and NPC actors. Emma re-regi
 but Cooper is a plain `DogController`, so he comes back **off the grid**. Mid-encounter, the controller holds
 Cooper and the puppy and holds an input lock, so it has to give those back as well.
 
-The repair, all inside the lane's paths (D-055):
+The repair, all inside the lane's paths (D-059):
 
 1. **The controller cancels itself.** Emma's `tree_exiting` fires when her world leaves the tree. The controller
    tears down with reason `scene_changed` while the router is transitioning (`world_detached` otherwise), records
@@ -261,10 +261,10 @@ at zoom 1, and the encounter can start again. Recording that Cooper stayed off t
 - **npc-m2 and `data/npcs/emma.json`.** npc-m2 edits the `_note` and adds `step_time_s`. I change `notice_bubble`.
   Keep both: their speed, my greeting text. Also keep my one-line edit to `tests/npc/test_npc_db.gd` (the bubble
   string), or take npc-m2's version of that file and re-apply that one assertion.
-- **Decision and assumption ids.** This branch holds D-043..D-055 and A-019..A-022. `main` already has D-043 (art
-  direction, spec 05), so these move up by at least one: D-043..D-055 → D-044..D-056, and every comment or doc that
+- **Decision and assumption ids.** This branch holds D-047..D-059 and A-022..A-025. `main` already has D-047 (art
+  direction, spec 05), so these move up by at least one: D-047..D-059 → D-048..D-056, and every comment or doc that
   cites them (in `scripts/encounter/`, `tests/encounter/`, `data/encounters/`, `docs/`) must change with them. npc-m2's
-  open PR #7 also uses D-044..D-046 and A-019..A-021 (checked in `git show feat/npc-m2:docs/DECISIONS.md`), so
+  open PR #7 also uses D-048..D-050 and A-022..A-024 (checked in `git show feat/npc-m2:docs/DECISIONS.md`), so
   whichever of the two merges second renumbers its rows past the other's. OQ-D14..OQ-D16 may clash the same way.
   A search for `D-04` and `D-05` over the encounter paths finds the citations.
 - **opening-flow** must keep the install order in "Contract changes".
@@ -319,5 +319,5 @@ All numbers to adjust are in `data/encounters/emma_cooper/tuning.json`. The test
 
 ## Assumptions
 
-D-043..D-055 and A-019..A-022 in `docs/DECISIONS.md` (all `planned (encounter-emma-cooper)`). Gameplay questions for
+D-047..D-059 and A-022..A-025 in `docs/DECISIONS.md` (all `planned (encounter-emma-cooper)`). Gameplay questions for
 the design team: OQ-G17..OQ-G20 in `docs/OPEN_QUESTIONS.md`. Development questions from this lane: OQ-D14..OQ-D16.

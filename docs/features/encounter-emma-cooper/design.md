@@ -577,7 +577,7 @@ from this list, the code and this list are right. Lane notes: [`docs/lanes/encou
   (not the director), and a later check that fits again releases it.
 - **Rollback.** A failed router swap cancels the controller (Emma's `tree_exiting`). A `CooperKeeper` node under
   Cooper puts him back on the grid beside Emma as her bound follower, and the director waits for the swap to end
-  and builds a fresh controller, so the encounter can start again. This is decision D-055. §10 only said the
+  and builds a fresh controller, so the encounter can start again. This is decision D-059. §10 only said the
   repair would stay inside the lane's paths.
 - **Test scene.** `scenes/debug/encounter_test.tscn` instances the real `main.tscn`, goes to the neighborhood
   and places the player beside Emma. Keys: F6 temperament, F7 stat preset, F8 restart, F9 reload `tuning.json`. It
@@ -596,4 +596,4 @@ from this list, the code and this list are right. Lane notes: [`docs/lanes/encou
   asking Emma is the data label "Ask Emma to hold Cooper". Closing lines are in `dialogue.json`
   (`emma_cooper.closing.<outcome>`), not in `encounter.json`.
 - **Numbers.** The tests ran 980 passed, 0 failed (about 89 s against the 120 s alarm). Every number is still
-  provisional (A-019).
+  provisional (A-022).

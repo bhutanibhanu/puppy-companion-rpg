@@ -318,11 +318,11 @@ Verify + QA run automatically: the Sonnet verifier and Codex in parallel, once, 
 ### T24 — Visual-check fixes (added after T22, owner milestone mode: in scope, no design decision)
 - **Goal:** Fix the two player-facing problems the movie-mode check found (visual-check.md problems 2 and 4).
 - **Depends on:** T22
-- **Files (expected):** `scripts/encounter/encounter_controller.gd`, `scripts/encounter/encounter_observe.gd` (only if needed), `tests/encounter/*`, `docs/features/encounter-emma-cooper/visual-check.md`, `docs/DECISIONS.md` (A-019 text)
+- **Files (expected):** `scripts/encounter/encounter_controller.gd`, `scripts/encounter/encounter_observe.gd` (only if needed), `tests/encounter/*`, `docs/features/encounter-emma-cooper/visual-check.md`, `docs/DECISIONS.md` (A-022 text)
 - **Acceptance:**
   - WHEN the player presses Q before talking, with Emma and Cooper near and idle, the toast SHALL include the puppy and Cooper lines, not only the distance phrase. A dog that is standing still and not mid-step SHALL be described as still. The cue-to-frame rule is unchanged: a line is shown only when the dog's displayed emote and move equal the row's cue.
   - WHEN the player picks Give them more room, Emma and Cooper SHALL move directly away from the puppy's current position (the dominant axis from the puppy to Emma at that moment), not along the axis stored at staging time, and SHALL stop early when the next cell is not free. The interleaving rule (Cooper within `lead_reach` at every frame) and the lasting-gap rule still hold.
-  - The changed `timings.cooper_start_steps` (4 to 8, found in the frames) SHALL be recorded in A-019.
+  - The changed `timings.cooper_start_steps` (4 to 8, found in the frames) SHALL be recorded in A-022.
 - **Tests:** a pre-talk Q test asserting both dog lines appear and match the displayed emotes; a Give-room test where the player has walked around to the opposite side of the stage axis and the gap still grows away from the puppy with the lead sampled every frame; existing tests unchanged and the full suite green.
 - **Status:** done (commit `feat(encounter-emma-cooper): T24`)
 

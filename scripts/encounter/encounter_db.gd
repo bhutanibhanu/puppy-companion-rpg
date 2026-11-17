@@ -1,5 +1,5 @@
 ## Encounter data loader and validator (encounter-emma-cooper T2; design §5.1, §5.8; DECISIONS
-## D-027, A-019). Reads data/encounters/emma_cooper/encounter.json (ids, Cooper, the cue and
+## D-027, A-022). Reads data/encounters/emma_cooper/encounter.json (ids, Cooper, the cue and
 ## observation table, menus) and tuning.json (every number). A RefCounted, not an autoload (D-004).
 ## Reference it as `const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")` (D-017).
 ##
