@@ -182,8 +182,12 @@ bound to an `NpcMemory`:
   for the `outcome` variant, and `{"npc": "emma", "tag": "..."}`, `{"npc": "emma",
   "relationship": "..."}`. Because each NPC matches exactly **one** variant, authored order in
   the dialogue data no longer decides priority (it resolves OQ-G9 as the plan describes it).
-- effect `npc_event`: `{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}` and a
-  tag-recording form, validated like every other form (an invalid one is a load error, D-027).
+- effect `npc_event`, with three bodies, validated like every other form (an invalid one is a load
+  error, D-027): `{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}`,
+  `{"npc_event": {"npc": "emma", "met": true}}`, and `{"npc_event": {"npc": "emma",
+  "interaction": {...}}}`, which runs `record_interaction` with an authored dictionary (so a
+  dialogue can record a tag-bearing event). _Plan note: the first draft said "a tag-recording form";
+  the published API has no bare tag write, so this is built as the `interaction` body instead._
 
 **npc-m2 proves this seam with fixture dialogue only.** npc-m3 owns the production wiring (handing
 `Main`'s dialogue director a DB built with these rules) and Emma's first real memory-aware lines
