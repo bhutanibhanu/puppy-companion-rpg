@@ -1,12 +1,18 @@
 # Design: encounter-emma-cooper (Slice A)
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 (and gives AC-8 and AC-10 their inputs through S1/S9) · beats 3 (Emma & Cooper) · pending: PD-4 (not used: the leash's attached state is never read), PD-1/PD-5/PD-6 (not touched)
+Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 (and gives AC-8 and AC-10 their inputs through S1/S9) · beats 3 (Emma & Cooper) · pending: PD-4 (not used: the leash's attached state is never read), PD-1/PD-5/PD-6 (not touched here; PD-5 is npc-m2's)
 
-_Lane: encounter. Branch `feat/encounter-emma-cooper`, worktree `../puppy-companion-rpg-encounter-emma-cooper`.
-Read before writing this: CLAUDE.md, `docs/mvp-plan.md` (all), specs 02, 06, 07, `docs/workflow/lanes.md`,
-`docs/GAME_DESIGN.md`, `docs/lanes/{puppy,world,npc,dialogue}.md`, and the code behind S3–S5
-(`npc_actor.gd`, `npc_routine.gd`, `npc_director.gd`, `dog_controller.gd`, `camera_focus.gd`, the dialogue
-runner). `docs/lanes/encounter.md` named in the lane prompt doesn't exist yet; this lane creates it (T1)._
+_Lane: encounter. Branch `feat/encounter-emma-cooper`, worktree `../puppy-companion-rpg-encounter-emma-cooper`._
+
+**Status:** approved by the owner with corrections at checkpoint 1 (2026-11-16). The corrections are applied
+in this revision and listed in §12. The shared interfaces are published in
+[`docs/lanes/encounter.md`](../../lanes/encounter.md).
+
+_Read before writing: CLAUDE.md, `docs/mvp-plan.md` (all), specs 02, 06, 07, `docs/workflow/lanes.md`,
+`docs/GAME_DESIGN.md`, `docs/lanes/{puppy,world,npc,dialogue}.md`, the code behind S3–S5 (`npc_actor.gd`,
+`npc_routine.gd`, `npc_director.gd`, `dog_controller.gd`, `trail_follow.gd`, `grid_mover.gd`,
+`camera_focus.gd`, the dialogue runner), and npc-m2's published design (`git show
+feat/npc-m2:docs/lanes/npc.md`)._
 
 ## 1. Goal and scope
 
@@ -24,315 +30,372 @@ branch without replaying the game (02 §14).
 - Taking control of Emma (S3) and E on Emma (S4).
 
 **Out (other lanes, or future):**
-- Memory, repeat meetings and Emma's speed → npc-m2/m3.
+- Memory, repeat meetings, Emma's speed and cooldown → npc-m2/m3.
 - The reflection → day-flow.
 - Kneel to reassure and the recognition emote → puppy-m2.
 - Real art, audio.
-- Encounter camera **zoom** (mvp-plan §2 lists OQ-D7 as future: see §5.9).
+- Encounter camera **zoom** (mvp-plan §2 lists OQ-D7 as future: §5.9).
 - Save/load (07 §1).
+- Drawing a leash (PD-4 is pending), so nothing here claims one is visible.
 
-AC-5/6/7 are checked by tests plus a movie-mode capture (§9).
+AC-5/6/7 are checked by tests with the real controllers plus a movie-mode capture (§9).
 
-## 2. What I found that the docs leave open or that needs a call
+## 2. What I found that the docs leave open
 
-1. **Tags can't ride on `record_encounter`.** S9 says tags are "delivered with completion", but core
-   `GameState.record_encounter(id, outcome)` stores only `{outcome, completed}` and S2 forbids changing
-   it. **Proposal (E5):** the encounter writes the tags as an ordinary flag
-   `encounter.emma_cooper.tags` (an Array of Strings, in vocabulary order) in the same synchronous step
-   that records the outcome (no `await` between), so "completed" always implies "tags present". It also emits a signal on its own director
-   (`encounter_completed(id, outcome, tags)`) for npc-m3, so no core `Events` change is needed. Flags
-   already round-trip through `to_dict`/`from_dict` (tested in §9).
-2. **E on Emma goes through core `Interactable` → `UI.play_dialogue` → the dialogue lane's handler.**
-   The encounter owns neither. **Proposal (E4):** the S3 change to `npc_actor.gd` also adds a small *talk
-   override* (§5.2), so the encounter takes the talk without touching `Interactable`, `UI` or the handler.
-3. **Emma's routine stops are outside `area:encounter` (D-035) and 14+ cells from it.** The meadow
-   can't be "where she stands". That decides S8 (§4, needs your approval).
-4. **Main must install the encounter node.** Same pattern as `_install_dialogue` (D-031) and
-   `_install_npcs` (D-039). A listed change to `scripts/core/main.gd` (§7). opening-flow must keep the
-   call.
-5. **Zoom.** The lane prompt says to use the camera focus helper; mvp-plan §2 lists encounter camera zoom
-   as future. **Resolution:** keep zoom 1 and use the helper only when the four actors don't already fit
-   (§5.9). Raising zoom later is one constant.
-6. **The first meeting will often be at the park gate** (`waypoint:sidewalk_park` (12,12) is a 1-wide
-   sidewalk beside the road, two cells from where the player arrives). So the encounter has to cope with
-   "no room where she stands" (§4).
+1. **Tags can't ride on `record_encounter`** (core stores only `{outcome, completed}`, S2 forbids changing
+   it). Resolved (owner decision 2): the encounter writes the tags as a flag
+   `encounter.emma_cooper.tags` and also emits a signal on its own director. §6.4 fixes the order.
+2. **E on Emma goes through core `Interactable` → `UI.play_dialogue` → the dialogue lane's handler.** The
+   encounter owns none of them. Resolved (owner decision 3): a talk override on `npc_actor.gd` (§5.2).
+3. **Emma's routine stops are outside `area:encounter` (D-035) and 14+ cells from it**, and the likeliest
+   first meeting, the park gate (`waypoint:sidewalk_park` (12,12)), is a one-tile sidewalk. Resolved (owner
+   decision 1): Option A, staging in place (§4.1).
+4. **Main must install the encounter node** (owner decision 5; §7 gives the order).
+5. **Zoom:** the lane prompt says use the focus helper; mvp-plan §2 lists encounter zoom as future. Kept at
+   zoom 1, helper only when the actors don't fit (§5.9).
+6. **The graybox draws very little.** A dog is a colored square with a facing indicator, an emote label
+   (`?` `!` `...`), steps, and (idle only) a hop. There are no ears, tail, posture, sit, lean, bark or
+   leash. Everything the encounter says about the dogs must be limited to that (owner correction, §5.8).
+7. **The first-draft design had four movement contradictions**, fixed here: Cooper's setup (§5.3), a
+   lasting Step back (§6.2), an enforced no-swap rule (§5.4), and integration tests with the real
+   controllers (§9).
+8. **npc-m2 is in flight** and changes Emma's pace (`step_time_s` 0.30) and the cooldown start. §11 lists how
+   the two lanes fit.
 
 ## 3. The player's experience (the encounter, start to finish)
 
-1. **Available.** Emma walks her route with Cooper trailing her. Near her, the npc routine shows the
-   notice bubble. I change its text to spec 02 §8's line, "Aww, is that your puppy? He's adorable!" (a
-   one-string edit to `data/npcs/emma.json`, listed in §7). The player can already press **Q** to read
-   both dogs (spec §8 "can also observe before deciding").
-2. **Conversation.** E on Emma (while `emma_cooper` isn't completed) starts it. Emma freezes and faces
-   the player. The text is the spec's: "This is Cooper. He loves meeting other dogs. Do you want them to
-   say hi?" The two optional questions are repeatable once each, and the player can ask both, one or
-   neither (spec 02 §8). Then the three decisions: **decline politely**, **suggest watching from a
-   distance**, **agree to a gradual greeting**.
-   - *Decline:* Emma's gracious reply, the encounter resolves as `DECLINED`. Not a failure.
-3. **Setting the distance.** For both "watch" and "greet", Emma walks a few tiles away so the dogs start
-   **5+ cells apart** ("Let's give them some room."). Cooper trails her, and the player and puppy stay.
-   Movement then returns.
-4. **Watching** (the "suggest observing" branch). Free movement. Q works. The puppy reacts to Cooper at
-   observation range. **Space** offers {keep watching, go say hi after all, end}. Ending resolves as
-   `CALM_OBSERVATION`.
-5. **Greeting.** Free movement within the bounded area, with a leashed puppy trailing the player.
-   Movement changes the puppy–Cooper distance (Manhattan; zones in §5.5).
-   - *Approach zone (3–4):* movement pauses. Cooper surges forward, as far as Emma's leash allows
-     (spec 02 §9 step 2), the puppy reacts by its stats, and a **checkpoint** opens: *Continue slowly /
-     Step back / Ask Emma to hold Cooper / End*.
-   - *Close zone (1–2)* is entered only by walking in, and it pauses at once for the second
-     checkpoint. Contact never happens by collision or following (§5.6).
-   - **Space** opens the same menu at any time during the greeting. Never forced to continue.
-6. **Resolution** (once): a short puppy reaction, Emma's closing line for the outcome, the stats and tags
-   are written once, Emma and Cooper are released to their routine, control returns. Emma stays
-   talkable. After `COMPLETE`, E gives her normal dialogue (S4) and **nothing changes any stat** (AC-7).
+1. **Available.** Emma walks her route with Cooper trailing her. Near her, the npc routine shows the notice
+   bubble. Its text becomes spec 02 §8's line, "Aww, is that your puppy? He's adorable!" (a one-string edit to
+   `data/npcs/emma.json`, listed in §7). **Q** works already (spec §8 "can also observe before deciding").
+2. **Conversation.** E on Emma (while `emma_cooper` isn't completed) starts it. Emma stops and faces the
+   player. The text is the spec's: "This is Cooper. He loves meeting other dogs. Do you want them to say
+   hi?" The two optional questions can each be asked once (both, one or neither). Then the three decisions:
+   **no thanks, let's give them space** (decline politely), **let's just watch from a distance**, **a
+   gradual greeting**.
+   - *Decline:* Emma replies warmly, and the encounter ends as `DECLINED`. Choosing space is a reasonable,
+     respected choice. It has no stat penalty, and Emma's line says so by tone (§6.4).
+3. **Setting the distance (staging).** For "watch" and "greet", Emma looks at the actual positions, then
+   walks a short way (at most 8 steps, at her own pace) to a spot with room: the dogs end up 5+ cells apart,
+   Cooper has room beside her, there is space behind Emma for a step back, and the player has a clear way to
+   back off. No teleporting, no procession. The player and puppy stay where they are, input is locked for
+   those few seconds, and Cooper trails Emma.
+   - **No suitable space** (or the walk is blocked): Emma says so kindly and offers **watch from here** or
+     **say goodbye**. Contact is not offered in that case.
+4. **Watching.** Free movement, Q works, the puppy reacts to Cooper. **Space** offers {keep watching, go say
+   hi after all (only if staged), end}. Ending resolves as `CALM_OBSERVATION`.
+5. **Greeting.** Free movement within the bounded area, the puppy trailing the player. Distance is Cooper to
+   puppy, in cells.
+   - *Approach zone (3–4):* movement pauses. Cooper trots forward as far as Emma's lead allows, the puppy
+     reacts by its stats, and a **checkpoint** opens: *Continue slowly / Give them more room / Ask Emma to
+     hold Cooper / End*.
+   - *Close zone (1–2)* is entered only by walking in, and pauses at once for the second checkpoint.
+   - **Space** opens the same menu at any time. Never forced to continue.
+6. **Resolution** (once): a short puppy reaction, Emma's closing line for the outcome, the record, tags and
+   stats written in one step, then Emma and Cooper go back to their routine and control returns. Emma stays
+   talkable. After `COMPLETE`, E gives her normal dialogue (S4) and changes nothing (AC-7).
 
-Outcomes (spec 02 §10 plus `DECLINED`): `POSITIVE_GREETING`, `CALM_OBSERVATION`,
-`SUCCESSFUL_INTERVENTION`, `OVERWHELMED` (with `recovered`), `DECLINED`.
+Outcomes (spec 02 §10 plus `DECLINED`): `POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`,
+`OVERWHELMED` (with `recovered`), `DECLINED`.
 
 ## 4. The shared interface, settled (S1–S9)
 
-These are the names the npc/day lanes code against. After this design is approved, changing one is a
-contract change (lanes.md §6).
+Published in `docs/lanes/encounter.md`. After this design is approved, changing one is a contract change
+(lanes.md §6).
 
 | # | Settled as | Notes |
 |---|---|---|
-| **S1** | Encounter id **`emma_cooper`**. Outcome ids (the fixed list): **`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`**. | The first four are spec 02 §10. `DECLINED` is mine (spec 02 §8 and §10 say a declined greeting "is not a failure" but give it no category): **assumption E3**, reversible. Published in `docs/lanes/encounter.md` (T1). |
-| **S2** | Completion via `GameState.record_encounter("emma_cooper", outcome)`, unchanged. The encounter writes no `GameState.npcs`. Tags: flag `encounter.emma_cooper.tags` (E5, §2 item 1). | Stats are applied **only if** `record_encounter` returned true (§6.4). |
-| **S3** | A listed, additive change to `scripts/npc/npc_actor.gd`: `take_control()`, `release_control()`, `is_controlled()`, `control_step(dir) -> bool`, `control_face(dir)`. Details in §5.2. | While controlled, the routine is **suspended as INTERACTING**, so it resumes through RETURNING and its cooldown, as after any talk. No other npc function changes. |
-| **S4** | The encounter handles E on Emma while `emma_cooper` isn't completed, through the actor's talk override (E4). After completion, the override is cleared and her normal dialogue plays. | If the encounter ends or the world is freed mid-way, the override is cleared (tested). |
-| **S5** | Temporary Cooper: one file, `scripts/encounter/temp_cooper_spawner.gd`, marked temporary. An NPC-mode `DogController` (`configure("Cooper","playful",color)` + `setup_follow(emma_mover, grid, cell)`) spawned beside Emma after the NpcDirector spawns her. It lives under the world's `Actors`, so it is freed with the world and vacates the grid first (D-020). | Guard against a second Cooper per world (like the NpcDirector's duplicate guard). npc-m3 deletes this file (S6). |
-| **S6/S7** | npc-m3's. | I publish what they need: the outcome list, the tag list, `encounter_completed` and the flag. |
-| **S8** | **Needs your approval.** My recommendation: **in place on Emma's route, with a short scripted walk to set the distance** (§4.1). | |
-| **S9** | The tag vocabulary (§6.5), fixed list of 13, delivered as the flag above plus the director's signal. | day-flow reads `GameState.encounters` + the flag, never encounter internals. |
+| **S1** | Encounter id **`emma_cooper`**. Outcome ids: **`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`**. | The first four are spec 02 §10. `DECLINED` is approved by the owner: a valid, polite completion, no stat penalty (E3). |
+| **S2** | Completion through `GameState.record_encounter("emma_cooper", outcome)`, unchanged. The encounter writes no `GameState.npcs`. Tags: the flag `encounter.emma_cooper.tags` (Array of Strings, vocabulary order). | Future consumers read the saved flag without having seen the signal (§6.4). |
+| **S3** | Additive change to `scripts/npc/npc_actor.gd`: `take_control()`, `release_control()`, `is_controlled()`, `control_step(dir) -> bool`, `control_face(dir)` (§5.2). | The routine is suspended as INTERACTING. Resume goes through RETURNING, and `release_control()` also calls `routine.start_cooldown()` when it exists (npc-m2 adds it). |
+| **S4** | The same file gets a talk override (`set_talk_override(c)`, `clear_talk_override()`). E on Emma starts the encounter until it is completed. | Cleared on completion, cancellation, scene change and when the encounter node is freed (§5.7). |
+| **S5** | Temporary Cooper: one file, `scripts/encounter/temp_cooper_spawner.gd`, marked TEMPORARY. An NPC-mode `DogController` (`configure("Cooper","playful",color)`, `setup_follow(emma_mover, grid, cell)`) under the world's `Actors`, so it is freed with the world and vacates the grid first (D-020). One Cooper per world. | His exact follow/hold timeline is §5.3. npc-m3 deletes the file (S6). |
+| **S6/S7** | npc-m3's. | npc-m2 already published `NpcMemory.record_interaction` (tags `^[a-z][a-z0-9_]*$`). My 13 tags fit it. |
+| **S8** | **Option A (owner-approved):** conversation where Emma stands, then a short staging walk where space permits (§4.1). | The conditions below are the owner's. |
+| **S9** | Fixed vocabulary of 13 tags (§6.5), delivered as the flag plus `EncounterDirector.encounter_completed(id, outcome, tags)`. | day-flow reads `GameState.encounters` + the flag. |
 
-### 4.1 S8: where the greeting happens (decision for you)
+### 4.1 S8 in detail
 
-**Option A, recommended: in place, with Emma walking a few tiles to set the stage.**
-- The conversation happens wherever Emma is when the player reaches her.
-- At "watch" or "greet", Emma picks the nearest **stage**: a straight, free line of at least 6 cells
-  starting at her, going away from the player (a pure function `Stage.find`, BFS ≤ 8 steps, static
-  solidity plus current occupants). She walks it (scripted, ≤ 8 steps) so Cooper ends at least 5 cells
-  from the puppy. A short, natural walk, never a teleport.
-- No stage within reach (a pinched sidewalk, say): Emma says "Not much room here. Let's just watch
-  from here?" and the branch becomes watching only. A test proves every Emma route waypoint on the real
-  map has a stage within reach, so this is a safety net that shouldn't trigger.
-- Her route and `area:encounter` stay untouched (D-035).
+`Stage.find` is a pure function. It is fed the **actual** cells of Emma (her step target if she is mid-step,
+so the encounter first waits for her to stand still), the player, the puppy and Cooper, so it works
+between waypoints, not only at them. Candidates are the cells Emma can **walk to** in at most
+`walk_max` (8) steps over free cells, in BFS order (neighbors in `WorldGrid.neighbors4` order, so it is
+deterministic). A candidate `E` is accepted when **all** hold:
 
-**Option B: Emma steps into `area:encounter`.** The meadow is x 28–45, y 15–24. From the park gate she's about
-20–30 steps away, so this is a long scripted procession with Emma and Cooper (and the player somehow
-following) or a teleport. I don't recommend it. Using the meadow would also move the player away from the
-route they were exploring.
+1. **Distance.** A cell `C` 4-adjacent to `E` is free and has `manhattan(C, puppy) ≥ observe_min` (5, from
+   tuning, plus the staging margin 1). `C` becomes Cooper's start cell.
+2. **Room for both dogs.** A monotone walkable path exists from `C` to the puppy's cell (static solidity),
+   and at least one free cell within Emma's lead (`lead_reach`, 2) of `E` gets closer to the puppy, so
+   Cooper has somewhere to go.
+3. **Room behind Emma (Step back).** Along the axis from the player to `E`, at least `back_room` (2) free
+   cells behind `E`.
+4. **A safe retreat for the player.** A path of at least 2 free steps from the player's cell, not through the
+   puppy's cell, that ends farther from `E` than the player is now. This is the guarantee behind "back away
+   safely" while the swap is off (§5.4).
+5. **Away from doors.** Every `door:*` cell is more than `leave_radius` from `E`, so a player walking out of the
+   encounter ends it before reaching a door (§10, router rollback).
+
+The first accepted `E` (nearest first) wins. `{}` means no stage. A walk that becomes blocked is retried twice
+(0.3 s apart), then `Stage.find` runs once more from where Emma now stands. If that fails too, the "no
+suitable space" path in §3 applies, with Emma, Cooper and the puppy released. Her route and `area:encounter`
+are untouched (D-035). A test proves every Emma route waypoint on the real map has a stage, and another
+covers positions between waypoints and every blocked case.
 
 ## 5. Architecture
 
-Logic in `RefCounted` classes, nodes thin, deterministic, no RNG (D-014). Content in data (02 §13).
-Every new file gets its own header contract (project rule).
+Logic in `RefCounted` classes, nodes thin, deterministic, no RNG (D-014). Content in data (02 §13). Every new
+file gets a header contract (project rule).
 
 ### 5.1 Files (all inside the encounter lane's paths unless §7 says so)
 
 | File | Role |
 |---|---|
-| `data/encounters/emma_cooper/encounter.json` | Ids (npc `emma`, dog Cooper and his color/temperament), stage parameters, zone limits, Cooper's states with their emote and observation text, puppy-pose observation lines per tier, the action menus, closing lines per outcome. |
-| `data/encounters/emma_cooper/dialogue.json` | Emma's talk in the dialogue lane's graph format (the intro, the two questions, the three decisions, the replies). Authored as data for your review (01 §8). |
-| `data/encounters/emma_cooper/tuning.json` | Every number: thresholds, pressure limits, zone distances, per-outcome stat deltas, timings. Separate from logic and dialogue (02 §11). Marked provisional (A-002). |
-| `scripts/encounter/encounter_db.gd` | Loader and validator (D-027: validate first, `push_error` naming file and record, `get_errors()`, never crash or half-apply). Also cross-checks the dialogue graph through `DialogueDB.load_files` and the tag, outcome, emote and temperament ids. |
-| `scripts/encounter/encounter_rules.gd` | **Pure.** Distance zones, the puppy's reaction tier from its stats, Cooper's state machine, pressure, outcome and tag derivation, the consequence table lookup. |
-| `scripts/encounter/stage.gd` | **Pure.** `find(grid, emma_cell, player_cell, ...)` → stage line, Cooper and puppy start cells, or `{}`. |
-| `scripts/encounter/encounter_session.gd` | **Pure state machine** (spec 02 §4): AVAILABLE → CONVERSATION → (SETUP) → OBSERVING / GREETING ⇄ CONTEXT_DECISION → RESOLUTION → COMPLETE. Takes events (talk result, zone changes, a chosen action, a timer tick), returns commands for the controller. |
-| `scripts/encounter/encounter_talk.gd` | A small presenter that walks a `DialogueRunner` over the encounter's own `DialogueDB` and shows it with `UI.say`/`UI.choose`. Returns the visited node ids (the decision is read from them, so no transient flags are written to `GameState`). |
-| `scripts/encounter/encounter_controller.gd` | Node: wires one session to the live world (Emma actor, Cooper dog, player, puppy, UI, camera helper). Executes commands with the existing hooks; no game rules of its own. |
-| `scripts/encounter/encounter_director.gd` | Node child of Main (like `NpcDirector`): on its router's scene swap it asks the temporary spawner for Cooper and builds the controller for the world's Emma. Owns the Q (`observe`) and Space (`actions`) input in its `_unhandled_input` (lanes.md §3). Signal `encounter_completed`. |
+| `data/encounters/emma_cooper/encounter.json` | Ids (npc `emma`, dog Cooper, his color and temperament), the observation and cue table (§5.8), Cooper's state table, the action menus, closing lines per outcome. |
+| `data/encounters/emma_cooper/dialogue.json` | Emma's talk in the dialogue lane's graph format. Authored as data for your review (01 §8). |
+| `data/encounters/emma_cooper/tuning.json` | Every number: zones, staging, tiers, pressure, timings, stat deltas, `leave_radius`. Provisional (A-002), separate from logic and dialogue (02 §11), and **reloadable in the test scene** so values can be adjusted and replayed without restarting (owner decision 6). |
+| `scripts/encounter/encounter_db.gd` | Loader and validator (D-027: validate first, `push_error` naming file and record, `get_errors()`, never crash or half-apply). Cross-checks the dialogue graph through `DialogueDB.load_files` and the tag, outcome, emote and cue ids. |
+| `scripts/encounter/encounter_rules.gd` | **Pure.** Zones, the reaction tier, Cooper's state machine, pressure, outcome and tag derivation, the consequence lookup, menu availability. |
+| `scripts/encounter/stage.gd` | **Pure.** `find(...)` per §4.1. |
+| `scripts/encounter/encounter_session.gd` | **Pure state machine** (spec 02 §4): AVAILABLE → CONVERSATION → SETUP → OBSERVING / GREETING ⇄ CONTEXT_DECISION → RESOLUTION → COMPLETE (§5.7). Takes events, returns commands. |
+| `scripts/encounter/encounter_talk.gd` | A presenter that walks a `DialogueRunner` over the encounter's own `DialogueDB` and shows it with `UI.say`/`UI.choose`. Returns the visited node ids, so the decision is read from them and no transient flag touches `GameState`. |
+| `scripts/encounter/encounter_controller.gd` | Node: wires one session to the live world (Emma, Cooper, player, puppy, UI, camera helper). Executes commands with the existing hooks. No rules of its own. Owns the single `teardown(reason)` (§5.7). |
+| `scripts/encounter/encounter_director.gd` | Child of Main: on its router's scene swap it spawns Cooper (the temporary spawner) and builds the controller for the world's Emma. Owns Q (`observe`) and Space (`actions`) in its `_unhandled_input` (lanes.md §3). Signal `encounter_completed`. |
 | `scripts/encounter/temp_cooper_spawner.gd` | S5, marked TEMPORARY. |
-| `scenes/debug/encounter_test.tscn` + `scripts/encounter/encounter_test.gd` | The test scene (spec 02 §14 last line): the real neighborhood with Emma and Cooper, the player beside Emma, and debug keys to set the puppy's stats and temperament and to jump to each state. |
+| `scenes/debug/encounter_test.tscn` + `scripts/encounter/encounter_test.gd` | The test scene (spec 02 §14 last line): the real neighborhood, Emma and Cooper, the player beside Emma, debug keys to set the puppy's stats and temperament, jump to each branch, and reload `tuning.json`. |
 | `tests/encounter/…` | §9. |
 
-### 5.2 S3 + S4: the listed change to `scripts/npc/npc_actor.gd` (additive, tested in `tests/encounter/`)
+### 5.2 S3 + S4: the change to `scripts/npc/npc_actor.gd` (additive, tested in `tests/encounter/`)
 
 ```
-take_control() -> bool         # false if not placed. Suspends the routine (see below). Idempotent.
+take_control() -> bool         # false if not placed. Suspends the routine. Idempotent.
 release_control()              # the routine resumes through RETURNING (re-plans if she moved). Idempotent.
 is_controlled() -> bool
 control_step(dir) -> bool      # one grid step, only while controlled and not mid-step. Blocked = turn only (D-020).
 control_face(dir)              # turn in place, only while controlled and not mid-step.
 set_talk_override(c: Callable) # c: func() -> coroutine. While set, E on this NPC calls it instead of the dialogue.
 clear_talk_override()
-play_dialogue(id, speaker, lines, fallback_id, source)  # the facade; see below
+play_dialogue(id, speaker, lines, fallback_id, source)  # the facade; forwards to the real UI facade when no override is set
 ```
 
-- **Control** is tick-level: while controlled, `tick(dt)` still feeds the routine
-  (`interacting = true`, so it reports INTERACTING, the greeting is used up and the cooldown starts on
-  release) but **discards every action it returns**, so the routine never fights the encounter for
-  facing or steps.
-- `release_control()` leaves the existing `interacting → false` path to do the rest: RETURNING after
-  `resume_delay_s`, then a fresh leg if she moved off her waypoint. Nothing in `NpcRoutine` changes.
-- **Talk override** works by making the actor the `ui` of its own Interactable **only while an override
-  is set** (`Interactable.ui` is already an injectable facade). `play_dialogue` calls the override if set,
-  otherwise forwards to the real UI facade. With no override the wiring is exactly as today, so npc-m1's
-  tests stay as they are. The core `Interactable` and the `UI` handler seam are untouched.
-- npc-m2's other edits to this file (per-NPC speed, recording "met") may conflict a little: the second
-  to merge resolves it (lanes.md S3).
+- **Control** is tick-level: while controlled, `tick(dt)` still feeds the routine `interacting = true`
+  (the routine reports INTERACTING, and the greeting is used up) but **discards every action it returns**, so
+  the routine never fights the encounter for facing or steps.
+- `release_control()` then lets the existing `interacting → false` path do the rest (RETURNING after
+  `resume_delay_s`, a fresh leg if she moved off her waypoint), and calls `routine.start_cooldown()` when the
+  routine has it, so she doesn't greet again at once. This is order-independent of npc-m2's merge.
+  Nothing in `NpcRoutine` changes.
+- **Talk override:** the actor becomes the `ui` of its own Interactable **only while an override is set**
+  (`Interactable.ui` is already an injectable facade); with none set the wiring is exactly today's, so
+  npc-m1's tests stay untouched. The core `Interactable`, `UI` and the handler seam don't change.
+- Controlled steps run at her mover's `step_time` (npc-m2 sets 0.30). The controller waits for
+  `step_finished`, never for a fixed time.
+- npc-m2's one edit to this file is a line in `configure()` (the speed). The second to merge resolves any
+  overlap.
 
-### 5.3 Cooper (S5), as an NPC dog
+### 5.3 Cooper: exactly when he follows, when he is held, how he reaches his start
 
-- `configure("Cooper", "playful", color, db)` (npc mode never touches `GameState`) and
-  `setup_follow(emma_mover, grid, cell)`, so he trails Emma on her route like the puppy trails the player.
-- Temperament **playful** is a presentation choice (hop, excited emote). It never decides outcomes
-  (spec 01 §2C).
-- Encounter control uses the hooks that exist: `hold()` / `approach(cell)` / `retreat(cell)` / `release()`
-  / `react(kind)` / `describe()`. He is held for the whole encounter, and released to follow Emma again
-  at the end.
-- The surge is *his leash*: `leash_reach` (tuning, 2) cells from Emma's cell. He can't step farther.
+| Phase | Cooper | Why |
+|---|---|---|
+| spawn → AVAILABLE | **Bound follower** of Emma (`setup_follow`, TrailFollow). Not held. | He trails her on her route like the puppy trails the player. |
+| CONVERSATION | Still a bound follower. Emma is controlled and stands still, so he idles beside her (his idle sniff stays within his leash). Not held. | No scripted dog movement is needed to talk. |
+| SETUP (Emma walks to `E`) | **Still a bound follower.** The puppy is held (§5.4), the player is locked. | His trail follows Emma's exact path, so he arrives behind her without any scripted dog steps. |
+| Arrival (Emma stands on `E`) | `hold()` him (the unbinding remembers Emma's mover). Then the controller walks him to his **start cell** `C` with repeated `approach(C)` calls, each awaited on his `step_finished`, at most 4 steps and a 3 s budget. | `approach(cell)` picks a direction that strictly reduces distance, so `C` (a cell beside Emma on her player-side, 2 steps from where he trails) is reachable. |
+| Start check | Verify `manhattan(puppy, Cooper) ≥ observe_min`. If he didn't arrive or the check fails, the stage is treated as blocked (§4.1 fallback). | Never start a greeting closer than the observation zone. |
+| OBSERVING / GREETING / CONTEXT_DECISION | **Held**, with the lead: he may stand only on cells within `lead_reach` (2) of Emma's cell. Every move is `approach(target)` where the **target is computed inside the lead** (the allowed cell nearest the puppy to surge; the heel cell to retreat). | The lead is enforced by the targets the controller picks, because `approach` only takes a cell. |
+| RESOLUTION | `release()`. His remembered leader is Emma's mover, so he is a bound follower again and walks back into her trail. Emma's `release_control()` follows. | Normal routine resumes. |
 
-### 5.4 The puppy
+### 5.4 The puppy, and a no-swap rule that stays effective
 
-- Normal following during the greeting. It trails the player, so it is a "leashed puppy that follows".
-- **No player↔puppy swap during the greeting** (OQ-D10: yes, disable it there, as 02 §5 wants). The
-  controller clears the player mover's `swap_partner` while the encounter is in OBSERVING or GREETING and
-  restores it at the end (`swap_partner` is a public `GridMover` field). The player is never trapped in
-  an open stage, and Space → End is always available. Verified with a probe test (a step back into the
-  idle puppy must not move it).
-- At scripted beats (Step back, recovery) the controller `hold()`s the puppy, does the moves with
-  `retreat(cooper_cell)`, then `release()`s it.
-- `react(kind)` shows the emote; the controller re-issues it while a state lasts, so it reads as a posture
-  and not a flash.
+- Normal following during OBSERVING and GREETING. It trails the player.
+- **SETUP: the puppy is held** (so its idle sniff can't wander into Emma's path) and **released** when SETUP
+  ends.
+- **No player↔puppy swap from SETUP until the end** (OQ-D10: disable it during encounters, as 02 §5 wants).
+  `swap_partner` is set again by `TrailFollow.bind` (so by `release()`, `setup_follow()` and the dog's
+  scene-change handler), so clearing it once isn't enough. The controller therefore:
+  1. clears the player mover's `swap_partner` right after **every** call of its own that can rebind
+     (`hold`, `release`, `setup_follow`);
+  2. also enforces it every frame, from a `_process` with a very low `process_priority`, so it runs before
+     the player's own `_process` that polls movement;
+  3. restores it in `teardown` (`swap_partner = puppy mover` if the puppy is bound to the player, else null).
+- **Safe retreat with the swap off.** A backward step into the idle puppy is a turn, not a swap. The stage
+  guarantees an escape (§4.1 item 4: two free steps that end farther from Emma, around the puppy), and
+  **Space → End** always works. The integration test puts the puppy directly behind the player and checks that
+  the player gets away from Cooper in a bounded number of moves.
+- At scripted beats (the contact greeting) the puppy is `hold()`ed, moved with `approach`, and `release()`d.
+- `react(kind)` shows the emote. The controller re-issues it while a state lasts, so it reads as a state and
+  not a flash.
 
 ### 5.5 Distance and zones (settles OQ-D1)
 
-- **Metric: Manhattan** between the puppy and Cooper. Grid movement is 4-directional, so one cell of
-  distance equals one step, and it matches the leash (`TrailFollow.leash_max`). **A-003 resolved.**
+- **Metric: Manhattan** between the puppy and Cooper. Grid movement is 4-directional, so one cell of distance is
+  one step, and it matches the leash. **A-003 resolved.**
 - Zones (tuning, spec 02 §5): observation ≥ 5, approach 3–4, close 1–2. A diagonal neighbor is Manhattan 2:
   close.
-- Zone changes are the **events** that drive the session (distance-based event trigger, §14 item 7). A
-  zone event fires once per entry. Re-entering after a step back fires it again.
+- A zone change is an event that drives the session, once per entry. Re-entering after a Step back fires it
+  again.
 
 ### 5.6 No accidental contact
 
-- Contact (the short nose-to-nose greeting) is a scripted resolution, never a collision: Cooper can't
-  leave his leash reach and the puppy can't swap (§5.4).
+- Contact is a scripted resolution, never a collision: Cooper stays within his lead, and the swap is off
+  (§5.4).
 - Entering the close zone pauses movement at once (the second checkpoint). The player must choose to go on.
-- Emma's own cell and Cooper's are occupied, so nobody walks through them (D-020).
-- A player who just walks away: beyond `leave_radius` (tuning) from Emma the encounter ends politely
-  with tag `walked_away`.
+- Emma's and Cooper's cells are occupied, so nobody walks through them (D-020).
+- A player who just walks away: beyond `leave_radius` (9) from Emma, the encounter ends politely with tag
+  `walked_away`.
 
-### 5.7 State machine
-
-`EncounterSession` states (spec 02 §4 plus two small ones, E1):
+### 5.7 State machine, locks and teardown
 
 ```
 AVAILABLE ──E──► CONVERSATION ──decline──► RESOLUTION(DECLINED) ──► COMPLETE
                      │
-                     ├─watch/greet─► SETUP (Emma walks the stage) ─► OBSERVING ──end──► RESOLUTION
-                     │                                         └───► GREETING
+                     ├─watch/greet─► SETUP ─► OBSERVING ──end──► RESOLUTION
+                     │       └─no stage─► (offer: watch here / say goodbye)
+                     │                                  └───► GREETING
 GREETING ◄──► CONTEXT_DECISION (checkpoints, Space menu)
 GREETING ──contact / end / overwhelmed+recovered──► RESOLUTION ──► COMPLETE
 ```
 
-- `SETUP` and `OBSERVING` are additions to spec 02 §4's list: SETUP is the scripted walk (movement
-  locked under the reason `"encounter"`), OBSERVING is the calm watching branch with free movement. Both sit
-  inside CONVERSATION and GREETING in the spec's own wording ("Suggest observing from a distance",
-  "Initial approach").
-- Input locks: `GameState.push_input_lock("encounter")` only during SETUP and scripted reactions, popped
-  with exactly what was pushed (D-018). Dialogue and choice have their own locks.
-- RESOLUTION is entered once; a second call is ignored. COMPLETE clears the talk override.
-- Leaving the scene mid-encounter (a door): the encounter **aborts without recording** and Emma and Cooper
-  are released. The scene router's transition lock makes this near-unreachable; tested anyway.
+- `SETUP` and `OBSERVING` are additions to spec 02 §4's list: SETUP is the scripted walk, OBSERVING the calm
+  watching branch with free movement. Both sit inside CONVERSATION ("Suggest observing from a distance") and
+  GREETING ("Initial approach") in the spec's own wording.
+- **Locks.** `GameState.push_input_lock("encounter")` only during SETUP and scripted beats, popped with
+  exactly what was pushed (D-018). Dialogue and choice have their own locks.
+- **One `teardown(reason)`** (`completed`, `cancelled`, `scene_changed`, `world_freed`, `controller_freed`).
+  Idempotent. It: pops the `"encounter"` lock if held; clears Emma's talk override and releases her control
+  (guarded for a freed actor); releases Cooper and the puppy if held; restores the swap partner; releases the
+  camera helper; disconnects signals. RESOLUTION is entered once, a second call is ignored.
+- **Cancellation records nothing.** A scene change mid-encounter, the world freed, or the controller freed
+  tears down without `record_encounter`, without stats, and without the signal.
 
-### 5.8 Observation (Q), and Space
+### 5.8 Observation (Q), and what the graybox truly shows
 
-- **Q** (`observe`): the director emits `Events.observe_requested` (declared, unused so far) and shows,
-  through a non-blocking `UI.toast`, **two short lines**: the puppy's `describe()` plus the encounter's
-  pose line for its current tier and zone, and Cooper's line for his current state plus a leash-tension
-  line. No numbers, no safety words, no single cue is decisive (02 §7). It costs no Energy and adds no
-  Stress, and it **writes nothing but the `observed_first` fact**. Works while AVAILABLE (Emma and Cooper
-  within `observe_range`), in CONVERSATION and in the greeting.
-- **Consistency with what's drawn (AC-6):** every observation line is keyed by the same state that picks
-  the emote and the dog's move, in one table, so they can't disagree. A test walks every
-  (state, zone, tier) row and checks the emote kind exists and the line is non-empty and numberless.
-- **Space** (`actions`): the contextual menu in OBSERVING and GREETING. Only appropriate actions show
-  (spec 02 §6). The menu is built from the session state, not hardcoded (§6.2).
+**Graybox truth (owner correction).** Observations and dialogue may describe only what is drawn or done:
+
+- an emote above a dog (`?` curious, `!` excited, `...` uneasy: the game's own convention from
+  `behavior.json`),
+- a dog taking a step toward or away from something, standing still (held), turning, following,
+- the distance between the dogs, in words (far apart / a few steps apart / right next to each other),
+- Emma speaking, walking, stopping, and a step back.
+
+Not allowed in any observation or Emma/narration line: ears, tail, wagging, posture, leaning, crouching,
+stiffness, barking, whining, yawning, tiredness, sitting or lying down, **leash tension or any visible leash**,
+or anything similar. The existing `DogController.describe()` text includes "ears back" and "tail wagging", so the
+encounter's Q **does not use it**. It builds its own lines from the cue table below.
+
+- **Cue table** (`encounter.json`): each row is one visible state, with a `cue` that names what is drawn (the
+  emote kind and/or the move) and the one line that describes exactly that. Q reads the dogs' *current* shown
+  emote (`get_emote_text()`), their held action (approach / retreat / still) and the zone, finds the row, and
+  prints two short lines (one for the puppy, one for Cooper) plus the distance phrase.
+- **Q costs nothing**: no Energy, no Stress, no stat change, no record. Its only effect is the fact
+  `observed_first` if used before the decision. Works while AVAILABLE (Emma and Cooper within `observe_range`),
+  in CONVERSATION and in the greeting. It emits `Events.observe_requested` (declared, unused so far).
+- **AC-6 check.** A test walks every row: the cue's emote exists in `behavior.json`, the line is non-empty, has no
+  digits, and contains none of a banned-word list (kept in the test and in the loader, which rejects such a row).
+  The same banned-word check runs over Emma's dialogue and the closing lines. The **integration** test drives the
+  real dogs to each state and checks that the displayed emote and the performed move equal the row's cue. A line can't
+  describe something the dog doesn't visibly do.
+- **Space** (`actions`): the contextual menu in OBSERVING and GREETING, built from the session state (§6.2).
 
 ### 5.9 Camera
 
-All four actors fit in the 30×17-tile view at zoom 1 once Emma's stage is ≤ 8 cells long. The director
-asks `CameraFraming.fits(points, view, 1, margin)` and **only if the four don't fit** uses `CameraFocus.focus(points, 1)`
-(no zoom change, so no OQ-D7 pixel problem). It releases on resolution, on a scene change and when the
-controller leaves. The helper lives under the director (outside the world, as world.md's rollback note
-asks). I also check in movie mode that reframing doesn't add shake (REMINDERS R3 stays deferred). If you
-want the 2× zoom later, it is `best_zoom(..., 2, ...)` in one place.
+All four actors fit in the 30×17-tile view at zoom 1 once the stage is staged. The director asks
+`CameraFraming.fits(points, view, 1, margin)`, and **only if the four don't fit** uses `CameraFocus.focus(points,
+1)` (no zoom change, so no OQ-D7 pixel problem). It releases on resolution, on a scene change, and in `teardown`.
+The helper lives under the director, outside the world, as world.md's rollback note asks. The movie-mode check
+confirms reframing adds no shake (REMINDERS R3 stays deferred). If you want 2× later, it is `best_zoom(..., 2,
+...)` in one place.
 
 ## 6. Mechanics (numbers are provisional, in `tuning.json`)
 
 ### 6.1 How the puppy's state changes what happens (mvp-plan §5)
 
-Temperament decides **style** (which emote and posture line); stats decide **how readily** (spec 02 §11).
+Temperament decides **style**; stats decide **how readily** (spec 02 §11).
 
-**Reaction tier** at approach range, from stats read once when the zone is entered (deterministic):
-`tier = (stress ≥ 50) + (confidence ≤ 40) + (social_comfort ≤ 40)`, capped. Tier 0 = relaxed interest, 1 =
-hesitant (wary), 2+ = uneasy, leaning away.
+**Reaction tier**, read once on entering the approach zone: `tier = (stress ≥ 50) + (confidence ≤ 40) +
+(social_comfort ≤ 40) + (energy ≤ 30)`, capped at 2.
 
-| Stat | Effect the player sees |
+| Tier | What the player sees (all drawn in the graybox) |
 |---|---|
-| Social Comfort | low → uneasy at approach range (`...`, leaning away line) instead of relaxed interest |
-| Confidence | low → hesitates at approach range (the observation says so; Q is the clue) |
-| Stress | high → lowers the overwhelm threshold by 1 (overwhelmed sooner) |
-| Energy | low (≤ 30) → lowers the overwhelm threshold by 1 and adds a "tired" line to Q |
-| Bond | high → after a Step Back the puppy settles faster (a shorter settle timer) |
+| 0 | An interest emote: `!` for a playful puppy, `?` for the others (temperament = style only). The puppy stays where it is. |
+| 1 | `...`. The puppy stays where it is. |
+| 2 | `...` and the puppy **backs up one step** (held `retreat`). |
 
-Temperament picks the emote kind of the reaction from the existing `reaction_emote` flavor (curious `?`,
-excited `!`, uneasy `...`) and the hop; tier 2 always uses `uneasy` whatever the temperament, so a playful
-puppy that's uncomfortable still reads as uncomfortable.
+| Stat | Effect the player can see or do differently |
+|---|---|
+| Social Comfort, Confidence, Stress, Energy | Each low or high value moves the tier up one, so the emote and the back-up appear earlier. Q names exactly that emote and move. |
+| Tier ≥ 2 | Lowers the overwhelm limit by 1, so pushing hurts sooner. The player sees it as the puppy already backing up when they Continue. |
+| Bond | high → the puppy "settles" (its `...` clears) one beat sooner after a Give them more room, shown as the emote ending earlier. |
+
+Temperament picks only the tier 0 emote and the idle style outside the encounter. It never changes thresholds
+or outcomes (a grid test).
 
 ### 6.2 Cooper and the checkpoints
 
-Cooper's states: `CALM` (leashed beside Emma) → `EXCITED` (on the puppy entering the approach zone: hop and
-`!`, pulls to full reach) → `PULLING` (still approaching while the player continues) → `SETTLED` (Emma
-holds him: after Ask Owner, or a Step Back, or a timer) → `GREETING` (contact, brief).
+Cooper's states, each with the emote and move he shows: `CALM` (held beside Emma, no emote) → `EXCITED` (`!`
+and a step or two toward the puppy inside his lead, when the puppy enters the approach zone) → `PULLING` (still
+`!`, at the edge of his lead while the player keeps approaching) → `SETTLED` (no emote, standing still, after Ask
+Emma or Give them more room) → `GREETING` (contact, brief).
 
-Checkpoint actions (shown by state only):
+Checkpoint actions, shown only when they apply:
 
 | Action | When | Effect |
 |---|---|---|
 | **Continue slowly** | at a checkpoint | resume movement. If the puppy is at tier ≥ 1 and Cooper is `EXCITED`/`PULLING`, **pressure +1**. |
-| **Step back** | GREETING, approach/close zone | the puppy retreats 2 cells (hold → `retreat` ×2 → release), Emma draws Cooper back 1. Pressure −1 (min 0). Tag `stepped_back`. |
-| **Ask Emma to hold Cooper** | GREETING, Cooper `EXCITED`/`PULLING` | Emma: "Cooper, sit! … slow down." Cooper → `SETTLED`. Pressure −1. Tag `asked_owner`. |
-| **End** | always in GREETING/OBSERVING | polite closing, resolution. Tag `ended_early` if no contact. |
+| **Give them more room** (the spec's *Step Back*) | GREETING, approach/close zone, and Emma has free room behind her | **Emma leads Cooper back**: she takes `step_back_cells` (2, or fewer if room runs out) steps straight away from the puppy (`control_step`), and Cooper retreats to the same heel position beside her (`approach` to a cell inside the new lead). Both **stay there**: Emma remains controlled and Cooper held, so the increase is **lasting** and nothing the puppy does can undo it. Pressure −1 (min 0). Tag `stepped_back`. |
+| **Ask Emma to hold Cooper** | Cooper `EXCITED`/`PULLING` | Emma: "Easy, Cooper. Slow down." Cooper → `SETTLED`, standing still. Pressure −1. Tag `asked_owner`. |
+| **End** | always in GREETING/OBSERVING | polite closing, resolution. Tag `ended_early` if there was no contact. |
 
-**Overwhelm:** `pressure ≥ overwhelm_limit` (default 3; minus 1 for high Stress, minus 1 for low Energy, never below 1) ⇒
-Emma steps in at once and draws Cooper back, the puppy shows `...` and retreats, and a **recovery** menu opens
-(Step back / Ask Emma to pause / End). Any of the three records `recovered` and ends the escalation. The outcome is
-still `OVERWHELMED`, but the recovery softens the consequences (§6.4). No serious injury, ever (02 §10).
+*Why Emma moves, not the puppy:* a puppy-only retreat is undone by normal following as soon as the player takes
+a step. Emma and Cooper are anchored (controlled and held), so their retreat can't be undone. The player's own
+retreat is just walking (the stage guarantees room, §4.1 item 4). Spec 02 §6 says "Step Back — increase
+separation while the puppy follows"; the puppy keeps following normally, and the separation increases. This
+wording is **assumption E10**, reversible. If Emma has no room left behind her, the action isn't shown.
 
-**Contact (positive path):** at the close-zone checkpoint, if the puppy's tier is 0 (or the tier was 1 and
-pressure is 0 and Cooper is `SETTLED`), choosing Continue triggers the brief scripted greeting: both dogs
-approach to adjacent cells, `curious`/`excited` reactions, Emma's line, `POSITIVE_GREETING`. At tier ≥ 2, Continue
-is available but adds pressure and no contact happens until Cooper has settled (we never force it).
+**Overwhelm:** `pressure ≥ overwhelm_limit` (3, or 2 at tier 2, never below 1) ⇒ Emma steps in at once (Give
+them more room, applied automatically), the puppy shows `...` and backs up, and a **recovery** menu opens
+(Give them more room again if possible / Ask Emma to pause / End). Any of them records `recovered` and ends the
+escalation. The outcome is still `OVERWHELMED`, softened by the recovery (§6.4). No serious injury, ever (02 §10).
 
-### 6.3 Outcome selection (deterministic table, in `encounter_rules.gd`)
+**Contact (positive path):** at the close-zone checkpoint, if the puppy's tier is 0 (or tier 1 with pressure 0 and
+Cooper `SETTLED`), Continue triggers the brief scripted greeting: Cooper steps within his lead toward the puppy and
+the puppy (held) takes the remaining step so they stand next to each other, `?`/`!` shows, Emma speaks, then
+`POSITIVE_GREETING`. At tier 2, Continue adds pressure, and no contact happens until Cooper is `SETTLED` (never
+forced).
+
+### 6.3 Outcome selection (deterministic, in `encounter_rules.gd`)
 
 | Situation at resolution | Outcome |
 |---|---|
 | Declined in conversation | `DECLINED` |
 | Watched from a distance and ended (no greeting) | `CALM_OBSERVATION` |
-| Greeting ended or stepped back with no unease shown and no contact | `CALM_OBSERVATION` |
-| Contact happened, `pressure` never rose past the threshold | `POSITIVE_GREETING` |
-| Puppy showed unease, the player stepped back, asked Emma or ended **before** the limit | `SUCCESSFUL_INTERVENTION` |
-| `pressure` reached the limit | `OVERWHELMED` (+ `recovered` if the recovery menu was answered) |
+| Greeting ended or Give-them-more-room with no unease shown and no contact | `CALM_OBSERVATION` |
+| Contact happened, pressure never reached the limit | `POSITIVE_GREETING` |
+| Puppy showed unease, and the player gave room, asked Emma or ended **before** the limit | `SUCCESSFUL_INTERVENTION` |
+| Pressure reached the limit | `OVERWHELMED` (+ `recovered` if the recovery menu was answered) |
 | Player walked beyond `leave_radius` | decided by the same table from the state they left in, plus `walked_away` |
 
-### 6.4 Consequences, applied once (AC-7)
+### 6.4 Completion, consequences, tags: consistent and once only (AC-7, owner decision 2)
 
-- All stat changes happen **at resolution only**. Nothing is applied during the greeting, so an interrupted
-  encounter can't half-apply (the transient "unease" and "pressure" live in the session, not in `GameState`).
-- Order, in one synchronous block: `ok := GameState.record_encounter("emma_cooper", outcome)`; **only if
-  `ok`**, write the tags flag and apply `puppy.apply(deltas)`. `record_encounter` is the first-time guard
-  (core returns false for a completed id), so a second resolution applies nothing (tested).
+All stat changes happen **at resolution only**. Nothing is applied during the greeting, and the transient
+"unease" and "pressure" live in the session, so an interrupted encounter can't half-apply.
+
+One synchronous block, no `await` inside it:
+
+1. `ok := GameState.record_encounter("emma_cooper", outcome)`. If `ok` is false (already completed) the block
+   **stops here**: no flag, no stats, no signal, nothing changes.
+2. Write the flag `encounter.emma_cooper.tags`.
+3. `puppy.apply(deltas)` for the outcome (and `recovered` softening).
+4. Only then emit `EncounterDirector.encounter_completed(id, outcome, tags)`.
+
+So anyone holding the signal sees a fully consistent state, and anyone who didn't (a later scene, a loaded
+state, day-flow) reads the **saved flag** and the encounter record directly. A completed record always has its
+tags flag. A test runs the block twice and compares the whole `GameState.to_dict()` before and after the second
+call. Repeat conversations after completion change no stats.
+
 - Deltas (tuning, provisional, shaped by spec 02 §10): `POSITIVE_GREETING` confidence +4, social_comfort +5,
-  bond +1, energy −4 · `CALM_OBSERVATION` confidence +2, social_comfort +1, stress −2 · `SUCCESSFUL_INTERVENTION`
-  bond +4, stress −3, confidence +1 · `OVERWHELMED` stress +8, confidence −3, social_comfort −3 (with
-  `recovered`: stress +3, confidence −1, social_comfort −1, bond +1) · `DECLINED` none.
-- Repeat conversations after completion change **no** stats (E on Emma → her normal dialogue).
-  Reassuring-type effects in other lanes are not mine.
+  bond +1, energy −4 · `CALM_OBSERVATION` confidence +2, social_comfort +1, stress −2 ·
+  `SUCCESSFUL_INTERVENTION` bond +4, stress −3, confidence +1 · `OVERWHELMED` stress +8, confidence −3,
+  social_comfort −3 (with `recovered`: stress +3, confidence −1, social_comfort −1, bond +1) · **`DECLINED` none
+  (no penalty)**.
 
 ### 6.5 Behavior tags (S9), a fixed vocabulary of 13
 
@@ -340,80 +403,126 @@ is available but adds pressure and no contact happens until Cooper has settled (
 `noticed_discomfort`, `stepped_back`, `asked_owner`, `ended_early`, `pushed_past_discomfort`, `recovered`,
 `greeted`, `walked_away`.
 
-Derived in `encounter_rules.gd`, never typed by hand. Examples: `approached_gradually` = greeting accepted
-and no Continue was chosen while the puppy showed unease; `noticed_discomfort` = Step back, Ask Owner or End
-chosen after unease was shown and before the limit; `pushed_past_discomfort` = the limit was reached;
-`observed_first` = Q was used before the decision. The reflection (day-flow) can say "You gave Biscuit time
-to watch, noticed when it got uneasy, and stepped back" from `observed_first + noticed_discomfort +
-stepped_back`.
+Derived in `encounter_rules.gd`, never typed by hand. For example: `approached_gradually` = a greeting was
+accepted and no Continue was chosen while the puppy showed unease; `noticed_discomfort` = Give room, Ask Emma or
+End chosen after unease was shown and before the limit; `pushed_past_discomfort` = the limit was reached;
+`observed_first` = Q was used before the decision.
+
+**Respect for choosing space.** Tags are neutral facts, not scores. `declined_politely`,
+`watched_from_distance`, `ended_early`, `stepped_back` and `asked_owner` are reasonable decisions, and the
+published notes tell day-flow and npc-m3 to treat them that way (a boundary is never a concern, 03 §5; npc-m2
+enforces it). The decline dialogue is warm on both sides. For example: Emma: "Of course! He'll be here
+if you change your mind."
 
 ## 7. Listed changes outside my paths (lanes.md §6, each listed in `docs/lanes/encounter.md` and the PR)
 
-| File | Change | Why / who is affected |
+| File | Change | Affects |
 |---|---|---|
-| `scripts/npc/npc_actor.gd` | S3 + the talk override, §5.2. Additive, tested in `tests/encounter/`. | npc-m2 (second to merge resolves any overlap). |
-| `scripts/core/main.gd` | `_install_encounters()` (idempotent) adds an `EncounterDirector` child, called right after `_install_npcs()` and before the first `go_to`. `get_encounter_director()`. | Same pattern as D-031/D-039. **opening-flow must keep the call** (I add it to the lane notes and `lane-prompts.md` requirements as a note to the integrator). |
+| `scripts/npc/npc_actor.gd` | S3 + the talk override, §5.2. Additive, tested in `tests/encounter/`. | npc-m2 (one line in `configure()` for speed; the second to merge resolves it). |
+| `scripts/core/main.gd` | `_install_encounters()` (idempotent) adds an `EncounterDirector` child, and `get_encounter_director()` (null before `_ready`). **Order in `_ready()`:** `WindowFit.fit` → `_install_dialogue()` → `_install_npcs()` → **`_install_encounters()`** → the first `go_to`. | **opening-flow must keep this order** when it replaces `_ready()` (listed in its lane notes and in `docs/workflow/lane-prompts.md` as a request to the integrator). |
 | `tests/core/test_main_boot.gd` | One new test (`…installs_the_encounter_director_while_it_lives`). Existing checks unchanged. The walkthrough injects the fresh UI into the director as it does for the NPC director. | Integrator-owned test, like npc-m1's edit. |
-| `data/npcs/emma.json` | `notice_bubble` → spec 02 §8's first line. One string. | npc lane; npc-m2 also edits this file (speed), trivial to merge. |
-| `docs/workflow/lanes.md` §10/§11 | API summary rows for the director, the actor additions and the final S1–S9 names (§6 step 4 requires it in the same branch). | integrator-owned file, listed. |
+| `data/npcs/emma.json` | `notice_bubble` → spec 02 §8's first line. One string. | npc-m2 also edits this file (`step_time_s`), trivial to merge. |
+| `docs/workflow/lanes.md` §10/§11 | API summary rows for the director, the actor additions and the final S1–S9 names (§6 step 4). | integrator-owned file, listed. |
+
+**Why that install order.** The director connects `Events.scene_changed` in `_enter_tree`; signals run in
+connection order, so being installed after `_install_npcs()` means Emma already exists when it runs. It also
+finds her through `NpcDirector.get_npc("emma")`, and if she isn't there yet it retries once on the next frame
+(a test covers both orders), so the contract doesn't depend on a hidden ordering.
 
 No `project.godot` edit, no new autoload, no `class_name` (D-004, D-017). No `Events`/`GameState` change.
 
 ## 8. Docs and decisions to record (planned on this branch, flipped to active at merge)
 
-Decisions (ids taken at commit time; a later merger renumbers, lanes.md §7). E1 the SETUP/OBSERVING states ·
-E2 Manhattan zones, OQ-D1 and A-003 resolved · E3 `DECLINED` outcome · E4 talk override on the actor · E5 tags as a
-flag + director signal · E6 Main installs the encounter director · E7 no swap during greeting, OQ-D10 resolved ·
-E8 camera: zoom 1, helper only when the actors don't fit · E9 S8 per §4.1. Assumptions: provisional numbers
-(like A-002), Emma's and Cooper's wording and the observation lines (spec 01 §8: dialogue content is the design
-team's, so they go to you for review in the PR). `OPEN_QUESTIONS.md`: gameplay questions raised (§11), and
-OQ-D1/OQ-D10 moved to Resolved. `DEV_STATUS.md` and `docs/lanes/encounter.md` before `/ship`. `GAME_DESIGN.md`
-untouched.
+Decisions (ids taken at commit time; a later merger renumbers, lanes.md §7):
+E1 SETUP/OBSERVING states · E2 Manhattan zones, OQ-D1 and A-003 resolved · E3 `DECLINED` outcome · E4 talk override ·
+E5 tags as a flag + director signal, completion order · E6 Main installs the encounter director, order · E7 no swap
+from SETUP to the end, enforced each frame, OQ-D10 resolved · E8 camera: zoom 1, helper only when the actors don't
+fit · E9 S8 staging (Option A, §4.1) · **E10** Give them more room = Emma leads Cooper back (lasting) · **E11** Q and
+dialogue limited to what the graybox shows (§5.8), with a banned-word check · **E12** the tier cues (emote and one
+backed-up step).
+Assumptions: provisional numbers (like A-002), Emma's and Cooper's wording and the observation lines (spec 01 §8:
+dialogue content is the design team's, so they go to you for review in the PR).
+`OPEN_QUESTIONS.md`: gameplay questions raised (§12), OQ-D1/OQ-D10 moved to Resolved. `DEV_STATUS.md` and
+`docs/lanes/encounter.md` before `/ship`. `GAME_DESIGN.md` untouched.
 
 ## 9. Tests (matched to the change, mvp-plan §9)
 
 | Layer | What |
 |---|---|
-| Loader | Valid file loads. Each broken piece (bad id, missing node, unknown tag/outcome/emote, duplicate, non-numeric tuning) reports one error in `get_errors()` and skips only that part. |
-| Rules (pure) | Zones at every distance 0–9, both metrics' edge cases. Tier from stat grids. Cooper's transitions. Pressure and the overwhelm limit with Stress/Energy modifiers. **Every branch's outcome and tag set** (decline, watch, greet-calm, greet-contact, step-back intervention, ask-owner, end early, overwhelmed, overwhelmed+recovered, walked away). Consequence table lookup. Temperament changes the emote only, never the outcome (a grid check). |
-| Once only | A second resolution returns false and changes neither stats nor flag. A resolution without `record_encounter` winning applies nothing. **AC-7.** |
-| Stage | Every Emma route waypoint on the real neighborhood map has a stage within reach. The dogs start ≥ 5 apart. A blocked or pinched cell gives `{}`. Deterministic. |
-| NPC control (S3/S4) | Control suspends the route and discards routine actions. Release resumes (RETURNING, cooldown). Steps and faces only while controlled. Override calls the encounter, clears on completion, falls back to normal talk (the existing npc-m1 tests stay green untouched). |
-| Integration (real world, fresh router/UI, pattern `test_main_boot`) | Cooper spawns once, is freed with the world and vacates the grid. E on Emma starts the encounter. Each branch plays through to its outcome with scripted input. Swap is off in the greeting and restored after. A scene change mid-encounter aborts without recording. The lock set is exactly what was pushed. |
-| Observation | Every (state, zone, tier) has an emote kind and a non-empty, numberless line. Q costs nothing (stats unchanged). |
-| Main | Boot smoke clean, and the director is installed and freed with Main. |
-| Manual / movie mode | A short capture with `--write-movie` and scripted input of the calm and the pushed branches, looking at emotes, Emma's walk, the camera (no new shake). I read the frames and report. |
-| Test scene | `encounter_test.tscn` reaches each branch directly (debug keys set stats/temperament) so you can playtest any branch in seconds. |
+| Loader | Valid files load. Each broken piece (bad id, missing dialogue node, unknown tag/outcome/emote/cue, a banned word in a cue or line, duplicate, non-numeric tuning) reports one error in `get_errors()` and skips only that part. |
+| Rules (pure) | Zones at every distance 0–9. Tier from stat grids. Cooper's transitions. Pressure and the overwhelm limit. **Every branch's outcome and tag set** (decline, watch, greet-calm, greet-contact, give-room intervention, ask-owner, end early, overwhelmed, overwhelmed+recovered, walked away). Menu availability per state. Temperament changes the emote only, never the outcome (grid). |
+| Once only | The completion block run twice leaves the whole `GameState.to_dict()` identical after the second run; no second signal. A completion where `record_encounter` returns false applies nothing. A completed record always has its tags flag; a fresh `GameState` built from `from_dict(to_dict())` reads the tags without any signal. **AC-7.** |
+| Stage (pure) | Every Emma route waypoint on the real neighborhood map has a stage. Positions between waypoints (mid-leg, mid-step target). The five accept rules each rejected in isolation (distance, room, back room, player retreat, doors). Blocked or pinched cells give `{}`. Deterministic. |
+| NPC control (S3/S4) | Control suspends the route and discards routine actions. Release resumes (RETURNING, cooldown, with and without `start_cooldown`). Steps and faces only while controlled. The override runs the encounter, clears on completion, and falls back to normal talk. npc-m1's tests stay green untouched. |
+| **Integration, real `PlayerController` + real `DogController`s + the real Emma actor, fresh router/UI** (pattern `test_main_boot`) | One test class per row: |
+| ↳ Staging | Emma walks the stage at her step time, Cooper trails, the puppy is held and then released, the player is locked and then unlocked. Cooper ends on `C`, 5+ from the puppy. |
+| ↳ Blocked staging | An actor on the path: retry, re-plan once, then the "no suitable space" menu. Emma, Cooper and the puppy are released, the lock is popped, nothing is recorded. A fully pinched spot never starts the walk. |
+| ↳ Step back is lasting | After Give them more room, the puppy–Cooper distance is greater by the cells moved, and still is after 3 s of ticking while the player walks and the puppy follows. Unavailable (hidden) when Emma has no room. |
+| ↳ No swap | With the puppy released and rebound, after a scene-change handler run, and after a hold/release, the player's `swap_partner` is null at every frame where a player step could run. A step back into the idle puppy does not move it. |
+| ↳ Safe retreat | With the puppy directly behind the player, the player gets 2+ cells farther from Cooper in a bounded number of moves. Space → End works at every state. |
+| ↳ Restored controls | After each teardown reason (completed, cancelled, scene change, world freed, controller freed): no `"encounter"` lock, the player moves normally, the swap works again, Emma's talk override is cleared (E gives her normal dialogue), Emma resumes her route, Cooper is a bound follower of Emma, the camera is back on the player at zoom 1. |
+| ↳ Scene change | A router swap mid-encounter tears down without recording, without stats, without the signal. A failed swap (rollback) keeps the encounter coherent where it can, and the stage rule keeps doors out of reach. |
+| ↳ Branches | Each branch plays from E on Emma to its outcome with scripted input and the real UI facade. One Cooper per world, freed with it, vacating the grid. |
+| Observation (AC-6) | The cue table and banned words as in §5.8. The displayed emote and the performed move equal each row's cue in the real dogs. Q changes no stat and records nothing. |
+| Main | Boot smoke clean. The director is installed and freed with Main. Both install orders find Emma. |
+| Manual / movie mode | A capture (`--write-movie`, scripted input) of the calm branch, the staging walk, Give them more room and the overwhelmed branch. I read the frames for emotes, Emma's walk, Cooper's start, and no new camera shake, and report. |
+| Test scene | `encounter_test.tscn` reaches each branch directly (debug keys set stats/temperament, jump to a state, reload `tuning.json`). |
+
+**First playtest (for you, after Slice A):** besides the 06 §3 questions, judge **clarity** (do the cues explain what's
+happening?), **pace** (the staging, the checkpoints, how long it takes) and whether the **choices feel meaningful**
+(does each option change what the puppy shows next?). Every number you might adjust is in `tuning.json`.
 
 ## 10. Risks
 
-- **The talk override** is the most invasive piece (it touches the actor that npc-m2 is also editing). It
-  is small and isolated, and the second merger's conflict is mechanical.
-- **Stage geometry** on a graybox with a pond, trees and fences. The waypoint test covers her route, but a
-  player who meets her mid-leg (between waypoints) is covered by the same BFS (it starts from her actual
-  cell), and the "no room" fallback exists.
-- **Feel** (timings, thresholds, wording) is all provisional. The playtest questions (06 §3) decide.
-- **Emma's speed (owner feedback)** is npc-m2's. My scripted walks use whatever step time her mover has.
-- **Cooper's trail** on her route is the puppy-m1 mechanism (`bridge_lost_trail`). Not tested by me in
-  isolation beyond the spawn test.
+- **The talk override and `configure` edits touch the actor npc-m2 also edits.** Both are small and isolated.
+- **Stage geometry** on a graybox with a pond, trees and fences. §4.1 uses the actual positions and has a
+  fallback, and the real-map tests cover the route, mid-leg positions and the blocked cases.
+- **Router rollback:** a failed `go_to` re-places only the player, persistent actors and NPC actors. Cooper is a
+  `DogController` (S5), so he would come back off the grid. The stage rule keeps every door farther than
+  `leave_radius` from the encounter, so a rollback can't happen while it runs. npc-m3 (S6) must keep this in mind
+  when Cooper moves into the NPC record. Recorded in the lane notes.
+- **Feel** (timings, thresholds, wording) is provisional and in `tuning.json`.
+- **A held dog and the player's `swap_partner`** (§5.4) depend on a per-frame guard. The integration tests drive
+  every rebind path I know. A new rebind path in another lane would need the guard to cover it.
 
-## 11. What I need from you at this checkpoint
+## 11. Coordination with npc-m2 and npc-m3
 
-1. **S8**: Option A (recommended), or B?
-2. **E5**: tags as the flag `encounter.emma_cooper.tags` plus the director's `encounter_completed` signal (no core change), or you want a
-   core `Events` signal instead (a contract change)?
-3. **E4**: OK to add the talk override to `npc_actor.gd` (the alternative is a proxy facade outside the actor, hackier)?
-4. **E3**: OK to add `DECLINED` as a fifth outcome (so a declined greeting is recorded as such, not shoehorned into a spec outcome)?
-5. **Main change** (`_install_encounters`) acceptable?
-6. Gameplay questions I'll log as open with a reversible assumption (spec 01 §8 reserves them for the design team):
-   the exact tier thresholds and consequence numbers, whether a contact greeting needs tier 0 or allows tier 1
-   with Cooper settled, and the `leave_radius`.
+npc-m2's design (approved 2026-11-16, `git show feat/npc-m2:docs/lanes/npc.md`) and this one are compatible:
 
-## 12. Task outline (for `/plan`, after you approve this)
+- **Pace.** My staging walk and Step back use Emma's mover `step_time`, and the controller waits on
+  `step_finished`, so her 0.30 s per tile needs nothing from me. The staging walk of up to 8 steps takes about
+  2.4 s at that pace (a number I use for the lock budget in tuning).
+- **Cooldown.** `release_control()` calls `routine.start_cooldown()` when it exists (npc-m2 adds it), so after the
+  encounter Emma doesn't greet again at once; before npc-m2 merges, the same effect comes from the existing
+  `interacting → false` path.
+- **The only shared file** is `npc_actor.gd`: npc-m2 adds one line in `configure()`, I add the S3 methods and the
+  override. Whoever merges second resolves it.
+- **Memory.** I never import `NpcMemory` or write `GameState.npcs` (S2). npc-m3 maps my outcome and tags into
+  `record_interaction` (its tags are my snake_case ids, `event_id` = `emma_cooper`) and deletes S5's file.
+- **Dialogue.** The ordinary memory-aware dialogue wiring and Emma's repeat meeting are npc-m3's. My dialogue
+  covers only the encounter itself.
 
-T1 lane notes + decisions + loader/validator and data skeleton · T2 pure rules (zones, tiers, Cooper, pressure,
-outcomes, tags, consequences) · T3 stage finder · T4 session state machine · T5 `npc_actor.gd` control + talk
-override · T6 temporary Cooper spawner · T7 talk presenter + dialogue data · T8 controller (movement, hooks,
-reactions, swap rule, input locks) · T9 director + Q/Space + Main install + camera fit · T10 resolution, once-only
-guard, tags flag, signal · T11 branch integration tests · T12 test scene + movie-mode check · T13 docs (lanes.md
-rows, DEV_STATUS, OPEN_QUESTIONS, encounter.md final).
+## 12. Owner decisions (checkpoint 1, 2026-11-16) and what changed
+
+| # | Decision | Applied in |
+|---|---|---|
+| 1 | S8 Option A, check actual positions including between waypoints, room for both dogs and a safe retreat, watch/end if no space, no teleport or procession | §3 step 3, §4.1, §5.4, §9 |
+| 2 | Tags: flag + director signal. Readable without the signal. Emit only after record, tags and consequences agree. Repeats change nothing | §6.4, §9 |
+| 3 | Talk override approved. Restore after completion, cancellation and scene changes. Document for npc-m2 | §5.2, §5.7, §11 |
+| 4 | `DECLINED` approved: polite, no penalty. Respect choosing space | §3, §6.4, §6.5 |
+| 5 | `_install_encounters()` approved. Document order and opening-flow requirement | §7 |
+| 6 | Provisional tuning in a separate file, easy to adjust. Playtest: clarity, pace, meaningful choices | §5.1, §9 |
+| fix | Cooper's setup contradiction | §5.3 |
+| fix | Step back must be visible and lasting | §6.2 |
+| fix | No-swap effective through hold/release/rebind, and a safe retreat | §5.4 |
+| fix | Integration checks with real controllers | §9 |
+| fix | Q and dialogue match the graybox | §5.8, §6.1 |
+| fix | `docs/lanes/encounter.md` created, interfaces published | `docs/lanes/encounter.md` |
+
+**Gameplay questions I'll log as open, each with a reversible assumption** (spec 01 §8 reserves them for the
+design team): the tier thresholds and consequence numbers, whether contact at tier 1 needs Cooper `SETTLED`, the
+`leave_radius`, and whether the spec's *Step Back* should instead move the player (E10).
+
+## 13. Tasks
+
+See [`progress.md`](progress.md).
