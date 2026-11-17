@@ -7,7 +7,7 @@ Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 · beats 3 · pend
 Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`), the boot smoke when scenes or boot code changed, and one commit. Each new script carries a header contract. "Real controllers" means the real `PlayerController`, `DogController` and `NpcActor` on the real neighborhood world with a fresh `SceneRouter` and `UI` injected (pattern: `tests/core/test_main_boot.gd`), never mocks.
 
 ## Task list
-- [ ] T1 — Record decisions, open questions and the lanes.md S1–S9 rows
+- [x] T1 — Record decisions, open questions and the lanes.md S1–S9 rows
 - [ ] T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
 - [ ] T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
 - [ ] T4 — Pure rules B: outcomes, tags, consequences, menu availability, once-only block
@@ -48,7 +48,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `OPEN_QUESTIONS.md` SHALL list the gameplay questions of design §12 (tier thresholds and consequence numbers, contact at tier 1, `leave_radius`, whether Step Back should move the player), each pointing at its assumption. OQ-D1 and OQ-D10 SHALL move to Resolved with a pointer.
   - `lanes.md` §11 SHALL show S1, S3, S4, S5, S8, S9 as settled with the names in `docs/lanes/encounter.md`. Nothing else in `lanes.md` changes in this task.
 - **Tests:** none: docs only. The suite is run to confirm nothing else moved.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T1`)
 
 ### T2 — Tuning and encounter data files, plus the `EncounterDB` loader and validator
 - **Goal:** Load and validate the encounter's content and numbers, never crashing or half-applying (D-027).
