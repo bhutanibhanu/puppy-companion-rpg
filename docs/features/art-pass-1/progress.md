@@ -30,7 +30,7 @@ Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 
 PR 1
 - [x] T1 — Import diagnosis (G1)
 - [x] T2 — Import-proof scene, font import settings and test
-- [ ] T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
+- [x] T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
 - [ ] T4 — PR 1: docs, QA, ship
 
 PR 2
@@ -84,7 +84,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the import step has not run (no imported file for a proof resource), the test SHALL fail with a single message naming the missing file and the procedure document, with no script error and no hang.
   - Each `.import` file is committed; `.godot/` is not.
 - **Tests:** `test_import_proof`: scene instantiates; texture sizes; filter, mipmap, compression; font glyphs and render settings; the missing-import message (a unit check of the pre-check function against a path with no imported file).
-- **Status:** todo
+- **Status:** done (443a012). 8 art tests pass; full suite 601 passed. Font import set to no antialiasing, no hinting, subpixel positioning disabled in the committed `.import`.
 
 ### T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
 - **Goal:** prove the whole chain from a fresh clone and write it down so other lanes can follow it.
@@ -97,7 +97,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - IF the step needs manual intervention for every clone or worktree, the system SHALL stop at G1 and report that result, with the time cost per worktree, before T5 or anything that adds a texture reference to an actor scene.
   - OQ-D6 SHALL be marked resolved only if the step is reliable; otherwise it is updated with exactly what is known.
 - **Tests:** the fresh-clone run itself (suite and boot smoke, recorded). No new test file beyond T2's.
-- **Status:** todo
+- **Status:** done. Fresh clone: import 2 s, suite 601 passed in 17 s, boot smoke 2 s with 0 ERROR lines; without the import: 600 passed, 1 failed (the single art message). The step is scripted and needs no manual work, so G1 does not trigger. Written up in D-055, OQ-D6 (narrowed, CI and exports still open), `docs/lanes/art.md`.
 
 ### T4 — PR 1: docs, QA, ship
 - **Goal:** PR 1 opened with QA done and the coordination request handed to the owner.
