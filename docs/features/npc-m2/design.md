@@ -1,8 +1,10 @@
 # npc-m2: NPC memory, world phase, Emma's pace, cooldown check
 
-Plan alignment: mvp-plan @ bd592c8 · serves AC-8, AC-11 · beats 3 · pending: PD-5
+Plan alignment: mvp-plan @ bd592c8 · serves AC-8, AC-11 · beats 3 · pending: none (PD-5 was chosen by the owner at checkpoint 1, 2026-11-16; mvp-plan §0 still lists it until the planning chat records it)
 
-_Lane: npc. Branch `feat/npc-m2`. Status: design, awaiting owner approval (checkpoint 1)._
+_Lane: npc. Branch `feat/npc-m2`. Status: **approved by the owner with amendments (checkpoint 1,
+2026-11-16), amendments applied.** The owner's answers are in section 10. The memory API this lane
+publishes for the encounter and npc-m3 lanes is in section 11 and `docs/lanes/npc.md`._
 _Sources read: CLAUDE.md, `mvp-plan.md` (all), specs 03 (§4, §5, §8, §10, §12, §14), 06, 07,
 `lanes.md` (§3, §4, §6, §10, §11), `GAME_DESIGN.md`, `docs/lanes/npc.md`, `docs/lanes/dialogue.md`
 and the npc-m1 code._
@@ -10,7 +12,8 @@ and the npc-m1 code._
 ## 1. Goal
 
 Give each NPC a persistent, deterministic memory that later lanes can build on. Slow Emma to a
-comfortable pace. Explain the greeting cooldown so the owner can settle PD-5.
+comfortable pace. Make the greeting cooldown count eight seconds from the greeting bubble (PD-5,
+option (a), chosen by the owner).
 
 Delivered, per mvp-plan §4 "NPC memory" and §7 row 2:
 
@@ -21,7 +24,8 @@ Delivered, per mvp-plan §4 "NPC memory" and §7 row 2:
 3. **Puppy familiarity** per person or dog: `unfamiliar` / `met` / `comfortable`.
 4. **The world-phase setter** (A-001), which emits `Events.world_phase_changed`.
 5. **Per-NPC walking speed** as data. Emma gets a slower one. `notice_radius` stays 2.
-6. **The greeting cooldown**, verified against the running routine and explained (section 8).
+6. **The greeting cooldown**, verified against the running routine, explained, and changed to
+   count from the bubble (section 8).
 7. **Serialization round-trip tests** (07 §1): NPC memory, flags and the world phase through
    `to_dict()` / `from_dict()`, including first-meeting, repeat-meeting and remembered-outcome
    cases. Encounter records are covered through the existing core calls (S2).
@@ -41,10 +45,12 @@ Everything is built and tested against **fixture outcomes only**. No encounter c
 | Relationships beyond Acquaintance, Familiar/Friendly rules, multi-day anything | Future (mvp-plan §2) |
 | Any change to `scripts/core/` | None planned. `GameState.npcs`, `world_phase` and both `Events` signals already exist. |
 | The `npc_actor.gd` functions the encounter lane adds for S3 (pause route, face and step Emma, resume) | Encounter lane. I don't touch them (S3). |
-| Production wiring of the memory-aware dialogue conditions into `Main`'s dialogue director | npc-m3, which has the first content that needs it. Question 2 in section 10. |
+| Production wiring of the memory-aware dialogue conditions into `Main`'s dialogue director, and Emma's first real memory-aware lines | npc-m3 (owner decision 4). npc-m2 proves the extension with **fixture dialogue** only. |
+| Recording `met` when an ordinary production conversation ends | npc-m3, together with that wiring (owner decision 5). npc-m2 keeps `record_met` and its tests, and **does not edit `npc_actor.gd` for it**. |
+| The four extra npc-m1 cleanup items (the facing-name map duplicated in three files, the `NpcDB._is_int` range clamp, requiring the `waypoint:` prefix on marker-contract routes, `NpcDirector.get_errors()` carrying route errors) | They stay in the backlog in `docs/lanes/npc.md` (owner decision 6). |
 
-**No `[pending]` item is built as if decided.** PD-5 (cooldown timer start) is the only one that
-touches this lane. Its fix task stays blocked until the owner chooses (section 8).
+**No `[pending]` item is built as if decided.** PD-5 is settled by the owner (section 8), so its
+fix is built. The planning chat still has to record that in `mvp-plan.md` §0 (lanes never edit it).
 
 ## 3. Memory record
 
@@ -69,8 +75,12 @@ npcs["emma"] = {
 - **Tags** are free snake_case strings, validated by pattern only, so S9's vocabulary (defined by
   the encounter lane) needs no change here. Spec 03 §4's examples (`met_player`,
   `greeting_declined_politely`, ...) are just tags.
-- **Names** (the puppy's and the player's) aren't stored. Dialogue substitutes `{puppy}` and
-  `{player}` from `GameState` at play time.
+- **Learned names are knowledge, not data (owner decision 3).** Memory records only **whether the
+  NPC learned a name**, as the tags `learned_puppy_name` and `learned_player_name`. The names
+  themselves are never copied into memory. Dialogue resolves the real name from `GameState` at
+  play time (`{puppy}` / `{player}`), and a line that uses the name is **gated on the tag**, so an
+  NPC who never asked can't say it. Who records the tag is the caller's call (the encounter's intro
+  question "What's his name?" is the natural source, via npc-m3's mapping).
 - **Shape-safe.** Every read normalizes the raw dictionary: wrong types are ignored, integral
   floats become ints (JSON turns every number into a float), and unknown keys are kept untouched
   for forward compatibility. `from_dict` in core stays dumb and unchanged.
@@ -83,7 +93,7 @@ autoloads), so tests use fresh instances. No RNG, no nodes (D-014).
 | Call | Behavior |
 |---|---|
 | `get_record(id) -> Dictionary` | Normalized deep copy. Defaults for an unknown NPC (not stored). |
-| `has_met(id)`, `get_relationship(id)`, `has_tag(id, tag)`, `get_last_outcome(id)`, `get_concerns(id)`, `get_familiarity(id, subject) -> String` | Reads. Unknown means `false` / `stranger` / `unfamiliar`. |
+| `has_met(id)`, `get_relationship(id)`, `has_tag(id, tag)`, `knows_puppy_name(id)`, `knows_player_name(id)`, `get_last_outcome(id)`, `get_concerns(id)`, `get_familiarity(id, subject) -> String` | Reads. Unknown means `false` / `stranger` / `unfamiliar`. The two `knows_*` calls are `has_tag` on `learned_puppy_name` / `learned_player_name`. |
 | `select_variant(id) -> Dictionary` | The fixed priority, section 5. Returns `{variant, concern?, outcome?, tone?}`. |
 | `record_met(id) -> bool` | Sets `met`, tag `met_player`, relationship `acquaintance`. A repeat call changes nothing and returns false. |
 | `record_interaction(id, interaction) -> bool` | **The S7 entry point.** `interaction = {event_id, outcome, tone, tags?, concern?, familiarity?}`. All-or-nothing (D-027). Sections 5 and 6. |
@@ -100,12 +110,24 @@ the `event_id`, so a re-run can't duplicate memory (S2: it never writes `GameSta
 whole record is written, never for a rejected call and never for a duplicate tag.
 
 **Validation (rejected whole, nothing written):** missing or empty `event_id` or `outcome`, a tone
-outside the three, a malformed tag or id, an unknown familiarity level, and the boundary guard
+outside the three, a malformed tag or id, an unknown familiarity level, and the two concern rules
 below.
 
-**Boundary guard (03 §5).** A concern may only come with tone `stressful`, and never together with
-a boundary tag (`greeting_declined_politely`, `requested_more_space`). A polite decline or a
-request for space is therefore **never** a concern, by construction, not by convention.
+**Boundaries are never a concern, and never a penalty (03 §5; owner decision 2).** A concern comes
+only from an **explicit `concern` id** that the caller sends with tone `stressful`, meaning genuine
+puppy distress. Tags never open a concern: `greeting_declined_politely` and
+`requested_more_space` (the boundary tags) have no effect on concerns, and no code path lowers a
+relationship. Two rejections enforce it:
+
+1. a `concern` with a tone other than `stressful`;
+2. a `concern` whose id is itself a boundary tag (a boundary can't be filed as a concern).
+
+**A record may hold both facts.** Genuine distress and the player's request for space are
+independent, so one event can carry both, and both are preserved. For example
+`{tone: "stressful", concern: "puppy_overwhelmed", tags: ["puppy_became_overwhelmed",
+"requested_more_space"]}` is valid: the concern is open and both tags are stored (each emitting its
+own `npc_event_recorded`). A decline alone (`{tone: "calm", tags: ["greeting_declined_politely"]}`)
+opens nothing and costs nothing.
 
 ## 5. Variant priority and concerns
 
@@ -163,8 +185,14 @@ bound to an `NpcMemory`:
 - effect `npc_event`: `{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}` and a
   tag-recording form, validated like every other form (an invalid one is a load error, D-027).
 
+**npc-m2 proves this seam with fixture dialogue only.** npc-m3 owns the production wiring (handing
+`Main`'s dialogue director a DB built with these rules) and Emma's first real memory-aware lines
+(owner decision 4). Nothing in npc-m2 touches `Main`, the director or `data/dialogue/`.
+
 Tested end to end with a **fixture dialogue** through the UI-free `DialogueRunner`: first meeting →
-repeat meeting → each remembered outcome → concern check-in → recovery. This is also the
+repeat meeting → each remembered outcome → concern check-in → recovery → **learned-name gating**
+(a line that says `{puppy}` plays only when `learned_puppy_name` is set, and the plain line plays
+otherwise; the name comes from `GameState.puppy` at play time, not from memory). This is also the
 **repeatable test method** spec 03 §14 and OQ-D2 ask for. Authors can't forget `acknowledge` on a
 check-in node: the plan notes the dialogue lane's "effects apply on entering a node" hazard and
 puts `acknowledge` on the node that speaks the line.
@@ -185,52 +213,65 @@ Nothing in npc-m2 reads the phase to change a routine (that is npc-m3).
   the key walks exactly as today.
 - `NpcActor.configure()` sets its `GridMover.step_time` from the def. One small additive line plus
   the data key; it is nowhere near the S3 functions.
-- `data/npcs/emma.json`: `"step_time_s": 0.30` as the **starting value** (0.30 s per tile is half
-  the player's 0.15 s). The backlog suggested trying 0.25–0.30. This is provisional tuning for the
-  owner's play check, and changing it is a one-number edit.
+- `data/npcs/emma.json`: `"step_time_s": 0.30` as the **provisional starting pace** (0.30 s per
+  tile is half the player's 0.15 s; owner decision 7). The final pace is judged in play, and
+  changing it is a one-number edit.
 - `notice_radius` stays **2** (owner-confirmed). Only the step time changes.
 - Slower steps affect nothing else in the routine: waits, retries and the cooldown are in seconds,
   not in steps. The encounter lane's scripted steps on Emma also use her mover, so they follow her
   pace too. I'll note that in `docs/lanes/npc.md` for them.
 
-## 8. The greeting cooldown, verified (PD-5)
+## 8. The greeting cooldown (PD-5, option (a) chosen by the owner)
+
+### Before: what the routine did (measured)
 
 I drove the real `NpcRoutine` with Emma's shipped numbers (notice radius 2, notice cap 6 s,
-cooldown 8 s) through each case from the backlog, headless, and read off the times. Emma stands
-still the whole time, and the player is either beside her or far away. **The code does what the
-backlog said it did.** Times are seconds from the first "Oh, hello!".
+cooldown 8 s) headless. Emma stood still, and the player was either beside her or far away. Times
+are seconds from the first "Oh, hello!". **The code did what the backlog said**: the 8 s started
+**when her watching ended** (up to 6 s after the bubble), so a second greeting came 8 to 14 s after
+the first, and only if the player had stepped out of her radius. That is why it didn't feel like 8 s.
 
-**In plain words.** When you walk up, Emma stops, turns toward you and says "Oh, hello!". She keeps
-watching you for up to **6 seconds**, or until you leave her radius, whichever is first. **Only
-then does the 8-second timer start.** After that she won't greet you again until two things are
-both true: the 8 seconds are up, **and** you have stepped out of her 2-tile radius at some point.
-Walking up to her while the timer is still running does nothing, and she doesn't catch up
-afterwards if you stayed.
-
-| Case | What happens (measured) |
+| Case (old behavior) | Measured |
 |---|---|
-| **Staying nearby** | Bubble at 0. Her watching ends at 6, timer runs 6 → 14. You never left, so **no second greeting, ever**. |
-| **Leave and return before the timer ends** (leave at 3, back at 6) | The timer runs 3 → 11. Coming back at 6 gets nothing. If you stay, **still nothing** when it ends at 11, because you never left again afterwards. Leave at 12 and return at 13, and the bubble comes at 13.1. |
-| **Return after the timer ends** (leave at 3, back at 12) | The timer ends at 11 and she is ready again. The bubble fires at **12.1**, as you re-enter the radius. |
-| **Talk with E** | The talk uses up the greeting, and the timer starts **when the dialogue closes** (talk 1–4 → timer 4 → 12). If you stand there afterwards: nothing. Leave and return after 12: a bubble at once. |
-| Fastest possible repeat (step away right after the bubble) | Step out at 0.2: the timer runs 0.2 → 8.2, so the earliest second bubble is about **8.2** (in the probe I came back at 9, and the bubble came at 9.1). That is the only way to see "8 s", and only by leaving at once. |
+| Staying nearby | Watching ends at 6, timer 6 → 14, never a second greeting. |
+| Leave at 3, back at 6 | Timer 3 → 11. Nothing at 6, nothing at 11 if you stay. Leave at 12 and return at 13: bubble at 13.1. |
+| Leave at 3, back at 12 | Timer ended at 11, bubble at 12.1. |
+| Talk 1–4 | Timer 4 → 12, and the talk used up the greeting. Standing there: nothing. |
+| Leave at 0.2, back at 9 | Timer 0.2 → 8.2, bubble at 9.1. |
 
-**Why it felt wrong.** The docs say "8 s cooldown", which reads as 8 s from the greeting. It's really
-**8 s from the end of her watching**, and her watching can last 6 s, so you wait 8 to 14 s from the
-bubble, and you also have to walk away first. Nothing is broken: this is a mismatch between the
-wording and what you expected.
+### Now: the rule the owner chose
 
-**PD-5, the choice:**
+1. **The 8-second cooldown starts at the greeting bubble**, the moment she begins noticing you
+   (also when a notice has no bubble text).
+2. **Ending the notice does not restart it.** Her watching stops when you leave her radius or after
+   6 s, and the timer keeps running from the bubble. A 6 s notice leaves 2 s of cooldown.
+3. **A conversation starts a fresh 8 s when it closes.** The timer is reset to the full value, so
+   a greeting can't come right after a talk.
+4. **One greeting per approach.** After a greeting or a talk she is disarmed. She is armed again
+   only when **both** the cooldown has run out **and** the player is outside the radius. A player
+   who stays nearby never gets a repeat greeting. (Unchanged from today.)
 
-- **(a) 8 s from the bubble** (my recommendation). Counting starts the moment she greets. A notice
-  that runs its full 6 s leaves 2 s of cooldown. A talk still restarts the timer when it closes (a
-  new greeting right after a conversation would be odd). Keep the rule that you must step away
-  before she greets again, because Emma shouldn't nag someone standing beside her (03 §7).
-- **(b) 8 s from the end of her watching** (today). Reword the docs and A-016 to say so.
+**Expected timeline after the change** (the same scripted cases, and the test numbers):
 
-Either way, the **four-case tests are added now** and pin whichever behavior is chosen. Under (a),
-the fix is a small change in `NpcRoutine` (start the timer when noticing begins) with the tests
-adjusted. Under (b), no code changes. **Until the owner decides, the fix task stays blocked.**
+| Case | Expected |
+|---|---|
+| **Staying nearby** | Bubble at 0, watching ends at 6, cooldown ends at **8**, no second greeting while the player stays. |
+| **Early return** (leave at 3, back at 6) | No bubble at 6 (cooldown runs to 8). Staying: no bubble when it ends at 8. Leave and return later: a bubble. |
+| **Late return** (leave at 3, back at 12) | Armed at 8, so the bubble comes the moment you re-enter, at about **12**. |
+| **Talking** (bubble 0, talk 1–4) | Fresh cooldown 4 → **12**. Staying: nothing. Back before 12 after leaving: nothing. Back after 12: a bubble. |
+| Earliest repeat (leave at 0.2, come back the moment it ends) | Cooldown ends at **8.0**, so a bubble about 8 s after the first, which is what "8 s" says. |
+
+### How it is built
+
+- `NpcRoutine` gets one public helper, `start_cooldown()`: it sets the cooldown to a **fresh**
+  `cooldown_s` and disarms the greeting. Entering NOTICING calls it. Closing a conversation calls
+  it. Ending a notice no longer starts the cooldown.
+- The same helper is **published** so the encounter lane's S3 "resume" can call it after an
+  encounter (so Emma doesn't greet at once). It is additive, in `npc_routine.gd`, and is not one
+  of the S3 actor functions.
+- The routine's header comment, `NpcDB.ROUTINE_DEFAULTS` notes and A-016 are reworded to say
+  "8 s from the greeting bubble". The existing routine tests that pin the old start time are
+  updated in the same task.
 
 ## 9. Tests
 
@@ -243,75 +284,127 @@ All through `tests/npc/` with strict `assert_eq`, fresh `NpcMemory` / state inst
 | `record_met` / `record_interaction` | First meeting → acquaintance. Relationship never lowers (including a stored `friendly`). Tags unique and ordered. Signal once per new tag, none for a duplicate or rejected call. |
 | Idempotence | The same `event_id` twice changes nothing and emits nothing (the duplicate-reward blocker). |
 | Validation | Every rejection leaves the record byte-identical and names the field in `get_errors()`. |
-| Boundary guard | A decline or a space request can't carry a concern. A calm decline leaves the relationship unharmed. |
+| Boundaries (owner decision 2) | A decline alone: no concern, relationship not lowered. A space request alone (calm, or stressful with no `concern`): no concern. **The mixed case is valid**: `stressful` + `concern: puppy_overwhelmed` + tags `puppy_became_overwhelmed` and `requested_more_space` stores the open concern and both tags, emits both signals, and keeps the relationship. Rejected whole: a `concern` with tone `calm` or `positive`, and a `concern` id that is a boundary tag. |
+| Learned names (owner decision 3) | `learned_puppy_name` / `learned_player_name` are stored as tags only: no name string appears anywhere in the record. `knows_*` reads them. |
 | Priority | All five variants, and each transition in section 5's table: open → acknowledged → resolved → recovered, a later positive superseding a stressful one, a stressful one with no concern. |
 | Familiarity | Raise-only, level validation, per-subject (a person and a dog on the same record). |
 | World phase | Valid change emits once. Same phase: no signal. Unknown phase: error, no change. |
 | Speed | The def key validates (bad, zero, negative, > 2.0 rejected, whole NPC skipped as D-027 says). The actor's mover takes it. A **timed** run proves a 0.30 s step takes 0.30 s a tile and that an NPC without the key still takes 0.15 s. |
-| Cooldown | The four cases and the fastest-repeat case from section 8, with the numbers above. |
-| Dialogue seam | A fixture dialogue through `DialogueRunner`: first meeting, repeat meeting, remembered outcomes, concern check-in, recovery. An invalid `npc` form is a load error. |
+| Cooldown (owner decision 1) | **Early return, late return, staying nearby and talking**, plus the earliest-repeat case, with the section 8 timeline. Also: ending the notice does not restart the timer, a conversation resets it to a full `cooldown_s`, one greeting per approach, no repeat while the player stays near, and `start_cooldown()` itself. Driven through the real `NpcRoutine`. |
+| Dialogue seam | A fixture dialogue through `DialogueRunner`: first meeting, repeat meeting, remembered outcomes, concern check-in, recovery, and the learned-name gate (the name resolved from `GameState` at play time, used only when the tag is set). An invalid `npc` form is a load error. |
 | **Serialization (07 §1)** | `GameState.to_dict()` → `from_dict()`, and also a trip through `JSON.stringify` / `JSON.parse_string`, restore equal records, variants, concerns, familiarity, world phase and flags. Cases: first meeting, repeat meeting, each remembered outcome, an open concern surviving the trip and then resolving, an acknowledged one staying acknowledged, a record with junk fields. |
 
 Boot smoke is run because `npc_actor.gd` and a data file change. A movie-mode look at Emma's pace is
 only a sanity check (frames can't judge comfort). The real judge is the owner's play check.
 
-## 10. Questions for the owner at this checkpoint
+## 10. Owner decisions at checkpoint 1 (2026-11-16)
 
-1. **PD-5.** Pick (a) or (b) from section 8, or tell me to leave it blocked.
-2. **Production wiring of the memory-aware dialogue conditions** (`Main`'s dialogue director must be
-   handed a DB built with them). I propose npc-m3 does it, alongside Emma's first real
-   memory-aware lines, so npc-m2 stays out of cross-lane wiring. Is that right?
-3. **Small npc-m1 follow-ups** the QA rounds parked "for npc-m2" (`docs/lanes/npc.md`): the facing
-   name map duplicated in three files, a range clamp in `NpcDB._is_int`, requiring the `waypoint:`
-   prefix on marker-contract routes, and `NpcDirector.get_errors()` carrying route errors. They are
-   in this lane's paths but **not in the plan row**. I'll leave them out unless you say to add them
-   as last-priority tasks (the first things cut if the lane runs long).
-4. Not a question, just flagging: recording `met` when a normal (non-encounter) talk ends needs an
-   edit to `npc_actor.gd`, and `lanes.md` S3 warned that this file may conflict with the
-   encounter lane. I plan it as a small cut-first task, kept apart from their functions. Say so if
-   you'd rather npc-m3 do it with Emma's integration. While `emma_cooper` isn't completed, E on Emma
-   starts the encounter (S4), so Emma's own memory isn't affected before npc-m3.
+| # | Decision | Where applied |
+|---|---|---|
+| 1 | **PD-5: option (a).** Eight seconds from the greeting bubble. Ending the notice doesn't restart it. A conversation starts a fresh 8 s when it closes. One greeting per approach, none while the player stays nearby. Test early return, late return, staying nearby and talking. | Section 8, tests |
+| 2 | **Boundary guard corrected.** A decline or a request for space never causes a concern or a relationship penalty by itself, yet one record may hold genuine puppy distress **and** a space request (`puppy_became_overwhelmed` + `requested_more_space`). Both facts are preserved and the mixed case is tested. | Section 4, tests |
+| 3 | **Learned-name knowledge lives in memory as tags** (`learned_puppy_name`). The real name is resolved from `GameState` at dialogue time, and its use is gated on the tag. | Sections 3, 4, 6, tests |
+| 4 | **npc-m3 owns the production wiring** of the memory-aware dialogue conditions and the first real memory-aware lines. npc-m2 proves the extension with fixture dialogue. | Sections 2, 6 |
+| 5 | **Recording `met` from ordinary production conversations is deferred to npc-m3**, with that wiring. `record_met` and its tests stay here. | Section 2, 13 |
+| 6 | The four extra npc-m1 cleanup items stay **out** of this milestone, retained in the backlog. | Section 2 |
+| 7 | **Emma's pace: 0.30 s per tile, provisional. `notice_radius` stays 2.** Judged in play. | Section 7 |
+| — | **Publish** the memory API and the assumptions the encounter and npc-m3 lanes need, and **preserve the encounter lane's S3 ownership.** | Section 11, `docs/lanes/npc.md` |
 
-## 11. Seams confirmed (lanes.md §11)
+## 11. Published for the encounter and npc-m3 lanes (lanes.md §11)
 
-| # | Confirmed |
+Published at design approval so the parallel lanes can code against it. Every worktree shares this
+repository, so they can read it with `git show feat/npc-m2:docs/lanes/npc.md` before the branch is
+pushed. After this point a change to a name below is a contract change (lanes.md §6), listed in
+both lanes' notes. The full text is in `docs/lanes/npc.md` ("npc-m2: published API").
+
+### The memory API (`scripts/npc/npc_memory.gd`, section 4)
+
+`NpcMemory.new(state = GameState, events = Events)`, then:
+
+| Call | Returns |
 |---|---|
-| S1 | Outcome ids are the encounter lane's. npc-m2 treats them as opaque strings, only in fixtures. |
-| S2 | npc code never writes `GameState.encounters`. The tests only read it. |
-| S3 | npc-m2 doesn't touch the functions the encounter lane adds. Its own `npc_actor.gd` edits are the `configure()` speed line, and possibly the `met` hook (cut-first, question 4). |
-| S7 | npc-m3 calls `NpcMemory.record_interaction(npc_id, {event_id, outcome, tone, tags, concern, familiarity})`, section 4. **These are the exact names.** |
-| S9 | Tags arrive as the interaction's `tags` and are stored as is (any snake_case string). npc-m2 hard-codes no vocabulary. day-flow reads them through `get_record` / `has_tag`. |
+| `record_interaction(npc_id: String, interaction: Dictionary) -> bool` | **The S7 call.** `interaction = {event_id: String, outcome: String, tone: "positive"\|"calm"\|"stressful", tags: Array[String] = [], concern: String = "", familiarity: Dictionary = {}}` (`familiarity` is `{subject: "unfamiliar"\|"met"\|"comfortable"}`). False with nothing written on a repeat `event_id` or any invalid input. |
+| `record_met(npc_id) -> bool` | First call true, repeats false. |
+| `acknowledge(npc_id, concern_id) -> bool` | Marks the check-in or recovery line delivered. |
+| `raise_familiarity(npc_id, subject, level) -> bool` | Raise-only. |
+| `select_variant(npc_id) -> Dictionary` | `{variant: "concern_open"\|"concern_resolved"\|"outcome"\|"met"\|"first_meeting", concern?, outcome?, tone?}` |
+| `get_record`, `has_met`, `get_relationship`, `has_tag`, `knows_puppy_name`, `knows_player_name`, `get_last_outcome`, `get_concerns`, `get_familiarity(npc_id, subject)`, `get_errors` | Reads. |
+
+Also: `WorldPhase.set_phase(phase) -> bool` (`scripts/npc/world_phase.gd`), the NPC def key
+`step_time_s`, and `NpcRoutine.start_cooldown()`.
+
+### Assumptions the other lanes can rely on
+
+**For npc-m3** (S6–S7, the real wiring):
+
+1. **Tone is yours to choose.** Map each `emma_cooper` outcome id to `positive` / `calm` /
+   `stressful`. Only genuine puppy distress is `stressful` with a `concern` (suggested id
+   `puppy_overwhelmed`). A decline or a space request is a **tag**, never a concern, and may sit in
+   the same record as distress.
+2. **`event_id` is the idempotency key.** Pass the encounter id (`emma_cooper`) so a replay can't
+   record it twice. A different event needs a different id.
+3. **Subjects for familiarity** are free ids. Use `emma` and `cooper` on Emma's record (Cooper has no
+   record of his own).
+4. **Learned names:** add `learned_puppy_name` (and `learned_player_name`) to the interaction's
+   `tags` when Emma actually learned them. Gate the lines that use `{puppy}` / `{player}` with the
+   `tag` condition.
+5. **Dialogue wiring is yours:** register the rules (`npc_dialogue_rules.gd`), load the DB with them,
+   and assign it to `Main.get_dialogue_director().db` before the first conversation. Put
+   `acknowledge` on the node that speaks the check-in or recovery line (effects apply on node
+   entry, `docs/lanes/dialogue.md`).
+6. **`met` from ordinary conversations is yours** (owner decision 5). npc-m2 ships `record_met`
+   only.
+7. **World phase:** `WorldPhase.set_phase` only sets and announces. Nothing in npc-m2 reads the phase
+   to change a routine.
+
+**For the encounter lane** (S1–S4, S9):
+
+1. **Don't import or call `NpcMemory`**, and never write `GameState.npcs` (S2). Deliver the outcome
+   id and the behavior tags with completion, and npc-m3 does the mapping (S7).
+2. **Tags** may be any snake_case string (`^[a-z][a-z0-9_]*$`). npc-m2 hard-codes no vocabulary.
+   If the intro asks the puppy's name, include `learned_puppy_name` in the delivered tags.
+3. **S3 is yours, untouched.** npc-m2 changes only `NpcActor.configure()` in `npc_actor.gd` (the
+   speed line) and `npc_db.gd`. Emma's scripted steps use her mover, so they run at her
+   `step_time_s` (0.30 s per tile).
+4. **After an encounter,** call `routine.start_cooldown()` in S3's resume if you want Emma to wait
+   a fresh eight seconds before greeting again (optional, additive, in `npc_routine.gd`).
 
 ## 12. Decisions and assumptions to record (`planned (npc-m2)`)
 
 - **D-043** (next free id; the second branch to merge renumbers, lanes.md §7): memory record shape,
-  the `NpcMemory` API, idempotent events by `event_id`, the boundary guard and the variant priority.
+  the `NpcMemory` API, idempotent events by `event_id`, learned names as tags, the boundary rules
+  (a concern needs explicit genuine distress, and a record may hold both) and the variant priority.
 - **D-044**: the world-phase setter (resolves A-001 for the setter half).
-- **A-019**: concern life cycle and "a later positive or calm interaction resolves every open
+- **D-045**: the cooldown starts at the greeting bubble (PD-5 (a), amends A-016's wording), a
+  conversation starts a fresh one when it closes, plus the public `start_cooldown()`.
+- **A-019**: concern life cycle, and "a later positive or calm interaction resolves every open
   concern". Reversible.
 - **A-020**: familiarity is raise-only, and a stressful meeting gives `met` at most. Reversible.
-- **A-021**: Emma's starting pace of 0.30 s a tile, pending the owner's play check.
-- **A-016 amended** (or a new A-id) once PD-5 is settled.
+- **A-021**: Emma's starting pace of 0.30 s a tile, pending play.
 - **OQ-D2 resolved**: the repeatable memory test method is the fixture dialogue and the round-trip
-  tests above. OQ-G9 stays the design team's, with the plan's priority as the working assumption.
+  tests. OQ-G9 stays the design team's, with the plan's priority as the working assumption.
 - Docs touched alongside: `DECISIONS.md`, `OPEN_QUESTIONS.md`, `DEV_STATUS.md` (before `/ship`),
   `docs/lanes/npc.md`, `technical-design.md` §3 row, and **additive rows in `lanes.md` §10's NPC
   table** (the API summary, as npc-m1 did). That last one sits in the integrator's folder, so the PR
-  lists it. `GAME_DESIGN.md` and `mvp-plan.md` are not touched.
+  lists it. `GAME_DESIGN.md` and `mvp-plan.md` are not touched. The planning chat records PD-5 in
+  `mvp-plan.md` §0.
 
 ## 13. Files
 
 | New | Changed |
 |---|---|
-| `scripts/npc/npc_memory.gd`, `scripts/npc/world_phase.gd`, `scripts/npc/npc_dialogue_rules.gd`, `tests/npc/test_npc_memory.gd`, `tests/npc/test_npc_world_phase.gd`, `tests/npc/test_npc_cooldown.gd`, `tests/npc/test_npc_dialogue_rules.gd`, `tests/npc/test_npc_serialization.gd`, fixtures under `tests/fixtures/npc/` | `scripts/npc/npc_db.gd` (the `step_time_s` key), `scripts/npc/npc_actor.gd` (configure line, maybe the `met` hook), `data/npcs/emma.json`, `tests/npc/test_npc_db.gd`, `tests/npc/test_npc_actor.gd`, the docs listed above |
+| `scripts/npc/npc_memory.gd`, `scripts/npc/world_phase.gd`, `scripts/npc/npc_dialogue_rules.gd`, `tests/npc/test_npc_memory.gd`, `tests/npc/test_npc_world_phase.gd`, `tests/npc/test_npc_cooldown.gd`, `tests/npc/test_npc_dialogue_rules.gd`, `tests/npc/test_npc_serialization.gd`, fixtures under `tests/fixtures/npc/` | `scripts/npc/npc_routine.gd` (the cooldown start, `start_cooldown()`, header), `scripts/npc/npc_db.gd` (the `step_time_s` key), `scripts/npc/npc_actor.gd` (**the one `configure()` speed line only**), `data/npcs/emma.json`, `tests/npc/test_npc_routine.gd` (old cooldown pins), `tests/npc/test_npc_db.gd`, `tests/npc/test_npc_actor.gd`, the docs listed above |
 
 All within the npc lane's paths (`scripts/npc/`, `data/npcs/`, `tests/npc/`) plus its own docs and
-the one additive `lanes.md` §10 edit. **No `scripts/core/`, `project.godot` or other lane's paths.**
+the one additive `lanes.md` §10 edit. **No `scripts/core/`, `scripts/dialogue/`, `data/dialogue/`,
+`main.gd`, `project.godot` or other lane's paths.**
 
 ## 14. Risks
 
-- **Merge conflict in `npc_actor.gd`** with the encounter lane's S3 additions. Mine are two small,
-  separate hunks. Whoever merges second resolves it (lanes.md S3).
+- **Merge conflict in `npc_actor.gd`** with the encounter lane's S3 additions. Mine is now **one
+  line in `configure()`**, far from S3's functions. Whoever merges second resolves it (lanes.md S3).
+- **Existing routine tests pin the old cooldown start.** They are changed in the same task as the
+  behavior, and the routine suite plus the new cooldown tests must be green together.
 - **Numbers through JSON.** Every number becomes a float, which would silently break strict-typed
   comparisons later when saving arrives. Normalization on read plus the JSON round-trip test cover it.
 - **Priority is a plan assumption** (OQ-G9 is the design team's). It's data-independent code, so a

@@ -203,3 +203,82 @@ already accepted for the art pass.
 5. **Camera shake (not an npc issue).** Outdoors in fullscreen, the screen shook while the player
    moved down near the south end of the neighborhood as Emma came out of the park gate. It's
    recorded for the separate camera-fix lane (`REMINDERS.md`).
+
+## npc-m2: published API (design approved 2026-11-16)
+
+_Published at design approval for the encounter and npc-m3 lanes. Full design:
+`docs/features/npc-m2/design.md` (sections 3–8, 11). Names below are final once this lands; a change
+after that is a contract change (lanes.md §6). Read it from another worktree with
+`git show feat/npc-m2:docs/lanes/npc.md`. If the build has to change anything here, this section
+is amended and the change listed._
+
+### Owner decisions that shape it (checkpoint 1, 2026-11-16)
+
+- **PD-5, option (a):** the greeting cooldown (8 s) starts at the **greeting bubble**. Ending the
+  notice does not restart it. A conversation starts a **fresh** 8 s when it closes. One greeting
+  per approach, none while the player stays nearby.
+- **Boundaries:** a polite decline or a request for space never causes a concern or a relationship
+  penalty by itself. One record may still hold genuine puppy distress **and** a space request.
+- **Learned names** are memory tags. The real name comes from `GameState` at dialogue time, gated on
+  the tag.
+- **npc-m3 owns** the production dialogue wiring, Emma's first real memory-aware lines, and
+  recording `met` from ordinary conversations.
+- **Emma's pace:** `step_time_s` 0.30 provisional, `notice_radius` stays 2.
+
+### Memory API (`scripts/npc/npc_memory.gd`, RefCounted)
+
+`NpcMemory.new(state = GameState, events = Events)`. An absent `GameState.npcs[id]` means "never
+met"; reads never create it.
+
+| Call | Notes |
+|---|---|
+| `record_interaction(npc_id, interaction) -> bool` | **S7.** `interaction = {event_id: String, outcome: String, tone: "positive"/"calm"/"stressful", tags: Array[String] = [], concern: String = "", familiarity: Dictionary = {}}`. All-or-nothing. A repeat `event_id` or invalid input returns false and writes nothing (`get_errors()` has the reason). |
+| `record_met(npc_id) -> bool` | Sets met, tag `met_player`, relationship `acquaintance`. True once. |
+| `acknowledge(npc_id, concern_id) -> bool` | The check-in (open concern) or recovery (resolved concern) line was delivered. |
+| `raise_familiarity(npc_id, subject, level) -> bool` | `unfamiliar` < `met` < `comfortable`, raise-only. Subjects are free ids (`emma`, `cooper`). |
+| `select_variant(npc_id) -> Dictionary` | Priority: `concern_open`, `concern_resolved`, `outcome` (+ `outcome`, `tone`), `met`, `first_meeting`. |
+| Reads | `get_record`, `has_met`, `get_relationship`, `has_tag`, `knows_puppy_name`, `knows_player_name`, `get_last_outcome`, `get_concerns`, `get_familiarity(npc_id, subject)`, `get_errors`. |
+
+Record shape (`GameState.npcs[id]`): `met`, `interactions`, `completed` (event ids), `relationship`
+(`stranger` / `acquaintance`; `familiar` and `friendly` are reserved and never written or lowered),
+`tags`, `last_outcome {id, tone}`, `concerns {id: {status: open/resolved, acknowledged}}`,
+`familiarity {subject: level}`.
+
+Rules: a `concern` needs tone `stressful`, and its id may not be a boundary tag
+(`greeting_declined_politely`, `requested_more_space`). A calm or positive interaction resolves every
+open concern (the recovery line is due once). `npc_event_recorded(npc_id, tag)` fires once per newly
+added tag. Tags match `^[a-z][a-z0-9_]*$`.
+
+Also published: `WorldPhase.set_phase(phase) -> bool` (`scripts/npc/world_phase.gd`; emits
+`world_phase_changed` once per change), the NPC def key `step_time_s` (seconds per tile, default
+0.15), and `NpcRoutine.start_cooldown()` (fresh cooldown, greeting disarmed; additive).
+
+### For npc-m3
+
+1. Map each `emma_cooper` outcome to a tone yourself. Only genuine distress is `stressful` plus a
+   `concern` (suggested id `puppy_overwhelmed`). Declines and space requests are tags and can share
+   a record with distress.
+2. Pass the encounter id as `event_id` so a replay can't record twice.
+3. Put `learned_puppy_name` / `learned_player_name` in `tags` when Emma really learned them, and
+   gate lines that use `{puppy}` / `{player}` with the `tag` condition.
+4. You own the production wiring: register the rules from `scripts/npc/npc_dialogue_rules.gd`, load
+   the DB with them, assign `Main.get_dialogue_director().db` before the first conversation, and put
+   `acknowledge` on the node that speaks the check-in or recovery line.
+5. You own recording `met` from ordinary conversations, and any routine change driven by the world
+   phase.
+
+### For the encounter lane
+
+1. Do not import or call `NpcMemory`, and never write `GameState.npcs` (S2). Deliver the outcome id
+   and behavior tags with completion; npc-m3 maps them (S7). Any snake_case tag is stored, and
+   there is no fixed vocabulary on this side.
+2. S3 stays yours. npc-m2's only `npc_actor.gd` edit is one line in `configure()` (the speed).
+   Emma's scripted steps run at her `step_time_s` (0.30 s per tile).
+3. Optionally call `routine.start_cooldown()` in S3's resume, so Emma waits a fresh 8 s after the
+   encounter before she greets again.
+
+### Backlog kept for a later npc milestone (owner decision 6)
+
+The four npc-m1 cleanup items above stay open: the facing-name map duplicated in `NpcRoutine` /
+`NpcDirector` / `NpcDB`; the `NpcDB._is_int` range clamp; requiring the `waypoint:` prefix on
+marker-contract routes; `NpcDirector.get_errors()` carrying route errors (QA round 3).
