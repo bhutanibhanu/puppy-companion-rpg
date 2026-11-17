@@ -1,6 +1,6 @@
 # Progress: encounter-emma-cooper
 
-_Plan generated 2026-11-16 from design.md (at `add002b`) · 23 tasks · milestone mode (the owner approves this plan, then verified tasks commit without per-task approval)_
+_Plan generated 2026-11-16 from design.md (at `add002b`) · 23 tasks · milestone mode. **Approved by the owner at checkpoint 2 with five adjustments, applied 2026-11-16 (T2, T10, T14, T16, T18, T20 and design §12).** Verified tasks commit without per-task approval; the PR is opened and not merged._
 
 Plan alignment: mvp-plan @ bd592c8 · serves AC-5, AC-6, AC-7 · beats 3 · pending: PD-4 (not used)
 
@@ -57,9 +57,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN `EncounterDB.load_default()` runs on the shipped files, it SHALL load with `get_errors()` empty. `tuning.json` SHALL hold every number the design names (zones 5 / 3–4 / 1–2, `walk_max` 8, `observe_min` 5, `lead_reach` 2, `back_room` 2, `step_back_cells` 2, `leave_radius` 9, tier thresholds, overwhelm limits, the per-outcome stat deltas, timings) and be marked provisional.
   - WHEN a tuning value is missing, not a number, out of its sane range, or an outcome/tag/emote/cue id is unknown, the loader SHALL `push_error` naming the file and the record, keep the message in `get_errors()`, and skip only that part.
-  - WHEN a cue or line contains a banned graybox word (ears, tail, wag, lean, posture, bark, whine, yawn, tired, sit, lie down, stiff, leash tension) or a digit in an observation line, the loader SHALL reject that row.
+  - WHEN an observation line contains a digit, the loader SHALL reject that row (spec 02 §7: no numbers or ratings). The loader SHALL NOT reject any text for the words it contains (owner adjustment 2).
   - `encounter.json` SHALL carry the encounter id `emma_cooper`, the outcome list of S1 and the tag list of S9 exactly as in `docs/lanes/encounter.md`.
-- **Tests:** a valid load; one test per broken piece (bad id, unknown tag/outcome/emote/cue, banned word, non-numeric tuning, a missing file); a test that the shipped ids equal the published lists.
+- **Tests:** a valid load; one test per broken piece (bad id, unknown tag/outcome/emote/cue, a digit in an observation line, non-numeric tuning, a missing file); a test that ordinary words like "tired", "ears" and "tail" load without error in dialogue and closing lines; a test that the shipped ids equal the published lists.
 - **Status:** todo
 
 ### T3 — Pure rules A: zones, reaction tier, pressure, Cooper's states
@@ -154,9 +154,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN the dialogue is loaded with `DialogueDB.load_files`, it SHALL have no errors and contain: the intro (spec 02 §8 text), the two optional questions (each askable once), the three decisions (decline, watch, gradual greeting), Emma's replies, and the closing line for each of the five outcomes.
   - WHEN `EncounterTalk.play(...)` runs against a fresh UI, it SHALL show the lines with the speaker, offer the choices, and return the visited node ids. The decision SHALL be read from those ids, and nothing SHALL be written to `GameState` flags.
-  - The decline reply and the closing line for `DECLINED` SHALL be warm and respect the choice, and no line SHALL contain a banned graybox word or describe anything the graybox doesn't show.
+  - The decline reply and the closing line for `DECLINED` SHALL be warm and respect the choice, and no word filter SHALL apply to the text (owner adjustment 2). Authors keep the lines honest about the graybox by hand, and the owner reviews them.
   - Every line SHALL be marked a draft for the owner's review in the file's `_note` (01 §8).
-- **Tests:** load and structure; each path through the conversation by scripted choices; Esc on a menu where cancel isn't allowed; the banned-word scan over the whole file; no flag written.
+- **Tests:** load and structure; each path through the conversation by scripted choices; Esc on a menu where cancel isn't allowed; no flag written; the "Give them more room" explanation line is present.
 - **Status:** todo
 
 ### T11 — Controller core: wiring, locks, teardown, the no-swap guard
@@ -200,12 +200,13 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T13
 - **Files (expected):** `scripts/encounter/encounter_controller.gd` (extend), `tests/encounter/test_controller_actions.gd`
 - **Acceptance:**
-  - WHEN the player picks Give them more room, Emma SHALL take `step_back_cells` steps straight away from the puppy (fewer if the room runs out) with `control_step`, and Cooper SHALL retreat to the heel position beside her with `approach`. Both SHALL stay there (Emma controlled, Cooper held), and the puppy–Cooper distance SHALL be greater by the cells moved, and SHALL stay greater after 3 s of ticking while the player walks and the puppy follows. WHEN Emma has no room, the action SHALL not be offered.
+  - WHEN the player picks Give them more room, Emma SHALL first say what is happening ("Let's give them a little more room…"), then take `step_back_cells` steps straight away from the puppy (fewer if the room runs out) with `control_step`, **interleaved with Cooper's steps** to the heel position beside her (`approach`): before each Emma step the controller SHALL check that Cooper stays within `lead_reach` of her new cell and, if not, step Cooper first. So Cooper's Manhattan distance to Emma SHALL never exceed `lead_reach` at any frame of the movement.
+  - Both SHALL stay there afterward (Emma controlled, Cooper held), and the puppy–Cooper distance SHALL be greater by the cells moved, and SHALL stay greater after 3 s while the player waits, and while the player walks away and the puppy follows. Walking toward them again SHALL be able to close the gap and fire the zone events as usual. WHEN Emma has no room, the action SHALL not be offered.
   - WHEN the player picks Ask Emma to hold Cooper, Cooper SHALL go `SETTLED` (no emote, standing still) and pressure SHALL drop by 1.
   - WHEN pressure reaches the limit, Emma SHALL give room automatically, the puppy SHALL show `...` and back up, and the recovery menu SHALL open. WHEN the player answers it, `recovered` SHALL be set and the escalation SHALL end.
   - WHEN Continue is chosen at the close checkpoint with a tier-0 puppy (or tier 1, pressure 0, Cooper `SETTLED`), the brief contact SHALL play (Cooper within his lead, the puppy held and approaching the remaining step, both shown next to each other). At tier 2 it SHALL add pressure and SHALL NOT make contact until Cooper is settled.
   - WHILE the puppy is directly behind the player and the swap is off, the player SHALL be able to get 2+ cells farther from Cooper in a bounded number of moves, and Space → End SHALL work at every state.
-- **Tests (real controllers):** lasting distance after Give them more room (immediately and after 3 s of following); action hidden at the room limit; Ask Emma; overwhelm → recovery → `recovered`; contact at tier 0, no contact at tier 2; safe retreat with the puppy behind; End from every state.
+- **Tests (real controllers):** Cooper's distance to Emma sampled every frame during Give them more room never exceeds the lead; lasting distance after it (immediately, after 3 s of waiting, and while the player walks away with the puppy following); re-approach closes the gap; action hidden at the room limit; Ask Emma; overwhelm → recovery → `recovered`; contact at tier 0, no contact at tier 2; safe retreat with the puppy behind; End from every state.
 - **Status:** todo
 
 ### T15 — Completion: record, tags flag, stats, signal; once only and consistent
@@ -226,9 +227,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `data/encounters/emma_cooper/encounter.json` (cue table), `scripts/encounter/encounter_rules.gd` (the builder), `tests/encounter/test_observation.gd`
 - **Acceptance:**
   - WHEN given the dogs' current shown emote, held action and the zone, `observe(...)` SHALL find the cue row and return the puppy line, Cooper's line and a distance phrase in words (far apart / a few steps apart / right next to each other), with no numbers.
-  - EVERY row SHALL have a cue naming a drawn emote kind that exists in `behavior.json` and/or a move that exists in the hooks, a non-empty line, no digits and no banned word. It SHALL NOT use `DogController.describe()`.
+  - EVERY row SHALL have a cue naming a drawn emote kind that exists in `behavior.json` and/or a move that exists in the hooks, a non-empty line and no digits. It SHALL NOT use `DogController.describe()`. There SHALL be no word filter (owner adjustment 2); the discipline is the cue table, these focused tests and the visual review (T22).
   - Q SHALL change no stat, push no lock and cost no Energy. Its only effect SHALL be recording `observed_first` when used before the decision.
-- **Tests:** every row; a state with no matching row falls back to a neutral distance line; the banned-word and digit scans; no stat changed by Q.
+- **Tests:** every row (the cue's emote exists, the line is non-empty, no digits); in the real dogs, the displayed emote and performed move equal each row's cue; a state with no matching row falls back to a neutral distance line; no stat changed by Q.
 - **Status:** todo
 
 ### T17 — `EncounterDirector`: spawn, Emma lookup, E handling, Q and Space input
@@ -250,7 +251,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN Main's `_ready()` runs, it SHALL call `WindowFit.fit` first, then `_install_dialogue()`, `_install_npcs()`, `_install_encounters()`, then the first `go_to`. `get_encounter_director()` SHALL return null before `_ready()` and the director after. `_install_encounters()` SHALL be idempotent. The header and the lane notes SHALL name the order and say opening-flow must keep it.
   - WHEN Main is freed, the director SHALL be freed and the `UI` autoload SHALL be idle again.
-  - `data/npcs/emma.json` `notice_bubble` SHALL be "Aww, is that your puppy? He's adorable!" and nothing else in that file SHALL change.
+  - `data/npcs/emma.json` `notice_bubble` SHALL be "Aww, is that your puppy? He's adorable!" and nothing else in that file SHALL change. Before this task and again before `/ship`, `git diff main...feat/npc-m2 -- data/npcs/emma.json scripts/npc/npc_actor.gd` SHALL be checked, and when npc-m2 has merged, integration SHALL keep **both** its `step_time_s` and this greeting text, and its one-line speed edit in `configure()` next to the S3/S4 additions.
   - Boot smoke SHALL exit 0 with zero `ERROR` lines, and every existing `test_main_boot.gd` check SHALL pass unchanged.
 - **Tests:** the new `test_main_installs_the_encounter_director_while_it_lives` and the idempotence check; the boot smoke; the existing npc tests that read `emma.json` still pass.
 - **Status:** todo
@@ -271,9 +272,10 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `tests/encounter/test_branches.gd`, `tests/encounter/test_cleanup.gd`
 - **Acceptance:**
   - WHEN each branch is driven from E on Emma with scripted input (decline, watch, greeting with no unease, greeting with contact, give-room intervention, ask-owner, end early, overwhelmed, overwhelmed + recovered, no-stage fallback, walked away), the encounter SHALL end with the outcome and tags of design §6.3, and the puppy's stats SHALL change by exactly the table once.
-  - WHEN a router swap happens mid-encounter, the controller SHALL tear down with nothing recorded and Emma, Cooper, the puppy, the locks, the swap and the camera restored. WHEN a swap fails and rolls back, the test SHALL record what happens to Cooper and the encounter (the stage rule keeps doors out of reach), and the result SHALL be written into the lane notes.
+  - WHEN a router swap happens mid-encounter, the controller SHALL tear down with nothing recorded and Emma, Cooper, the puppy, the locks, the swap and the camera restored.
+  - WHEN a swap is **forced to fail and roll back** (not just recorded) mid-encounter, the result SHALL be **safe cancellation or safe restoration**: nothing recorded, no stat change, no signal; Emma back on the grid on her routine; **Cooper back on the grid as her bound follower**; the puppy placed and released; no `"encounter"` lock; the player able to move and to talk to Emma normally. Leaving Cooper off the grid SHALL fail the task, not be recorded as a finding. The repair SHALL stay inside encounter-owned paths: the controller cancels when Emma leaves the tree (`world_detached`), and a helper attached by `temp_cooper_spawner.gd` re-registers Cooper beside Emma when he re-enters the tree. IF a shared contract (the router or `DogController`) must change, the build SHALL stop and ask the owner.
   - Temperament SHALL never change an outcome across a three-temperament × stat grid.
-- **Tests:** the branch matrix above; each teardown reason's restored controls; the temperament grid; one Cooper per world across a re-entry.
+- **Tests:** the branch matrix above; each teardown reason's restored controls; a forced rollback (find the technique in the existing router and npc rollback tests) asserting every item above; the temperament grid; one Cooper per world across a re-entry.
 - **Status:** todo
 
 ### T21 — The test scene with debug keys and tuning reload
@@ -303,7 +305,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `docs/DEV_STATUS.md`, `docs/technical-design.md` (the encounter row), `docs/workflow/lanes.md` (§10 rows), `docs/lanes/encounter.md`, `docs/DECISIONS.md`
 - **Acceptance:**
   - `DEV_STATUS.md` SHALL show the milestone's row, what works, the test counts and the boot smoke result. `technical-design.md` §3 SHALL have the encounter module row. `lanes.md` §10 SHALL document the director, the actor additions, the flag and the signal.
-  - `docs/lanes/encounter.md` SHALL list every contract change as built (exact API), the router-rollback finding, the follow-ups from the visual check, and the open gameplay questions. `DECISIONS.md` rows SHALL stay `planned` (the integrator flips them at merge).
+  - `docs/lanes/encounter.md` SHALL list every contract change as built (exact API), the router-rollback repair, the follow-ups from the visual check, and the open gameplay questions. `DECISIONS.md` rows SHALL stay `planned` (the integrator flips them at merge).
   - `GAME_DESIGN.md` and `docs/mvp-plan.md` SHALL be untouched. The PR description SHALL repeat the plan alignment line.
 - **Tests:** none: docs only. The suite and boot smoke are run once more.
 - **Status:** todo

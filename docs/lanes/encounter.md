@@ -55,7 +55,7 @@ amended in the same commit and the change is called out in the PR.
 | `watched_from_distance` | the player chose to watch, or the encounter was watch-only |
 | `approached_gradually` | a greeting was accepted and no Continue was chosen while the puppy showed unease |
 | `noticed_discomfort` | Give them more room, Ask Emma or End chosen after unease was shown and before the limit |
-| `stepped_back` | "Give them more room" (the spec's Step Back) was used |
+| `stepped_back` | the player **gave them more room** ("Give them more room", the spec's Step Back): Emma led Cooper back. **The player did not step backward** |
 | `asked_owner` | "Ask Emma to hold Cooper" was used |
 | `ended_early` | the player ended the encounter before any contact |
 | `pushed_past_discomfort` | the pressure limit was reached |
@@ -67,8 +67,10 @@ amended in the same commit and the change is called out in the PR.
 `ended_early`, `stepped_back` and `asked_owner` are reasonable decisions and should read that way in the
 reflection and in Emma's remembered lines. A boundary is never a concern (03 §5). Only `pushed_past_discomfort`
 (with `OVERWHELMED`) is genuine puppy distress, and `recovered` says the player fixed it.
-Suggested reflection text from the tags, for example "You gave Biscuit time to watch, noticed when it got
-uneasy, and stepped back" = `observed_first` + `noticed_discomfort` + `stepped_back`.
+**`stepped_back` means giving space.** The action moves Emma and Cooper, not the player, so a reflection must
+say "you gave them more room" (or "you asked for more space"), and must never claim the player physically stepped
+backward. Suggested reflection text from the tags, for example "You gave Biscuit time to watch, noticed when it
+got uneasy, and gave them more room" = `observed_first` + `noticed_discomfort` + `stepped_back`.
 
 ### S3/S4: the `npc_actor.gd` additions (listed contract change, additive)
 
@@ -99,8 +101,9 @@ does:
 - Keep him a bound follower of Emma outside the encounter. During it the encounter `hold()`s and `release()`s him
   (`release()` rebinds to Emma, whose mover `hold()` remembered).
 - **Router rollback:** a failed `go_to` re-places only the player, persistent actors and NPC actors. A
-  `DogController` that is not an NPC actor comes back off the grid. The encounter avoids the case (the stage rule
-  keeps every door out of reach). Cooper as an NPC-record companion must handle it himself.
+  `DogController` that is not an NPC actor comes back off the grid. The encounter handles it inside its own paths:
+  it cancels when Emma leaves the tree, and a helper attached by the spawner re-registers Cooper beside Emma on
+  re-entry. Cooper as an NPC-record companion must keep that behavior (npc-m3 inherits the helper's job).
 
 ### S8: where it happens
 
@@ -121,10 +124,10 @@ Observation text describes only what the graybox draws (design §5.8).
 
 | File | Exact change | Why | Lanes affected |
 |---|---|---|---|
-| `scripts/npc/npc_actor.gd` | The S3/S4 methods above. Additive. Tests in `tests/encounter/`. | Take control of Emma, and let the encounter take the talk. | npc: npc-m2 edits `configure()` (one line, speed) in the same file. The second to merge resolves it. |
+| `scripts/npc/npc_actor.gd` | The S3/S4 methods above. Additive. Tests in `tests/encounter/`. | Take control of Emma, and let the encounter take the talk. | npc: npc-m2 edits `configure()` (one line, speed) in the same file. The second to merge resolves it, **keeping both**. |
 | `scripts/core/main.gd` | `_install_encounters()` (idempotent) adds an `EncounterDirector` child named `EncounterDirector`. `get_encounter_director()`. Called in `_ready()` right after `_install_npcs()`, before the first `go_to`. | Installs the encounter without a fifth autoload (D-004). | **opening-flow must keep this order** when it replaces `_ready()`: `WindowFit.fit` → `_install_dialogue()` → `_install_npcs()` → `_install_encounters()` → first `go_to`. |
 | `tests/core/test_main_boot.gd` | One new test for the director. Existing checks unchanged. | Same as npc-m1's edit. | integrator (owns the test). |
-| `data/npcs/emma.json` | `notice_bubble` → "Aww, is that your puppy? He's adorable!" (spec 02 §8). One string. | The intro speech bubble is the spec's line. | npc: npc-m2 also edits this file (`step_time_s`). |
+| `data/npcs/emma.json` | `notice_bubble` → "Aww, is that your puppy? He's adorable!" (spec 02 §8). One string. | The intro speech bubble is the spec's line. | npc: npc-m2 also edits this file (`step_time_s`). Integration keeps **both**: their speed and my greeting text. |
 | `docs/workflow/lanes.md` §10/§11 | Rows for the director, the actor additions and the final S1–S9 names. | Lanes §6 step 4. | integrator. |
 
 ## Notes for other lanes
