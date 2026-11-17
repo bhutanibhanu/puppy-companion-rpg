@@ -1,0 +1,293 @@
+## NPC memory (npc-m2 T1; design.md §3, §4; spec 03 §4; DECISIONS D-014, D-017, D-027).
+## One record per NPC in `GameState.npcs[npc_id]`, owned by the npc lane (lanes.md §3). This
+## script is the reader (T1). Writers and the variant picker arrive in later tasks, so there is
+## no write, `record_*`, `acknowledge`, `raise_familiarity` or `select_variant` here yet.
+## A RefCounted, not an autoload (D-004). Reference it as
+## `const NpcMemory := preload("res://scripts/npc/npc_memory.gd")` (D-017). Deterministic: no
+## RNG, no nodes (D-014).
+##
+## Construction: `NpcMemory.new(state = GameState, events = Events)`. `state` is anything with a
+## `npcs: Dictionary`, `events` anything with the `Events` signals. A null argument means the
+## autoload of that name. Tests inject fresh instances
+## (`preload("res://scripts/core/game_state.gd").new()`, `.../events.gd`) and never touch the
+## autoloads' state.
+##
+## Record shape (design §3), what get_record returns:
+##   {met: bool,                  # the player has spoken with this NPC
+##    interactions: int,          # distinct recorded interactions (>= 0)
+##    completed: Array[String],   # event ids already recorded (the dedupe guard)
+##    relationship: String,       # "stranger" | "acquaintance" | "familiar" | "friendly"
+##    tags: Array[String],        # unique, first-seen order
+##    last_outcome: Dictionary,   # {} or {id: String, tone: String}
+##    concerns: Dictionary,       # concern id -> {status: "open"|"resolved", acknowledged: bool}
+##    familiarity: Dictionary}    # subject id -> "unfamiliar"|"met"|"comfortable" (the PUPPY's)
+## "familiar" and "friendly" are reserved names with no rules: they are readable when stored and
+## nothing writes them. An ABSENT record means "never met"; a read never creates one.
+## Learned names are knowledge, not data (owner decision 3): memory holds only the tags
+## `learned_puppy_name` / `learned_player_name`, never the names themselves.
+##
+## Reads (all take an NPC id matching ID_PATTERN; unknown NPC -> the default shown):
+##   get_record(id)                 normalized DEEP COPY; the default record for an unknown NPC
+##   has_met(id)                    false
+##   get_relationship(id)           "stranger"
+##   has_tag(id, tag)               false
+##   knows_puppy_name(id)           false   (has_tag TAG_LEARNED_PUPPY_NAME)
+##   knows_player_name(id)          false   (has_tag TAG_LEARNED_PLAYER_NAME)
+##   get_last_outcome(id)           {}      (a copy)
+##   get_concerns(id)               {}      (a copy)
+##   get_familiarity(id, subject)   "unfamiliar"
+##   get_errors()                   messages for rejected calls, in order
+## Every returned collection is a copy: mutating it never changes `state.npcs`, and later
+## changes to `state.npcs` never change a copy already returned.
+##
+## Normalization (static normalize_record(raw) -> Dictionary, reused by the write path): the raw
+## value is never trusted, since a JSON round trip turns every number into a float and a hand
+## edited or older save can hold anything. A non-Dictionary raw gives the default record.
+##  - met: a bool, else false.
+##  - interactions: an int, or an integral float (3.0 -> 3), and >= 0, else 0.
+##  - completed: an Array; keeps its non-empty Strings in order, drops the rest.
+##  - relationship: one of RELATIONSHIPS, else "stranger".
+##  - tags: an Array; keeps non-empty Strings, unique, first-seen order.
+##  - last_outcome: {id, tone} when it is a Dictionary with a non-empty String id and a tone in
+##    TONES, else {}. Other keys in it are dropped.
+##  - concerns: keeps an entry only when the key is a valid id and the value is a Dictionary with
+##    status in CONCERN_STATUSES and a bool `acknowledged`; the entry is rebuilt as exactly
+##    {status, acknowledged}.
+##  - familiarity: keeps an entry only when the subject is a valid id and the level is in
+##    FAMILIARITY_LEVELS.
+##  - Any other key is kept as is (a deep copy), for forward compatibility. A field that is
+##    wrong-typed or missing falls back to its default.
+##
+## Errors (D-027): a bad NPC id (empty, or not matching ID_PATTERN) or a bad subject returns the
+## defaults, is push_error'ed, and is recorded in get_errors() as
+## "npc '<id>': <field>: <problem>". Nothing is ever stored by a read.
+extends RefCounted
+
+const Self := preload("res://scripts/npc/npc_memory.gd")
+
+## NPC ids, subject ids, concern ids: snake_case. (Checked by hand in is_valid_id so a trailing
+## newline can't slip through the regex `$`.)
+const ID_PATTERN: String = "^[a-z][a-z0-9_]*$"
+const TAG_LEARNED_PUPPY_NAME: String = "learned_puppy_name"
+const TAG_LEARNED_PLAYER_NAME: String = "learned_player_name"
+const TAG_MET_PLAYER: String = "met_player"
+
+const RELATIONSHIP_STRANGER: String = "stranger"
+const RELATIONSHIP_ACQUAINTANCE: String = "acquaintance"
+## Reserved: readable when stored, never written, no rules.
+const RELATIONSHIP_FAMILIAR: String = "familiar"
+const RELATIONSHIP_FRIENDLY: String = "friendly"
+const RELATIONSHIPS: Array[String] = ["stranger", "acquaintance", "familiar", "friendly"]
+
+const TONE_POSITIVE: String = "positive"
+const TONE_CALM: String = "calm"
+const TONE_STRESSFUL: String = "stressful"
+const TONES: Array[String] = ["positive", "calm", "stressful"]
+
+const CONCERN_OPEN: String = "open"
+const CONCERN_RESOLVED: String = "resolved"
+const CONCERN_STATUSES: Array[String] = ["open", "resolved"]
+
+## In order, lowest first.
+const FAMILIARITY_UNFAMILIAR: String = "unfamiliar"
+const FAMILIARITY_MET: String = "met"
+const FAMILIARITY_COMFORTABLE: String = "comfortable"
+const FAMILIARITY_LEVELS: Array[String] = ["unfamiliar", "met", "comfortable"]
+
+var _state: Object = null
+var _events: Object = null
+var _errors: PackedStringArray = []
+
+
+func _init(state: Object = null, events: Object = null) -> void:
+	_state = state if state != null else GameState
+	_events = events if events != null else Events
+
+
+# --- Reads ---
+
+## The normalized record for `id` as a deep copy: the defaults for an unknown NPC (which is not
+## stored). A bad id returns the defaults and records an error.
+func get_record(id: String) -> Dictionary:
+	if not _check_id(id, "id"):
+		return default_record()
+	var raw: Variant = _state.npcs.get(id)
+	return Self.normalize_record(raw)
+
+
+func has_met(id: String) -> bool:
+	return get_record(id)["met"]
+
+
+func get_relationship(id: String) -> String:
+	return get_record(id)["relationship"]
+
+
+func has_tag(id: String, tag: String) -> bool:
+	return tag in get_record(id)["tags"]
+
+
+func knows_puppy_name(id: String) -> bool:
+	return has_tag(id, TAG_LEARNED_PUPPY_NAME)
+
+
+func knows_player_name(id: String) -> bool:
+	return has_tag(id, TAG_LEARNED_PLAYER_NAME)
+
+
+## {} or {id, tone}.
+func get_last_outcome(id: String) -> Dictionary:
+	return get_record(id)["last_outcome"]
+
+
+## concern id -> {status, acknowledged}.
+func get_concerns(id: String) -> Dictionary:
+	return get_record(id)["concerns"]
+
+
+## The PUPPY's familiarity with `subject` (a person or dog id, such as "emma" or "cooper"),
+## "unfamiliar" when nothing is stored. A bad `subject` returns "unfamiliar" and records an
+## error.
+func get_familiarity(id: String, subject: String) -> String:
+	var record: Dictionary = get_record(id)
+	if not _check_id(subject, "subject", id):
+		return FAMILIARITY_UNFAMILIAR
+	return record["familiarity"].get(subject, FAMILIARITY_UNFAMILIAR)
+
+
+## Every message recorded for a rejected call, in order. Empty when nothing was rejected.
+func get_errors() -> PackedStringArray:
+	return _errors.duplicate()
+
+
+# --- Record shape (static, reusable by the write path) ---
+
+## A fresh default record (what an unknown NPC reads as).
+static func default_record() -> Dictionary:
+	return {
+		"met": false,
+		"interactions": 0,
+		"completed": [] as Array[String],
+		"relationship": RELATIONSHIP_STRANGER,
+		"tags": [] as Array[String],
+		"last_outcome": {},
+		"concerns": {},
+		"familiarity": {},
+	}
+
+
+## True for a String matching ID_PATTERN (snake_case, starts with a letter).
+static func is_valid_id(value: Variant) -> bool:
+	if not value is String or value.is_empty():
+		return false
+	var text: String = value
+	for i in text.length():
+		var code: int = text.unicode_at(i)
+		var is_lower: bool = code >= 97 and code <= 122
+		var is_digit: bool = code >= 48 and code <= 57
+		if i == 0:
+			if not is_lower:
+				return false
+		elif not (is_lower or is_digit or code == 95):
+			return false
+	return true
+
+
+## The normalized form of `raw` (see the header). Always a new Dictionary that shares nothing
+## with `raw`. A non-Dictionary `raw` gives the default record.
+static func normalize_record(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return default_record()
+	var d: Dictionary = raw
+	var out: Dictionary = d.duplicate(true)  # unknown keys survive, as copies
+	out["met"] = d.get("met") if d.get("met") is bool else false
+	out["interactions"] = _normalize_count(d.get("interactions"))
+	out["completed"] = _normalize_strings(d.get("completed"), false)
+	out["relationship"] = _normalize_relationship(d.get("relationship"))
+	out["tags"] = _normalize_strings(d.get("tags"), true)
+	out["last_outcome"] = _normalize_outcome(d.get("last_outcome"))
+	out["concerns"] = _normalize_concerns(d.get("concerns"))
+	out["familiarity"] = _normalize_familiarity(d.get("familiarity"))
+	return out
+
+
+# --- Normalization pieces ---
+
+## An int >= 0 from an int or an integral float, else 0.
+static func _normalize_count(value: Variant) -> int:
+	if value is int:
+		return maxi(value, 0)
+	if value is float and is_finite(value) and value == floorf(value) and absf(value) < 9.0e15:
+		return maxi(int(value), 0)
+	return 0
+
+
+static func _normalize_strings(value: Variant, unique: bool) -> Array[String]:
+	var out: Array[String] = []
+	if not value is Array:
+		return out
+	for item: Variant in value:
+		if item is String and not item.is_empty() and not (unique and item in out):
+			out.append(item)
+	return out
+
+
+static func _normalize_relationship(value: Variant) -> String:
+	if value is String and value in RELATIONSHIPS:
+		return value
+	return RELATIONSHIP_STRANGER
+
+
+static func _normalize_outcome(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var outcome_id: Variant = value.get("id")
+	var tone: Variant = value.get("tone")
+	if outcome_id is String and not outcome_id.is_empty() and tone is String and tone in TONES:
+		return {"id": outcome_id, "tone": tone}
+	return {}
+
+
+static func _normalize_concerns(value: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not value is Dictionary:
+		return out
+	for key: Variant in value:
+		var entry: Variant = value[key]
+		if not is_valid_id(key) or not entry is Dictionary:
+			continue
+		var status: Variant = entry.get("status")
+		var acknowledged: Variant = entry.get("acknowledged")
+		if status is String and status in CONCERN_STATUSES and acknowledged is bool:
+			out[key] = {"status": status, "acknowledged": acknowledged}
+	return out
+
+
+static func _normalize_familiarity(value: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not value is Dictionary:
+		return out
+	for key: Variant in value:
+		var level: Variant = value[key]
+		if is_valid_id(key) and level is String and level in FAMILIARITY_LEVELS:
+			out[key] = level
+	return out
+
+
+# --- Errors ---
+
+## True when `value` is a valid id. Otherwise records "npc '<npc>': <field>: <problem>" and
+## returns false. `npc` defaults to `value` (the NPC id check itself).
+func _check_id(value: String, field: String, npc: String = "") -> bool:
+	if is_valid_id(value):
+		return true
+	var who: String = value if npc.is_empty() and field == "id" else npc
+	var problem: String
+	if value.is_empty():
+		problem = "must not be empty"
+	else:
+		problem = "must match %s, got \"%s\"" % [ID_PATTERN, value]
+	var message: String = "npc '%s': %s: %s" % [who, field, problem]
+	_errors.append(message)
+	push_error("NpcMemory: " + message)
+	return false

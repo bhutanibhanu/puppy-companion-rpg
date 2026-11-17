@@ -1,0 +1,499 @@
+## npc-m2 T1: NpcMemory record shape, normalization and the read API (design §3, §4).
+## Every test injects fresh GameState / Events instances, so the autoloads are never touched.
+## Stored records are written straight into `state.npcs` (there is no write API yet), including
+## the shapes a JSON round trip or a hand-edited save could produce.
+extends "res://tests/test_case.gd"
+
+const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
+const GameStateScript := preload("res://scripts/core/game_state.gd")
+const EventsScript := preload("res://scripts/core/events.gd")
+
+
+## The fresh Nodes this test made. They are never in the tree, so they are freed with the test.
+var _nodes: Array[Node] = []
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for node: Node in _nodes:
+			if is_instance_valid(node):
+				node.free()
+
+
+func _make(npcs: Dictionary = {}) -> Array:
+	var state: Node = GameStateScript.new()
+	var events: Node = EventsScript.new()
+	_nodes.append(state)
+	_nodes.append(events)
+	state.npcs = npcs
+	var memory: NpcMemory = NpcMemory.new(state, events)
+	return [memory, state, events]
+
+
+func _defaults() -> Dictionary:
+	return {"met": false, "interactions": 0, "completed": [], "relationship": "stranger",
+			"tags": [], "last_outcome": {}, "concerns": {}, "familiarity": {}}
+
+
+func _full() -> Dictionary:
+	return {
+		"met": true,
+		"interactions": 2,
+		"completed": ["emma_cooper", "chat_2"],
+		"relationship": "acquaintance",
+		"tags": ["met_player", "learned_puppy_name", "puppy_became_overwhelmed"],
+		"last_outcome": {"id": "overwhelmed", "tone": "stressful"},
+		"concerns": {"puppy_overwhelmed": {"status": "open", "acknowledged": false}},
+		"familiarity": {"emma": "met", "cooper": "unfamiliar"},
+	}
+
+
+# --- Constants ---
+
+func test_constants() -> void:
+	assert_eq(NpcMemory.TAG_LEARNED_PUPPY_NAME, "learned_puppy_name")
+	assert_eq(NpcMemory.TAG_LEARNED_PLAYER_NAME, "learned_player_name")
+	assert_eq(NpcMemory.TAG_MET_PLAYER, "met_player")
+	assert_eq(NpcMemory.ID_PATTERN, "^[a-z][a-z0-9_]*$")
+	assert_eq(NpcMemory.TONES, ["positive", "calm", "stressful"] as Array[String])
+	assert_eq(NpcMemory.FAMILIARITY_LEVELS, ["unfamiliar", "met", "comfortable"] as Array[String])
+	assert_eq(NpcMemory.CONCERN_STATUSES, ["open", "resolved"] as Array[String])
+	assert_eq(NpcMemory.RELATIONSHIPS,
+			["stranger", "acquaintance", "familiar", "friendly"] as Array[String])
+
+
+# --- Defaults ---
+
+func test_unknown_npc_gets_the_default_record_and_nothing_is_stored() -> void:
+	var m := _make()
+	assert_eq(m[0].get_record("emma"), _defaults())
+	assert_eq(m[1].npcs, {}, "a read never creates a record")
+	assert_eq(m[0].get_errors().size(), 0)
+
+
+func test_default_record_field_types() -> void:
+	var rec: Dictionary = _make()[0].get_record("emma")
+	assert_eq(typeof(rec["met"]), TYPE_BOOL)
+	assert_eq(typeof(rec["interactions"]), TYPE_INT)
+	assert_eq(typeof(rec["completed"]), TYPE_ARRAY)
+	assert_eq(typeof(rec["relationship"]), TYPE_STRING)
+	assert_eq(typeof(rec["tags"]), TYPE_ARRAY)
+	assert_eq(typeof(rec["last_outcome"]), TYPE_DICTIONARY)
+	assert_eq(typeof(rec["concerns"]), TYPE_DICTIONARY)
+	assert_eq(typeof(rec["familiarity"]), TYPE_DICTIONARY)
+
+
+func test_unknown_npc_reads() -> void:
+	var m: NpcMemory = _make()[0]
+	assert_eq(m.has_met("emma"), false)
+	assert_eq(m.get_relationship("emma"), "stranger")
+	assert_eq(m.has_tag("emma", "met_player"), false)
+	assert_eq(m.knows_puppy_name("emma"), false)
+	assert_eq(m.knows_player_name("emma"), false)
+	assert_eq(m.get_last_outcome("emma"), {})
+	assert_eq(m.get_concerns("emma"), {})
+	assert_eq(m.get_familiarity("emma", "cooper"), "unfamiliar")
+	assert_eq(m.get_errors().size(), 0)
+
+
+func test_other_npcs_do_not_leak_into_an_unknown_one() -> void:
+	var m := _make({"emma": _full()})
+	assert_eq(m[0].get_record("wilson"), _defaults())
+	assert_eq(m[0].has_met("wilson"), false)
+
+
+func test_default_instances_are_independent() -> void:
+	var m: NpcMemory = _make()[0]
+	var a: Dictionary = m.get_record("emma")
+	a["tags"].append("x")
+	a["concerns"]["c"] = 1
+	assert_eq(m.get_record("emma"), _defaults(), "mutating a returned default changes nothing")
+
+
+# --- Populated reads ---
+
+func test_populated_record_round_trips() -> void:
+	var m := _make({"emma": _full()})
+	assert_eq(m[0].get_record("emma"), _full())
+
+
+func test_populated_reads() -> void:
+	var m: NpcMemory = _make({"emma": _full()})[0]
+	assert_eq(m.has_met("emma"), true)
+	assert_eq(m.get_relationship("emma"), "acquaintance")
+	assert_eq(m.has_tag("emma", "met_player"), true)
+	assert_eq(m.has_tag("emma", "puppy_became_overwhelmed"), true)
+	assert_eq(m.has_tag("emma", "requested_more_space"), false)
+	assert_eq(m.knows_puppy_name("emma"), true)
+	assert_eq(m.knows_player_name("emma"), false)
+	assert_eq(m.get_last_outcome("emma"), {"id": "overwhelmed", "tone": "stressful"})
+	assert_eq(m.get_concerns("emma"),
+			{"puppy_overwhelmed": {"status": "open", "acknowledged": false}})
+	assert_eq(m.get_familiarity("emma", "emma"), "met")
+	assert_eq(m.get_familiarity("emma", "cooper"), "unfamiliar")
+	assert_eq(m.get_familiarity("emma", "rex"), "unfamiliar", "an absent subject")
+
+
+func test_knows_names_are_the_two_learned_tags() -> void:
+	var rec: Dictionary = _defaults()
+	rec["tags"] = ["learned_player_name"]
+	var m: NpcMemory = _make({"emma": rec})[0]
+	assert_eq(m.knows_player_name("emma"), true)
+	assert_eq(m.knows_puppy_name("emma"), false)
+	rec = _defaults()
+	rec["tags"] = ["learned_puppy_name"]
+	m = _make({"emma": rec})[0]
+	assert_eq(m.knows_puppy_name("emma"), true)
+	assert_eq(m.knows_player_name("emma"), false)
+
+
+func test_reads_are_per_npc() -> void:
+	var other: Dictionary = _defaults()
+	other["met"] = true
+	var m: NpcMemory = _make({"emma": _full(), "wilson": other})[0]
+	assert_eq(m.has_tag("wilson", "met_player"), false)
+	assert_eq(m.get_relationship("wilson"), "stranger")
+	assert_eq(m.has_met("wilson"), true)
+
+
+# --- Normalization ---
+
+func test_empty_stored_record_is_all_defaults() -> void:
+	assert_eq(_make({"emma": {}})[0].get_record("emma"), _defaults())
+
+
+func test_non_dictionary_stored_record_is_all_defaults() -> void:
+	for junk: Variant in ["met", 5, 1.5, null, true, [1, 2], PackedStringArray(["a"])]:
+		var m := _make({"emma": junk})
+		assert_eq(m[0].get_record("emma"), _defaults(), "stored %s" % str(junk))
+		assert_eq(m[1].npcs["emma"], junk, "the stored value is left alone")
+
+
+func test_missing_fields_fall_back_one_by_one() -> void:
+	var m: NpcMemory = _make({"emma": {"met": true, "interactions": 4}})[0]
+	var rec: Dictionary = m.get_record("emma")
+	var expected: Dictionary = _defaults()
+	expected["met"] = true
+	expected["interactions"] = 4
+	assert_eq(rec, expected)
+
+
+func test_wrong_typed_fields_fall_back_to_defaults() -> void:
+	var raw: Dictionary = {
+		"met": "yes",
+		"interactions": "3",
+		"completed": "emma_cooper",
+		"relationship": 7,
+		"tags": {"a": 1},
+		"last_outcome": "overwhelmed",
+		"concerns": ["x"],
+		"familiarity": 3,
+	}
+	assert_eq(_make({"emma": raw})[0].get_record("emma"), _defaults())
+
+
+func test_each_wrong_typed_field_alone() -> void:
+	var bad: Dictionary = {"met": 1, "interactions": true, "completed": 5, "relationship": null,
+			"tags": "t", "last_outcome": [], "concerns": 1.5, "familiarity": "met"}
+	for key: String in bad:
+		var raw: Dictionary = _full()
+		raw[key] = bad[key]
+		var rec: Dictionary = _make({"emma": raw})[0].get_record("emma")
+		assert_eq(rec[key], _defaults()[key], "%s falls back" % key)
+		for other: String in _full():
+			if other != key:
+				assert_eq(rec[other], _full()[other], "%s untouched by a bad %s" % [other, key])
+
+
+func test_integral_floats_become_ints() -> void:
+	var raw: Dictionary = _full()
+	raw["interactions"] = 3.0
+	var rec: Dictionary = _make({"emma": raw})[0].get_record("emma")
+	assert_eq(rec["interactions"], 3)
+	assert_eq(typeof(rec["interactions"]), TYPE_INT)
+
+
+func test_non_integral_or_negative_interactions_fall_back() -> void:
+	for value: Variant in [2.5, -1, -3.0, INF, NAN, "2"]:
+		var raw: Dictionary = _full()
+		raw["interactions"] = value
+		assert_eq(_make({"emma": raw})[0].get_record("emma")["interactions"], 0,
+				"interactions %s" % str(value))
+
+
+func test_json_round_trip_record_reads_the_same() -> void:
+	var original: Dictionary = _full()
+	var parsed: Variant = JSON.parse_string(JSON.stringify(original))
+	assert_eq(typeof(parsed["interactions"]), TYPE_FLOAT, "JSON made it a float")
+	var m: NpcMemory = _make({"emma": parsed})[0]
+	assert_eq(m.get_record("emma"), original)
+	assert_eq(typeof(m.get_record("emma")["interactions"]), TYPE_INT)
+
+
+func test_unknown_keys_are_kept_as_is() -> void:
+	var raw: Dictionary = _full()
+	raw["future_field"] = {"nested": [1, 2, {"a": "b"}]}
+	raw["note"] = "keep me"
+	raw["score"] = 2.0
+	var rec: Dictionary = _make({"emma": raw})[0].get_record("emma")
+	assert_eq(rec["future_field"], {"nested": [1, 2, {"a": "b"}]})
+	assert_eq(rec["note"], "keep me")
+	assert_eq(rec["score"], 2.0, "an unknown key is not normalized")
+	assert_eq(rec["interactions"], 2)
+
+
+func test_unknown_keys_are_deep_copied() -> void:
+	var raw: Dictionary = _full()
+	raw["future_field"] = {"list": [1, 2]}
+	var m := _make({"emma": raw})
+	var rec: Dictionary = m[0].get_record("emma")
+	rec["future_field"]["list"].append(3)
+	assert_eq(m[1].npcs["emma"]["future_field"], {"list": [1, 2]})
+
+
+func test_tags_are_unique_strings_in_first_seen_order() -> void:
+	var raw: Dictionary = _defaults()
+	raw["tags"] = ["b", "a", "b", 5, null, "", "c", "a", {"x": 1}, ["d"]]
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["tags"], ["b", "a", "c"])
+
+
+func test_completed_keeps_strings_only() -> void:
+	var raw: Dictionary = _defaults()
+	raw["completed"] = ["emma_cooper", 3, null, "", "chat_2", 1.0]
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["completed"], ["emma_cooper", "chat_2"])
+
+
+func test_relationship_normalization() -> void:
+	for value: String in ["stranger", "acquaintance", "familiar", "friendly"]:
+		var raw: Dictionary = _defaults()
+		raw["relationship"] = value
+		assert_eq(_make({"emma": raw})[0].get_relationship("emma"), value, "stored %s" % value)
+	for value: Variant in ["best_friend", "Friendly", "", " friendly", "enemy", 2, null, ["friendly"]]:
+		var raw: Dictionary = _defaults()
+		raw["relationship"] = value
+		assert_eq(_make({"emma": raw})[0].get_relationship("emma"), "stranger",
+				"stored %s" % str(value))
+
+
+func test_reserved_relationships_are_readable_through_the_record_too() -> void:
+	var raw: Dictionary = _full()
+	raw["relationship"] = "friendly"
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["relationship"], "friendly")
+	raw["relationship"] = "familiar"
+	assert_eq(_make({"emma": raw})[0].get_record("emma")["relationship"], "familiar")
+
+
+func test_last_outcome_normalization() -> void:
+	for tone: String in ["positive", "calm", "stressful"]:
+		var raw: Dictionary = _defaults()
+		raw["last_outcome"] = {"id": "walked_on", "tone": tone}
+		assert_eq(_make({"emma": raw})[0].get_last_outcome("emma"), {"id": "walked_on", "tone": tone})
+	var bad_values: Array = [
+		{}, {"id": "x"}, {"tone": "calm"}, {"id": "", "tone": "calm"}, {"id": 3, "tone": "calm"},
+		{"id": "x", "tone": "angry"}, {"id": "x", "tone": 1}, {"id": null, "tone": null},
+	]
+	for value: Variant in bad_values:
+		var raw: Dictionary = _defaults()
+		raw["last_outcome"] = value
+		assert_eq(_make({"emma": raw})[0].get_last_outcome("emma"), {}, "stored %s" % str(value))
+
+
+func test_last_outcome_drops_extra_keys() -> void:
+	var raw: Dictionary = _defaults()
+	raw["last_outcome"] = {"id": "x", "tone": "calm", "extra": 1}
+	assert_eq(_make({"emma": raw})[0].get_last_outcome("emma"), {"id": "x", "tone": "calm"})
+
+
+func test_concerns_keep_only_well_formed_entries() -> void:
+	var raw: Dictionary = _defaults()
+	raw["concerns"] = {
+		"open_one": {"status": "open", "acknowledged": false},
+		"done_one": {"status": "resolved", "acknowledged": true},
+		"bad_status": {"status": "pending", "acknowledged": false},
+		"no_status": {"acknowledged": false},
+		"no_ack": {"status": "open"},
+		"str_ack": {"status": "open", "acknowledged": "yes"},
+		"not_a_dict": "open",
+		"Bad Key": {"status": "open", "acknowledged": false},
+		"": {"status": "open", "acknowledged": false},
+		"extra_keys": {"status": "open", "acknowledged": true, "note": "x"},
+	}
+	assert_eq(_make({"emma": raw})[0].get_concerns("emma"), {
+		"open_one": {"status": "open", "acknowledged": false},
+		"done_one": {"status": "resolved", "acknowledged": true},
+		"extra_keys": {"status": "open", "acknowledged": true},
+	})
+
+
+func test_familiarity_keeps_valid_subjects_and_levels_only() -> void:
+	var raw: Dictionary = _defaults()
+	raw["familiarity"] = {"emma": "comfortable", "cooper": "met", "rex": "unfamiliar",
+			"fido": "best_friends", "Bad Id": "met", "9lives": "met", "x": 3, "": "met"}
+	var m: NpcMemory = _make({"emma": raw})[0]
+	assert_eq(m.get_record("emma")["familiarity"],
+			{"emma": "comfortable", "cooper": "met", "rex": "unfamiliar"})
+	assert_eq(m.get_familiarity("emma", "emma"), "comfortable")
+	assert_eq(m.get_familiarity("emma", "fido"), "unfamiliar")
+
+
+func test_reads_use_normalized_values_for_a_junk_record() -> void:
+	var raw: Dictionary = {"met": "true", "relationship": "boss", "tags": "met_player",
+			"concerns": 4, "familiarity": [], "last_outcome": 1}
+	var m: NpcMemory = _make({"emma": raw})[0]
+	assert_eq(m.has_met("emma"), false)
+	assert_eq(m.get_relationship("emma"), "stranger")
+	assert_eq(m.has_tag("emma", "met_player"), false)
+	assert_eq(m.get_concerns("emma"), {})
+	assert_eq(m.get_last_outcome("emma"), {})
+	assert_eq(m.get_familiarity("emma", "cooper"), "unfamiliar")
+
+
+func test_normalize_record_is_static_and_pure() -> void:
+	var raw: Dictionary = _full()
+	raw["interactions"] = 2.0
+	raw["tags"] = ["a", "a"]
+	var before: Dictionary = raw.duplicate(true)
+	var out: Dictionary = NpcMemory.normalize_record(raw)
+	assert_eq(out["interactions"], 2)
+	assert_eq(out["tags"], ["a"])
+	assert_eq(raw, before, "the input is not modified")
+	assert_eq(NpcMemory.normalize_record(null), _defaults())
+	assert_eq(NpcMemory.normalize_record("x"), _defaults())
+
+
+# --- Copy independence ---
+
+func test_mutating_a_returned_copy_never_changes_state() -> void:
+	var m := _make({"emma": _full()})
+	var rec: Dictionary = m[0].get_record("emma")
+	rec["met"] = false
+	rec["interactions"] = 99
+	rec["completed"].append("x")
+	rec["tags"].append("x")
+	rec["relationship"] = "friendly"
+	rec["last_outcome"]["id"] = "changed"
+	rec["concerns"]["puppy_overwhelmed"]["status"] = "resolved"
+	rec["concerns"]["new_one"] = {"status": "open", "acknowledged": false}
+	rec["familiarity"]["emma"] = "comfortable"
+	assert_eq(m[1].npcs["emma"], _full(), "state.npcs is untouched")
+	assert_eq(m[0].get_record("emma"), _full(), "and a fresh read is too")
+
+
+func test_mutating_a_returned_sub_collection_never_changes_state() -> void:
+	var m := _make({"emma": _full()})
+	m[0].get_last_outcome("emma")["id"] = "changed"
+	m[0].get_concerns("emma")["puppy_overwhelmed"]["acknowledged"] = true
+	m[0].get_concerns("emma").clear()
+	assert_eq(m[1].npcs["emma"], _full())
+	assert_eq(m[0].get_last_outcome("emma"), {"id": "overwhelmed", "tone": "stressful"})
+	assert_eq(m[0].get_concerns("emma").size(), 1)
+
+
+func test_later_changes_to_state_never_change_a_copy_already_returned() -> void:
+	var m := _make({"emma": _full()})
+	var rec: Dictionary = m[0].get_record("emma")
+	var concerns: Dictionary = m[0].get_concerns("emma")
+	m[1].npcs["emma"]["met"] = false
+	m[1].npcs["emma"]["interactions"] = 50
+	m[1].npcs["emma"]["tags"].append("later")
+	m[1].npcs["emma"]["completed"].clear()
+	m[1].npcs["emma"]["last_outcome"]["tone"] = "calm"
+	m[1].npcs["emma"]["concerns"]["puppy_overwhelmed"]["status"] = "resolved"
+	m[1].npcs["emma"]["familiarity"]["emma"] = "comfortable"
+	assert_eq(rec, _full())
+	assert_eq(concerns, {"puppy_overwhelmed": {"status": "open", "acknowledged": false}})
+
+
+func test_a_record_stored_after_the_first_read_is_seen_by_the_next_read() -> void:
+	var m := _make()
+	assert_eq(m[0].has_met("emma"), false)
+	m[1].npcs["emma"] = _full()
+	assert_eq(m[0].has_met("emma"), true, "memory reads live state, not a cache")
+
+
+# --- Bad ids ---
+
+func test_bad_ids_return_defaults_and_record_an_error() -> void:
+	for bad: String in ["", "Bad Id", "1abc", "Emma", "_emma", "emma!", "em-ma", "emma\n", " emma"]:
+		var m := _make({"emma": _full()})
+		assert_eq(m[0].get_record(bad), _defaults(), "id \"%s\"" % bad.c_escape())
+		var errors: PackedStringArray = m[0].get_errors()
+		assert_eq(errors.size(), 1, "one error for \"%s\"" % bad.c_escape())
+		assert_true(errors[0].begins_with("npc '%s': id: " % bad), errors[0])
+		assert_eq(m[1].npcs, {"emma": _full()}, "nothing stored")
+
+
+func test_bad_id_error_message_form() -> void:
+	var m: NpcMemory = _make()[0]
+	m.has_met("")
+	m.has_met("Bad Id")
+	m.has_met("1abc")
+	var errors: PackedStringArray = m.get_errors()
+	assert_eq(errors.size(), 3)
+	assert_eq(errors[0], "npc '': id: must not be empty")
+	assert_true(errors[1].begins_with("npc 'Bad Id': id: "), errors[1])
+	assert_true(errors[1].contains("^[a-z][a-z0-9_]*$"), errors[1])
+	assert_true(errors[2].begins_with("npc '1abc': id: "), errors[2])
+
+
+func test_every_read_defaults_on_a_bad_id() -> void:
+	var m: NpcMemory = _make({"": _full(), "Bad Id": _full(), "1abc": _full()})[0]
+	for bad: String in ["", "Bad Id", "1abc"]:
+		assert_eq(m.has_met(bad), false)
+		assert_eq(m.get_relationship(bad), "stranger")
+		assert_eq(m.has_tag(bad, "met_player"), false)
+		assert_eq(m.knows_puppy_name(bad), false)
+		assert_eq(m.knows_player_name(bad), false)
+		assert_eq(m.get_last_outcome(bad), {})
+		assert_eq(m.get_concerns(bad), {})
+		assert_eq(m.get_familiarity(bad, "emma"), "unfamiliar")
+	assert_eq(m.get_errors().size(), 24, "each read recorded its own error")
+
+
+func test_bad_subject_returns_unfamiliar_and_records_an_error() -> void:
+	var m: NpcMemory = _make({"emma": _full()})[0]
+	assert_eq(m.get_familiarity("emma", "Bad Subject"), "unfamiliar")
+	assert_eq(m.get_familiarity("emma", ""), "unfamiliar")
+	var errors: PackedStringArray = m.get_errors()
+	assert_eq(errors.size(), 2)
+	assert_true(errors[0].begins_with("npc 'emma': subject: "), errors[0])
+	assert_eq(errors[1], "npc 'emma': subject: must not be empty")
+
+
+func test_valid_ids_record_no_error() -> void:
+	var m: NpcMemory = _make()[0]
+	for ok: String in ["emma", "mrs_wilson", "a", "npc2", "a_1_b"]:
+		m.get_record(ok)
+	assert_eq(m.get_errors().size(), 0)
+
+
+func test_get_errors_returns_a_copy() -> void:
+	var m: NpcMemory = _make()[0]
+	m.has_met("")
+	var errors: PackedStringArray = m.get_errors()
+	errors.append("junk")
+	assert_eq(m.get_errors().size(), 1)
+
+
+func test_is_valid_id() -> void:
+	for ok: String in ["emma", "a", "a1", "a_b", "mrs_wilson2"]:
+		assert_true(NpcMemory.is_valid_id(ok), ok)
+	for bad: Variant in ["", "A", "1a", "_a", "a b", "a-b", "a\n", "é", 5, null, ["a"]]:
+		assert_false(NpcMemory.is_valid_id(bad), str(bad))
+
+
+# --- Injection ---
+
+func test_injected_state_is_the_one_read() -> void:
+	var a := _make({"emma": _full()})
+	var b := _make()
+	assert_eq(a[0].has_met("emma"), true)
+	assert_eq(b[0].has_met("emma"), false)
+
+
+func test_default_arguments_use_the_autoloads_without_changing_them() -> void:
+	var saved: Dictionary = GameState.to_dict()
+	var m: NpcMemory = NpcMemory.new()
+	assert_eq(m.get_record("not_a_real_npc_t1"), _defaults())
+	assert_eq(GameState.to_dict(), saved)
+	assert_false(GameState.npcs.has("not_a_real_npc_t1"))
