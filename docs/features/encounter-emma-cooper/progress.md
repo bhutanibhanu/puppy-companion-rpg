@@ -28,7 +28,7 @@ Every task ends with: the suite green (`perl -e 'alarm 120; exec @ARGV' /Applica
 - [x] T19 — Camera: frame the actors only when they don't fit
 - [x] T20 — Branch integration tests, scene-change cleanup, rollback case
 - [x] T21 — The test scene with debug keys and tuning reload
-- [ ] T22 — Movie-mode check of the encounter
+- [x] T22 — Movie-mode check of the encounter
 - [x] T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -297,7 +297,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the calm branch, the staging walk, Give them more room and the overwhelmed branch are captured with `--write-movie` and scripted input, I SHALL read the frames and write down: the emotes shown, Emma's walk, Cooper's start cell, that a Q line matches what the frame shows, and that the camera adds no shake.
   - Anything that looks wrong SHALL be fixed within this task if it is in scope, or logged as a follow-up with the frame number. No Godot process SHALL be left running.
 - **Tests:** none: this is a visual check. The suite is rerun after any fix.
-- **Status:** todo
+- **Status:** done (commit `feat(encounter-emma-cooper): T22`)
 
 ### T23 — Docs: DEV_STATUS, technical-design, lanes.md API rows, lane notes final
 - **Goal:** Make the sync docs and the lane notes match what was built, before `/ship`.

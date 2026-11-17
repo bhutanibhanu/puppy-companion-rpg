@@ -42,7 +42,7 @@
 		"retry_s": 0.3,
 		"step_retry_max": 2,
 		"settle_timeout_s": 3.0,
-		"cooper_start_steps": 4,
+		"cooper_start_steps": 8,
 		"react_repeat_s": 1.0,
 		"lock_budget_s": 120.0,
 		"cooper_surge_steps": 2
