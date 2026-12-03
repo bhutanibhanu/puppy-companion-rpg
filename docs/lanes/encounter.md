@@ -2,7 +2,7 @@
 
 Notes for the encounter lane (`scripts/encounter/`, `data/encounters/`,
 `scenes/debug/encounter_test.tscn`, `tests/encounter/`). Decisions live in `docs/DECISIONS.md`
-(D-047..D-059, A-022..A-025, all `planned (encounter-emma-cooper)` until the branch merges); this file points
+(D-047..D-059, A-022..A-025; `active` since the merge, PR #9, 2026-12-03); this file points
 at them. The text below is **as built** on `feat/encounter-emma-cooper` (written after T21).
 
 Design: [`docs/features/encounter-emma-cooper/design.md`](../features/encounter-emma-cooper/design.md)
@@ -269,7 +269,7 @@ at zoom 1, and the encounter can start again. Recording that Cooper stayed off t
   OQ-G17..OQ-G20 are new ids on this branch, and npc-m2 adds none (it edits OQ-G9 and OQ-D2 only).
 - **opening-flow** must keep the install order in "Contract changes".
 - **`docs/lanes/encounter.md` (this file) and the other docs** reach `main` with the branch. DEV_STATUS, DECISIONS and
-  OPEN_QUESTIONS rows are `planned (encounter-emma-cooper)`: flip them to `active` when it merges.
+  OPEN_QUESTIONS rows were `planned (encounter-emma-cooper)` and were flipped to `active` at the merge (2026-12-03).
 - **The `CLAUDE.md` command alarm** (120 s) is the planning chat's file: see follow-up (h).
 
 ## Known limits and follow-ups
@@ -321,5 +321,5 @@ All numbers to adjust are in `data/encounters/emma_cooper/tuning.json`. The test
 
 ## Assumptions
 
-D-047..D-059 and A-022..A-025 in `docs/DECISIONS.md` (all `planned (encounter-emma-cooper)`). Gameplay questions for
+D-047..D-059 and A-022..A-025 in `docs/DECISIONS.md` (`active` since PR #9). Gameplay questions for
 the design team: OQ-G17..OQ-G20 in `docs/OPEN_QUESTIONS.md`. Development questions from this lane: OQ-D14..OQ-D16.
