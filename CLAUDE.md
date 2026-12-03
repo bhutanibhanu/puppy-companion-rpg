@@ -13,7 +13,8 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
   Read it before scoping, planning or building.
 - **Required reading for every lane** (mvp-plan §11): the plan; the owner-decision specs
   [`06`](docs/specs/06-owner-decisions-2026-11-16.md) and
-  [`07`](docs/specs/07-owner-decisions-2026-11-16.md), the art-direction spec
+  [`07`](docs/specs/07-owner-decisions-2026-11-16.md), [`08`](docs/specs/08-owner-decisions-2026-12-03.md)
+  (temperament and stats), the art-direction spec
   [`05`](docs/specs/05-art-direction.md) (for anything visual), and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
   (ownership, contracts, shared interface §11); `docs/GAME_DESIGN.md`; `docs/lanes/<lane>.md`.
 - **Precedence:** specs (a newer approved spec supersedes older requirements only where it
@@ -44,7 +45,8 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
   routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating),
   `06-owner-decisions-2026-11-16.md` (the first outing), `07-owner-decisions-2026-11-16.md`
   (saving deferred, camera-fix deferred), `05-art-direction.md` (art direction, approved with art
-  package v1.1, 2026-11-16).
+  package v1.1, 2026-11-16), `08-owner-decisions-2026-12-03.md` (temperament assigned randomly, debug-only
+  stat controls).
   Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
   contract: `docs/visual-direction.md`. **Plan (authoritative): `docs/mvp-plan.md`.** Big decisions:
