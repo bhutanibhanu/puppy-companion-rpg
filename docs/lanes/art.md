@@ -29,8 +29,8 @@ perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --h
   `600 passed, 1 failed`, no script errors, and the boot smoke still passes because no scene references art yet.
   (Once PR 2 puts art in actor scenes, the boot smoke from a clone without the import is expected to log errors for the
   un-imported textures. That is first exercised in PR 2.)
-- **Files the import creates** (all untracked; none were added by PR 1 except the art lane's own, see "Open points for the integrator"):
-  `.godot/` (ignored), a `.uid` file next to every script, `icon.svg.import`, `assets/tiles/placeholder_tiles.png.import`.
+- **Files the import creates:** `.godot/` (ignored), a `.uid` file next to every script, `icon.svg.import`, `assets/tiles/placeholder_tiles.png.import`.
+  As of 2026-12-03 all of them except `.godot/` are **tracked** (two baseline commits in this PR, see "Open points"), so an imported worktree stays clean.
 
 ### If `--import` ever hangs again (exit 142)
 
@@ -51,6 +51,11 @@ Check and first fix:
 
 PR 1 must not merge until the owner confirms these reached the planning chat. The integrator owns `CLAUDE.md`, `README.md`,
 `docs/workflow/lanes.md` and `docs/mvp-plan.md`.
+
+**Status 2026-12-03: they reached the planning chat and are applied in this PR (commit "onboarding updates"), with three corrections to the text below:**
+(1) `.uid` files are committed and never ignored; (2) the import step is required in **every** lane, including lanes that do not edit art, before
+texture-dependent tests or the boot smoke (there is no "skip it" case); (3) OQ-D6 stays open for CI and exports. The blocks below are the original
+request. Where they differ from `CLAUDE.md`, `README.md`, `lanes.md` and `technical-design.md` in this PR, those files are current.
 
 **`CLAUDE.md`, Commands table**, add a row after "Boot smoke":
 
@@ -95,17 +100,21 @@ and the "Art" row of the conventions table in §8 (line 165) with:
 | Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs and fonts need one scripted import per clone or worktree (D-060). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-060 |
 ```
 
-**Message for the other lanes** (encounter, npc-m2, world-m2, and the lanes after them): "From art-pass-1 on, `main` will contain real art. After
-cloning or creating a worktree, run the import command in the Commands table once (2–3 s, no editor). Without it only the art tests fail, with one
-message that names the missing files."
+**Message for the other lanes** (encounter, npc-m2, world-m2, and the lanes after them): "From art-pass-1 on, `main` contains real art. After
+cloning or creating a worktree, run the import command in the Commands table once (2–3 s, no editor), **in every lane, including lanes that do not edit art**.
+Without it, tests that load textures fail (today only the art tests, with one message that names the missing files) and, once scenes reference art,
+the boot smoke does too. Delete untracked `.uid` files before merging `main` (see Open points)."
 
 ## Open points for the integrator
 
-- **`.uid` files:** `lanes.md` §5 (Merge hygiene) says "commit `.uid` and `.import` files", but `main` tracks no `.uid`. Godot creates one per script on import
-  (about 80 here), and the import adds `icon.svg.import` and `assets/tiles/placeholder_tiles.png.import`. PR 1 commits the `.uid` files of the art lane's own
-  new scripts (`tests/art/`) and leaves the rest. Decide once: track all of them in one integrator commit, or gitignore `*.uid`. Either works
-  because each clone regenerates them on import. Until then, lanes should `git add` explicit paths, not `git add -A`.
-- **`placeholder_tiles.png`** is generated and not loaded by the game (D-022); its `.import` file does not need committing.
+- **`.uid` files (decided 2026-12-03, planning chat):** track them, never ignore `*.uid`. This PR carries one separate integrator commit with the 84 missing
+  baseline `.uid` files for every script on `main`. The two already tracked (`tests/art/*.gd.uid`) were left untouched, so their IDs are preserved.
+  A lane that adds a script commits its `.uid` with it (the import or the editor generates it; a plain headless test run does not).
+  **Hazard for every other worktree:** a worktree that already generated its own untracked `.uid` for a script on `main` (npc-m2 and encounter-emma-cooper do)
+  makes Git refuse the merge of `main`. Run `git clean -n -- '*.uid'` to list them, then `git clean -f -- '*.uid'`, before merging `main`.
+  New scripts from npc-m2 and the encounter have no `.uid` yet; each lane commits its own after the merge.
+- **`.import` files for `icon.svg` and `placeholder_tiles.png`:** committed in a second small commit so an imported worktree is not dirty. The game still does
+  not load `placeholder_tiles.png` (D-022).
 
 ## For world-m2: the nine discovery animals (not imported by art-pass-1)
 

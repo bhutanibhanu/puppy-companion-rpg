@@ -10,7 +10,7 @@ Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 
 
 - **PR 1: T1–T4.** The import proof, its tests and the reproducible fresh-clone procedure. It merges first so the other lanes
   learn the requirement. **PR 1 is not merged until the owner has confirmed the import instructions went to the planning
-  chat** (T3, T4). The owner merges.
+  chat** (T3, T4). **Confirmed 2026-12-03: the instructions are applied in this PR by the planning chat** (corrected: `.uid` tracked, import in every lane, OQ-D6 still open). The owner merges.
 - **PR 2: T5–T21.** Art integration, with the Retriever review gate (G3, T13). The owner merges.
   PR 2 starts after PR 1 merges, on a new branch `feat/art-pass-1b` from updated `main` in this same worktree (a squash merge
   would make continuing `feat/art-pass-1` unsafe). `state.json` then records `"pr": 2`. Docs-only tasks (T5) may be drafted earlier.
