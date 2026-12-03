@@ -8,16 +8,36 @@ Newest round on top. One initial review per lane (Sonnet verifier and Codex in p
 Verifier SHIP (round 1). Codex SHIP after two fix rounds (targeted verification each time). Full suite **995 passed, 0 failed**, boot smoke
 exit 0 with zero ERROR lines, on the merged tree (branch plus `origin/main` at `d2f5aac`).
 
-## Owner playtest 1 fixes (2026-11-18): tests only, no reviewer round yet
+## Owner playtest 1 fixes (2026-11-18): reviewed, SHIP at `a02ee8a`
 
-Raised by the owner's combined playtest, not by a reviewer: E on Emma stopped working after a scenario; the debug key
-list was hard to read; emotes and cues must be visible. Reproduced through the real `try_interact` path: normal
-completion followed by E worked (decline and positive greeting); F8 during an open conversation did not (the
-Interactable stayed busy, the old menu and its lock stayed open). Fixed (`EncounterTalk.abort`, `NpcActor.play_dialogue`
-stops waiting when the override is cleared), plus the key-list panel, Cooper's draw layer and the emote backing. Full
-suite 1003 passed, boot smoke and the debug scene boot clean. This touches `npc_actor.gd` (a lanes.md §11 seam row, but
-only additively, in the code this PR already adds). No Codex or verifier pass has read this fix diff; one can be run on
-`57b218e..HEAD` if the owner wants it before merge.
+Raised by the owner's combined playtest: E on Emma stopped working after a scenario; the debug key list was hard to
+read; emotes and cues must be visible. Reproduced through the real `try_interact` path: normal completion followed by
+E worked (decline and positive greeting); F8 during an open conversation did not (the Interactable stayed busy, the old
+menu and its lock stayed open). Fixed in `098953b` (`EncounterTalk.abort`, `NpcActor.play_dialogue` stops waiting when
+the override is cleared or replaced, signal `talk_override_ended`, key-list panel, Cooper's draw layer, emote backing).
+It touches `npc_actor.gd` (a lanes.md §11 seam row), additively; `talk_override_ended` is documented in the lanes.md and
+technical-design rows. Reviewed range `57b218e..a2ede6f`, both reviewers in parallel (the QA rule: shared interaction).
+
+- **My own finding before the reviews (`a2ede6f`):** the abort's frame-by-frame closing matched the dialogue id only, so
+  after F8 then E it could dismiss or answer the NEW conversation's menu. It now acts only on the aborted session's own
+  pending menu and lines (`pending_lines()`, `choice_pending()`) and stops when neither remains. Test: abort in the frame
+  the menu opened, then a new talk on the same UI (it fails with the old logic).
+- **Verifier (Sonnet): SHIP, no blockers.** The owner's three questions: an abort cannot dismiss, confirm or pick on a
+  newer talk (the UI shows one menu at a time and its queue is first in, first out); no lock is left by the opening
+  talk; teardown resuming `_on_talk` is safe (`_torn_down` is set first). It listed the same gap as Codex as non-blocking.
+- **Codex: NO_SHIP, one blocker.** The abort covered only the opening conversation: F8 or a scene swap during the
+  staging, no-room, give-room, ask-owner, overwhelmed, contact or closing lines, or a checkpoint menu, left that UI and its
+  `choice` or `dialogue` lock until answered. Fixed in `a02ee8a` (QA fix 1 of at most 2): every encounter talk registers
+  with the abort; the checkpoint menu is tracked (`_menu_holder`) and closed by `EncounterTalk.abort_menu` only while the
+  controller's own `choose` call is pending. Tests: teardown at a checkpoint menu and during a beat line (the menu one
+  fails without the fix); the forced-rollback menu test now expects the menu closed by the teardown.
+- **Targeted verification (Codex, fix diff `a2ede6f..a02ee8a`): SHIP.** Blocker FIXED, none new; every continuation
+  returns on `_torn_down`; a closing line aborted by F8 records and signals once (the record precedes the line).
+- Full suite **1007 passed, 0 failed**; boot smoke and the debug scene boot: 0 `ERROR` lines.
+- Non-blocking, left as is: no `DECISIONS.md` entry yet for the Cooper draw layer, the emote backing and the new signal
+  (these are tuning of a temporary prototype; the signal is in the seam rows); the key list's top and bottom position has
+  no automated assertion (checked in frames); Cooper's `z_index` 1 draws him over an actor standing in front of him
+  (cosmetic, temporary); an unused test helper `_assert_e_talks`.
 
 ## Fix round 2 (targeted verification, Codex, fix diff `5a1a6cd..580bde5`): SHIP
 
