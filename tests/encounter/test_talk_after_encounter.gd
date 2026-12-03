@@ -164,6 +164,101 @@ func test_f8_during_the_staging_walk_leaves_e_working() -> void:
 	await _end(f)
 
 
+# --- Aborting an old conversation never touches a newer one ----------------------------------------------
+
+const EncounterTalk := preload("res://scripts/encounter/encounter_talk.gd")
+const CONVERSATION: String = "emma_cooper.conversation"
+
+
+## Plays the encounter conversation un-awaited on `ui`. Returns {"holder", "done", "trail"}.
+func _start_talk(ui: UIScript, db: Object) -> Dictionary:
+	var talk: Dictionary = {"holder": {}, "done": false, "trail": [] as Array[String]}
+	var run := func() -> void:
+		talk["trail"] = await EncounterTalk.play(ui, db, CONVERSATION, null, talk["holder"])
+		talk["done"] = true
+	run.call()
+	return talk
+
+
+func _new_ui() -> UIScript:
+	var ui: UIScript = UIScript.new()
+	ui.name = "TalkAbortUI"
+	_tree().root.add_child(ui)
+	return ui
+
+
+## Frames until `cond`, with a budget.
+func _until(cond: Callable, budget_s: float = 4.0) -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(budget_s * 1000.0)
+	while not cond.call() and Time.get_ticks_msec() < deadline:
+		await _tree().process_frame
+	return cond.call()
+
+
+func test_aborting_a_talk_in_the_frame_its_menu_opened_never_touches_the_next_talk() -> void:
+	# The owner's F8 then E in quick succession. The old talk's menu ignores presses in the frame it opened,
+	# so its closing is retried a frame later, by which time a NEW talk is on the same UI.
+	var saved: Dictionary = GameState.to_dict()
+	var ui: UIScript = _new_ui()
+	var db: Object = EncounterTalk.load_default_db()
+	var old: Dictionary = _start_talk(ui, db)
+	# dismiss the opening lines until the menu opens
+	var opened: Callable = func() -> bool:
+		if ui.is_choice_open():
+			return true
+		if ui.is_dialogue_open():
+			ui.handle_action(&"interact")
+			return ui.is_choice_open()  # opened by this very press, so in THIS frame
+		return false
+	assert_true(await _until(opened), "the old talk's menu opened")
+	assert_eq(ui._choice_frame, Engine.get_process_frames(), "precondition: the menu opened in THIS frame (it ignores presses)")
+	var old_options: PackedStringArray = ui.get_choice_options()
+	# F8 then E in the same frame: the old talk aborts, a new one starts on the same UI
+	EncounterTalk.abort(old["holder"])
+	assert_true(old["done"], "the old talk returned at once")
+	var fresh: Dictionary = _start_talk(ui, db)
+	await EncounterFixture.wait_frames(self, 8)
+	assert_false(fresh["done"], "the new talk was not ended by the old talk's closing")
+	assert_true(ui.is_dialogue_open() or ui.is_choice_open(), "the new talk is on screen")
+	# bring the new talk to its first menu, WITHOUT touching it more than a line dismissal
+	assert_true(await _until(opened), "the new talk reaches its own menu")
+	await EncounterFixture.wait_frames(self, 3)
+	assert_true(ui.is_choice_open(), "the new menu stays open (the old closing did not answer it)")
+	assert_eq(ui.get_choice_options(), old_options, "it is the opening menu")
+	assert_eq(ui.get_choice_cursor(), 0, "the cursor was not moved")
+	# answer it: the new talk plays out normally and reports exactly the decision made
+	var left: Array[String] = await EncounterFixture.drive_ui(self, ui,
+			["No thanks, let's give them space"] as Array[String], func() -> bool: return fresh["done"])
+	assert_eq(left, [] as Array[String], "the decline was used on the NEW menu")
+	assert_true(fresh["done"], "the new talk finished")
+	var trail: Array[String] = fresh["trail"]
+	assert_eq(trail[trail.size() - 1] if not trail.is_empty() else "", "decide_decline", "its last node is the decision made")
+	assert_false(trail.has("ask_experience") or trail.has("ask_excited"), "no unintended question was picked for it")
+	await EncounterFixture.wait_frames(self, 3)
+	assert_false(ui.is_dialogue_open() or ui.is_choice_open(), "everything closed")
+	assert_eq(GameState.get_input_lock_reasons(), PackedStringArray(), "no input lock is left behind")
+	ui.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
+func test_aborting_a_talk_leaves_no_lock_and_no_dialogue() -> void:
+	var saved: Dictionary = GameState.to_dict()
+	var ui: UIScript = _new_ui()
+	var db: Object = EncounterTalk.load_default_db()
+	var talk: Dictionary = _start_talk(ui, db)
+	assert_true(await _until(func() -> bool: return ui.is_dialogue_open()), "the talk opened")
+	EncounterTalk.abort(talk["holder"])
+	assert_true(talk["done"], "the talk returned at once")
+	assert_true(await _until(func() -> bool: return not ui.is_dialogue_open() and not ui.is_choice_open()),
+			"the old dialogue closed")
+	assert_eq(GameState.get_input_lock_reasons(), PackedStringArray(), "no lock left")
+	EncounterTalk.abort(talk["holder"])  # a second abort is a no-op
+	ui.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
 # --- After a full greeting, through the real boot path ---------------------------------------------------
 
 const Flow := preload("res://tests/encounter/encounter_flow.gd")

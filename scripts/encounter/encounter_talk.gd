@@ -78,27 +78,38 @@ static func play(ui: Node, db: DialogueDB, dialogue_id: String, state: Object = 
 	return trail
 
 
-## Presses through what an aborted talk left open on `u`, one press per process frame (the UI ignores a
-## menu press in the frame the menu opened, so a press that did nothing is simply made again). Bounded.
+## Presses through what an aborted talk left open on `u`. It acts ONLY on what `session` itself put on the
+## UI, never on a conversation that opened after it:
+##   - an open menu is the session's own while its `choose` call is still pending (the UI shows one menu at a
+##     time, so no later menu can be open before that one closed);
+##   - a line is the session's own while one of its queued lines is not dismissed yet (the UI queue is
+##     first in, first out, so a later conversation's lines wait behind them).
+## As soon as neither holds it stops, so it can never dismiss, confirm or pick anything of a newer talk. It
+## starts synchronously (the usual case closes everything inside the teardown call); a press the UI ignores
+## (it ignores a menu press in the frame the menu opened) is repeated once per process frame, bounded.
 ## Static on purpose: a coroutine of the Session would be dropped with it.
-static func _close_ui(u: UIScript, id: String) -> void:
+static func _close_ui(u: UIScript, session: Session) -> void:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	for i: int in ABORT_CLOSE_TRIES:
 		if u == null or not is_instance_valid(u) or tree == null:
 			return
-		if u.is_choice_open():
-			u.handle_action(&"confirm")
-		elif u.is_dialogue_open() and u.get_dialogue_id() == id:
+		var before: int = session.pending_lines() + (1 if session.choice_pending() else 0)
+		if session.choice_pending() and u.is_choice_open():
+			u.handle_action(&"confirm")  # the aborted talk ignores the pick
+		elif session.pending_lines() > 0 and u.is_dialogue_open():
 			u.advance()
 		else:
 			return
-		await tree.process_frame
+		if session.pending_lines() + (1 if session.choice_pending() else 0) < before:
+			continue  # it moved: carry on in the same call stack
+		await tree.process_frame  # ignored this frame: try again next frame
 
 
 ## Aborts the talk that `play` registered in `holder` (a no-op when none runs): `play` returns the trail
-## so far at once, nothing more is presented, and the UI is closed (the open menu is answered with its
-## cursor, which the aborted talk ignores, and every line is dismissed) so no dialogue or lock is left
-## behind. Safe to call from inside a teardown.
+## so far at once, nothing more is presented, and what THIS talk left on the UI is closed (its open menu is
+## answered with its cursor, which the aborted talk ignores, and its lines are dismissed; see _close_ui: it
+## never acts on a talk that opened later) so no dialogue or lock is left behind. Safe to call from inside a
+## teardown.
 static func abort(holder: Dictionary) -> void:
 	var session: Variant = holder.get("session")
 	if session is Session:
@@ -116,6 +127,20 @@ class Session extends RefCounted:
 	var _runner: DialogueRunner = null
 	var _id: String = ""
 	var _running: bool = false
+	var _lines: Array[Dictionary] = []  # the state of every line this talk queued ({"done": bool})
+	var _choice_pending: bool = false  # this talk's `choose` call has not returned yet
+
+	## Lines this talk queued that are not dismissed yet.
+	func pending_lines() -> int:
+		var n: int = 0
+		for st: Dictionary in _lines:
+			if not st["done"]:
+				n += 1
+		return n
+
+	## True while this talk's own menu is open.
+	func choice_pending() -> bool:
+		return _choice_pending
 
 	func run(u: UIScript, runner: DialogueRunner, id: String) -> Array[String]:
 		_ui = u
@@ -162,7 +187,9 @@ class Session extends RefCounted:
 			var options: PackedStringArray = []
 			for choice: Dictionary in view["choices"]:
 				options.append(choice["text"])
+			_choice_pending = true
 			var picked: int = await u.choose(options, view["cancel_allowed"])
+			_choice_pending = false
 			if not _running:
 				return
 			var moved: bool = _runner.choose(picked) if picked >= 0 else _runner.cancel()
@@ -184,6 +211,7 @@ class Session extends RefCounted:
 	## Queues a line, then dismisses `held` (so the dialogue never empties). Returns the line's state.
 	func _show(u: UIScript, speaker: String, text: String, held: Dictionary) -> Dictionary:
 		var st: Dictionary = {"done": false}
+		_lines.append(st)
 		var id: String = _id
 		var run := func() -> void:
 			await u.say(speaker, text, id)
@@ -217,4 +245,4 @@ class Session extends RefCounted:
 		if not _running:
 			return
 		_end()  # play() returns, and whoever awaits it, before the UI is closed below
-		Self._close_ui(_ui, _id)  # a coroutine, not awaited (static: it outlives this Session)
+		Self._close_ui(_ui, self)  # a coroutine, not awaited (static: it outlives this Session's own frames)
