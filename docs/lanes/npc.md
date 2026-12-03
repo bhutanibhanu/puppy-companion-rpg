@@ -285,9 +285,9 @@ marker-contract routes; `NpcDirector.get_errors()` carrying route errors (QA rou
 
 ## npc-m2: what shipped (build complete 2026-11-17)
 
-_Decisions D-044, D-045, D-046 and assumptions A-019, A-020, A-021 are `planned (npc-m2)` in
-`DECISIONS.md`, and flip to `active` at merge. The published API above is unchanged except where
-this section says so._
+_Merged to `main` as PR #7 on 2026-12-03 (`57c8405`). Decisions D-044, D-045, D-046 are `active` in
+`DECISIONS.md`; assumptions A-019, A-020, A-021 are recorded there. The published API above is
+unchanged except where this section says so._
 
 ### Shipped
 
