@@ -1,6 +1,6 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-11-16 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16)_
+_Last updated: 2026-12-03 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03)_
 
 **Current build:** the puppy's first outing (§15, spec 06). The implementation plan is
 [`mvp-plan.md`](mvp-plan.md).
@@ -58,6 +58,10 @@ unresolved points go in [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md).
   one or two simple context reactions. The rest come incrementally.
 - Player decisions must eventually affect future puppy behavior. No complex learning.
 - Personality should show through behavior, not only meters (01 §7F).
+- **Temperament and stats in play (08):** raw stats and temperament controls are **debug-only**. The
+  temperament is assigned **randomly, once per puppy, independent of breed**, and the player discovers it
+  through behavior (never a label). The puppy starts from **balanced stats that evolve through play**; exact
+  values stay provisional (08 §1–4).
 
 ## 5. World (01 §2D)
 

@@ -11,7 +11,7 @@ it before scoping, planning or building (§11).
 
 **Labels used below**
 
-- **[06]** / **[07]**: approved by the owner (spec 06 or 07, or specs 01–04 where noted).
+- **[06]** / **[07]** / **[08]**: approved by the owner (spec 06, 07 or 08, or specs 01–04 and 05 where noted).
 - **[plan]**: working plan. A development recommendation adopted to make the approved direction
   buildable. It's reversible. The owner approves it per lane at that lane's `design.md`
   checkpoint. A lane that needs to change it says so in its design.
@@ -130,7 +130,16 @@ the opening to reach a duration.
 
 ## 5. Stats in this build
 
-Numbers stay provisional (A-002, 04 §5). No meters on screen [plan]. Players read the stats
+Numbers stay provisional (A-002, 04 §5). No meters on screen [plan]. **Owner direction [08]:** raw stats
+and temperament controls are **debug-only** (never in the normal game). The puppy starts with **balanced
+starting stats that evolve through play** (exact values provisional). **Temperament is drawn at random once per
+puppy, independent of breed, and discovered through behavior**, never shown as a label.
+*Implementation notes [plan]:* the draw happens once when the puppy is created (opening-flow owns it), is
+stored in `GameState.puppy` and never re-drawn on load or scene change. Core logic stays deterministic (D-014),
+so the random source is injected (tests pass a fixed value) rather than called inside the rules. Debug tools,
+like the encounter test scene's F6/F7 keys, stay out of the normal boot. The current data/balance numbers
+(bond 50, confidence 50, social comfort 50, energy 100, stress 0) are the provisional balanced start unless a
+lane records a reversible assumption. The puppy-selection UI never offers a temperament choice. Players read the stats
 through behavior, through Q on their own puppy (`describe()`), and in the reflection [06].
 **Temperament decides the style of a reaction, and stats decide how readily it happens.**
 Temperament never decides success (01 §2C, 02 §11).
