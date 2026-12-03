@@ -35,7 +35,7 @@ PR 1
 
 PR 2
 - [x] T5 — Interface record, pose table and decision rows (docs only)
-- [ ] T6 — Intake A: tile sheets, props, credits cross-check test
+- [x] T6 — Intake A: tile sheets, props, credits cross-check test
 - [ ] T7 — Art tile set with the same ids and solidity
 - [ ] T8 — Variant resolver and the `world_map.gd` call
 - [ ] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
@@ -133,7 +133,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Sheet files SHALL have the expected pixel sizes, transparency preserved, nearest filter, mipmaps off. Packed tile sheets with atlas spacing (for example the 968×526 Kenney sheet: 16 px tiles, 1 px gap, pitch 17) are validated against their actual dimensions and pitch; overall dimensions need not be multiples of 16.
   - Only files used in this PR are imported. The nine discovery animals are not imported here (see Open points below).
 - **Tests:** `test_assets_credits` (both directions), `test_sheet_formats` (sizes, alpha, import flags).
-- **Status:** todo
+- **Status:** done (2026-12-03). Eight graded Kenney sheets in `assets/tiles/` (the proposal needs all three packs: Roguelike home, outdoor and three roof grades; Indoor; Modern City sidewalk grade and lightened-road grade) and the nine draft props in `assets/props/`, each with `.import`; grades baked by a script kept in the scratchpad (same HSV and tint formula as the package's `compose2.gd`). `CREDITS.md` has a row per group with the grade values stated as modifications of CC0 art, plus a table for project-owned code and scenes under `assets/` so "every file" holds literally. Notes: the Indoor sheet is 457 px wide, so Godot sees 26 columns (all used tiles are in columns 0-25), and the unmodified Kenney Indoor sheet has one stray opaque pixel in a gap row (x=347, y=169, an unused tile), listed in the test. Suite 611 passed, 0 failed (18 art tests).
 
 ### T7 — Art tile set with the same ids and solidity
 - **Goal:** a textured `TileSet` keyed by the same 29 logical tile ids, with the same `solid` data.
