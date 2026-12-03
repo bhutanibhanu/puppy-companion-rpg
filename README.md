@@ -14,8 +14,10 @@ Engine: Godot 4.7.2 (stable), GDScript only.
 2. From the repo root: `/Applications/Godot.app/Contents/MacOS/Godot --path .`. Or open the
    folder in the Godot editor and press Play (F5).
 
-No import step is needed: the graybox tiles are built in code. The game boots straight into
-the house (a debug quick-start until the opening menus exist).
+After cloning, and after pulling new art, import the art once (a few seconds, no editor needed):
+`perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import`
+Do this in every clone or worktree: tests and the boot smoke that load real art need it. The game
+boots straight into the house (a debug quick-start until the opening menus exist).
 
 **Controls (as built):**
 
