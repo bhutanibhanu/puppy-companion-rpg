@@ -105,6 +105,30 @@ static func _close_ui(u: UIScript, session: Session) -> void:
 		await tree.process_frame  # ignored this frame: try again next frame
 
 
+## Closes a menu that the caller opened with `ui.choose` itself (the checkpoint menus) when the caller ends.
+## `holder["pending"]` must be true exactly while the caller's own `choose` call has not returned. The open
+## menu is then the caller's (the UI shows one menu at a time), it is answered with its cursor (the caller
+## ignores the pick after its teardown), and nothing is pressed once the call returned, so a menu that opened
+## later is never touched. Repeats once per frame when the UI ignores the press (bounded).
+static func abort_menu(ui: Node, holder: Dictionary) -> void:
+	var u: UIScript = ui as UIScript if ui != null and is_instance_valid(ui) else null
+	if u != null:
+		_close_menu(u, holder)
+
+
+static func _close_menu(u: UIScript, holder: Dictionary) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for i: int in ABORT_CLOSE_TRIES:
+		if u == null or not is_instance_valid(u) or tree == null:
+			return
+		if not holder.get("pending", false) or not u.is_choice_open():
+			return
+		u.handle_action(&"confirm")
+		if not holder.get("pending", false):
+			return
+		await tree.process_frame
+
+
 ## Aborts the talk that `play` registered in `holder` (a no-op when none runs): `play` returns the trail
 ## so far at once, nothing more is presented, and what THIS talk left on the UI is closed (its open menu is
 ## answered with its cursor, which the aborted talk ignores, and its lines are dismissed; see _close_ui: it

@@ -194,10 +194,11 @@ func _check_rollback(scenario: String) -> void:
 			return d.get_controller() != null and d.get_controller().get_instance_id() != old_id and f["cooper"].get_mover().get_grid() != null, 3.0),
 			scenario + ": the encounter was rebuilt and Cooper is back on the grid")
 	if scenario == "menu":
-		# The menu belongs to the UI: it is still open and answers the torn-down controller, which ignores it.
-		assert_true(await Flow.pick(self, f, Flow.END), "the open menu can be dismissed")
-		await EncounterFixture.wait_frames(self, 2)
-		assert_false(Flow.menu_open(f), "the menu closed")
+		# The teardown closed the checkpoint menu itself (it used to stay open until answered, with its input
+		# lock): nothing to dismiss, and no UI lock left.
+		assert_true(await EncounterFixture.wait_until(self, func() -> bool: return not Flow.menu_open(f), 2.0),
+				"the menu was closed by the teardown")
+		assert_eq(GameState.get_input_lock_reasons().has("choice"), false, "no choice lock is left")
 	await _assert_restored(f, d, s["reasons"], s["completions"], s["before"], emma_cell, scenario)
 	await Flow.assert_routine_runs(self, f, scenario)
 	await _assert_encounter_starts_again(f, d, old_id, s["completions"], scenario)

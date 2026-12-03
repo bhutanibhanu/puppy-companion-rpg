@@ -284,7 +284,8 @@ var _stage_result: Dictionary = {}
 var _last_found: Dictionary = {}  # the Stage.find record the walk ended on (T12)
 var _temperament: String = ""
 var _busy: bool = false  # a scripted beat or a menu runs (T13)
-var _talk_holder: Dictionary = {}  # the running opening conversation (EncounterTalk.abort closes it on teardown)
+var _talk_holder: Dictionary = {}  # the running encounter talk, whichever (EncounterTalk.abort closes it on teardown)
+var _menu_holder: Dictionary = {}  # {"pending": bool}: a checkpoint menu this controller opened is on screen
 var _zone: String = ""  # the zone the watcher saw last
 var _repeat_left: float = 0.0
 var _puppy_move: String = "none"  # the last scripted move of each dog (Q reads them)
@@ -554,7 +555,7 @@ func _complete(cmd: Dictionary) -> void:
 	var history: Variant = cmd.get("history", {})
 	var walked_away: bool = history is Dictionary and history.get("walked_away", false) == true
 	if ok and not walked_away:  # a player who walked away is too far for a modal line
-		await EncounterTalk.play(_ui_node(), _talk_db, CLOSING_PREFIX + outcome, _state)
+		await EncounterTalk.play(_ui_node(), _talk_db, CLOSING_PREFIX + outcome, _state, _talk_holder)
 		if _torn_down:
 			return
 	_session.handle({"type": "completed"})
@@ -634,7 +635,7 @@ func _stage_run() -> void:
 	_push_lock()
 	_puppy.hold()
 	_after_rebind()
-	await EncounterTalk.play(_ui_node(), _talk_db, STAGING_ID, _state)
+	await EncounterTalk.play(_ui_node(), _talk_db, STAGING_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	var ok: bool = await _walk_emma_to_stage(found)
@@ -852,7 +853,7 @@ func _abort_staging() -> void:
 
 ## The NO_STAGE menu: Emma's no_room dialogue (its own menu); its last node id is the answer.
 func _show_no_room() -> void:
-	var trail: Array[String] = await EncounterTalk.play(_ui_node(), _talk_db, NO_ROOM_ID, _state)
+	var trail: Array[String] = await EncounterTalk.play(_ui_node(), _talk_db, NO_ROOM_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	var id: String = trail[trail.size() - 1] if not trail.is_empty() else ""
@@ -1243,7 +1244,7 @@ func _begin_beat() -> void:
 ## Give them more room (see the header): Emma explains, then leads Cooper back.
 func _give_room() -> void:
 	_begin_beat()
-	await EncounterTalk.play(_ui_node(), _talk_db, GIVE_ROOM_ID, _state)
+	await EncounterTalk.play(_ui_node(), _talk_db, GIVE_ROOM_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	await _lead_back(_staging_int("step_back_cells", 2))
@@ -1255,7 +1256,7 @@ func _give_room() -> void:
 ## Ask Emma to hold Cooper (see the header): her line, Cooper stands still with no emote.
 func _ask_owner() -> void:
 	_begin_beat()
-	await EncounterTalk.play(_ui_node(), _talk_db, ASK_OWNER_ID, _state)
+	await EncounterTalk.play(_ui_node(), _talk_db, ASK_OWNER_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	await _wait_emote_clear(_cooper, EMOTE_CLEAR_BUDGET_S)
@@ -1268,7 +1269,7 @@ func _ask_owner() -> void:
 ## The pressure limit was reached (see the header): Emma steps in, leads Cooper back, the puppy backs up.
 func _overwhelmed() -> void:
 	_begin_beat()
-	await EncounterTalk.play(_ui_node(), _talk_db, OVERWHELMED_ID, _state)
+	await EncounterTalk.play(_ui_node(), _talk_db, OVERWHELMED_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	await _lead_back(_staging_int("step_back_cells", 2))
@@ -1336,7 +1337,7 @@ func _contact() -> bool:
 	_cue_puppy(str(tier0.get("emote", "")))
 	_cooper_move = ""
 	_puppy_move = "none"
-	await EncounterTalk.play(_ui_node(), _talk_db, CONTACT_ID, _state)
+	await EncounterTalk.play(_ui_node(), _talk_db, CONTACT_ID, _state, _talk_holder)
 	if _torn_down:
 		return false
 	await _sleep(CONTACT_PAUSE_S)
@@ -1544,7 +1545,9 @@ func _show_menu(actions: Array, phase: String = "") -> void:
 	if ids.is_empty() or ui == null:
 		teardown("cancelled")
 		return
+	_menu_holder["pending"] = true
 	var index: int = await ui.choose(labels, false)
+	_menu_holder["pending"] = false
 	if _torn_down:
 		return
 	if index < 0 or index >= ids.size():
@@ -1663,6 +1666,7 @@ func teardown(reason: String) -> void:
 	# An opening conversation still on screen ends with the encounter (F8, a freed director): its
 	# coroutine returns here, so Emma's Interactable is free again and no menu or lock is left behind.
 	EncounterTalk.abort(_talk_holder)
+	EncounterTalk.abort_menu(_ui_node(), _menu_holder)  # a checkpoint menu on screen
 	if _session != null and not _session.is_resolved() \
 			and _session.get_state() != EncounterSession.COMPLETE:
 		_session.handle({"type": "cancel"})

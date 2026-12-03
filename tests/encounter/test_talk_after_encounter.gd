@@ -11,6 +11,7 @@ const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
 const UIScript := preload("res://scripts/core/ui.gd")
 const PlayerScene := preload("res://scenes/actors/player/player.tscn")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
 
 const ID: String = "emma_cooper"
 const DECLINE: String = "No thanks, let's give them space"
@@ -262,6 +263,43 @@ func test_aborting_a_talk_leaves_no_lock_and_no_dialogue() -> void:
 # --- After a full greeting, through the real boot path ---------------------------------------------------
 
 const Flow := preload("res://tests/encounter/encounter_flow.gd")
+
+
+## What F8 (a teardown) must leave behind whatever the encounter was showing.
+func _assert_clean_after_teardown(f: Dictionary, label: String) -> void:
+	var ui: Node = f["ui"]
+	assert_true(await EncounterFixture.wait_until(self, func() -> bool:
+		return not ui.is_dialogue_open() and not ui.is_choice_open(), 2.0), label + ": the old dialogue or menu was closed")
+	await EncounterFixture.wait_frames(self, 3)
+	assert_eq(GameState.get_input_lock_reasons(), PackedStringArray(), label + ": no lock is left")
+	assert_false(f["emma"].is_controlled(), label + ": Emma is free")
+	assert_false(f["emma"].get_interactable().is_busy(), label + ": Emma's Interactable is free")
+
+
+func test_teardown_with_a_checkpoint_menu_open_closes_it_and_leaves_no_lock() -> void:
+	var s: Dictionary = await Flow.staged(self, {}, "curious", Flow.GREET)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	assert_true(await Flow.walk_toward(self, f, c), "a checkpoint menu opened")
+	assert_true(f["ui"].is_choice_open(), "the menu is on screen")
+	c.teardown("controller_freed")  # what F8 does
+	await _assert_clean_after_teardown(f, "checkpoint menu")
+	assert_false(GameState.is_encounter_completed(Flow.ID), "nothing was recorded for the aborted menu")
+	await Flow.end(f, c)
+
+
+func test_teardown_during_a_beat_line_closes_it_and_leaves_no_lock() -> void:
+	var s: Dictionary = await Flow.staged(self, {}, "curious", Flow.GREET)
+	var f: Dictionary = s["f"]
+	var c: EncounterController = s["c"]
+	assert_true(await Flow.walk_toward(self, f, c), "a checkpoint menu opened")
+	assert_true(await Flow.pick(self, f, Flow.GIVE_ROOM), "Give them more room was picked")
+	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return f["ui"].is_dialogue_open(), 3.0),
+			"Emma's line is on screen")
+	c.teardown("controller_freed")
+	await _assert_clean_after_teardown(f, "give-room line")
+	assert_false(GameState.is_encounter_completed(Flow.ID), "nothing was recorded for the aborted beat")
+	await Flow.end(f, c)
 
 
 func test_the_dogs_emotes_get_a_readable_backing_only_while_the_encounter_runs() -> void:
