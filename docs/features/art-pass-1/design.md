@@ -47,7 +47,7 @@ and pause menus (opening-flow), audio, export presets.
    (lanes.md §3 art row says "drop-in only").
 3. **The encounter lane already rewrote part of `scripts/npc/npc_actor.gd`** (129 changed lines on
    `feat/encounter-emma-cooper`, plus a temporary Cooper spawner) and claimed decision ids D-044..D-054. npc-m2 has
-   touched `npc_db.gd`, not the actor yet. My decision ids start at **D-055**; whichever branch merges second renumbers.
+   touched `npc_db.gd`, not the actor yet. My decision ids start at **D-060**; whichever branch merges second renumbers.
 4. **The maps are single-tile-per-cell.** `data/maps/*.json` name 29 tile ids with one visual each
    (`placeholder_tileset.gd`, `WorldMap`, `AsciiMap` and `tests/world/test_ascii_map.gd` use it). The package's tile
    proposal needs multi-tile pieces: the 3×3 rug and pond, house roofs 3 rows tall, fence ends, window upper halves
@@ -289,7 +289,7 @@ no export presets exist yet (exports-e1 owns them), so the export run is a state
 
 ## 10. Sync docs
 
-DECISIONS rows from D-055, status `planned (art-pass-1)`; OQ-D6 updated at T1; OQ-D8 (font), OQ-D11 (frame counts) and
+DECISIONS rows from D-060, status `planned (art-pass-1)`; OQ-D6 updated at T1; OQ-D8 (font), OQ-D11 (frame counts) and
 OQ-D12 (furs by sheet lookup) updated as they are settled; DEV_STATUS before `/ship`; `docs/lanes/art.md` kept as the
 running notes (contract changes, requests, credits surface for opening-flow); `docs/visual-direction.md` art sections
 updated for what is decided. `docs/GAME_DESIGN.md`, specs and `mvp-plan.md` are not edited.

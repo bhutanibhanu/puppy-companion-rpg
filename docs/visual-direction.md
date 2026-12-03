@@ -77,7 +77,7 @@ As built in `project.godot`:
 Import conventions for real art:
 - **No mipmaps** (`mipmaps/generate` off), compress mode **Lossless**.
 - Commit each `<file>.png.import` next to its PNG. `.godot/imported/` stays gitignored.
-- **Import once per clone or worktree** (D-055, `docs/lanes/art.md`): `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import`
+- **Import once per clone or worktree** (D-060, `docs/lanes/art.md`): `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import`
   (2–3 s measured, no editor needed). A fresh clone has the PNG and its committed `.import` file but not `.godot/imported/`, so any scene that
   loads real art fails until the step has run; `tests/art/import_check.gd` reports that with one message naming the files. The earlier
   "headless `--import` hangs" was a blocked macOS camera-service call, not an import fault (stack sample in `docs/lanes/art.md`).

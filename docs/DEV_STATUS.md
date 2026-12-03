@@ -64,7 +64,7 @@ early December 2026.
 | encounter-emma-cooper | — | not started (queue #1) | Slice A on the current graybox. Step 0 done 2026-11-16. Seam: lanes.md §11. |
 | npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
-| art-pass-1 | PR 1 (`feat/art-pass-1`, import proof) open for review; PR 2 (art integration) follows | PR 1: one scripted import step proven from a fresh clone (D-055). PR 2: tiles, people, one Retriever, Credits panel, trials (not started) | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
+| art-pass-1 | PR 1 (`feat/art-pass-1`, import proof) open for review; PR 2 (art integration) follows | PR 1: one scripted import step proven from a fresh clone (D-060). PR 2: tiles, people, one Retriever, Credits panel, trials (not started) | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
 | puppy-m2, opening-flow, npc-m3, world-m2, npc-m4, day-flow, audio-m1 | — | not started (queue #5–#11) | See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
@@ -204,7 +204,7 @@ Conventions: see `technical-design.md` §7 and D-027.
   choice, Esc cancels a cancellable choice, F3 toggles the debug overlay. Q (observe) and
   Space (actions) are mapped but do nothing yet.
 - **Fresh clone:** the graybox needs no import (tiles are built in code, D-022), but real art does. Once art-pass-1 PR 1 is on `main`, run
-  `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import` once per clone or worktree (2–3 s, no editor; D-055, `docs/lanes/art.md`).
+  `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import` once per clone or worktree (2–3 s, no editor; D-060, `docs/lanes/art.md`).
   Run `git config core.hooksPath .githooks` once (gitleaks pre-commit, D-011).
 
 ### Manual play checklist
@@ -267,7 +267,7 @@ overlaps.
 
 - **Art:** none in the game yet. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
   are colored rectangles with a facing square. art-pass-1 PR 1 adds only an import proof (`assets/proof/`, `tests/art/`):
-  a tile sheet, a human sheet and Monogram load through scene resources. Real art needs the scripted import step (D-055);
+  a tile sheet, a human sheet and Monogram load through scene resources. Real art needs the scripted import step (D-060);
   the earlier "headless `--import` hangs" was a blocked macOS camera-service call, cleared by a restart and update (OQ-D6 still open for CI and exports).
   The default puppy fur (Retriever Golden `#d9a441`) is almost the house floor color
   (`#d9a66c`), so the placeholder puppy is hard to see on bare floor (fine on the rug).

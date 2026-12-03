@@ -18,8 +18,8 @@ Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 
   clone or worktree, means I bring the result back before anything else starts). **G3** at T13 (owner review of the Retriever
   before Corgi or Beagle). PD-1 final acceptance and the export check stay with the owner and exports-e1.
 - **Commits:** one verified commit per task, suite green before each (boot smoke when scenes or boot change). Wrap every
-  headless Godot run in `perl -e 'alarm 120; exec @ARGV' ...`. Decision ids start at **D-055** (the encounter branch holds
-  D-044 to D-054); whoever merges second renumbers.
+  headless Godot run in `perl -e 'alarm 120; exec @ARGV' ...`. Art's decision is **D-060** (first planned as D-055; renumbered 2026-12-03 on the planning chat's
+  carry-forward, because the encounter branch holds up to D-059).
 - **Stop and ask** also when: a task is ambiguous or blocked, tests stay red after 2 fix attempts, a change falls outside
   design §6, another lane's files must change beyond what design §6 lists, the gitleaks hook fires, a licence question
   appears, QA is not SHIP after 2 fix rounds. No scripted itch.io downloads; browser downloads only, and delete
@@ -71,7 +71,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **Cause (diagnostic (a), stack sample):** the main thread of the headless `--import` sat at 0% CPU, blocked in macOS camera-device discovery (`AVCaptureDeviceDiscoverySession` → CoreMediaIO → `CMIOExtensionProviderHostContext pluginStates:`, a synchronous XPC call that never got a reply). The "Regenerating editor help cache" line was just the last output before that call. Godot's import code was not looping.
   - **Diagnostic (b):** the GUI editor (`--editor`) on a scratch clone stalled on the same call (same frame, 0.1% CPU after 45 s, `.godot/imported` empty). So a manual editor open was never a workaround.
   - **Fix:** the owner restarted and updated the Mac (Darwin 25.3 → 27.2; camera daemons freshly started). Two separate fresh clones, no `.godot`, then imported headless: exit 0 in 3 s (unsandboxed) and 2 s (inside the tool sandbox); `.godot/imported` filled and a `.import` file was written for each probe file.
-  - **Not isolated:** the restart and the OS update happened together, so which one cleared the stuck camera service is unknown. If the hang returns, a camera-daemon restart is the first thing to try. Recorded for T3 / D-055.
+  - **Not isolated:** the restart and the OS update happened together, so which one cleared the stuck camera service is unknown. If the hang returns, a camera-daemon restart is the first thing to try. Recorded for T3 / D-060.
 
 ### T2 — Import-proof scene, font import settings and test
 - **Goal:** the tile sheet, a human sheet and Monogram load through actual scene resources, asserted by a test.
@@ -89,7 +89,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ### T3 — Fresh-clone procedure, decision, OQ-D6, coordination text (G1)
 - **Goal:** prove the whole chain from a fresh clone and write it down so other lanes can follow it.
 - **Depends on:** T2.
-- **Files (expected):** `docs/DECISIONS.md` (D-055, status `planned (art-pass-1)`), `docs/OPEN_QUESTIONS.md` (OQ-D6 resolved or narrowed), `docs/lanes/art.md` (created: the procedure and the ready-to-send integrator request), `docs/visual-direction.md` (§4 import paragraph).
+- **Files (expected):** `docs/DECISIONS.md` (D-060, status `planned (art-pass-1)`), `docs/OPEN_QUESTIONS.md` (OQ-D6 resolved or narrowed), `docs/lanes/art.md` (created: the procedure and the ready-to-send integrator request), `docs/visual-direction.md` (§4 import paragraph).
 - **Acceptance:**
   - WHEN run in a new directory cloned from this branch with no `.godot/`, the system SHALL execute the documented import step, then the suite (new test included: `N passed, 0 failed`, exit 0) and the boot smoke (exit 0, zero `ERROR` lines), and record each command, exit code and wall time.
   - The decision SHALL state the cause as far as known, the step, its measured time, whether it can be scripted, who must run it per clone and per worktree, and the CI and export implications (E2).
@@ -97,7 +97,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - IF the step needs manual intervention for every clone or worktree, the system SHALL stop at G1 and report that result, with the time cost per worktree, before T5 or anything that adds a texture reference to an actor scene.
   - OQ-D6 SHALL be marked resolved only if the step is reliable; otherwise it is updated with exactly what is known.
 - **Tests:** the fresh-clone run itself (suite and boot smoke, recorded). No new test file beyond T2's.
-- **Status:** done. Fresh clone: import 2 s, suite 601 passed in 17 s, boot smoke 2 s with 0 ERROR lines; without the import: 600 passed, 1 failed (the single art message). The step is scripted and needs no manual work, so G1 does not trigger. Written up in D-055, OQ-D6 (narrowed, CI and exports still open), `docs/lanes/art.md`.
+- **Status:** done. Fresh clone: import 2 s, suite 601 passed in 17 s, boot smoke 2 s with 0 ERROR lines; without the import: 600 passed, 1 failed (the single art message). The step is scripted and needs no manual work, so G1 does not trigger. Written up in D-060, OQ-D6 (narrowed, CI and exports still open), `docs/lanes/art.md`.
 
 ### T4 — PR 1: docs, QA, ship
 - **Goal:** PR 1 opened with QA done and the coordination request handed to the owner.

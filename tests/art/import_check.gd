@@ -1,4 +1,4 @@
-## Pre-check for imported art (art lane, D-055).
+## Pre-check for imported art (art lane, D-060).
 ## A fresh clone has the source PNG/TTF and the committed `.import` file, but not `.godot/imported/`.
 ## Loading such a resource fails deep inside the engine with an unclear error. Tests call this first,
 ## so a missing import produces one message that names the files and the procedure document.

@@ -11,7 +11,7 @@ Run `git diff --stat main..HEAD`. In short:
 - `tests/art/`: `import_check.gd` (pre-check), `test_import_proof.gd` (8 tests), and the `.uid` files of those two scripts.
 - `CREDITS.md` (new): the three files with author, source, licence, version, changes.
 - `docs/lanes/art.md` (new): procedure, measured times, troubleshooting, paste-ready lines for the integrator, discovery-animal record for world-m2.
-- `docs/DECISIONS.md` (D-055, `planned`), `docs/OPEN_QUESTIONS.md` (OQ-D6 narrowed), `docs/visual-direction.md` §4, `docs/DEV_STATUS.md`.
+- `docs/DECISIONS.md` (D-060, `planned`), `docs/OPEN_QUESTIONS.md` (OQ-D6 narrowed), `docs/visual-direction.md` §4, `docs/DEV_STATUS.md`.
 - `docs/features/art-pass-1/` (design, progress, state, this file).
 - No code under `scripts/`, `scenes/`, `data/` or `project.godot` changed.
 
@@ -30,7 +30,7 @@ Fresh-clone check: `git clone <repo> <dir>`, check out `feat/art-pass-1`, run th
 
 ## Test plan
 Automated (`tests/art/test_import_proof.gd`): the pre-check on a file with no import, and on an import that points at a missing imported file; scene nodes reference the imported resources by `res://` path (Sprite2D region, AtlasTexture at pitch 17, Label size 16 with Monogram); sheet sizes 968×526 and 64×128; both `.import` files lossless with no mipmaps, project default filter Nearest and no node override; font glyphs `?`, `!`, ellipsis, em dash and the three render settings read from the loaded `FontFile`.
-Measured by hand (recorded in D-055 and `docs/lanes/art.md`): the fresh-clone chain with and without the import.
+Measured by hand (recorded in D-060 and `docs/lanes/art.md`): the fresh-clone chain with and without the import.
 Not covered: CI and exports (OQ-D5, OQ-D3, exports-e1); the boot smoke failing on an un-imported texture (first exercised in PR 2, when art enters actor scenes); `get_image()` pixel check is skipped when the headless renderer returns no image.
 
 ## Known risks

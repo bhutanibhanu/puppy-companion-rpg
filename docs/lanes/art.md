@@ -3,7 +3,7 @@
 Running notes for the art lane (`assets/`, `tests/art/`, `CREDITS.md`, the visual child nodes of actor
 scenes). Append, don't rewrite (lanes.md §7). Decisions live in `docs/DECISIONS.md`; this file points at them.
 
-## Importing real art: one scripted step per clone or worktree (D-055)
+## Importing real art: one scripted step per clone or worktree (D-060)
 
 Real PNGs and fonts need Godot's import step before any scene that references them can load. A clone or
 worktree has the source files and the committed `.import` files, but not `.godot/imported/` (gitignored).
@@ -55,13 +55,13 @@ PR 1 must not merge until the owner confirms these reached the planning chat. Th
 **`CLAUDE.md`, Commands table**, add a row after "Boot smoke":
 
 ```
-| Import art | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import` | Exit 0 in a few seconds. Run once per new clone or worktree, and after pulling new art. Needed before the suite and the boot smoke once any scene references a real PNG or font (D-055, `docs/lanes/art.md`). |
+| Import art | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import` | Exit 0 in a few seconds. Run once per new clone or worktree, and after pulling new art. Needed before the suite and the boot smoke once any scene references a real PNG or font (D-060, `docs/lanes/art.md`). |
 ```
 
 **`CLAUDE.md`, Code conventions, "Art" bullet**, replace with:
 
 ```
-- **Art:** strictly free. Real PNGs and fonts need one scripted import per clone or worktree (see Commands, D-055), because
+- **Art:** strictly free. Real PNGs and fonts need one scripted import per clone or worktree (see Commands, D-060), because
   `.godot/imported/` is gitignored. Commit each `.import` file. Never set a node's `texture_filter` to Linear. A fur palette-ramp change to
   `breeds.json` is a contract change (OQ-D12).
 ```
@@ -80,19 +80,19 @@ After cloning (and after pulling new art), import the art once:
 (a few seconds, no editor needed). Until real art lands, the graybox tiles are built in code and the game also runs without it.
 ```
 
-**`docs/technical-design.md` §8**, replace the "Headless `--import` hangs here" bullet with: "Real art needs one scripted headless `--import` per clone or worktree (D-055, `docs/lanes/art.md`). The earlier hang was a blocked macOS camera-service call." (the integrator owns this file).
+**`docs/technical-design.md` §8**, replace the "Headless `--import` hangs here" bullet with: "Real art needs one scripted headless `--import` per clone or worktree (D-060, `docs/lanes/art.md`). The earlier hang was a blocked macOS camera-service call." (the integrator owns this file).
 
 **`docs/workflow/lanes.md`**, replace lines 107–108 ("Commit `.uid` and `.import` files ... hangs here") with:
 
 ```
 - **Commit `.import` files.** `.godot/` is gitignored. Real PNGs and fonts need one scripted headless import per
-  clone or worktree (D-055, `docs/lanes/art.md`). `.uid` files: see the open point in `docs/lanes/art.md` (the repo tracks none yet).
+  clone or worktree (D-060, `docs/lanes/art.md`). `.uid` files: see the open point in `docs/lanes/art.md` (the repo tracks none yet).
 ```
 
 and the "Art" row of the conventions table in §8 (line 165) with:
 
 ```
-| Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs and fonts need one scripted import per clone or worktree (D-055). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-055 |
+| Art | Strictly free (CC0 preferred, CC-BY credited). Real PNGs and fonts need one scripted import per clone or worktree (D-060). A fur palette-ramp change is a contract change. | OQ-D6, OQ-D12, D-060 |
 ```
 
 **Message for the other lanes** (encounter, npc-m2, world-m2, and the lanes after them): "From art-pass-1 on, `main` will contain real art. After
