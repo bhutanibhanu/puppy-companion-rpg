@@ -36,7 +36,7 @@ PR 1
 PR 2
 - [x] T5 — Interface record, pose table and decision rows (docs only)
 - [x] T6 — Intake A: tile sheets, props, credits cross-check test
-- [ ] T7 — Art tile set with the same ids and solidity
+- [x] T7 — Art tile set with the same ids and solidity
 - [ ] T8 — Variant resolver and the `world_map.gd` call
 - [ ] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - [ ] T10 — Player visual: sheets, clothing layers, scene integration
@@ -144,7 +144,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The logical id list SHALL equal `PlaceholderTileset.tile_ids()`; adding or removing an id in one SHALL fail the test.
   - Every tile's atlas rectangle SHALL lie inside its sheet, with no transparent-only tile for an id that is drawn.
 - **Tests:** ids equal; solid equal; atlas bounds; tile size.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/tiles/art_tileset.gd`: a piece table (`{id, sheet, coords}`; the piece named like a logical id is its base piece), one atlas source per baked sheet with separation 1 plus a runtime props source that centres each draft prop on a 16x16 cell (the 3-cell doormat is cut into three slices). `build()` returns null with one `push_error` naming the files and the procedure when art is not imported. `placeholder_tileset.gd` is unchanged. 9 tests in `test_art_tileset.gd` (ids equal, solid equal per id and per piece, no shared atlas tile with different solidity, 16 px tiles and the `solid` layer, separation and atlas grid against the real sheets, rectangles inside the sheet and not empty, props placement). Suite 620 passed, 0 failed.
 
 ### T8 — Variant resolver and the `world_map.gd` call
 - **Goal:** choose each cell's art variant by neighbours without changing anything logical.

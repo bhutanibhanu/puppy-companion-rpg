@@ -46,3 +46,4 @@ These are listed so that every file under `assets/` has a row. They contain no t
 | File | Author | Licence | What it is |
 |---|---|---|---|
 | `assets/proof/import_proof.tscn` | the project (art lane) | Project-owned | The import-proof scene (T2), referencing the three proof files above |
+| `assets/tiles/art_tileset.gd` | the project (art lane) | Project-owned | Builds the art `TileSet` from the sheets and props above (T7) |
