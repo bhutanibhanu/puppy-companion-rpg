@@ -134,3 +134,104 @@ Owner decision 2026-11-17: art-pass-1 does not import or place these. world-m2 o
 ## Contract changes
 
 None in PR 1. PR 2 lists each shared-file change here (the `Visual` sibling in actor scenes, the tile resolver call in `world_map.gd`, the 2× framing keys).
+
+# PR 2 interface record (art-pass-1 T5, written before any shared file is edited)
+
+Written 2026-12-03 on `feat/art-pass-1b` (branched from `main` at `94d69e7`). It supersedes the "Contract changes: None in PR 1"
+paragraph above for PR 2. Each entry gives the file, the exact node or API added, why, and the lanes it touches. Anything not listed here is
+not touched. Decision rows: D-061 (tile resolver), D-062 (`Visual` approach), both `planned (art-pass-1b)`.
+
+## What I read (2026-12-03) and the conclusion
+
+The refs were refreshed with a fetch of `origin` and read with `show <ref>:<path>`. **Neither `feat/encounter-emma-cooper` (PR #9) nor
+`feat/npc-m2` (PR #7) is merged into `origin/main` yet** (an ancestor check says no for both; `origin/main` is `94d69e7`).
+
+| File | `origin/main` | `feat/encounter-emma-cooper` | `feat/npc-m2` |
+|---|---|---|---|
+| `scenes/actors/npc/npc.tscn` | 31 lines | identical to main (same md5) | identical to main |
+| `scenes/actors/dog/dog.tscn` | 37 lines | identical to main | identical to main |
+| `scripts/puppy/dog_controller.gd` | 708 lines | identical to main | identical to main |
+| `scenes/actors/player/player.tscn` | 26 lines | not compared (no lane edits it) | not compared |
+| `scripts/npc/npc_actor.gd` | 458 lines | **600 lines**: `take_control()`, `release_control()`, `control_step()`, `control_face()`, `set_talk_override()`, `clear_talk_override()`, `play_dialogue()` and the `talk_override_ended` signal; `get_body()` unchanged | **462 lines**: `configure()` sets `get_mover().step_time` from `def.step_time_s` (Emma 0.30 s per tile, default 0.15); `get_body()` unchanged |
+
+What matters for art, verified in those files:
+- `npc_actor.gd` on all three refs still returns `get_node("Body") as ColorRect` from `get_body()` and sets `Body.color` from the def. It never
+  reads or writes anything else on `Body`.
+- `dog_controller.gd` is the same on all refs. It hops by writing `Body.position` (and the `FacingIndicator`), shows emotes through the
+  `Emote` `Label` and `get_emote_text()`, and exposes `dog_name`, `npc_mode`, `brain`, `get_state()` and the signal `behavior_changed`.
+- The scene files are byte-identical across the three refs, so the additive scene edits below apply in any merge order. The only moving
+  part is `npc_actor.gd`, and `Visual` only reads the sibling `GridMover` (its signals and `step_time`) and the hidden `Body`'s `position`.
+
+**Conclusion: no script in the puppy, npc, encounter or core lanes is edited for the actor visuals, and no appearance hook is needed.**
+- Player: `Visual` reads `GameState.player` (its preset id, `top_color`, `bottom_color`).
+- Puppy: `Visual` reads `GameState.puppy.fur_id` when the dog is not in `npc_mode`.
+- NPC dog (Cooper): `Visual` reads `dog_name` and `npc_mode` on the controller (public `var`s) and looks the sheet up under the lower-cased name.
+- NPC: `Visual` reads the actor's `get_npc_id()` (public, already on all three refs).
+- Emma's per-NPC pace (npc-m2) needs nothing from art: `Visual` reads `GridMover.step_time` at each `step_started`.
+
+If one of these reads turns out to be impossible (for example a `dog_name` that is empty for Cooper), I stop and record an appearance hook here
+(a named additive call in `dog_controller.gd` or `npc_actor.gd`) and **do not edit it until the owner OKs it**.
+The NPC visual task (T14) rereads the three refs before touching `npc.tscn` and rebases on whatever has merged by then.
+
+## The shared changes
+
+| # | Change | File (owner) | Exact interface | Why | Affected lanes |
+|---|---|---|---|---|---|
+| 1 | `Visual` sibling | `scenes/actors/player/player.tscn` (integrator/core), `scenes/actors/npc/npc.tscn` (npc), `scenes/actors/dog/dog.tscn` (puppy) | New child `Visual` (`Node2D`, art-owned script under `res://assets/actors/`) of each actor root, added after `FacingIndicator`. `Body` and `FacingIndicator` keep their names, types, offsets and colors and get `visible = false`. `Visual` only reads `GridMover` signals (`facing_changed`, `step_started`, `step_finished`), `GridMover.step_time` and `Body.position`; it never writes `Body`, `FacingIndicator`, the grid or gameplay state. | A sprite is needed, and `Body` is a cross-lane `ColorRect` that five tests and two controllers use (design §2.2, Q2 = a). | puppy, npc, encounter (the actor scenes). No script edits. The five `ColorRect` Body tests stay unchanged. |
+| 2 | `EmoteIcon` sibling | `scenes/actors/dog/dog.tscn` only | New child `EmoteIcon` (art-owned script) after `Emote`. The `Emote` `Label` stays `visible`-driven exactly as today and gets only a transparent font colour override. `get_emote_text()`, the label text and its `visible` flag are unchanged. `EmoteIcon` mirrors the label: label visible and its text in `assets/emotes/emotes.json` shows the 16x16 Kenney balloon, an unmapped text shows the label text. | 16x16 balloons instead of 8 px glyphs, with no change to the emote logic. | puppy (dog scene), encounter (Cooper's emotes use the same label). Player and NPC scenes get `Visual` only: they have no emote label. |
+| 3 | Tile resolver call | `scripts/world/world_map.gd` (world seam, lanes.md §4) | **One call** in `_ensure_built()`, after `_map.apply_to(layer)` and before `WorldGrid.from_tile_layer`: `TileVariants.apply(layer, _map)`, plus its `const TileVariants := preload("res://assets/tiles/tile_variants.gd")`. `apply()` swaps `layer.tile_set` for `ArtTileset.build()` (same custom data layer `solid`, same ids), sets each cell to its resolved variant, and puts ground pieces on a `Ground` sibling layer drawn under `Tiles`. It returns false and leaves the placeholder tiles untouched when the art is not imported. `_map`, markers, the grid, `get_tile_layer()` and every getter stay as they are. | Variant tiles (rug and pond edges, roofs, fence posts) need more than one visual per logical id (design §5.1, Q4). | world (seam, additive); every lane that loads a world scene (the art must be imported, D-060). |
+| 4 | Font and bubble constants | `scripts/core/ui.gd` (core) | `FONT_SIZE` 10 to 16 (Monogram 16, D5), `BUBBLE_BOTTOM` per actor kind (dog head near -8, human head near -24), bubble and toast padding derived from the new size. Constants and `_make_panel` only; the facade methods are unchanged. | D5 font trial. | integrator (core, contract change, lanes.md §10 request), dialogue (the same constants size its panel). T16. |
+| 5 | Dialogue font overrides | `scenes/ui/dialogue_box.tscn` (dialogue) | The two `theme_override_font_sizes/font_size = 10` lines (65 and 71) become a 16 px Monogram override (`theme_override_fonts/font` plus size). The method set the UI facade calls is unchanged and this task does not change the panel size. | D5 font trial. | dialogue (presentation change, request). T16. |
+| 6 | Per-scene `zoom` and `frame` | `data/scenes.json` (world, shape), `scripts/core/scene_router.gd` (core) | Two optional keys per scene: `zoom` (integer 1 to 3, default 1) and `frame` (margin in tiles, default 0). `SceneRouter` applies them on arrival (`camera.zoom`, `refresh()`, `set_map_rect` grown by the frame). A bad value is rejected into `get_errors()` and changes nothing (D-027). Trial switch: `house.zoom = 2`. | 2x indoor framing trial (D4, PD-1). | world (file shape), core (router), encounter (`CameraFocus` must restore the scene's zoom, tested). T19. |
+| 7 | Top-anchored dialogue | `scripts/core/ui.gd`, `scenes/ui/dialogue_box.tscn` | Behind the same switch: anchor the dialogue to the top when the interaction target is in the lower half of the view (a pure function, tested). | D4 trial. | core, dialogue. T19. |
+| 8 | Appearance hook | none | None needed (see the conclusion above). | | |
+
+## Pose table (dog `Visual`, T11 and T12)
+
+All inputs are public state read through the sibling `GridMover` signals and the controller (`get_state()`, `brain.describe_key()`,
+`brain.get_emote_kind()`). `Visual` adds no behavior; it maps what is already visible. Frame counts are as delivered (walk 6, idle 8,
+happy 6, sleep 12, per direction). The delivered Retriever and Cooper sheets are recoloured Shibas until T12.
+
+| What the dog is doing | How `Visual` knows | Sheet |
+|---|---|---|
+| Walking (FOLLOW, a sniff step, a held approach or retreat step) | `GridMover.step_started` until `step_finished` | `walk` |
+| FOLLOW, standing still | `get_state() == FOLLOW`, no step | `idle` |
+| IDLE with nothing in progress ("sits nearby") | `describe_key() == "idle"` | `sit` (drawn in T12; `idle` until then) |
+| IDLE, stay close ("standing posture") | `describe_key() == "idle_stay_close"` | `idle` |
+| IDLE, sniff in place or hop | `idle_sniff_in_place`, `idle_hop` (the hop itself is `Body.position`) | `idle` |
+| REACT `curious` | `get_emote_kind() == "curious"` | `idle` (the "?" balloon carries it) |
+| REACT `excited` | `get_emote_kind() == "excited"` | `happy` frames (the "excited" pose) |
+| REACT `uneasy` | `get_emote_kind() == "uneasy"` | `uneasy` (drawn in T12; `idle` until then) |
+| HELD, not stepping | `get_state() == HELD` | `sit` (`idle` until T12) |
+| Lying down (low Energy, homecoming) | not driven by the dog controller today; puppy-m2 or day-flow sets it later | `sleep` frames (a `set_pose("lie")` entry point exists for them; no new behavior logic here) |
+
+Facing rows are down, left, right, up in every sheet. The optional "sniff, nose down" pose (spec 05 §5) is not drawn.
+
+## Sheet lookup (`assets/dogs/sheets.json`, T11)
+
+Art-owned, so `data/puppy/breeds.json` keeps its shape (no OQ-D12 change). Shape:
+
+```
+{
+  "furs": {
+    "retriever_golden": {"walk": "res://assets/dogs/dog_PLACEHOLDER_retriever_golden_walk.png", "idle": "...", "happy": "...", "sleep": "..."},
+    "retriever_cream": {...}, "corgi_red": {...}, ... (only the furs whose files are imported)
+  },
+  "npc_dogs": {"cooper": {"walk": "res://assets/dogs/dog_PLACEHOLDER_npc_cooper_walk.png", "idle": "...", "happy": "...", "sleep": "..."}},
+  "fallback": {"walk": "...", "idle": "...", "happy": "...", "sleep": "..."}
+}
+```
+
+The puppy's key is `GameState.puppy.fur_id`. An NPC dog's key is `dog_name.to_lower()` ("cooper") when `npc_mode` is true. An unknown key picks the labelled
+neutral `fallback` and warns once. `sit` and `uneasy` keys are added when T12 draws them; until then `Visual` falls back to `idle` for a missing pose.
+T12 replaces the Retriever files and updates the changes line in `CREDITS.md`.
+
+## Credits panel surface for opening-flow (T17)
+
+Art supplies the panel and its text; opening-flow adds the menu entries and builds no panel. Scene `res://assets/credits/credits_panel.tscn`
+(root script `credits_panel.gd`), text in `assets/credits/credits.txt`:
+- `open()` shows the panel and takes the input lock reason `"credits"` (`GameState.push_input_lock("credits")`).
+- `close()` hides it, releases exactly that reason (`GameState.pop_input_lock("credits")`) and emits `closed`. Esc (`cancel`) calls `close()`; the panel reads it in `_input` and marks it handled.
+- Signal `closed()`. Keyboard only. The panel is a `Control` that the caller adds to its own UI layer and then opens with `open()`.
+- The text names every non-CC0 or modified asset group in `assets/` (today: Frakassets "Free Pets Pack", CC BY 4.0, recoloured; later also the redrawn Retriever)
+  and the CC0 credits. A test fails when `credits.txt` and `CREDITS.md` disagree.

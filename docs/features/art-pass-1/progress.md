@@ -34,7 +34,7 @@ PR 1
 - [ ] T4 — PR 1: docs, QA, ship
 
 PR 2
-- [ ] T5 — Interface record, pose table and decision rows (docs only)
+- [x] T5 — Interface record, pose table and decision rows (docs only)
 - [ ] T6 — Intake A: tile sheets, props, credits cross-check test
 - [ ] T7 — Art tile set with the same ids and solidity
 - [ ] T8 — Variant resolver and the `world_map.gd` call
@@ -121,7 +121,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - It SHALL hold the pose table (state or reaction → sheet) and the sheet-lookup file design (`assets/dogs/sheets.json`, keyed by fur id, with a Cooper entry), and the Credits panel surface for opening-flow.
   - IF an appearance hook in `dog_controller.gd` or `npc_actor.gd` turns out to be necessary, the entry SHALL name it and SHALL NOT be edited until the owner OKs it.
 - **Tests:** none — documentation. A reviewer reads it before T6.
-- **Status:** todo
+- **Status:** done (2026-12-03). `docs/lanes/art.md` "PR 2 interface record" holds the eight shared-change rows, what was read on the three refs (neither the encounter branch nor npc-m2 is merged; `npc.tscn`, `dog.tscn` and `dog_controller.gd` are byte-identical on all three, `npc_actor.gd` differs only by the encounter control and talk-override API and npc-m2's `step_time`), the conclusion that no script and no appearance hook is needed, the pose table, the `sheets.json` design with a Cooper entry and the Credits panel surface. D-061 (tile resolver) and D-062 (`Visual`) added as `planned (art-pass-1b)`.
 
 ### T6 — Intake A: tile sheets, props, credits cross-check test
 - **Goal:** bring in the tile and prop art with credits, and make "every file is credited" a test.
