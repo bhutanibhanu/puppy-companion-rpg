@@ -280,12 +280,14 @@ None of these is a blocker for the encounter as built. Each is recorded here so 
   path of non-solid cells between Cooper's start and the puppy, but not that the dogs can end up next to each other.
   A fence between the dogs can pass, and the scripted contact then ends at distance 2. Maybe add a stage rule
   (OQ-D14).
-- **(b) A freed controller mid-conversation can leave Emma's Interactable busy forever.** If the controller (or
-  the director) is freed in the middle of the conversation while Emma and her world persist, the talk coroutine is
-  abandoned and the Interactable never leaves `_busy`. Documented by
-  `test_known_limit_freeing_the_controller_mid_conversation_leaves_emmas_interactable_busy` in
-  `tests/encounter/test_cleanup.gd`. Unreachable today: Main frees the director, Emma and the world together. A
-  repair has to flip that test on purpose.
+- **(b) REPAIRED after owner playtest 1 (2026-11-18): a controller freed or torn down mid-conversation.** It used
+  to leave Emma's Interactable busy forever, so E did nothing (the owner reached it with F8 while a conversation
+  was open). Now `EncounterController.teardown` aborts the opening conversation (`EncounterTalk.abort` closes the
+  menu and lines on the UI and releases its lock) and `NpcActor.play_dialogue` stops waiting when the override is
+  cleared or replaced (signal `talk_override_ended`). Tests: `tests/encounter/test_talk_after_encounter.gd`,
+  `test_cleanup.gd::test_freeing_the_controller_mid_conversation_leaves_emma_talkable`,
+  `test_npc_talk_override.gd` (clear and replace mid-talk). Normal completion followed by E was already fine
+  (tested through the real `try_interact` path, after a decline and after a positive greeting).
 - **(c) The recovery menu label** for asking Emma is the data label "Ask Emma to hold Cooper" (the same label as in
   the Space menu), not a wording of its own. It is a label in `encounter.json` (`menus`).
 - **(d) The opening conversation menu has 5 options and the UI binds number keys 1-4.** The 5th ("A gradual greeting

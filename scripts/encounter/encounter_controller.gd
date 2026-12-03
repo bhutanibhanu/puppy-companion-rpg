@@ -227,6 +227,8 @@ const CameraFraming := preload("res://scripts/world/camera_framing.gd")
 
 ## The input-lock reason (D-018). Exactly what is pushed is popped.
 const LOCK_REASON: String = "encounter"
+## The backing behind a dog's emote while the encounter runs (see _style_emotes).
+const EMOTE_BG: Color = Color(0.06, 0.06, 0.1, 0.88)
 ## Runs before the player's own _process (default priority 0), so the guard clears the swap
 ## partner before the player polls movement.
 const NO_SWAP_PRIORITY: int = -100
@@ -282,6 +284,7 @@ var _stage_result: Dictionary = {}
 var _last_found: Dictionary = {}  # the Stage.find record the walk ended on (T12)
 var _temperament: String = ""
 var _busy: bool = false  # a scripted beat or a menu runs (T13)
+var _talk_holder: Dictionary = {}  # the running opening conversation (EncounterTalk.abort closes it on teardown)
 var _zone: String = ""  # the zone the watcher saw last
 var _repeat_left: float = 0.0
 var _puppy_move: String = "none"  # the last scripted move of each dog (Q reads them)
@@ -380,6 +383,7 @@ func setup(args: Dictionary) -> bool:
 	_temperament = temperament
 	_session = session
 	_is_setup = true
+	_style_emotes(true)
 	_emma.set_talk_override(_on_talk)
 	if not Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.connect(_on_scene_changed)
@@ -456,7 +460,7 @@ func _on_talk() -> void:
 	await _execute(started)
 	if _torn_down:
 		return
-	var trail: Array[String] = await EncounterTalk.play(_ui_node(), _talk_db, CONVERSATION_ID, _state)
+	var trail: Array[String] = await EncounterTalk.play(_ui_node(), _talk_db, CONVERSATION_ID, _state, _talk_holder)
 	if _torn_down:
 		return
 	var decision: String = ""
@@ -1656,6 +1660,9 @@ func teardown(reason: String) -> void:
 	_teardown_reason = reason
 	if not reason in REASONS:
 		push_warning("EncounterController.teardown: unknown reason '%s'" % reason)
+	# An opening conversation still on screen ends with the encounter (F8, a freed director): its
+	# coroutine returns here, so Emma's Interactable is free again and no menu or lock is left behind.
+	EncounterTalk.abort(_talk_holder)
 	if _session != null and not _session.is_resolved() \
 			and _session.get_state() != EncounterSession.COMPLETE:
 		_session.handle({"type": "cancel"})
@@ -1667,9 +1674,30 @@ func teardown(reason: String) -> void:
 		if is_instance_valid(dog) and (dog as DogController).is_held():
 			(dog as DogController).release()
 	set_no_swap(false)
+	_style_emotes(false)
 	_release_camera()
 	_disconnect_all()
 	teardown_done.emit(reason)
+
+
+## A dark backing behind the dogs' emotes while the encounter runs. The emote is a bare white glyph
+## (scenes/actors/dog/dog.tscn, the puppy lane's), so a `!` over the cream fence row or a `?` over a light
+## cell could not be read in owner playtest 1. Set on both dogs at setup, removed at teardown; nothing in
+## the dog scene or script changes. Safe for a freed dog.
+func _style_emotes(on: bool) -> void:
+	for dog: Variant in [_cooper, _puppy]:
+		if not is_instance_valid(dog):
+			continue
+		var label: Label = (dog as Node).get_node_or_null("Emote") as Label
+		if label == null:
+			continue
+		if on:
+			var box: StyleBoxFlat = StyleBoxFlat.new()
+			box.bg_color = EMOTE_BG
+			box.set_corner_radius_all(3)
+			label.add_theme_stylebox_override("normal", box)
+		else:
+			label.remove_theme_stylebox_override("normal")
 
 
 ## Hands the camera back to the player (the helper's release, idempotent and safe when freed).

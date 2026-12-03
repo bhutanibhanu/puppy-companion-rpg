@@ -122,6 +122,8 @@ func test_spawn_makes_a_configured_npc_dog_beside_emma() -> void:
 		assert_eq(dog.get_mover().facing, emma.get_mover().facing, "faces Emma's way")
 		assert_eq(dog.follow.get_leader(), emma.get_mover(), "bound to Emma's mover")
 		assert_false(dog.is_held(), "not held")
+		# Emma's 16x32 placeholder hides the cell above her: Cooper is drawn above the y-sorted actors
+		assert_true(dog.z_index > emma.z_index, "Cooper is drawn above Emma, so her body never hides him")
 	assert_eq(TempCooper.find(world), cooper, "find returns him after the spawn")
 	_free([world, ui])
 

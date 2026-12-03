@@ -47,6 +47,8 @@ const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
 const UIScript := preload("res://scripts/core/ui.gd")
 
 const DEFAULT_PATH: String = "res://data/encounters/emma_cooper/dialogue.json"
+## Most closing presses an abort makes on the UI (a conversation has a handful of lines).
+const ABORT_CLOSE_TRIES: int = 16
 
 
 ## Loads the shipped encounter dialogue (see the header).
@@ -55,7 +57,8 @@ static func load_default_db(rules: DialogueRules = null) -> DialogueDB:
 
 
 ## Plays `dialogue_id` on `ui` and returns the visited node ids (see the header). A coroutine.
-static func play(ui: Node, db: DialogueDB, dialogue_id: String, state: Object = null) -> Array[String]:
+static func play(ui: Node, db: DialogueDB, dialogue_id: String, state: Object = null,
+		holder: Dictionary = {}) -> Array[String]:
 	var none: Array[String] = []
 	var u: UIScript = ui as UIScript if ui != null and is_instance_valid(ui) else null
 	if u == null:
@@ -69,8 +72,37 @@ static func play(ui: Node, db: DialogueDB, dialogue_id: String, state: Object = 
 		push_warning("EncounterTalk.play: could not start '%s'" % dialogue_id)
 		return none
 	var session: Session = Session.new()
+	holder["session"] = session
 	var trail: Array[String] = await session.run(u, runner, dialogue_id)
+	holder.erase("session")
 	return trail
+
+
+## Presses through what an aborted talk left open on `u`, one press per process frame (the UI ignores a
+## menu press in the frame the menu opened, so a press that did nothing is simply made again). Bounded.
+## Static on purpose: a coroutine of the Session would be dropped with it.
+static func _close_ui(u: UIScript, id: String) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for i: int in ABORT_CLOSE_TRIES:
+		if u == null or not is_instance_valid(u) or tree == null:
+			return
+		if u.is_choice_open():
+			u.handle_action(&"confirm")
+		elif u.is_dialogue_open() and u.get_dialogue_id() == id:
+			u.advance()
+		else:
+			return
+		await tree.process_frame
+
+
+## Aborts the talk that `play` registered in `holder` (a no-op when none runs): `play` returns the trail
+## so far at once, nothing more is presented, and the UI is closed (the open menu is answered with its
+## cursor, which the aborted talk ignores, and every line is dismissed) so no dialogue or lock is left
+## behind. Safe to call from inside a teardown.
+static func abort(holder: Dictionary) -> void:
+	var session: Variant = holder.get("session")
+	if session is Session:
+		(session as Session).abort()
 
 
 ## One running talk: the presentation loop. Internal.
@@ -179,3 +211,10 @@ class Session extends RefCounted:
 	func _on_ui_exiting() -> void:
 		if _running:
 			_end()
+
+	## Stops the talk (see EncounterTalk.abort) and closes what it left on the UI.
+	func abort() -> void:
+		if not _running:
+			return
+		_end()  # play() returns, and whoever awaits it, before the UI is closed below
+		Self._close_ui(_ui, _id)  # a coroutine, not awaited (static: it outlives this Session)

@@ -47,7 +47,8 @@
 ##                             applies. Hand-edit data/encounters/emma_cooper/tuning.json, press F9.
 ##
 ## Key list: a CanvasLayer (layer HUD_LAYER, above the debug overlay's 50, below the fade at 100) with one
-## Label at the top left: the keys, the puppy's temperament, the stat preset and the tier it gives, the
+## Label at the bottom left on a dark, nearly opaque panel (plain white text, no outline: owner playtest 1
+## found the outlined text unreadable): the keys, the puppy's temperament, the stat preset and the tier it gives, the
 ## encounter state (phase, or the recorded outcome, or none) and the last tuning-reload result. Refreshed
 ## every frame from build_text().
 extends Node
@@ -66,6 +67,10 @@ const MAIN_SCENE_PATH: String = "res://scenes/main/main.tscn"
 const SCENE_ID: String = "neighborhood"
 const SPAWN_ID: String = "from_house"
 const HUD_LAYER: int = 60
+const HUD_FONT_SIZE: int = 10  # the size the UI facade uses for its own text
+const HUD_MARGIN: float = 3.0
+const HUD_TOP_Y: float = 26.0  # just under the toast
+const HUD_BG: Color = Color(0.04, 0.04, 0.07, 0.9)
 const BOOT_BUDGET_S: float = 10.0
 const SETTLE_BUDGET_S: float = 2.0
 const BUILD_BUDGET_S: float = 2.0
@@ -84,7 +89,8 @@ const STAT_PRESETS: Array[Dictionary] = [
 ## Placement preferences: the cell of the player and of Cooper beside Emma, in neighbor order.
 const PLAYER_SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
 const COOPER_SIDES: Array[Vector2i] = [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
-const KEYS_TEXT: String = "F6 temperament  F7 stats  F8 restart  F9 reload tuning\nE talk  Q observe  Space actions  WASD move  F3 info"
+## Short lines, so the panel stays narrow (the toast is centered at the top, the dialogue at the bottom).
+const KEYS_TEXT: String = "F6 temperament   F7 stats\nF8 restart   F9 reload tuning\nE talk   Q observe   Space actions\nWASD move   F3 info"
 
 ## Emitted when boot() has finished (`ok`: the neighborhood loaded and the encounter was built).
 signal ready_to_play(ok: bool)
@@ -97,6 +103,7 @@ var ui: Node = null
 var _main: Node = null
 var _hud: CanvasLayer = null
 var _label: Label = null
+var _panel: PanelContainer = null
 var _ready_to_play: bool = false
 var _stat_index: int = -1  # -1 = the game's start values
 var _reload_message: String = "none yet"
@@ -392,15 +399,26 @@ func _build_hud() -> void:
 	_hud.name = "KeyList"
 	_hud.layer = HUD_LAYER
 	add_child(_hud)
+	# A plain dark panel with plain white text: no outline (it smeared the small font into a blur).
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "Panel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel = panel
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = HUD_BG
+	box.content_margin_left = 5.0
+	box.content_margin_right = 5.0
+	box.content_margin_top = 3.0
+	box.content_margin_bottom = 3.0
+	panel.add_theme_stylebox_override("panel", box)
+	_hud.add_child(panel)
 	_label = Label.new()
 	_label.name = "Text"
-	_label.position = Vector2(4, 2)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.add_theme_font_size_override("font_size", 8)
+	_label.add_theme_font_size_override("font_size", HUD_FONT_SIZE)
 	_label.add_theme_color_override("font_color", Color.WHITE)
-	_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_label.add_theme_constant_override("outline_size", 3)
-	_hud.add_child(_label)
+	_label.add_theme_constant_override("line_spacing", 1)
+	panel.add_child(_label)
 	_refresh_label()
 
 
@@ -445,7 +463,7 @@ func _snapshot() -> Dictionary:
 ## The key list text for `snapshot` {temperament, preset, tier (int or null), phase, reload}. Pure.
 static func build_text(snapshot: Dictionary) -> String:
 	var tier: Variant = snapshot.get("tier")
-	return "%s\ntemperament: %s   stats: %s (tier %s)\nencounter: %s\ntuning reload: %s" % [
+	return "%s\ntemperament: %s\nstats: %s (tier %s)\nencounter: %s\ntuning reload: %s" % [
 		KEYS_TEXT, snapshot.get("temperament", "-"), snapshot.get("preset", "-"),
 		str(tier) if tier != null else "-", snapshot.get("phase", "-"), snapshot.get("reload", "-")]
 
@@ -457,10 +475,27 @@ func _refresh_label() -> void:
 	if text != _last_text:
 		_last_text = text
 		_label.text = text
+		_panel.reset_size()
+	_place_panel()
+
+
+## Bottom left normally (the bubbles, toasts and emotes are drawn higher up); top left, under the toast,
+## while a dialogue or menu is open (the dialogue box fills the bottom of the view and the panel would
+## hide the start of its lines).
+func _place_panel() -> void:
+	if _panel == null:
+		return
+	var talking: bool = false
+	var facade: Node = ui if ui != null and is_instance_valid(ui) else UI
+	if facade != null and facade.has_method("is_dialogue_open"):
+		talking = facade.call("is_dialogue_open") or facade.call("is_choice_open")
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var y: float = HUD_TOP_Y if talking else view.y - _panel.size.y - HUD_MARGIN
+	_panel.position = Vector2(HUD_MARGIN, y)
 
 
 ## `text` cut to one short line for the key list.
-static func _short(text: String, limit: int = 70) -> String:
+static func _short(text: String, limit: int = 46) -> String:
 	var line: String = text.get_slice("\n", 0)
 	return line if line.length() <= limit else line.substr(0, limit - 3) + "..."
 

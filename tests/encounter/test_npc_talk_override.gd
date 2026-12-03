@@ -210,6 +210,50 @@ func test_override_may_be_a_plain_function() -> void:
 	_free([npc, world, ui])
 
 
+func test_clearing_the_override_mid_talk_frees_the_interactable() -> void:
+	# The owner-playtest bug: an override whose owner is torn down mid-talk (F8 during the conversation)
+	# never returned, so her Interactable stayed busy and E did nothing, ever again.
+	var ui: UIScript = _ui()
+	var world: Node2D = _world()
+	var npc: NpcActor = _npc(world, ui)
+	var probe: Probe = Probe.new()
+	probe.hold = true
+	npc.set_talk_override(probe.run)
+	_talk(npc)
+	assert_true(npc.get_interactable().is_busy(), "busy while the override runs")
+	npc.clear_talk_override()
+	await _tree().process_frame
+	assert_false(npc.get_interactable().is_busy(), "free as soon as the override is cleared, though it never finished")
+	assert_eq(probe.finished, 0, "the held override really never returned")
+	_talk(npc)  # her normal dialogue is usable again
+	assert_true(ui.is_dialogue_open(), "E opens her own dialogue again")
+	while ui.is_dialogue_open() and ui.advance():
+		await _tree().process_frame
+	assert_false(ui.is_dialogue_open(), "her normal dialogue closed")
+	assert_false(npc.get_interactable().is_busy(), "free after her normal dialogue")
+	_free([npc, world, ui])
+
+
+func test_replacing_the_override_mid_talk_frees_the_old_talk() -> void:
+	var ui: UIScript = _ui()
+	var world: Node2D = _world()
+	var npc: NpcActor = _npc(world, ui)
+	var old: Probe = Probe.new()
+	old.hold = true
+	npc.set_talk_override(old.run)
+	_talk(npc)
+	assert_true(npc.get_interactable().is_busy(), "busy with the old override")
+	var fresh: Probe = Probe.new()
+	npc.set_talk_override(fresh.run)
+	await _tree().process_frame
+	assert_false(npc.get_interactable().is_busy(), "the old talk stopped waiting")
+	_talk(npc)
+	assert_eq(fresh.calls, 1, "E runs the new override")
+	assert_true(await _wait_until(func() -> bool: return fresh.finished == 1), "the new talk finished")
+	assert_false(npc.get_interactable().is_busy(), "free afterwards")
+	_free([npc, world, ui])
+
+
 func test_second_request_ignored_while_override_pending() -> void:
 	var ui: UIScript = _ui()
 	var world: Node2D = _world()

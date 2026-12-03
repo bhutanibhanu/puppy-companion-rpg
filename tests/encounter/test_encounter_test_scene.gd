@@ -147,6 +147,25 @@ func test_scene_file_instantiates_headless_without_booting() -> void:
 	await _end(f)
 
 
+func test_key_list_is_readable_on_a_dark_panel_without_an_outline() -> void:
+	# Owner playtest 1: a heavy outline on the bare label made the key list hard to read.
+	var f: Dictionary = await _build(false)
+	var scene: Node = f["scene"]
+	var label: Label = scene.get_label()
+	assert_true(label.get_parent() is PanelContainer, "the label sits on a panel")
+	var box: StyleBoxFlat = (label.get_parent() as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+	assert_true(box != null, "the panel has a flat background")
+	if box != null:
+		assert_true(box.bg_color.a >= 0.85, "the background is nearly opaque")
+		assert_true(box.bg_color.get_luminance() < 0.15, "the background is dark")
+	assert_eq(label.get_theme_constant("outline_size"), 0, "no outline on the text")
+	assert_true(label.get_theme_font_size("font_size") >= 10, "the text is at least the UI's own size")
+	assert_true(label.get_theme_color("font_color").get_luminance() > 0.9, "plain light text")
+	for line: String in scene.get_text().split("\n"):
+		assert_true(line.length() <= 48, "short lines keep the panel narrow: '%s'" % line)
+	await _end(f)
+
+
 func test_text_is_pure_and_names_every_field() -> void:
 	var text: String = EncounterTestScript.build_text({
 		"temperament": "cautious", "preset": "wary", "tier": 1, "phase": "AVAILABLE", "reload": "OK, new tuning in use",

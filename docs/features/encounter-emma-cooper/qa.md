@@ -8,6 +8,17 @@ Newest round on top. One initial review per lane (Sonnet verifier and Codex in p
 Verifier SHIP (round 1). Codex SHIP after two fix rounds (targeted verification each time). Full suite **995 passed, 0 failed**, boot smoke
 exit 0 with zero ERROR lines, on the merged tree (branch plus `origin/main` at `d2f5aac`).
 
+## Owner playtest 1 fixes (2026-11-18): tests only, no reviewer round yet
+
+Raised by the owner's combined playtest, not by a reviewer: E on Emma stopped working after a scenario; the debug key
+list was hard to read; emotes and cues must be visible. Reproduced through the real `try_interact` path: normal
+completion followed by E worked (decline and positive greeting); F8 during an open conversation did not (the
+Interactable stayed busy, the old menu and its lock stayed open). Fixed (`EncounterTalk.abort`, `NpcActor.play_dialogue`
+stops waiting when the override is cleared), plus the key-list panel, Cooper's draw layer and the emote backing. Full
+suite 1003 passed, boot smoke and the debug scene boot clean. This touches `npc_actor.gd` (a lanes.md §11 seam row, but
+only additively, in the code this PR already adds). No Codex or verifier pass has read this fix diff; one can be run on
+`57b218e..HEAD` if the owner wants it before merge.
+
 ## Fix round 2 (targeted verification, Codex, fix diff `5a1a6cd..580bde5`): SHIP
 
 Codex's remaining item was blocker 1: a contact whose planned step fails at execution time (after the dry run said possible) could still

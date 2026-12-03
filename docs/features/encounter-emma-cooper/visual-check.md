@@ -73,9 +73,28 @@ player and Emma are 16x32, so they hide the cell above them. Nothing here judges
 |---|---|---|---|---|
 | 1 | 273 to 315 (before fix); 283 to 317 in `greet3/` (after) | Greeting staging aborts to the "not much room" menu when the puppy idles on (12,17) at E. A stage was found (Emma (16,16), Cooper start on the far side of her) but Cooper's route around Emma and the prop on (15,15) is longer than `timings.cooper_start_steps` (4), so `_stage_cooper` fails and the controller aborts. Reproduced in every run whose puppy stood on (12,17). | Quick fix: `cooper_start_steps` 4 to 8 in `data/encounters/emma_cooper/tuning.json`. Better: Stage.find (or the controller) should only accept a Cooper start cell whose actual route fits the budget. | FIXED (data only). After the change the same start reaches GREETING (Cooper walks around Emma, 6 steps). Suite: 980 passed, 0 failed. `docs/DECISIONS.md` should note the changed tuning value (T23 owns the docs). The route-aware Stage.find is not done. |
 | 2 | 100 to 153 | Q before talking gives only `a few steps apart`: no Cooper or puppy line. Probable cause (read from `encounter_observe.gd`, not confirmed live): a row is used only when the cue's emote and move match, and before the conversation the dogs report move `none` where the calm rows want `still`. | Make "none" count as "still" for the calm rows, or add an idle row. Cosmetic. | FIXED in T24. The controller's Q view now reports a dog that is not mid-step and has no scripted move as `still` (the calm rows match), so Cooper's line is in the toast before talking; the strict emote/move match is unchanged. |
-| 3 | 400, 570 | Cooper, standing next to Emma at (16,14) above her (16,15), is hidden behind Emma's 16x32 placeholder. The `!` and `...` emotes still show. | Art pass (known placeholder issue). | Not fixed |
+| 3 | 400, 570 | Cooper, standing next to Emma at (16,14) above her (16,15), is hidden behind Emma's 16x32 placeholder. The `!` and `...` emotes still show. | Art pass (known placeholder issue). | FIXED after owner playtest 1 (a missing prototype cue is not deferred to art): `TempCooper` draws Cooper at `z_index` 1, so he is seen above Emma (new capture below). |
 | 4 | 768 to 795 | Give room moves Emma and Cooper along the original stage axis (east), not away from the player. When the player has walked past their column (my probe took a detour to (17,16)), they end 2 cells from the player. A normal approach from the west shows no problem (scenario 2). | Check whether the step-back direction should be recomputed from the player at the time. Edge case, unverified in normal play. | FIXED in T24. `_lead_back` and `_has_room_behind()` now take the direction at the moment of the beat (the dominant axis from the puppy to Emma, horizontal on a tie) instead of the staging axis, so Emma and Cooper move away from where the puppy is now and the action is offered only when that first step is free. |
-| 5 | 130 | The test scene's key list covers the top 80 px and overlaps toasts and high emotes. | None needed (test scene only). | n/a |
+| 5 | 130 | The test scene's key list covers the top 80 px and overlaps toasts and high emotes. | None needed (test scene only). | FIXED after owner playtest 1, see below. |
+
+## Re-check after owner playtest 1 (2026-11-18, movie mode, same method)
+
+Scratch folders `visual/g4`, `g5`, `w1` (greeting scenario, the same with a backing behind the emotes, the wary
+scenario). Zero `ERROR` lines. Seen: about 12 frames, one enlarged 4x.
+
+- **Key list:** white 10 px text on a dark, nearly opaque panel, no outline. It sits bottom left while nothing is
+  said (clear of the toast, Emma's bubble, the menus) and moves to the top left, under the toast, while a dialogue
+  or menu is open (so it never covers the dialogue lines). The first attempt at the bottom covered the start of
+  Emma's dialogue text, which is why it moves.
+- **Emotes:** the bare white `!` over the cream fence row was nearly unreadable. Both dogs' emotes now have a dark
+  backing during the encounter: `!` on Cooper, `?` on the puppy (approach checkpoint, frame 288 enlarged) and
+  `...` on the puppy (wary scenario, frame 405) are clearly readable.
+- **Cooper:** seen above Emma after the staging (frame 250), where he used to be hidden.
+- **Movement cues:** Emma's staging and the step back still go cell by cell; the menus, the toast and Emma's
+  lines are unobstructed. A first capture run (`greet`) only showed a black window: my probe preloaded the scene
+  before the autoloads existed (a probe problem, not the game; the game boot smoke was clean). The wary probe
+  ended on the alarm (exit 142) only because the probe waited for a "Continue slowly" option the recovery menu
+  does not have.
 
 ## Manual play checklist (for the owner)
 

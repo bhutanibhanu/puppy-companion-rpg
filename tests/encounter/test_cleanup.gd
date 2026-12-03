@@ -338,15 +338,15 @@ func test_no_rebuild_after_a_failed_swap_when_the_encounter_is_completed() -> vo
 	await Flow.end(f, s["d"])
 
 
-# --- Known limit (documented, not repaired) ---------------------------------------------------------------------------
+# --- Freed mid-conversation (a former known limit, repaired after owner playtest 1) ---------------------------------------
 
-## KNOWN LIMIT. Emma's Interactable awaits the talk override (the controller's _on_talk coroutine, through
+## Emma's Interactable awaits the talk override (the controller's _on_talk coroutine, through
 ## NpcActor.play_dialogue). Freeing the controller (or the director that owns it) in the MIDDLE of the
-## conversation, while Emma and her world persist, abandons that coroutine: the Interactable never leaves
-## `_busy`, so E on Emma does nothing for the rest of the world's life. Main frees the director, Emma and
-## the world together, so no real path reaches it today; it is recorded in docs/lanes/encounter.md. This test
-## documents what happens, so a future change that repairs it must update the expectation on purpose.
-func test_known_limit_freeing_the_controller_mid_conversation_leaves_emmas_interactable_busy() -> void:
+## conversation, while Emma and her world persist, used to abandon that coroutine: the Interactable never
+## left `_busy`, so E on Emma did nothing for the rest of the world's life (the owner hit it with F8 during a
+## conversation). Now the teardown aborts the conversation on the UI, and NpcActor.play_dialogue stops
+## waiting when the override is cleared, so she is free and her normal line works.
+func test_freeing_the_controller_mid_conversation_leaves_emma_talkable() -> void:
 	var f: Dictionary = await EncounterFixture.build(self)
 	assert_true(f["ok"], "fixture built")
 	var d: EncounterDirector = _director(f)
@@ -360,15 +360,14 @@ func test_known_limit_freeing_the_controller_mid_conversation_leaves_emmas_inter
 	assert_false(emma.has_talk_override(), "the override was cleared by the teardown")
 	assert_false(emma.is_controlled(), "Emma was released")
 	assert_eq(GameState.get_input_lock_reasons().has("encounter"), false, "no encounter lock")
-	# The UI's own dialogue is still on screen, at the decision menu: the player can answer it to the end.
-	assert_true(f["ui"].is_dialogue_open() or f["ui"].is_choice_open(), "the UI is still showing the conversation")
-	var left: Array[String] = await EncounterFixture.drive_ui(self, f["ui"], [Flow.DECLINE] as Array[String],
-			func() -> bool: return not f["ui"].is_dialogue_open() and not f["ui"].is_choice_open(), 4.0)
-	assert_eq(left, [] as Array[String], "the decline pick closed it")
-	assert_false(GameState.is_encounter_completed(Flow.ID), "nothing is recorded: the controller is gone")
-	await EncounterFixture.wait_frames(self, 5)
-	var busy: bool = emma.get_interactable().is_busy()
-	assert_true(busy, "KNOWN LIMIT: the Interactable stays busy forever (E on Emma is dead)")
+	# The teardown closed the old conversation on the UI by itself: nothing to dismiss, nothing locked.
+	assert_true(await EncounterFixture.wait_until(self, func() -> bool:
+		return not f["ui"].is_dialogue_open() and not f["ui"].is_choice_open(), 2.0), "the old conversation was closed")
+	await EncounterFixture.wait_frames(self, 3)
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS, "no lock is left")
+	assert_false(GameState.is_encounter_completed(Flow.ID), "nothing is recorded: the encounter never finished")
+	assert_false(emma.get_interactable().is_busy(), "Emma's Interactable is free")
 	EncounterFixture.press_e(f)
-	assert_false(f["ui"].is_dialogue_open(), "KNOWN LIMIT: E on Emma opens nothing")
+	assert_true(f["ui"].is_dialogue_open(), "E on Emma opens her dialogue again")
+	assert_eq(f["ui"].get_current_line().get("text"), NORMAL_LINE, "her normal placeholder line")
 	await Flow.end(f)

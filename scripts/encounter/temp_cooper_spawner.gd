@@ -43,6 +43,8 @@ const CooperKeeper := preload("res://scripts/encounter/cooper_keeper.gd")
 
 const DOG_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
 const NODE_NAME: String = "Cooper"
+## Cooper's draw layer: above the y-sorted actors, so Emma's tall placeholder never hides him.
+const VISIBLE_Z: int = 1
 
 
 ## Spawns Cooper beside Emma, or returns the one that exists (see the header).
@@ -73,6 +75,10 @@ static func spawn(world: Node, emma: Node, db: EncounterDB = null) -> Node:
 		push_error("TempCooper.spawn: cannot instance %s" % DOG_SCENE_PATH)
 		return null
 	dog.name = NODE_NAME
+	# Emma's placeholder body is 16x32 and hides the cell above her, which is where the staging often puts
+	# Cooper (owner playtest 1: "where is Cooper?"). Drawn one layer up he is always seen; the y-sort among
+	# the other actors is unchanged. Real art can drop this (art pass).
+	dog.z_index = VISIBLE_Z
 	world.get_node("Actors").add_child(dog)
 	dog.configure(str(dog_data["name"]), str(dog_data["temperament"]),
 			Color.html(str(dog_data["color"])))

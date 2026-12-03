@@ -191,8 +191,10 @@ with zero `ERROR` lines. A movie-mode check of the real encounter was done in T2
 
 **Known limits** (full list and follow-ups in `docs/lanes/encounter.md`): the staging search can pick a spot with
 a fence between the dogs (OQ-D14); the 5th opening-menu option needs the arrow keys (OQ-D15); Q for a tier-2 puppy
-shows no puppy line while watching; the recovery menu label is the data label "Ask Emma to hold Cooper"; one
-documented case leaves Emma's Interactable busy (not reachable in the game today).
+shows no puppy line while watching; the recovery menu label is the data label "Ask Emma to hold Cooper". Owner playtest 1 (2026-11-18) fixes:
+F8 or a freed controller during the opening conversation no longer leaves Emma's E dead (conversation aborted, her
+Interactable freed); the debug key list is a dark panel without an outline; Cooper is drawn above Emma's tall
+placeholder; the dogs' emotes get a dark backing during the encounter.
 
 ## Architecture (matches the code)
 

@@ -163,6 +163,9 @@ const INDICATOR_OFFSET: float = 6.0
 ## How far (BFS steps) re-entry looks for a free cell when the last one is taken.
 const RELOCATE_MAX_STEPS: int = 8
 
+## Emitted when the talk override is cleared or replaced (play_dialogue stops waiting on it). Internal.
+signal talk_override_ended
+
 ## When true, _process ticks the routine with the frame delta. Tests turn it off and call tick().
 @export var auto_tick: bool = true
 
@@ -390,14 +393,17 @@ func is_controlled() -> bool:
 func set_talk_override(c: Callable) -> void:
 	_talk_override = c
 	_apply_ui()
+	talk_override_ended.emit()  # a talk still waiting on the old override stops waiting
 
 
-## Removes the talk override and restores the normal wiring. Does nothing without one.
+## Removes the talk override and restores the normal wiring. Does nothing without one. A talk that
+## is still waiting on the override returns (play_dialogue), so her Interactable is free again.
 func clear_talk_override() -> void:
 	var was_set: bool = not _talk_override.is_null()
 	_talk_override = Callable()
 	if was_set:
 		_apply_ui()
+		talk_override_ended.emit()
 
 
 func has_talk_override() -> bool:
@@ -408,7 +414,18 @@ func has_talk_override() -> bool:
 func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
 		fallback_id: String = "", source: Node = null) -> void:
 	if has_talk_override():
-		await _talk_override.call()
+		# The Interactable stays busy until this returns, so it must return even when the override's
+		# owner is freed or the override is cleared or replaced mid-talk (a coroutine whose object was
+		# freed never resumes): that left her unable to talk after an F8 during a conversation.
+		var current: Callable = _talk_override
+		var run_state: Dictionary = {"done": false}
+		var run := func() -> void:
+			await current.call()
+			run_state["done"] = true
+			talk_override_ended.emit()
+		run.call()
+		while not run_state["done"] and has_talk_override() and _talk_override == current:
+			await talk_override_ended
 		return
 	await _ui().call("play_dialogue", dialogue_id, speaker, lines, fallback_id, source)
 
