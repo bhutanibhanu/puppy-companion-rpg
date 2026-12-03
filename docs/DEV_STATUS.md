@@ -1,6 +1,6 @@
 # Dev status
 
-_Last updated: 2026-11-17 (encounter-emma-cooper built on its branch, not merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-12-03 (art-pass-1 PR 1, the import proof, merged as PR #8; npc-m2 (PR #7) and encounter-emma-cooper (PR #9) in review, merging in that order; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`) and `npc-m1` (PR #5, `11e07df`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
@@ -69,10 +69,10 @@ early December 2026.
 | display-fill (owner request) | `feat/display-fill` | **merged (PR #6, 2026-11-10)** | Aspect expand + boot window fit + resize-aware camera (D-037 active). Opt-out: `-- --no-window-fit`. Touches `project.godot`, `scripts/core/` (window_fit.gd new, follow_camera.gd, main.gd) and `tests/run_tests.gd` with owner approval. |
 | npc-m1 (spec 03 M1) | `feat/npc-m1` | **merged (PR #5, 2026-11-11)** | Emma on a waypoint routine on world-m1's markers, spawned from `data/npcs/` by the NpcDirector Main installs. D-038 (NPC re-entry, OQ-D13) and D-039 (Main installs the NPC director) active, A-015–A-018. Lane notes and npc-m2 follow-ups: `docs/lanes/npc.md`. |
 | **First-outing plan** (spec 06) | — | **adopted 2026-11-16** | Queue, dependencies and checkpoints: `mvp-plan.md` §7. Pending owner decisions: §0 (PD-1–PD-6). Status of each lane below. |
-| encounter-emma-cooper | `feat/encounter-emma-cooper` | **built, QA done (verifier SHIP; Codex SHIP after 2 fix rounds), PR open for the owner, not merged** | Slice A on the graybox: Emma and Cooper encounter, five outcomes (`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`), 13 tags in the flag `encounter.emma_cooper.tags`, Q observe, Space actions, test scene `scenes/debug/encounter_test.tscn`. D-047..D-059 and A-022..A-025 are `planned (encounter-emma-cooper)` in this branch. These ids were renumbered at the 2026-11-17 merge of `origin/main` to sit after `main`'s D-043 (art direction) and npc-m2's open PR #7 (D-044..D-046, A-019..A-021). If another lane takes them first, whoever merges second renumbers (`docs/lanes/encounter.md`, "Integration notes"). Not yet playtested by the owner. Lane notes: `docs/lanes/encounter.md`. Seam: lanes.md §10/§11. |
-| npc-m2 (spec 03 M2) | — | not started (queue #2) | Unblocked (npc-m1 merged). Uses the `DialogueRules` extension point (`docs/lanes/dialogue.md`). Memory, event recording, the world-phase setter and OQ-D2 (`docs/lanes/npc.md`). |
+| encounter-emma-cooper | `feat/encounter-emma-cooper` | **built, QA done, owner playtest 1 fixes reviewed (verifier and Codex SHIP at `a02ee8a`), PR #9 open; merges second, after npc-m2 (PR #7); integrated with `main` after PR #8 and npc-m2** | Slice A on the graybox: Emma and Cooper encounter, five outcomes (`POSITIVE_GREETING`, `CALM_OBSERVATION`, `SUCCESSFUL_INTERVENTION`, `OVERWHELMED`, `DECLINED`), 13 tags in the flag `encounter.emma_cooper.tags`, Q observe, Space actions, test scene `scenes/debug/encounter_test.tscn`. D-047..D-059 and A-022..A-025 are `planned (encounter-emma-cooper)` in this branch. These ids were renumbered at the 2026-11-17 merge of `origin/main` to sit after `main`'s D-043 (art direction) and npc-m2's open PR #7 (D-044..D-046, A-019..A-021). If another lane takes them first, whoever merges second renumbers (`docs/lanes/encounter.md`, "Integration notes"). Not yet playtested by the owner. Lane notes: `docs/lanes/encounter.md`. Seam: lanes.md §10/§11. |
+| npc-m2 (spec 03 M2) | `feat/npc-m2` | **PR #7 open, QA done, integrated with `main` after PR #8; merges first (then the encounter, PR #9)** (queue #2) | The NPC memory record and API (relationship Stranger to Acquaintance, puppy familiarity, concerns, the fixed variant priority, idempotent events), the world-phase setter, Emma's pace as per-NPC data (0.30 s per tile, provisional), the greeting cooldown from the bubble (PD-5 (a)), the memory-aware dialogue forms (fixture-proven), and the serialization round-trip tests (07 §1). D-044 to D-046, A-019 to A-021. Production dialogue wiring and `met` recording from ordinary conversations are npc-m3's. (`docs/lanes/npc.md`, `docs/features/npc-m2/`). |
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
-| art-pass-1 | — | queued for art-package review (PD-6, spec 05) | Encounter work proceeds on the graybox meanwhile (07 §4). Includes the E2 build check. |
+| art-pass-1 | PR 1 (`feat/art-pass-1`, import proof) open for review; PR 2 (art integration) follows | PR 1: one scripted import step proven from a fresh clone (D-060). PR 2: tiles, people, one Retriever, Credits panel, trials (not started) | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | not started (queue #4) | After Slice A. Export templates aren't installed yet (the templates folder is empty). |
 | puppy-m2, opening-flow, npc-m3, world-m2, npc-m4, day-flow, audio-m1 | — | not started (queue #5–#11) | See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
@@ -136,12 +136,12 @@ early December 2026.
   park bench. She walks her route one cell per step, sits / stands / looks around at her stops,
   and goes around anyone in her way after about a second. Walk within 2 cells and she stops,
   turns to you and says "Oh, hello!" in a bubble (once per approach; it comes back only after
-  you leave and her 8 s cooldown ends; input is never locked). Face her and press E for her
+  you leave and her 8 s cooldown, counted from the greeting bubble, ends (npc-m2, D-046); a conversation starts a fresh one; input is never locked). Face her and press E for her
   placeholder line; she stays still until the dialogue closes, then walks on. Re-entering the
   neighborhood restarts her route (A-017). Data: `data/npcs/emma.json`; tuning is provisional
   (A-016).
 - **Spec 03 reservations:** `GameState.npcs`, `GameState.world_phase` (default `FIRST_EXIT`,
-  serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared, not emitted),
+  serialized), `Events.world_phase_changed` / `npc_event_recorded` (declared in the foundation, emitted by `WorldPhase` and `NpcMemory` since npc-m2),
   code-drivable `GridMover.try_step`, generic leader/follower trail-follow, and Interactables
   that follow a moving owner (D-012).
 
@@ -240,6 +240,8 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 | Command | Expect |
 |---|---|
 | `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. **995 passed, 0 failed** on `feat/encounter-emma-cooper` (not merged), exit 0, wall time about 89 s against the 120 s alarm, boot smoke exit 0 with zero `ERROR` lines. |
+| `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1) | **601 passed, 0 failed** on `feat/art-pass-1` from a fresh clone after the import step (2026-11-17), exit 0; 600 passed, 1 failed without it (the one art message). Boot smoke exit 0, 0 ERROR lines. |
+| `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1, re-run 2026-12-03 after merging `main` and adding the onboarding docs and `.uid` baseline) | **601 passed, 0 failed**, exit 0, 17 s, after a fresh `.godot/` and the import step (2 s, exit 0). Boot smoke exit 0, 0 ERROR lines, 3 s. Tree clean after the import (the `.uid` and `.import` files are tracked). |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -251,6 +253,7 @@ release path, and the dog-with-dialogue integration test), `tests/world/` (ASCII
 world-m1 adds world Interactables, waypoints, door round trip, camera framing and camera focus).
 dialogue-m1 adds `tests/dialogue/` (rules, DB, runner, director, house/puppy content, real-scene
 handler tests) with fixtures in `tests/fixtures/dialogue/`, plus one test in `test_main_boot.gd`.
+npc-m2 adds `tests/npc/` memory, world phase, cooldown cases, dialogue rules, a fixture-dialogue proof and serialization round trips (`feat/npc-m2`: **868 passed, 0 failed**, 593 on `main` before it; **876 passed, 0 failed** after merging `main` with the art import proof, PR #8, 2026-12-03: 2 s import, 21 s suite, boot smoke exit 0 with no `ERROR` lines).
 npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and rollback,
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
 `test_main_boot.gd` (D-039).
@@ -265,7 +268,8 @@ Conventions: see `technical-design.md` §7 and D-027.
   choice, Esc cancels a cancellable choice, F3 toggles the debug overlay. Q (observe) and
   Space (actions) do nothing on `main`. On `feat/encounter-emma-cooper` they work while the Emma
   encounter is live.
-- **Fresh clone:** no import step is needed for the graybox. Tiles are built in code (D-022).
+- **Fresh clone:** the graybox needs no import (tiles are built in code, D-022), but real art does. Once art-pass-1 PR 1 is on `main`, run
+  `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import` once per clone or worktree (2–3 s, no editor; D-060, `docs/lanes/art.md`).
   Run `git config core.hooksPath .githooks` once (gitleaks pre-commit, D-011).
 
 ### Manual play checklist
@@ -326,9 +330,10 @@ overlaps.
 
 ## Known placeholders and limits
 
-- **Art:** none. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
-  are colored rectangles with a facing square. Real PNG art must be imported through the
-  editor, because headless `--import` hangs here (D-022, OQ-D6).
+- **Art:** none in the game yet. Tiles are flat colors from one table (`placeholder_tileset.gd`), and actors
+  are colored rectangles with a facing square. art-pass-1 PR 1 adds only an import proof (`assets/proof/`, `tests/art/`):
+  a tile sheet, a human sheet and Monogram load through scene resources. Real art needs the scripted import step (D-060);
+  the earlier "headless `--import` hangs" was a blocked macOS camera-service call, cleared by a restart and update (OQ-D6 still open for CI and exports).
   The default puppy fur (Retriever Golden `#d9a441`) is almost the house floor color
   (`#d9a66c`), so the placeholder puppy is hard to see on bare floor (fine on the rug).
   Placeholder colors only.

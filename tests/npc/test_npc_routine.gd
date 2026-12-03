@@ -704,8 +704,8 @@ func test_notice_bubble_once_then_cooldown_then_rearm() -> void:
 		Vector2i(2, 3), Vector2i(2, 3), Vector2i(2, 3),  # t0..t2: walk, walk, notice
 		Vector2i(3, 2), Vector2i(3, 2),                  # t3, t4: the player moves; face follows
 		FAR, FAR, FAR,                                   # t5 leaves -> RETURNING, t7 resumes
-		Vector2i(4, 2), Vector2i(4, 2), Vector2i(4, 2),  # t8..t10: back near, but on cooldown
-		FAR, FAR, FAR,                                   # t11, t12 away; t13 cooldown over
+		Vector2i(4, 2), Vector2i(4, 2), Vector2i(4, 2),  # t8, t9 near on cooldown; t10 over, disarmed
+		FAR, FAR, FAR,                                   # t11 away: re-armed (cooldown ran from t2)
 		Vector2i(9, 3),                                  # t14: near again at (9,1)
 	]
 	var log: Array[Dictionary] = []
@@ -724,10 +724,12 @@ func test_notice_bubble_once_then_cooldown_then_rearm() -> void:
 	assert_eq(log[7]["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary], "resumed the same leg")
 	for i in range(8, 11):
 		assert_eq(log[i]["actions"], [{"step": Vector2i.RIGHT}] as Array[Dictionary], "t%d keeps walking" % i)
-	assert_eq(cooldown, [false, false, false, false, false, true, true, true, true, true, true, true,
-			true, false, false] as Array[bool])
-	assert_eq(armed, [true, true, false, false, false, false, false, false, false, false, false, false,
-			false, true, false] as Array[bool], "re-armed when the cooldown ended with the player away")
+	# The cooldown starts at the bubble (t2), not when the notice ends (t5): 8 ticks, over at t10.
+	# The t14 notice starts a new one.
+	assert_eq(cooldown, [false, false, true, true, true, true, true, true, true, true, false, false,
+			false, false, true] as Array[bool], "the cooldown runs from the bubble")
+	assert_eq(armed, [true, true, false, false, false, false, false, false, false, false, false, true,
+			true, true, false] as Array[bool], "still disarmed at t10 (near), re-armed at t11 (away)")
 	assert_eq(log[14]["actions"], [{"face": Vector2i.DOWN}, {"bubble": BUBBLE}] as Array[Dictionary])
 	assert_eq(m.bubbles, [[2, BUBBLE], [14, BUBBLE]])
 	assert_eq(log[14]["index"], 0)
@@ -925,3 +927,113 @@ func test_same_player_inputs_give_the_same_outputs() -> void:
 	assert_eq(a[0], b[0])
 	assert_eq((a[1] as FakeMover).visited, (b[1] as FakeMover).visited)
 	assert_eq((a[1] as FakeMover).bubbles, (b[1] as FakeMover).bubbles)
+
+
+# === T10: the cooldown starts at the greeting bubble, start_cooldown() ========================
+# PLAYER_RT: dt 0.25, cooldown_s 2.0, notice_max_s 2.0, resume_delay_s 0.5.
+
+func test_start_cooldown_alone_gives_a_fresh_timer_and_disarms() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	assert_false(r.is_on_cooldown())
+	assert_true(r.is_greeting_armed())
+	r.start_cooldown()
+	assert_true(r.is_on_cooldown())
+	assert_eq(r.get_cooldown_left(), 2.0)
+	assert_false(r.is_greeting_armed())
+	for i in 4:
+		_tick_with(r, m, FAR)
+	assert_eq(r.get_cooldown_left(), 1.0, "ran for 4 ticks")
+	r.start_cooldown()
+	assert_eq(r.get_cooldown_left(), 2.0, "calling it again resets to the full value")
+	assert_false(r.is_greeting_armed())
+	for i in 8:
+		_tick_with(r, m, FAR)
+	assert_false(r.is_on_cooldown())
+	assert_true(r.is_greeting_armed(), "re-armed: cooldown over and the player is away")
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_noticing_entry_starts_the_cooldown_at_once() -> void:
+	for bubble: String in [BUBBLE, ""]:
+		var label: String = "bubble" if bubble != "" else "no bubble text"
+		var r: NpcRoutine = _lane_routine(bubble)
+		var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+		_tick_with(r, m, FAR)  # t0: leg begins, no cooldown
+		assert_false(r.is_on_cooldown(), label)
+		var e: Dictionary = _tick_with(r, m, Vector2i(1, 2))  # t1: the player is near: notice
+		assert_eq(e["state"], NOTICING, label)
+		assert_true(r.is_on_cooldown(), label)
+		assert_eq(r.get_cooldown_left(), 2.0, "%s: the full value right after the entry tick" % label)
+		assert_false(r.is_greeting_armed(), label)
+		_tick_with(r, m, Vector2i(1, 2))
+		assert_eq(r.get_cooldown_left(), 1.75, "%s: counting down from the entry" % label)
+		assert_eq(m.bad, [] as Array[String], label)
+
+
+func test_a_notice_ending_by_leaving_does_not_restart_the_cooldown() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	_tick_with(r, m, Vector2i(0, 2))  # t0: notice, cooldown 2.0
+	var near := Vector2i(0, 2)
+	for i in 5:
+		_tick_with(r, m, near)  # t1..t5: still noticing, 0.75 s left
+	var e: Dictionary = _tick_with(r, m, FAR)  # t6: leaves -> RETURNING
+	assert_eq(e["state"], RETURNING)
+	assert_eq(r.get_cooldown_left(), 0.5, "2.0 - 6 * 0.25: the time left from the bubble, not a fresh value")
+	_tick_with(r, m, FAR)
+	_tick_with(r, m, FAR)
+	assert_false(r.is_on_cooldown(), "over 2 s after the bubble")
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_a_notice_ending_by_the_cap_does_not_restart_the_cooldown() -> void:
+	var grid: WorldGrid = WorldGrid.from_cells(OPEN)
+	var rt: Dictionary = PLAYER_RT.duplicate()
+	rt["notice_max_s"] = 6.0
+	rt["cooldown_s"] = 8.0
+	var r: NpcRoutine = _routine([_wp(Vector2i(6, 1)), _wp(Vector2i(0, 1))] as Array[Dictionary],
+			grid, rt, [], 0, BUBBLE)
+	var m := FakeMover.new(grid, Vector2i(0, 1))
+	var near := Vector2i(0, 2)
+	_tick_with(r, m, near)  # t0: notice
+	assert_eq(r.get_cooldown_left(), 8.0)
+	var e: Dictionary = {}
+	for i in 24:  # t1..t24: notice_max_s 6 s passes at t24
+		e = _tick_with(r, m, near)
+	assert_eq(e["state"], RETURNING, "the 6 s cap ended the notice")
+	assert_eq(r.get_cooldown_left(), 2.0, "8 - 6: about 2 s left, not a fresh 8")
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_a_talk_with_no_notice_starts_a_fresh_cooldown_on_close() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	_tick_with(r, m, FAR)  # t0
+	var beside := Vector2i(1, 2)
+	for i in 5:
+		_tick_with(r, m, beside, true)  # t1..t5: talking
+	assert_false(r.is_on_cooldown(), "no cooldown while a talk with no notice runs")
+	var e: Dictionary = _tick_with(r, m, beside)  # t6: the talk closes
+	assert_eq(e["state"], RETURNING)
+	assert_eq(r.get_cooldown_left(), 2.0, "a fresh full cooldown on close")
+	assert_false(r.is_greeting_armed())
+	assert_eq(m.bubbles, [])
+	assert_eq(m.bad, [] as Array[String])
+
+
+func test_a_talk_during_a_notice_resets_the_cooldown_to_the_full_value_on_close() -> void:
+	var r: NpcRoutine = _lane_routine()
+	var m := FakeMover.new(WorldGrid.from_cells(OPEN), Vector2i(0, 1))
+	var near := Vector2i(0, 2)
+	_tick_with(r, m, near)  # t0: notice, cooldown 2.0
+	_tick_with(r, m, near)  # t1
+	for i in 4:
+		_tick_with(r, m, near, true)  # t2..t5: talking, the cooldown keeps running
+	assert_eq(r.get_cooldown_left(), 0.75, "partly spent during the talk: 2.0 - 5 * 0.25")
+	var e: Dictionary = _tick_with(r, m, near)  # t6: the talk closes
+	assert_eq(e["state"], RETURNING)
+	assert_eq(r.get_cooldown_left(), 2.0, "reset to the full value, not the remainder")
+	assert_false(r.is_greeting_armed())
+	assert_eq(m.bubbles, [[0, BUBBLE]], "one bubble only")
+	assert_eq(m.bad, [] as Array[String])

@@ -74,15 +74,13 @@ As built in `project.godot`:
 - `2d/snap/snap_2d_transforms_to_pixel = true` and `snap_2d_vertices_to_pixel = true`
   (**pixel snap**), so tweened actors and the camera land on whole pixels.
 
-Import conventions for real art (proposed):
+Import conventions for real art:
 - **No mipmaps** (`mipmaps/generate` off), compress mode **Lossless**.
 - Commit each `<file>.png.import` next to its PNG. `.godot/imported/` stays gitignored.
-- **Import through the editor.** Headless `--import` hangs in this environment (D-022), so a
-  PNG added on disk can't be loaded until the editor has imported it. Open the project in
-  the editor after adding art, and check the scene still loads there. Tests and the boot
-  smoke from a fresh clone will fail on any scene that loads an un-imported texture. The art
-  lane keeps the code paths that tests exercise free of hard texture dependencies, or the
-  team resolves OQ-D6 first.
+- **Import once per clone or worktree** (D-060, `docs/lanes/art.md`): `perl -e 'alarm 120; exec @ARGV' godot --headless --path . --import`
+  (2–3 s measured, no editor needed). A fresh clone has the PNG and its committed `.import` file but not `.godot/imported/`, so any scene that
+  loads real art fails until the step has run; `tests/art/import_check.gd` reports that with one message naming the files. The earlier
+  "headless `--import` hangs" was a blocked macOS camera-service call, not an import fault (stack sample in `docs/lanes/art.md`).
 - Godot 4.7 web export requires the Compatibility renderer (D-007), which this project
   already uses. Avoid shaders that need Forward+ features.
 

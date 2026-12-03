@@ -102,14 +102,15 @@ func _def(routine: Dictionary = {}) -> Dictionary:
 ## An NPC (manual ticks, fast steps, `ui` injected) configured with `def`'s route resolved on
 ## `world`, under its Actors, placed on `cell`.
 func _npc(world: Node, ui: Node, def: Dictionary, cell: Vector2i = A, start_index: int = 0,
-		facing: Vector2i = D) -> NpcActor:
+		facing: Vector2i = D, fast_steps: bool = true) -> NpcActor:
 	var npc: NpcActor = NpcScene.instantiate()
 	npc.auto_tick = false
-	npc.get_mover().step_time = STEP
 	npc.ui = ui
 	var route: Dictionary = NpcDB.resolve_route(def, world)
 	assert_true(route["ok"], "route resolves")
 	npc.configure(def, route["waypoints"], NpcActor.reserved_cells(world), start_index)
+	if fast_steps:  # after configure(), which applies the def's own pace (T9)
+		npc.get_mover().step_time = STEP
 	world.get_node("Actors").add_child(npc)
 	assert_true(npc.place_on(world.call("get_grid"), cell, facing), "npc placed on %s" % [cell])
 	return npc
@@ -624,3 +625,86 @@ func test_interactable_cells_follow_the_moving_npc() -> void:
 		assert_eq(it.get_cells(), [npc.get_mover().cell] as Array[Vector2i])
 	assert_eq(npc.get_mover().cell, Vector2i(5, 1))
 	_free([world, ui])
+
+
+# --- step_time_s (npc-m2 T9, design §7) ---
+
+## Configures a bare scene instance with `def` (no route) and returns the mover's step_time.
+func _configured_step_time(def: Dictionary) -> float:
+	var npc: NpcActor = NpcScene.instantiate()
+	npc.configure(def, [] as Array[Dictionary])
+	var value: float = npc.get_mover().step_time
+	npc.free()
+	return value
+
+
+func test_configure_sets_the_mover_step_time_from_the_def() -> void:
+	var def: Dictionary = _def()
+	assert_eq(def["step_time_s"], 0.15, "NpcDB's default when the file has none")
+	assert_eq(_configured_step_time(def), 0.15, "a normalized def without the key")
+	def["step_time_s"] = 0.30
+	assert_eq(_configured_step_time(def), 0.30, "0.30 reaches the mover exactly")
+	var bare: Dictionary = def.duplicate(true)
+	bare.erase("step_time_s")  # a def NOT normalized by NpcDB
+	assert_eq(_configured_step_time(bare), 0.15, "no key: 0.15")
+	var int_def: Dictionary = def.duplicate(true)
+	int_def["step_time_s"] = 1
+	assert_eq(_configured_step_time(int_def), 1.0, "an int is a number")
+	# Configuring again re-applies the pace.
+	var npc: NpcActor = NpcScene.instantiate()
+	npc.configure(def, [] as Array[Dictionary])
+	npc.configure(bare, [] as Array[Dictionary])
+	assert_eq(npc.get_mover().step_time, 0.15, "configure again with no key resets to 0.15")
+	npc.free()
+
+
+func test_configure_falls_back_to_the_default_for_a_bad_step_time() -> void:
+	var bad_values: Array = [0.0, -0.3, -1, 0, "0.3", null, true, [0.3], {"a": 1}, NAN, INF, -INF]
+	for value: Variant in bad_values:
+		var def: Dictionary = _def()
+		def["step_time_s"] = value
+		assert_eq(_configured_step_time(def), NpcDB.DEFAULT_STEP_TIME_S,
+				"a bad step_time_s (%s) falls back to the default" % [var_to_str(value)])
+
+
+## Places an NPC built from `def`, takes ONE real step right and returns the elapsed seconds (-1.0
+## when the step never started or finished within the budget).
+func _timed_step(def: Dictionary) -> float:
+	var ui: SpyUI = _ui()
+	var world: Node2D = _world()
+	var npc: NpcActor = _npc(world, ui, def, A, 0, D, false)  # the def's own pace, not STEP
+	var mover: GridMover = npc.get_mover()
+	var done: Array = [false, 0]  # [finished, end msec]
+	mover.step_finished.connect(func(_cell: Vector2i) -> void:
+		done[0] = true
+		done[1] = Time.get_ticks_msec())
+	var start: int = Time.get_ticks_msec()
+	var elapsed: float = -1.0
+	if mover.try_step(R) and await _wait_until(func() -> bool: return done[0]):
+		elapsed = float(int(done[1]) - start) / 1000.0
+	assert_eq(mover.cell, Vector2i(2, 1), "one cell to the right")
+	_free([world, ui])
+	return elapsed
+
+
+func test_one_real_step_takes_the_defs_step_time() -> void:
+	var slow: Dictionary = _def()
+	slow["step_time_s"] = 0.30
+	var elapsed_slow: float = await _timed_step(slow)
+	assert_true(elapsed_slow >= 0.28, "0.30 s step is not early (took %.3f s)" % elapsed_slow)
+	assert_true(elapsed_slow <= 0.65, "0.30 s step is not far late (took %.3f s)" % elapsed_slow)
+	var plain: Dictionary = _def()
+	plain.erase("step_time_s")
+	var elapsed_plain: float = await _timed_step(plain)
+	assert_true(elapsed_plain >= 0.13, "0.15 s step is not early (took %.3f s)" % elapsed_plain)
+	assert_true(elapsed_plain <= 0.50, "0.15 s step is not far late (took %.3f s)" % elapsed_plain)
+	assert_true(elapsed_slow > elapsed_plain, "Emma-pace is slower than the default")
+
+
+func test_the_shipped_emma_walks_at_0_30_with_radius_2() -> void:
+	var db: NpcDB = NpcDB.load_default()
+	assert_eq(db.get_errors(), PackedStringArray(), "the shipped NPC files load clean")
+	var emma: Dictionary = db.get_def("emma")
+	assert_eq(emma["step_time_s"], 0.30)
+	assert_eq(emma["routine"]["notice_radius"], 2)
+	assert_eq(_configured_step_time(emma), 0.30, "and her actor takes it")
