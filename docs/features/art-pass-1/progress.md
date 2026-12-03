@@ -37,7 +37,7 @@ PR 2
 - [x] T5 — Interface record, pose table and decision rows (docs only)
 - [x] T6 — Intake A: tile sheets, props, credits cross-check test
 - [x] T7 — Art tile set with the same ids and solidity
-- [ ] T8 — Variant resolver and the `world_map.gd` call
+- [x] T8 — Variant resolver and the `world_map.gd` call
 - [ ] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - [ ] T10 — Player visual: sheets, clothing layers, scene integration
 - [ ] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
@@ -157,7 +157,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The resolver SHALL be deterministic: the same map gives the same variants.
   - `tests/world/*` and `tests/core/test_scene_router.gd` SHALL pass unchanged. A movie-mode capture of both maps SHALL be reviewed (home exit, park approach, walkable versus solid readable without a debug overlay).
 - **Tests:** `test_tile_variants` (solid-set equality both maps, variant solidity, overhang rule, determinism); existing world tests; boot smoke and capture.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/tiles/tile_variants.gd` picks each cell's piece from its neighbours (rug and pond edges, roofs per house, fence posts, counters, tables, doormat, curbs) and a ground piece under pieces with transparent pixels. One call plus one `const` in `scripts/world/world_map.gd`. **Deviation from design §5.1, recorded in `docs/lanes/art.md` and D-061:** the art is drawn on two child layers of `Tiles` (`Art`, `Ground`) and `Tiles` keeps the placeholder TileSet and coordinates (made transparent), because `tests/world/test_ascii_map.gd::test_scenes_world_grid_matches_the_map` reads `Tiles`' atlas coordinates against the placeholder table; swapping the tile set would have needed an edit to that test. `tests/world/*` and `tests/core/test_scene_router.gd` pass unchanged. 9 tests in `test_tile_variants.gd`; suite 629 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Captures reviewed (scratchpad `cap1`, `cap2`, `cap3`). Visible choices: no door on the three houses that have none in the map (a door look on a solid wall would invite walking into it); `fence_v_a` only for vertical fence runs (the proposal's alternation with 1419 left gaps).
 
 ### T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - **Goal:** an art-owned `Visual` component that animates from existing mover and Body state, tested on its own.

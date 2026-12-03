@@ -295,4 +295,69 @@ static func _make_pieces() -> Dictionary:
 	_add(p, "bench", "bench", "city", Vector2i(17, 15))
 	_add(p, "plants", "plants", "outdoor", _rl(342))
 	_add(p, "water", "water", "outdoor", _rl(60))  # pond centre
+	_add_variants(p)
 	return p
+
+
+## Roof tiles per roof row (top, middle, eave) and column (left, middle, right), as Roguelike indexes
+## (proposal `neighborhood.house.roof_rows`). Four sheets give four roof colours (ROOF_SHEETS).
+const ROOF_ROWS: Array = [[1217, 1222, 1218], [1274, 1279, 1275], [1331, 1276, 1332]]
+const ROOF_SHEETS: Array[String] = ["home", "roof_1", "roof_2", "roof_3"]
+
+
+## "roof<colour>_<row>_<col>": colour 0..3 (ROOF_SHEETS), row 0..2, col 0..2.
+static func roof_piece(colour: int, row: int, col: int) -> String:
+	return "roof%d_%d_%d" % [colour, row, col]
+
+
+## The non-base pieces TileVariants chooses between. Every one serves a logical id, so its `solid` is
+## that id's (see the header). Indexes follow the package proposal.
+static func _add_variants(p: Dictionary) -> void:
+	# House walls and rug (green 3x3 set: 922-924 / 979-981 / 1036-1038, centre = base piece "rug").
+	_add(p, "wall_side", "wall", "home", _rl(756))
+	_add(p, "rug_tl", "rug", "home", _rl(922))
+	_add(p, "rug_t", "rug", "home", _rl(923))
+	_add(p, "rug_tr", "rug", "home", _rl(924))
+	_add(p, "rug_l", "rug", "home", _rl(979))
+	_add(p, "rug_r", "rug", "home", _rl(981))
+	_add(p, "rug_bl", "rug", "home", _rl(1036))
+	_add(p, "rug_b", "rug", "home", _rl(1037))
+	_add(p, "rug_br", "rug", "home", _rl(1038))
+	_add(p, "doormat_l", "doormat", PROPS_KEY, Vector2i(4, 0))
+	_add(p, "doormat_r", "doormat", PROPS_KEY, Vector2i(6, 0))
+	_add(p, "furniture_r", "furniture", "home", _rl(842))  # bookshelf, right cell
+	# Kitchen counter run (the base piece "counter" is the left end).
+	_add(p, "counter_corner", "counter", "indoor", Vector2i(8, 12))
+	_add(p, "counter_mid", "counter", "indoor", Vector2i(0, 13))
+	_add(p, "counter_end_v", "counter", "indoor", Vector2i(4, 12))
+	# Tables: the dining table 2x2 (base "table" is its top left) and the coffee table 1x2.
+	_add(p, "table_tr", "table", "indoor", Vector2i(1, 0))
+	_add(p, "table_bl", "table", "indoor", Vector2i(0, 1))
+	_add(p, "table_br", "table", "indoor", Vector2i(1, 1))
+	_add(p, "coffee_top", "table", "indoor", Vector2i(5, 0))
+	_add(p, "coffee_bottom", "table", "indoor", Vector2i(5, 1))
+	_add(p, "couch_bottom", "couch", "indoor", Vector2i(3, 3))
+	_add(p, "houseplant_b", "houseplant", "indoor", Vector2i(17, 0))
+	# Street: sidewalk curb pieces, house face and window, fence and bench parts, pond edges.
+	_add(p, "sidewalk_curb_s", "sidewalk", "city", Vector2i(4, 22))  # curb on the south side (road to the south)
+	_add(p, "sidewalk_curb_n", "sidewalk", "city", Vector2i(4, 19))  # curb on the north side
+	_add(p, "house_face_l", "house_wall", "home", _rl(872))
+	_add(p, "house_face_r", "house_wall", "home", _rl(874))
+	_add(p, "house_window", "house_wall", "home", _rl(40))
+	_add(p, "fence_rail_b", "fence", "outdoor", _rl(1364))
+	_add(p, "fence_v_a", "fence", "outdoor", _rl(1362))
+	_add(p, "fence_post_l", "fence", "outdoor", _rl(1356))
+	_add(p, "fence_post_r", "fence", "outdoor", _rl(1360))
+	_add(p, "bench_r", "bench", "city", Vector2i(18, 15))
+	_add(p, "water_tl", "water", "outdoor", _rl(2))
+	_add(p, "water_t", "water", "outdoor", _rl(3))
+	_add(p, "water_tr", "water", "outdoor", _rl(4))
+	_add(p, "water_l", "water", "outdoor", _rl(59))
+	_add(p, "water_r", "water", "outdoor", _rl(61))
+	_add(p, "water_bl", "water", "outdoor", _rl(116))
+	_add(p, "water_b", "water", "outdoor", _rl(117))
+	_add(p, "water_br", "water", "outdoor", _rl(118))
+	for colour in ROOF_SHEETS.size():
+		for row in ROOF_ROWS.size():
+			for col in 3:
+				_add(p, roof_piece(colour, row, col), "house_wall", ROOF_SHEETS[colour], _rl(ROOF_ROWS[row][col]))
