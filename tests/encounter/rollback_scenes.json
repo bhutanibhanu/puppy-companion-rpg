@@ -1,0 +1,15 @@
+{
+	"_note": "Registry for tests/encounter/test_rollback.gd: the real neighborhood plus occupied_room, whose start spawn is walkable until the world enters the tree and is then claimed by SpawnOccupant on ready (tests/fixtures/scenes/ready_occupied_spawn_world.tscn). go_to('occupied_room', 'start') therefore fails AFTER the swap and the router rolls back.",
+	"scenes": {
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {"from_house": {"facing": "down"}},
+			"doors": []
+		},
+		"occupied_room": {
+			"path": "res://tests/fixtures/scenes/ready_occupied_spawn_world.tscn",
+			"spawns": {"start": {"facing": "left"}},
+			"doors": []
+		}
+	}
+}

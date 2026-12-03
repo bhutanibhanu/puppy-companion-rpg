@@ -34,14 +34,28 @@
 ##     (its NpcDB loads lazily on the first scene change) and is freed with Main. Idempotent.
 ##     opening-flow: keep calling _install_npcs() before the first go_to when you replace this
 ##     quick-start _ready() body (contract change D-039, docs/lanes/npc.md).
-##  8. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+##  8. _install_encounters(): an `EncounterDirector` child (the encounter lane's director,
+##     scripts/encounter/encounter_director.gd, design §7) bound to this Main's router
+##     (get_router()). It defaults its NPC director and puppy from this Main
+##     (get_npc_director(), get_puppy()), so it must be installed after _install_npcs(). On that
+##     router's Events.scene_changed it builds the Emma and Cooper encounter for the
+##     neighborhood; it connects after the NpcDirector, so Emma already exists when it looks her
+##     up (it also retries once on the next frame). It reads nothing at boot (its EncounterDB
+##     loads lazily) and is freed with Main. Idempotent.
+##  9. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+##
+## Install order, exactly: `WindowFit.fit` -> `_install_dialogue()` -> `_install_npcs()` ->
+## `_install_encounters()` -> first `go_to`. opening-flow: keep this order when you replace
+## _ready() (the encounter director must connect Events.scene_changed after the NpcDirector, and
+## both before the first go_to; contract change, docs/lanes/encounter.md).
 ##
 ## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
 ## fresh router instance BEFORE adding Main to the tree, so the autoload stays idle.
 ## The director always uses the `UI` and `GameState` autoloads: its handler lives on the UI
 ## autoload only while Main is in the tree. `get_dialogue_director()` returns it (null before
 ## _ready). `get_npc_director()` returns the NPC director (null before _ready); its `ui` is null
-## (NPCs use the `UI` autoload) unless a test injects one.
+## (NPCs use the `UI` autoload) unless a test injects one. `get_encounter_director()` returns the
+## encounter director (null before _ready); its `ui` is likewise null unless a test injects one.
 ## Reference it as `const Main := preload("res://scripts/core/main.gd")` (D-017).
 extends Node
 
@@ -53,6 +67,7 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
+const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
@@ -74,6 +89,7 @@ var _puppy: DogController = null
 var _overlay: DebugOverlay = null
 var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
+var _encounter_director: EncounterDirector = null
 var _booted: bool = false
 
 
@@ -101,6 +117,7 @@ func _ready() -> void:
 
 	_install_dialogue()
 	_install_npcs()
+	_install_encounters()
 
 	var ok: bool = await r.go_to(START_SCENE, START_SPAWN)
 	if not ok:
@@ -165,6 +182,25 @@ func _install_npcs() -> void:
 	_npc_director.name = "NpcDirector"
 	_npc_director.router = get_router()
 	add_child(_npc_director)
+
+
+## The EncounterDirector child added by _install_encounters() (null before it ran).
+func get_encounter_director() -> EncounterDirector:
+	return _encounter_director if is_instance_valid(_encounter_director) else null
+
+
+## Adds the `EncounterDirector` child, bound to get_router(), which builds the Emma and Cooper
+## encounter in the neighborhood its router swaps in. Does nothing if it is already installed.
+## It takes its NPC director and puppy from this Main, so call it after _install_npcs().
+## opening-flow: keep calling this from _ready() right after _install_npcs() and before the first
+## go_to.
+func _install_encounters() -> void:
+	if get_encounter_director() != null:
+		return
+	_encounter_director = EncounterDirector.new()
+	_encounter_director.name = "EncounterDirector"
+	_encounter_director.router = get_router()
+	add_child(_encounter_director)
 
 
 ## True once the first go_to has finished (successfully or not).

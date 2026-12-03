@@ -98,6 +98,49 @@
 ##   (or no grid, or `from` out of bounds).
 ## Freed = vacated: freeing the NPC in the tree runs GridMover.release() on exit (D-020).
 ##
+## Encounter control (encounter-emma-cooper T7; the S3 listed change, design §7, additive: nothing
+## above changes for an NPC that is never taken under control). The encounter director can pause
+## Emma's route, turn and step her by hand, and give the route back. Plain rules:
+##  - take_control() -> bool: false (push_warning) when the NPC isn't placed (its mover has no
+##    grid) or isn't configured. Otherwise it marks the NPC controlled and returns true. Calling
+##    it again while controlled returns true and does nothing else.
+##  - is_controlled() -> bool.
+##  - While controlled, tick(dt) still runs the routine so its timers behave as in a talk, but it
+##    feeds it interacting = true and DISCARDS every action it returns: no step, no face, no
+##    bubble. So the routine sits in INTERACTING and the NPC moves only through control_step()
+##    and control_face(). The Interactable and the talk are not touched here.
+##  - control_step(dir) -> bool: only while controlled, for a unit direction, when the mover is
+##    not mid-step. It calls GridMover.try_step(dir) and returns its result (true = a step
+##    started; a blocked step only turns the mover and returns false, D-020; nobody is pushed).
+##    In every other case it returns false and nothing happens.
+##  - control_face(dir): the same conditions; turns in place (no grid move, no animation).
+##  - release_control(): clears the flag; calling it when not controlled does nothing. When the
+##    routine has a start_cooldown() method (npc-m2 adds it; it is called only if present), it
+##    is called so she doesn't greet the player at once. Nothing else is done here: the next
+##    tick feeds interacting = false, so the routine goes INTERACTING -> RETURNING_TO_ROUTINE
+##    (after resume_delay_s) and continues, with a fresh leg from where she stands if she was
+##    moved off her waypoint.
+##  - Control holds no node references, so a freed or tree-exited controlled NPC can't leave a
+##    dangling reference. Leaving the tree does NOT release control; the encounter owns that.
+##
+## Talk override (encounter-emma-cooper T8; the S4 listed change, design §7, additive: nothing
+## above changes for an NPC that never has an override). It lets the encounter take E on Emma
+## without touching Interactable, UI or the dialogue handler. Plain rules:
+##  - set_talk_override(c: Callable): while c is a valid callable, the actor makes ITSELF the
+##    `ui` of its own Interactable (any Node with a play_dialogue method works there). Setting a
+##    new one replaces the old one.
+##  - clear_talk_override(): removes it and puts the Interactable's ui back to exactly what the
+##    normal wiring sets (the actor's `ui` property). Calling it with no override does nothing.
+##  - has_talk_override() -> bool: true while the stored callable is valid.
+##  - play_dialogue(dialogue_id, speaker, lines, fallback_id = "", source = null): what the
+##    Interactable calls on its ui. With a valid override it awaits the override (no arguments;
+##    it may be a coroutine) and returns, so her own dialogue is NOT played. Without one it
+##    forwards to the real UI facade exactly as the Interactable would have.
+##  - The Interactable's own busy flag stays set while the override runs, so a second E is ignored.
+##  - Setting the actor's `ui` while an override is set keeps the override wiring: the
+##    Interactable keeps pointing at the actor, and the new `ui` is used once it is cleared.
+##  - Leaving the tree clears the override. The control state (T7) is not touched.
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -121,6 +164,9 @@ const INDICATOR_OFFSET: float = 6.0
 ## How far (BFS steps) re-entry looks for a free cell when the last one is taken.
 const RELOCATE_MAX_STEPS: int = 8
 
+## Emitted when the talk override is cleared or replaced (play_dialogue stops waiting on it). Internal.
+signal talk_override_ended
+
 ## When true, _process ticks the routine with the frame delta. Tests turn it off and call tick().
 @export var auto_tick: bool = true
 
@@ -139,6 +185,10 @@ var _avoid: Array[Vector2i] = []
 var _start_index: int = 0
 var _configured: bool = false
 var _watched: GridMover = null
+# Encounter control (T7): true between take_control() and release_control().
+var _controlled: bool = false
+# Talk override (T8): the callable the Interactable's talk runs instead of her dialogue.
+var _talk_override: Callable = Callable()
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -164,6 +214,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	clear_talk_override()
 	if _grid != null:
 		var mover: GridMover = get_mover()
 		_last_cell = mover.cell
@@ -297,8 +348,11 @@ func tick(dt: float) -> void:
 		"moving": mover.is_moving(),
 		"facing": mover.facing,
 		"player_cell": get_player_cell(),
-		"interacting": get_interactable().is_busy(),
+		"interacting": _controlled or get_interactable().is_busy(),
 	}
+	if _controlled:
+		routine.tick(dt, ctx)  # timers only: every action is discarded (T7)
+		return
 	for action: Dictionary in routine.tick(dt, ctx):
 		if action.has("step"):
 			routine.step_result(mover.try_step(action["step"]))
@@ -306,6 +360,94 @@ func tick(dt: float) -> void:
 			_turn(action["face"])
 		elif action.has("bubble"):
 			_ui().call("bubble", self, str(action["bubble"]))
+
+
+# --- Encounter control (T7) ---------------------------------------------------------------------
+
+## Takes control of the NPC (see the header). False when not placed or not configured.
+func take_control() -> bool:
+	if _controlled:
+		return true
+	if not _configured:
+		push_warning("NpcActor.take_control: configure() first")
+		return false
+	if get_mover().get_grid() == null:
+		push_warning("NpcActor.take_control: npc '%s' is not placed" % [get_npc_id()])
+		return false
+	_controlled = true
+	return true
+
+
+## Gives the route back (see the header). Does nothing when not controlled.
+func release_control() -> void:
+	if not _controlled:
+		return
+	_controlled = false
+	if routine.has_method("start_cooldown"):
+		routine.call("start_cooldown")
+
+
+func is_controlled() -> bool:
+	return _controlled
+
+
+# --- Talk override (T8) -------------------------------------------------------------------------
+
+## Makes `c` run instead of her dialogue when the player talks to her (see the header).
+func set_talk_override(c: Callable) -> void:
+	_talk_override = c
+	_apply_ui()
+	talk_override_ended.emit()  # a talk still waiting on the old override stops waiting
+
+
+## Removes the talk override and restores the normal wiring. Does nothing without one. A talk that
+## is still waiting on the override returns (play_dialogue), so her Interactable is free again.
+func clear_talk_override() -> void:
+	var was_set: bool = not _talk_override.is_null()
+	_talk_override = Callable()
+	if was_set:
+		_apply_ui()
+		talk_override_ended.emit()
+
+
+func has_talk_override() -> bool:
+	return _talk_override.is_valid()
+
+
+## What the Interactable calls on its ui while an override is set (see the header). A coroutine.
+func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
+		fallback_id: String = "", source: Node = null) -> void:
+	if has_talk_override():
+		# The Interactable stays busy until this returns, so it must return even when the override's
+		# owner is freed or the override is cleared or replaced mid-talk (a coroutine whose object was
+		# freed never resumes): that left her unable to talk after an F8 during a conversation.
+		var current: Callable = _talk_override
+		var run_state: Dictionary = {"done": false}
+		var run := func() -> void:
+			await current.call()
+			run_state["done"] = true
+			talk_override_ended.emit()
+		run.call()
+		while not run_state["done"] and has_talk_override() and _talk_override == current:
+			await talk_override_ended
+		return
+	await _ui().call("play_dialogue", dialogue_id, speaker, lines, fallback_id, source)
+
+
+## One controlled step (see the header). True when a step started.
+func control_step(dir: Vector2i) -> bool:
+	if not _controlled or not GridMover.is_direction(dir):
+		return false
+	var mover: GridMover = get_mover()
+	if mover.get_grid() == null or mover.is_moving():
+		return false
+	return mover.try_step(dir)
+
+
+## A controlled turn in place (see the header).
+func control_face(dir: Vector2i) -> void:
+	if _controlled:
+		_turn(dir)
 
 
 # --- Queries -----------------------------------------------------------------------------------
@@ -454,7 +596,7 @@ func _ui() -> Node:
 func _apply_ui() -> void:
 	var it: Node = get_node_or_null("Interactable")
 	if it != null:
-		it.set("ui", ui)
+		it.set("ui", self if has_talk_override() else ui)
 
 
 func _update_indicator(dir: Vector2i) -> void:
