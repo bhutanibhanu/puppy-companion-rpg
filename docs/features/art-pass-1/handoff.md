@@ -42,3 +42,12 @@ Not covered: CI and exports (OQ-D5, OQ-D3, exports-e1); the boot smoke failing o
 - **PR 1 must not merge until the owner confirms the import instructions reached the planning chat** (`docs/lanes/art.md`, "paste-ready lines").
 - Integrator: track or ignore `.uid` files (see above).
 - OQ-D6 stays open for CI and exports; mark it resolved once those have run the same step.
+
+## Note from the planning chat (2026-12-03): `main` now includes npc-m2 and the encounter
+PR #7 (npc-m2) and PR #9 (encounter-emma-cooper) are merged. PR 2 adds visuals on top of them, so keep these interfaces working (details in `docs/lanes/encounter.md`, `docs/lanes/npc.md`, lanes.md §10/§11):
+- **Emma's pace:** `data/npcs/emma.json` has `step_time_s` 0.30 (the player is 0.15). Drive walk animation from the mover's `step_time` and `step_started` / `step_finished` (T9), never a fixed frame time.
+- **`NpcActor`:** `get_body()` returns the `Body` node typed as `ColorRect`, `Body` and `FacingIndicator` stay by name, and `configure()` colors `Body` from the def. A sprite replacement must keep `get_body()` working or change it through the contract-change protocol with the npc lane (list it in `docs/lanes/art.md`). The encounter's control methods (`take_control`, `release_control`, `control_step`, `control_face`) and the talk-override facade (`set_talk_override`, `play_dialogue`) must keep working with the new visuals.
+- **Cooper** is a temporary NPC-mode `DogController` (`TempCooper`, npc-m3 deletes it) and stays the labelled placeholder 16x16 (D2). `temp_cooper_spawner.gd` sets `z_index = 1` so Emma's tall placeholder never hides him (owner playtest 1); with 16x32 art for Emma that workaround can be reviewed, but only with the encounter lane's tests green.
+- **The encounter test scene** (`scenes/debug/encounter_test.tscn`, its key list on canvas layer 60) and the encounter and NPC tests that read actor colors or `Body` types are a regression check for T9–T14: run `tests/encounter` and `tests/npc` after every actor-scene change, and list each test you edit in the PR.
+- **Emotes and bubbles** (`UI.bubble`, the dog's emote label) are used by the encounter's cues (`!`, `?`, `...`); the 16x16 balloons (T11, T16) must show the same three signals.
+- Spec 08: temperament and stat controls stay debug-only, so art needs no temperament or stat UI.
