@@ -47,7 +47,8 @@
 ##       the routine: its Phase, waypoint index and dwell / stuck timers are kept and don't run.
 ## COOLDOWN is deliberately not a state (design §3 table): it is a flag, is_on_cooldown(). While
 ## it runs, the routine walks normally and get_state() reports the routine state. Only noticing
-## (and so the bubble) is suppressed. It never affects INTERACTING.
+## (and so the bubble) is suppressed. It never affects INTERACTING. It starts at the greeting
+## bubble (the moment NOTICING begins); a closed conversation starts a fresh one (design §8).
 ## The routine's own progress is a Phase (get_phase()):
 ##   START -> IDLE        set up, not ticked yet. The first tick begins the leg to the start
 ##                        waypoint (arrives at once if already there).
@@ -63,22 +64,33 @@
 ##  - Near: player_cell is set and Manhattan(player_cell, cell) <= notice_radius.
 ##  - Greeting: armed at setup. Disarmed when NOTICING begins (the bubble is emitted then) and
 ##    when INTERACTING begins (a talk uses up the approach too). It re-arms on the first tick, in
-##    a routine or RETURNING state, on which the cooldown has run out AND the player isn't near
-##    (left the radius, or no player). A player who stays near never gets a second bubble.
+##    any state except INTERACTING (so also NOTICING_PLAYER), on which the cooldown has run out
+##    AND the player isn't near (left the radius, or no player). The NOTICING case matters for one
+##    huge tick that runs the cooldown out while the player is away: the notice ends in that same
+##    tick, and the player's return on the next tick still gets its greeting. A player who stays
+##    near never gets a second bubble (a notice that outlasts the cooldown, notice_max_s >
+##    cooldown_s, doesn't re-arm while the player is near).
+##  - Cooldown (cooldown_s, PD-5 option (a)): it starts at the greeting bubble, i.e. when NOTICING
+##    begins (also when the notice has no bubble text). Ending a notice does NOT start or restart
+##    it: the time left from the bubble keeps running. A conversation starts a FRESH full
+##    cooldown when it closes (reset to the full value, even if an earlier one is still
+##    running), whether or not a notice came before the talk. start_cooldown() does both.
 ##  - NOTICING_PLAYER: entered from a routine state when the player is near, not on cooldown,
 ##    the greeting is armed and not interacting. While ctx.moving it waits for the step to end
 ##    (nothing is emitted while moving), then enters. On entry: face toward the player (unless
 ##    already facing that way), then {"bubble": notice_bubble} (unless it's ""). While noticing:
 ##    no steps, routine timers paused, a face only when the direction toward the player changes.
-##    It ends when the player isn't near, or once notice_max_s has passed (counted from the tick
-##    after entry): -> RETURNING_TO_ROUTINE, and the cooldown (cooldown_s) starts. It never locks
+##    The cooldown starts on entry (start_cooldown()). It ends when the player isn't near, or
+##    once notice_max_s has passed (counted from the tick after entry): -> RETURNING_TO_ROUTINE,
+##    and the cooldown keeps running from the bubble (it is not restarted). It never locks
 ##    input and never starts a dialogue (owner clarification 1).
 ##  - INTERACTING: whenever ctx.interacting is true, from ANY state (a routine state, NOTICING,
 ##    RETURNING), whatever the cooldown or greeting. No steps and no routine timers. A step in
 ##    flight is finished by the mover, and nothing is emitted while ctx.moving. Otherwise it
 ##    faces the player whenever player_cell is known and it isn't already facing them. When
-##    interacting turns false: -> RETURNING_TO_ROUTINE, and the cooldown starts, so it walks off
-##    instead of re-noticing the player it just talked to. That tick emits nothing.
+##    interacting turns false: -> RETURNING_TO_ROUTINE, and a fresh full cooldown starts
+##    (start_cooldown()), so it walks off instead of re-noticing the player it just talked to.
+##    That tick emits nothing.
 ##  - RETURNING_TO_ROUTINE: waits resume_delay_s (counted from the tick after it began; paused
 ##    while moving), then continues where the routine left off, at the same waypoint index:
 ##      DWELL and still on the waypoint cell: the dwell continues with its remaining wait, and
@@ -129,6 +141,11 @@
 ##    does at most one skip and at most two path plans, so it never loops.
 ##  - Deterministic: the same setup and the same sequence of tick/step_result calls always give
 ##    the same actions and states. EPSILON absorbs float drift in timer comparisons.
+## start_cooldown() -> void: sets the cooldown to a fresh full cooldown_s (even when one is
+## running) and disarms the greeting. Safe to call at any time. Entering NOTICING and closing a
+## conversation call it; it is also published for the encounter lane's S3 resume, so Emma
+## doesn't greet at once after an encounter. The greeting re-arms only when the cooldown has run
+## out AND the player is outside notice_radius.
 ## Queries: get_state(), get_phase(), state_name(s), get_waypoint_index(), get_waypoint_count(),
 ## get_current_target(), get_current_waypoint(), get_planned_path() (a copy; named so it never
 ## reads like Node.get_path()), get_failure_count(), get_replan_count(), has_replanned()
@@ -255,9 +272,11 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 		_cooldown_left -= dt
 		if _cooldown_left <= EPSILON:
 			_cooldown_left = 0.0
-	# (2) Re-arm: the cooldown is over AND the player isn't near.
+	# (2) Re-arm: the cooldown is over AND the player isn't near, in any state but INTERACTING.
+	# NOTICING_PLAYER is allowed: a notice ends whenever the player is away, so a huge tick that
+	# runs the cooldown out must not skip the re-arm just before that notice ends.
 	if not _armed and cell != NO_CELL and not is_on_cooldown() and not _is_near(cell, player) \
-			and _state != State.NOTICING_PLAYER and _state != State.INTERACTING:
+			and _state != State.INTERACTING:
 		_armed = true
 	# (3) Interacting wins over everything, in any state.
 	if ctx.get("interacting", false) == true:
@@ -271,6 +290,7 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 	match _state:
 		State.INTERACTING:
 			_start_returning()  # the talk just ended; emits nothing this tick
+			start_cooldown()    # a closed conversation starts a fresh full cooldown
 		State.NOTICING_PLAYER:
 			_tick_noticing(dt, cell, player, moving, facing, out)
 		State.RETURNING_TO_ROUTINE:
@@ -281,6 +301,14 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 			else:
 				_tick_routine(dt, cell, moving, out)
 	return out
+
+
+## Starts a FRESH full cooldown (cooldown_s, even when one is already running) and disarms the
+## greeting (it re-arms once the cooldown is over and the player is outside notice_radius).
+## Safe to call at any time; published for the encounter lane's S3 resume (see the header).
+func start_cooldown() -> void:
+	_cooldown_left = maxf(float(_routine["cooldown_s"]), 0.0)
+	_armed = false
 
 
 ## Answers the last "step" action (see the header).
@@ -387,7 +415,8 @@ func get_routine() -> Dictionary:
 	return _routine.duplicate(true)
 
 
-## True while the post-notice / post-talk cooldown runs (noticing suppressed).
+## True while the greeting cooldown runs (noticing suppressed): it starts at the greeting bubble,
+## and a closed conversation starts a fresh one.
 func is_on_cooldown() -> bool:
 	return _cooldown_left > EPSILON
 
@@ -419,7 +448,7 @@ func _is_near(cell: Vector2i, player: Vector2i) -> bool:
 
 func _enter_noticing(cell: Vector2i, player: Vector2i, facing: Vector2i, out: Array[Dictionary]) -> void:
 	_state = State.NOTICING_PLAYER
-	_armed = false
+	start_cooldown()  # the cooldown starts at the greeting bubble (and disarms the greeting)
 	_notice_elapsed = 0.0
 	_face_player(cell, player, facing, out)
 	if not _notice_bubble.is_empty():
@@ -451,11 +480,11 @@ func _tick_returning(dt: float, cell: Vector2i, moving: bool, out: Array[Diction
 		_begin_leg(cell, out)
 
 
-## Leaves NOTICING or INTERACTING: RETURNING_TO_ROUTINE, and the cooldown starts.
+## Leaves NOTICING or INTERACTING: RETURNING_TO_ROUTINE. The cooldown is not touched here: a
+## notice's cooldown started at the bubble, and only a closed conversation starts a fresh one.
 func _start_returning() -> void:
 	_state = State.RETURNING_TO_ROUTINE
 	_resume_left = maxf(float(_routine["resume_delay_s"]), 0.0)
-	_cooldown_left = maxf(float(_routine["cooldown_s"]), 0.0)
 
 
 ## Emits a face toward the player when it is known and the NPC isn't already facing them.

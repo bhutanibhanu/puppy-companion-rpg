@@ -114,7 +114,7 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["color"], "#c0607a")
 	assert_eq(emma["dialogue_id"], "npc.emma")
 	assert_eq(emma["lines"], ["Oh, hi there! Lovely day for a walk."] as Array[String])
-	assert_eq(emma["notice_bubble"], "Oh, hello!")
+	assert_eq(emma["notice_bubble"], "Aww, is that your puppy? He's adorable!")
 	assert_eq(emma["route"].size(), 5)
 	# Markers only: the graybox cell fallbacks were dropped once world-m1's markers merged (A-015).
 	assert_eq(emma["route"][0], {"marker": "waypoint:park_bench", "cell": WorldGrid.NO_CELL,
@@ -227,6 +227,72 @@ func test_blocked_replans_loads_as_an_int() -> void:
 		assert_eq(routine["blocked_replans"], int(value), str(value))
 		assert_true(routine["blocked_replans"] is int, "%s normalizes to an int" % [value])
 		assert_eq(routine["blocked_retries"], 2, "the other keys keep their defaults")
+
+
+# --- step_time_s (npc-m2 T8, design §7) ---
+
+func test_step_time_defaults_to_the_grid_movers_pace() -> void:
+	assert_eq(NpcDB.DEFAULT_STEP_TIME_S, 0.15)
+	assert_eq(NpcDB.MAX_STEP_TIME_S, 2.0)
+	var db: NpcDB = NpcDB.from_data(_base(), SRC)
+	assert_eq(db.get_errors(), PackedStringArray())
+	var def: Dictionary = db.get_def("bad")
+	assert_true(def.has("step_time_s"), "always present")
+	assert_eq(def["step_time_s"], 0.15)
+	assert_true(def["step_time_s"] is float)
+	assert_eq(def["routine"], {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
+			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2},
+			"a def without the key is unchanged elsewhere")
+	assert_eq(def["color"], NpcDB.DEFAULT_COLOR)
+	assert_eq(def["route"].size(), 2)
+	assert_eq(NpcDB.load_dir(FIXTURES + "good").get_def("bob")["step_time_s"], 0.15)
+
+
+func test_step_time_accepts_numbers_in_range() -> void:
+	var cases: Array = [[0.30, 0.30], [0.25, 0.25], [1, 1.0], [1.0, 1.0], [2, 2.0], [2.0, 2.0],
+			[0.001, 0.001]]
+	for c: Array in cases:
+		var d: Dictionary = _base()
+		d["step_time_s"] = c[0]
+		var db: NpcDB = NpcDB.from_data(d, SRC)
+		assert_eq(db.get_errors(), PackedStringArray(), "%s loads" % [c[0]])
+		var got: Variant = db.get_def("bad")["step_time_s"]
+		assert_eq(got, c[1], "%s" % [c[0]])
+		assert_true(got is float, "%s normalizes to a float" % [c[0]])
+
+
+func test_step_time_bad_values_skip_the_whole_npc_and_name_the_key() -> void:
+	var cases: Array = [0, 0.0, -0.3, -1, 2.001, 5, "0.3", true, false, null, [0.3]]
+	for value: Variant in cases:
+		var d: Dictionary = _base()
+		d["step_time_s"] = value
+		_rejects(d, ["step_time_s must be a number > 0 and <= 2.0"])
+
+
+func test_step_time_bad_value_in_one_file_does_not_stop_another_file_loading() -> void:
+	var bad_path: String = "user://npc_m2_t8_bad.json"
+	var f := FileAccess.open(bad_path, FileAccess.WRITE)
+	assert_true(f != null, "the scratch file opens")
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"id": "npc_m2_t8_bad", "name": "Bad", "scene": "s",
+			"route": [{"cell": [1, 1]}, {"cell": [2, 1]}], "step_time_s": "0.3"}))
+	f.close()
+	var db: NpcDB = NpcDB.load_files(PackedStringArray([bad_path, FIXTURES + "good/alice.json"]))
+	DirAccess.remove_absolute(bad_path)
+	assert_eq(db.list_ids(), PackedStringArray(["alice"]), "only the broken NPC is skipped")
+	assert_false(db.has("npc_m2_t8_bad"))
+	_assert_error(db.get_errors(), [bad_path, "npc 'npc_m2_t8_bad'", "step_time_s"])
+	assert_eq(db.get_errors().size(), 1)
+	assert_eq(db.get_def("alice")["step_time_s"], 0.15)
+
+
+func test_step_time_shipped_emma_loads_clean_with_a_positive_float() -> void:
+	var db: NpcDB = NpcDB.load_default()
+	assert_eq(db.get_errors(), PackedStringArray())
+	var step: Variant = db.get_def("emma")["step_time_s"]
+	assert_true(step is float)
+	assert_true(step > 0.0 and step <= NpcDB.MAX_STEP_TIME_S)
 
 
 func test_list_for_scene_and_queries() -> void:

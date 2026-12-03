@@ -22,6 +22,8 @@
 ##   dialogue_id   String (default "", reserved for the dialogue lane)
 ##   lines         Array of non-empty Strings (default [], placeholder lines)
 ##   notice_bubble String (default "")
+##   step_time_s   Number > 0 and <= MAX_STEP_TIME_S (a bool is not a number), seconds per tile
+##                 (default DEFAULT_STEP_TIME_S, GridMover's own step time; npc-m2 T8)
 ##   routine       Object of ROUTINE_DEFAULTS keys, each optional (default filled in)
 ## A waypoint is {marker?: non-empty String, cell?: [int x, int y], wait_s?: number >= 0,
 ## activity?: one of ACTIVITIES, face?: one of FACINGS}. It needs a marker, a cell, or both.
@@ -30,6 +32,7 @@
 ##
 ## Normalized def (what get_def / list_for_scene return, deep copies, no comment keys):
 ##   {id, name, scene, color, dialogue_id, lines: Array[String], notice_bubble,
+##    step_time_s: float (always present, DEFAULT_STEP_TIME_S when the file has none),
 ##    route: [{marker: String ("" if absent), cell: Vector2i (WorldGrid.NO_CELL if absent),
 ##             wait_s: float, activity: String ("idle" if absent), face: String ("" if absent)}],
 ##    routine: {notice_radius: int, notice_max_s: float, cooldown_s: float,
@@ -72,11 +75,17 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const DEFAULT_DIR: String = "res://data/npcs/"
 const DEFAULT_COLOR: String = "#a0a0a0"
 const DEFAULT_ACTIVITY: String = "idle"
+## Seconds per tile: the default is GridMover.step_time's (a def without the key walks as before),
+## the maximum is a sanity cap.
+const DEFAULT_STEP_TIME_S: float = 0.15
+const MAX_STEP_TIME_S: float = 2.0
 const ACTIVITIES: Array[String] = ["idle", "stand", "sit", "look_around"]
 const FACINGS: Array[String] = ["up", "down", "left", "right"]
 ## Provisional tuning numbers (A-016, blocked_* tuned after the T9 visual check). Ints stay ints,
 ## seconds are floats. blocked_retries: failed step attempts in a row before a re-plan (2 = the
 ## first attempt plus one retry); blocked_replans: the most re-plans per leg (NpcRoutine header).
+## cooldown_s: the greeting cooldown starts at the greeting bubble; a closed conversation starts a
+## fresh one (NpcRoutine header).
 const ROUTINE_DEFAULTS: Dictionary = {
 	"notice_radius": 2,
 	"notice_max_s": 6.0,
@@ -88,7 +97,7 @@ const ROUTINE_DEFAULTS: Dictionary = {
 }
 const REQUIRED_KEYS: Array[String] = ["id", "name", "scene", "route"]
 const NPC_KEYS: Array[String] = ["id", "name", "scene", "color", "dialogue_id", "lines",
-		"notice_bubble", "route", "routine"]
+		"notice_bubble", "step_time_s", "route", "routine"]
 const WAYPOINT_KEYS: Array[String] = ["marker", "cell", "wait_s", "activity", "face"]
 const MIN_WAYPOINTS: int = 2
 const WAYPOINT_PREFIX: String = "waypoint:"
@@ -325,6 +334,7 @@ func _normalize(d: Dictionary, errs: PackedStringArray) -> Dictionary:
 		"dialogue_id": _opt_string(d, "dialogue_id", errs),
 		"lines": [] as Array[String],
 		"notice_bubble": _opt_string(d, "notice_bubble", errs),
+		"step_time_s": DEFAULT_STEP_TIME_S,
 		"route": [] as Array[Dictionary],
 		"routine": ROUTINE_DEFAULTS.duplicate(true),
 	}
@@ -334,6 +344,13 @@ func _normalize(d: Dictionary, errs: PackedStringArray) -> Dictionary:
 			def["color"] = color.to_lower()
 		else:
 			errs.append("color must be \"#rrggbb\", got %s" % _fmt(color))
+	if d.has("step_time_s"):
+		var step: Variant = d["step_time_s"]
+		if _is_number(step) and float(step) > 0.0 and float(step) <= MAX_STEP_TIME_S:
+			def["step_time_s"] = float(step)
+		else:
+			errs.append("step_time_s must be a number > 0 and <= %s, got %s" % [
+					MAX_STEP_TIME_S, _fmt(step)])
 	if d.has("lines"):
 		var lines: Variant = d["lines"]
 		if not lines is Array:

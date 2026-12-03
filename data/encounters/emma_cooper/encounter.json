@@ -1,0 +1,63 @@
+{
+	"_provisional": true,
+	"_note": "Content of the Emma and Cooper encounter (spec 02). Observation lines describe only what the graybox draws: an emote above a dog (? curious, ! excited, ... uneasy), a dog stepping toward or away or standing still, and the distance in words. They contain no digits (spec 02 §7). Emma's spoken lines are in dialogue.json. Numbers are in tuning.json. Read by scripts/encounter/encounter_db.gd.",
+	"encounter_id": "emma_cooper",
+	"npc": "emma",
+	"dog": {"name": "Cooper", "temperament": "playful", "color": "#c8a064"},
+	"outcomes": ["POSITIVE_GREETING", "CALM_OBSERVATION", "SUCCESSFUL_INTERVENTION", "OVERWHELMED", "DECLINED"],
+	"tags": [
+		"asked_questions", "observed_first", "declined_politely", "watched_from_distance",
+		"approached_gradually", "noticed_discomfort", "stepped_back", "asked_owner", "ended_early",
+		"pushed_past_discomfort", "recovered", "greeted", "walked_away"
+	],
+	"cooper_states": {
+		"_note": "What Cooper shows in each state. emote is an emote kind from behavior.json or \"\". move is none, approach, retreat or still.",
+		"CALM": {"emote": "", "move": "still"},
+		"EXCITED": {"emote": "excited", "move": "approach"},
+		"PULLING": {"emote": "excited", "move": "still"},
+		"SETTLED": {"emote": "", "move": "still"},
+		"GREETING": {"emote": "excited", "move": "still"}
+	},
+	"puppy_tiers": {
+		"_note": "What the puppy shows at each reaction tier. Tier 0 picks its emote kind by temperament, with default for the others. Temperament only picks the style.",
+		"tier_0": {"emote": {"playful": "excited", "default": "curious"}, "move": "none"},
+		"tier_1": {"emote": "uneasy", "move": "none"},
+		"tier_2": {"emote": "uneasy", "move": "retreat"}
+	},
+	"distance_phrases": {
+		"observation": "far apart",
+		"approach": "a few steps apart",
+		"close": "right next to each other"
+	},
+	"observations": [
+		{"id": "puppy_tier0_playful", "who": "puppy", "state": "tier_0", "cue": {"emote": "excited", "move": "none"},
+			"line": "Your puppy looks excited and stays put."},
+		{"id": "puppy_tier0_default", "who": "puppy", "state": "tier_0", "cue": {"emote": "curious", "move": "none"},
+			"line": "Your puppy looks curious and stays put."},
+		{"id": "puppy_tier1", "who": "puppy", "state": "tier_1", "cue": {"emote": "uneasy", "move": "none"},
+			"line": "Your puppy looks uneasy and stays put."},
+		{"id": "puppy_tier2", "who": "puppy", "state": "tier_2", "cue": {"emote": "uneasy", "move": "retreat"},
+			"line": "Your puppy looks uneasy and takes a step back."},
+		{"id": "cooper_calm", "who": "cooper", "state": "CALM", "cue": {"emote": "", "move": "still"},
+			"line": "Cooper stands calmly next to Emma."},
+		{"id": "cooper_excited", "who": "cooper", "state": "EXCITED", "cue": {"emote": "excited", "move": "approach"},
+			"line": "Cooper looks excited and steps toward your puppy."},
+		{"id": "cooper_pulling", "who": "cooper", "state": "PULLING", "cue": {"emote": "excited", "move": "still"},
+			"line": "Cooper is excited and stands still as far forward as he can go."},
+		{"id": "cooper_settled", "who": "cooper", "state": "SETTLED", "cue": {"emote": "", "move": "still"},
+			"line": "Cooper stands still and calm."},
+		{"id": "cooper_greeting", "who": "cooper", "state": "GREETING", "zone": "close", "cue": {"emote": "excited", "move": "still"},
+			"line": "Cooper and your puppy stand next to each other."}
+	],
+	"menus": {
+		"_note": "Action ids the actions menu may offer, with their labels.",
+		"continue": {"label": "Continue slowly"},
+		"give_room": {"label": "Give them more room"},
+		"ask_owner": {"label": "Ask Emma to hold Cooper"},
+		"end": {"label": "End"},
+		"keep_watching": {"label": "Keep watching"},
+		"say_hi": {"label": "Go say hi after all"},
+		"watch_here": {"label": "Watch from here"},
+		"goodbye": {"label": "Say goodbye"}
+	}
+}
