@@ -13,7 +13,8 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
   Read it before scoping, planning or building.
 - **Required reading for every lane** (mvp-plan §11): the plan; the owner-decision specs
   [`06`](docs/specs/06-owner-decisions-2026-11-16.md) and
-  [`07`](docs/specs/07-owner-decisions-2026-11-16.md), the art-direction spec
+  [`07`](docs/specs/07-owner-decisions-2026-11-16.md), [`08`](docs/specs/08-owner-decisions-2026-12-03.md)
+  (temperament and stats), the art-direction spec
   [`05`](docs/specs/05-art-direction.md) (for anything visual), and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
   (ownership, contracts, shared interface §11); `docs/GAME_DESIGN.md`; `docs/lanes/<lane>.md`.
 - **Precedence:** specs (a newer approved spec supersedes older requirements only where it
@@ -44,7 +45,8 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
   routines and memory, v2), `04-owner-decisions-2026-11-09.md` (dialogue style, Day 1 gating),
   `06-owner-decisions-2026-11-16.md` (the first outing), `07-owner-decisions-2026-11-16.md`
   (saving deferred, camera-fix deferred), `05-art-direction.md` (art direction, approved with art
-  package v1.1, 2026-11-16).
+  package v1.1, 2026-11-16), `08-owner-decisions-2026-12-03.md` (temperament assigned randomly, debug-only
+  stat controls).
   Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
   contract: `docs/visual-direction.md`. **Plan (authoritative): `docs/mvp-plan.md`.** Big decisions:
@@ -62,6 +64,7 @@ headless Godot runs have hung in this environment (a test awaiting a signal that
 | Test suite | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd` | `N passed, 0 failed`, exit 0. `push_error` lines from error-path tests are expected. |
 | Filtered tests | the suite command plus `-- <path-substring> ...` | Only matching test files run. |
 | Boot smoke | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300` | Exit 0 and zero `ERROR` lines. |
+| Import art | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import` | Exit 0 in a few seconds. Run once in **every** new clone or worktree, and again after pulling new art, whether or not the lane edits art. Needed before texture-dependent tests and before the boot smoke once any scene references a real PNG or font (D-060, `docs/lanes/art.md`). |
 | Play | `/Applications/Godot.app/Contents/MacOS/Godot --path .` (or open the folder in the editor, F5) | Boots into the graybox house. |
 
 Run the suite before every commit, and the boot smoke when scenes or boot code change.
@@ -83,9 +86,11 @@ Don't leave Godot processes running.
 - **Grid:** actors vacate the grid before they are freed. Blocked moves only turn, never
   push (D-020).
 - **Camera:** call `FollowCamera.refresh()` after changing `zoom` (D-023).
-- **Art:** strictly free. Real PNGs must be imported through the editor, because headless
-  `--import` hangs here (D-022, OQ-D6). A fur palette-ramp change to `breeds.json` is a
-  contract change (OQ-D12).
+- **Art:** strictly free. Real PNGs and fonts need one scripted import per clone or worktree (see
+  Commands, D-060), because `.godot/imported/` is gitignored. Commit each `.import` file and every
+  `.uid` file next to a script (never ignore `*.uid`). Never set a node's `texture_filter` to Linear. A
+  fur palette-ramp change to `breeds.json` is a contract change (OQ-D12). CI and export coverage of
+  the import step is still open (OQ-D6, OQ-D5, OQ-D3).
 - **Tests:** `tests/**/test_*.gd` extending `res://tests/test_case.gd`, `test_*` methods,
   strict `assert_eq`. Every `await` has a frame or time budget. Inject fresh
   `SceneRouter`/`UI` instances (`preload(...).new()`) instead of using the autoloads, and inject
@@ -115,6 +120,9 @@ themselves are unchanged.
   before writing anything. **Never write or commit a lane's files in the main checkout.** If
   `EnterWorktree` fails, stop and tell the owner to run
   `cd ../puppy-companion-rpg-<slug> && claude`, then `/pipeline`.
+- **After the worktree exists, run the import step once there** (Commands table), in every lane,
+  including lanes that don't edit art. Once real art is on `main`, tests that load textures (and the
+  boot smoke, once scenes reference art) fail without it, and those failures are not the lane's.
 - When Scope's handoff says "run `/pipeline` again from that worktree", don't stop. You're
   already in it, so continue in this chat.
 
