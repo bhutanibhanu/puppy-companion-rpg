@@ -197,3 +197,35 @@ them today.
   - The `docs/workflow/lanes.md` marker-prefix list and §10 summary don't mention `waypoint:`
     or the camera helper yet. That file is integrator-owned.
   - After npc-m1 merges, check its `data/npcs/` waypoint names against the table above.
+
+## world-m2 (scoped 2026-12-03): published interface, provisional until the PR merges
+
+Design: [`docs/features/world-m2/design.md`](../features/world-m2/design.md) (owner-approved with amendments). Plan and
+status: [`docs/features/world-m2/progress.md`](../features/world-m2/progress.md). Nothing below is built yet. The marker
+names, ids and flags are the contract; cells are pinned by tests once built.
+
+**For puppy-m2 (the agreed discovery seam, from its design §4.4 request, adopted unchanged):**
+- Every discovery is an Interactable in the node group **`discovery`**, with `interaction_id = dialogue_id =
+  "neighborhood.discovery.<id>"`, `<id>` in `hedgehog`, `cat`, `duckling`, `frog`, `bunny`. Key your flag on that string
+  (`puppy.discovered.<interaction_id>`).
+- **No `Events` signal and no core change.** The dog's existing E notice (`Events.interaction_requested`) is the trigger.
+- **World does nothing to the puppy:** no `react`, no stat, no lookup. Your reaction and the Confidence reward are the
+  only puppy response, and a repeat visit may show a reaction but never awards Confidence again (your guard).
+- World writes `walk.discovered.<id>` (True) once, **after the discovery dialogue ends**, so a dialogue variant can tell
+  first from repeat visits. Don't use it as your guard. The sign (`neighborhood.sign`, `neighborhood.park_sign`) is not in
+  the group.
+
+**For day-flow and others:** flags `walk.discovered.<id>` (five ids above) and `walk.arrived_park` (set when the park
+arrival moment starts, once). Read them with `GameState.get_flag`. They are the reflection's source for "what you found"
+(lanes.md §11 S9).
+
+**For art:** see `docs/lanes/art.md` "Requests from world-m2": the six markers, the R1 tile-resolver request and the
+bounded `assets/discoveries/` import.
+
+**Map additions (planned):** markers `object:discovery_<id>` ×5 and `object:park_sign` (tile `object` or `sign`, so no
+tile id changes) and `area:park_arrival` on the two gate cells (10,13) and (11,13). Cells: hedgehog (3,8), cat (11,8),
+duckling (12,18), frog (7,19), bunny (17,18), park sign (9,8).
+
+**Contract changes (planned):** `tests/core/test_interactable.gd` per-scene table (neighborhood 1 → 8 rows).
+`assets/discoveries/*` and `CREDITS.md` rows (art's tree). Nothing in `scripts/core/`, npc, encounter, puppy, dialogue or
+art code.
