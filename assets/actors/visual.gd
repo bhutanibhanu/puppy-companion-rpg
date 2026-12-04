@@ -117,6 +117,32 @@ func _enter_tree() -> void:
 			bind(actor.get_node_or_null("GridMover"), actor.get_node_or_null("Body") as Control)
 
 
+# --- Loading helpers (shared by the actor visuals) ---------------------------------------------
+
+## Is `path` loadable? In a checkout the `.import` file names the imported file, which exists only after
+## the import step (D-060); in an exported build there is no `.import` and the resource remap answers.
+static func is_loadable(path: String) -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(path + ".import") != OK:
+		return ResourceLoader.exists(path)
+	var dest: Variant = cfg.get_value("remap", "path", "")
+	return dest is String and not (dest as String).is_empty() and FileAccess.file_exists(dest as String)
+
+
+## The texture at `path`, or null when it is not imported (no engine error; the caller reports once).
+static func load_texture(path: String) -> Texture2D:
+	return load(path) as Texture2D if is_loadable(path) else null
+
+
+## The parsed JSON object at `path`, or {} with a push_error naming the file when it is missing or not an object.
+static func read_json(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if parsed is Dictionary:
+		return parsed
+	push_error("Visual: %s is missing or not a JSON object" % path)
+	return {}
+
+
 # --- Layers --------------------------------------------------------------------------------------
 
 ## Adds a sprite layer on top of the existing ones and returns it. `sheets` maps pose -> Texture2D.

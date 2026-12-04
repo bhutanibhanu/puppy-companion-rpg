@@ -39,7 +39,7 @@ PR 2
 - [x] T7 — Art tile set with the same ids and solidity
 - [x] T8 — Variant resolver and the `world_map.gd` call
 - [x] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
-- [ ] T10 — Player visual: sheets, clothing layers, scene integration
+- [x] T10 — Player visual: sheets, clothing layers, scene integration
 - [ ] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - [ ] T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - [ ] T13 — Retriever review pack (G3: owner review)
@@ -182,7 +182,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `player.tscn` SHALL keep `Body` (hidden), `FacingIndicator` (hidden), `GridMover` and its script unchanged, and `test_grid_mover`, `test_main_boot` and every other existing test SHALL pass unchanged.
   - WHEN the player is 16×32 on a cell, the feet SHALL sit on the cell's bottom edge (frame bottom at +8 relative to the origin), checked by the `Visual`'s rect.
 - **Tests:** `test_player_visual` (preset→sheet, per-layer tint, feet anchor, hidden Body untouched); suite; boot smoke; a movie-mode capture of the four presets side by side at 3×.
-- **Status:** todo
+- **Status:** done (2026-12-03). Five layer sheets per preset (`body`, `bottom`, `shoes`, `top`, `hair`; walk 64×128 and idle 32×128) in `assets/characters/`, 40 PNGs with `.import`. The package ships only the baked sheets and the raw cyanowl frames, so the layers were produced by re-running the package's own fit (rows dropped, crop) on each layer separately, with a scratch script outside the repo; composited with the preset's default colours they equal the package's delivered sheets pixel for pixel (0 differing pixels on all 8 sheets), and `test_player_visual` re-checks the male_light walk sheet against `assets/proof/player_male_light_walk.png`. `assets/characters/players.json` (preset → sheet prefix, layer order, which layers take `top_color` / `bottom_color`), `assets/actors/player_visual.gd` (reads `GameState.player` each frame, rebuilds on a preset change, never tints body, shoes or hair), `player.tscn` adds `Visual` after `FacingIndicator` and hides `Body` and `FacingIndicator`. `data/player/presets.json` unchanged. 12 tests in `tests/art/test_player_visual.gd`. Capture of the four presets: with the first visible update after T11.
 
 ### T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - **Goal:** the puppy and Cooper show the delivered (labelled placeholder) sheets with the pose table, hop and emote icons, with every public behavior unchanged.
