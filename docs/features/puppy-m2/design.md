@@ -159,8 +159,9 @@ chooses the **style** at normal stress (08 §3, 01 §2C). `describe()` says what
 |---|---|
 | **Target** | A discovery is an `Interactable` node (scripts/core/interactable.gd) that world-m2 puts in the group **`discovery`** (`groups=["discovery"]` in its `.tscn`, no code). |
 | **Target id** | Its **`interaction_id`**, used verbatim. It must be non-empty and unique among discoveries. The existing dotted style (`neighborhood.bird_bath`) is fine. The puppy lane treats it as an opaque string and never parses it. |
-| **Trigger** | The player's E on it: the dog hears `Events.interaction_requested(target)` (as for the notice reaction today). Or world-m2 may call `DogController.react_to_discovery(target) -> bool` directly (same rules). Either way the puppy must be placed and following (not held, not an NPC dog), the encounter must not be active, and the target's first cell must be within `follow.leash_max` of the dog. |
-| **Reaction** | `react_to_discovery` returns true if the reaction started (watching, or going). False (nothing happens, nothing recorded) otherwise. A discovery with no valid cell or id is ignored with a warning. |
+| **Trigger** | **One path only: the player's E on it.** The dog hears `Events.interaction_requested(target)` (as for the notice reaction today). There is **no public direct-call API** and no new `Events` signal. world-m2 makes no extra call after its dialogue (agreed with world-m2, 2026-12-03). The puppy must be placed and following (not held, not an NPC dog), the encounter must not be active, and the target's first cell must be within `follow.leash_max` of the dog. |
+| **Reaction** | The reaction starts (watching, or going) or nothing happens and nothing is recorded. A discovery with no valid cell or id is ignored with a warning. **Repeat reactions are allowed** (every E on a discovery may react again), **but a repeat never repeats the reward** (the flag below). |
+| **Who owns what** | **world-m2 owns the visit flags (`walk.discovered.<id>`) and the dialogue. The puppy lane owns the investigation behavior and the once-only Confidence reward** (`puppy.discovered.<id>`). Neither reads or writes the other's flag. |
 | **Flag** | **`puppy.discovered.<interaction_id>`**, a Bool `true` in `GameState.flags`, **written only by the puppy lane**, **only once the investigation has completed** (below). Read it to know the puppy has investigated. world-m2's own `walk.discovered.<id>` is a different flag that world-m2 writes (through its dialogue effects) and the puppy lane **never reads or writes** it. The two never block each other. |
 | **Reward** | `confidence +2` through `GameState.puppy.apply`, once per id, at the moment the flag is written. |
 | **What world-m2 must not do** | Apply Confidence for a discovery itself. Rename an id after it ships. |
@@ -324,7 +325,7 @@ it later (`pose_cue_enabled`-style switch `leash_line_enabled`, §6).
 
 | Where | Addition |
 |---|---|
-| `DogController` | `POSES`, `get_pose()`, signal `pose_changed(pose)`, `pose_cue_enabled`, `leash_line_enabled`, `get_rest_toward()`, `react_to_discovery(target) -> bool`, `kneel() -> bool` (also driven by E), `get_kneel_cooldown() -> float`, `play_homecoming() -> String`, injectable `ui`, `state` (`PuppyState`, default `GameState.puppy`), `memory` (`NpcMemory`), `encounter_probe` (`Callable`) |
+| `DogController` | `POSES`, `get_pose()`, signal `pose_changed(pose)`, `pose_cue_enabled`, `leash_line_enabled`, `get_rest_toward()`, `kneel() -> bool` (also driven by E), `get_kneel_cooldown() -> float`, `play_homecoming() -> String`, injectable `ui`, `state` (`PuppyState`, default `GameState.puppy`), `memory` (`NpcMemory`), `encounter_probe` (`Callable`) |
 | `PuppyBrain` | `set_conditions(stressed, tired)`, action type `lie_down`, activity `lie_down`, the new describe keys |
 | `BehaviorData` | `EMOTE_KINDS` gains `happy` and `sleepy`, `DESCRIBE_KEYS` gain the keys in §4.8 |
 | New | `PuppyNeeds`, `NeedsData`, `data/puppy/needs.json`, `Leash`, `LeashLine` |

@@ -221,7 +221,7 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
 - **Target:** an `Interactable` in the group **`discovery`** (`groups=["discovery"]` in the `.tscn`, no code).
 - **Id:** its `interaction_id`, used verbatim, non-empty, unique among discoveries, never renamed after it ships. The dotted
   style (`neighborhood.bird_bath`) is fine. I treat it as an opaque string.
-- **Trigger:** the player's E (the dog hears `Events.interaction_requested`), or you call `DogController.react_to_discovery(target)`.
+- **Trigger:** the player's E **only** (the dog hears `Events.interaction_requested`). There is no direct-call API and no new `Events` signal. world-m2 removed its extra post-dialogue react call (agreed 2026-12-03). Repeat reactions are allowed, repeat rewards are not.
   The puppy must be placed and following, not held, not in an active encounter, within `follow.leash_max` of the target's first cell.
 - **Flag:** `puppy.discovered.<interaction_id>`, a Bool, **written only by the puppy lane, only after a completed investigation**
   (a blocked or cancelled attempt writes nothing and can be retried). It is **not** your `walk.discovered.<id>`. I never read or

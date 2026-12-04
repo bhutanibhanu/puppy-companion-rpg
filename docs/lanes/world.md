@@ -204,7 +204,8 @@ Canonical text: `docs/lanes/puppy.md` (`git show feat/puppy-m2:docs/lanes/puppy.
 
 - Put each discovery `Interactable` in the group **`discovery`** (`groups=["discovery"]` in its `.tscn`).
 - Its **`interaction_id`** is the discovery id, used verbatim by the puppy lane: non-empty, unique, never renamed after shipping.
-- Trigger: the player's E, or call `DogController.react_to_discovery(target) -> bool`.
+- Trigger: **the player's E only.** The dog hears `Events.interaction_requested`. There is no direct-call API and no new `Events` signal, and world-m2 makes no extra react call after its dialogue (agreed 2026-12-03).
+- Ownership: **world owns the visit flags (`walk.discovered.<id>`) and the dialogue. The puppy lane owns the investigation and the once-only Confidence reward.** Repeat reactions are allowed, repeat rewards are not.
 - The puppy lane alone writes **`puppy.discovered.<interaction_id>`** (after a completed investigation) and alone applies the
   Confidence reward (+2, once). Your `walk.discovered.<id>` is a different flag: I never read or write it. Don't apply Confidence
   for a discovery yourself.
