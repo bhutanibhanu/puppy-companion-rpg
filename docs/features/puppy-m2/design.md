@@ -101,7 +101,7 @@ naming file and key, keep messages in `get_errors()`, a bad key keeps its built-
 | `discovery` | `go_confidence_min` 40, `confidence_gain` 2, `watch_s` per temperament (curious 0, playful 0.4, cautious 1.5), `max_total_s` 6 (a safety cap) |
 | `kneel` | `stress_relief` 8, `bond_scale` 1.0 (relief = `stress_relief × (1 + bond/100 × bond_scale)`, so Bond 50 gives 12, Bond 0 gives 8), `cooldown_s` 20, `range_cells` 2, `feedback_every_s` 4 |
 | `recognition` | `radius_cells` 3, `rearm_s` 30, `scan_every_s` 0.5 |
-| `homecoming` | the order and the poses (§4.7) |
+| `homecoming` | `max_steps` 8 (the longest walk to the bed cell), the order and the poses (§4.7) |
 
 ### 4.1a Encounter suspension (C1)
 
