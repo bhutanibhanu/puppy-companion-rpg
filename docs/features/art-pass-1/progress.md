@@ -38,7 +38,7 @@ PR 2
 - [x] T6 — Intake A: tile sheets, props, credits cross-check test
 - [x] T7 — Art tile set with the same ids and solidity
 - [x] T8 — Variant resolver and the `world_map.gd` call
-- [ ] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
+- [x] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - [ ] T10 — Player visual: sheets, clothing layers, scene integration
 - [ ] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - [ ] T12 — Retriever: redrawn silhouette, sit and uneasy poses
@@ -170,7 +170,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `Visual` SHALL never write `Body`, `FacingIndicator`, or any gameplay state.
   - Frames SHALL be placed on whole pixels.
 - **Tests:** `test_visual`: row per facing; cadence at two `step_time` values; idle after finish; hop offset follow; no writes to Body (its color and size unchanged after a run); integer positions. Driven by manual `advance(dt)`, no real-time waits.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/actors/visual.gd` (`Node2D` `Visual`, layers added with `add_layer(id, sheets, tint)`, pose sheets with an idle fallback, `bind(mover, body)` in `_ready` to the actor's `GridMover` and `Body`). Reads only `facing_changed`, `step_started`, `step_finished`, `step_time` (at each `step_started`) and `Body.position`; walk frame every `step_time / 2`; idle at finish; a step that starts again within 0.05 s keeps the walk cycle; a walk with no finish 0.25 s after `step_time` returns to idle (a mover re-placed mid-step emits none). 17 tests in `tests/art/test_visual.gd` against `tests/fixtures/art/visual_fixture.tscn` with synthetic sheets (no import needed). Suite 1338 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Side fix: `ArtTileset.build()` builds once per process (see `docs/lanes/art.md` T9 notes), because the per-world rebuild cost 10 ms and made the npc lane's wall-clock step test fail.
 
 ### T10 — Player visual: sheets, clothing layers, scene integration
 - **Goal:** the four presets walk and idle with their own sheets, and clothing colors tint only the clothing layers.

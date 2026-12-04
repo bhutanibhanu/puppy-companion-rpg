@@ -174,11 +174,18 @@ static func missing_message(missing: Array) -> String:
 		", ".join(missing), PROCEDURE_DOC]
 
 
-## A new TileSet: TILE_SIZE tiles, the bool custom data layer `solid`, one atlas source per baked sheet
+## The TileSet built by the first build() call.
+static var _cached: TileSet = null
+
+
+## The art TileSet: TILE_SIZE tiles, the bool custom data layer `solid`, one atlas source per baked sheet
 ## (separation 1, region 16) and the props source, and one tile for every piece with its `solid`.
-## Null (one push_error) when art is not imported. Built fresh each call, so nothing is cached across
-## scenes.
+## Null (one push_error) when art is not imported. Built once per process and then shared by every
+## world's `Art` and `Ground` layers (nothing writes to it after it is built). Building it for each world
+## cost about 10 ms per scene build, which tipped the npc lane's wall-clock step test (T9 measurement).
 static func build() -> TileSet:
+	if _cached != null:
+		return _cached
 	var missing: Array[String] = missing_files()
 	if not missing.is_empty():
 		push_error(missing_message(missing))
@@ -208,6 +215,7 @@ static func build() -> TileSet:
 		if not atlas.has_tile(coords):
 			atlas.create_tile(coords)
 		atlas.get_tile_data(coords, 0).set_custom_data(WorldGrid.SOLID_LAYER, is_solid(piece))
+	_cached = tile_set
 	return tile_set
 
 

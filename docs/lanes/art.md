@@ -235,3 +235,13 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
 - Signal `closed()`. Keyboard only. The panel is a `Control` that the caller adds to its own UI layer and then opens with `open()`.
 - The text names every non-CC0 or modified asset group in `assets/` (today: Frakassets "Free Pets Pack", CC BY 4.0, recoloured; later also the redrawn Retriever)
   and the CC0 credits. A test fails when `credits.txt` and `CREDITS.md` disagree.
+
+## T9 notes (2026-12-03)
+
+- `assets/actors/visual.gd` is the shared base of every actor `Visual` (player, dogs, later NPCs). API: `add_layer(id, sheets, tint)`, `set_layer_tint`,
+  `set_pose` / `clear_pose` (extra poses, a step still shows walk), `get_pose()`, `get_row()`, `get_col()`, `get_rect()`, `advance(dt)`. It binds in `_ready` to
+  the actor root's `GridMover` and `Body` and reads nothing else. Walk frame every `step_time / 2`, read at each `step_started`; a step that starts within 0.05 s of
+  the last finish keeps the cycle; a walk with no `step_finished` 0.25 s after `step_time` returns to idle (a re-placed or released mover emits none).
+- **`ArtTileset.build()` now builds once per process** and every world's `Art` and `Ground` layers share the one `TileSet` (nothing writes to it). Measured: about 10 ms
+  per scene build before, 0.4 ms after. The ten milliseconds pushed `tests/npc/test_npc_actor.gd::test_one_real_step_takes_the_defs_step_time` (npc lane, wall clock: the
+  tween's first delta includes the scene build) over its margin, 5 failures in 5 runs with the resolver on and 0 in 3 with it off. That test is unchanged.
