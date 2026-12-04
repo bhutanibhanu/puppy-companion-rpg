@@ -256,9 +256,9 @@ func get_activity() -> String:
 
 
 ## Starts (or replaces) a reaction of `kind` for `react_s`, in any base state. Returns false and
-## changes nothing (with a warning) when `kind` isn't a BehaviorData emote kind.
+## changes nothing (with a warning) when `kind` isn't a BehaviorData dog emote kind.
 func react(kind: String) -> bool:
-	if not BehaviorData.is_emote_kind(kind):
+	if not BehaviorData.is_dog_emote_kind(kind):
 		push_warning("PuppyBrain: unknown reaction kind \"%s\"" % kind)
 		return false
 	_reaction_kind = kind

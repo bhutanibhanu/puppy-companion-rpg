@@ -1,5 +1,5 @@
 {
-	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: one bad value per listed key, every other key valid and different from the defaults. Bad: timing.idle_delay_s (string), timing.react_s (0), timing.sniff_s (negative), emotes.curious (empty), emotes.uneasy (number), describe.follow (empty), describe.held (number), describe.idle_hop (missing), describe.zzz_unknown and the extra_section top-level key (unknown).",
+	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: one bad value per listed key, every other key valid and different from the defaults (the kneel section is fully valid). Bad: timing.idle_delay_s (string), timing.react_s (0), timing.sniff_s (negative), emotes.curious (empty), emotes.uneasy (number), describe.follow (empty), describe.held (number), describe.idle_hop (missing), describe.zzz_unknown and the extra_section top-level key (unknown).",
 	"extra_section": {},
 	"timing": {
 		"_note": "hop_px is valid and must load as 5.0.",
@@ -11,7 +11,9 @@
 	"emotes": {
 		"curious": "",
 		"excited": "!!",
-		"uneasy": 3
+		"uneasy": 3,
+		"happy": "<3!",
+		"sleepy": "zz"
 	},
 	"describe": {
 		"follow": "",
@@ -25,6 +27,25 @@
 		"held": 7,
 		"held_approach": "Fixture {name} held_approach.",
 		"held_retreat": "Fixture {name} held_retreat.",
+		"idle_lie_down": "Fixture {name} idle_lie_down.",
+		"react_happy": "Fixture {name} react_happy.",
+		"react_sleepy": "Fixture {name} react_sleepy.",
+		"pose_lie_down": "Fixture {name} pose_lie_down.",
+		"pose_sit": "Fixture {name} pose_sit.",
 		"zzz_unknown": "Not a describe key."
+	},
+	"kneel": {
+		"text": {
+			"curious": "Fixture {name} kneel text curious.",
+			"cautious": "Fixture {name} kneel text cautious.",
+			"playful": "Fixture {name} kneel text playful.",
+			"default": "Fixture {name} kneel text default."
+		},
+		"cooling": {
+			"curious": "Fixture {name} kneel cooling curious.",
+			"cautious": "Fixture {name} kneel cooling cautious.",
+			"playful": "Fixture {name} kneel cooling playful.",
+			"default": "Fixture {name} kneel cooling default."
+		}
 	}
 }
