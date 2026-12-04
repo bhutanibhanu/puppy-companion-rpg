@@ -1,0 +1,11 @@
+{
+	"_note": "Art-owned (art-pass-1 T11). Maps the dog's emote text (the Emote label's text, data/puppy/behavior.json) to a 16x16 Kenney balloon. A text that is not listed falls back to showing the text itself. The balloons name no temperament: they only repeat the glyph the label shows.",
+	"balloons": {
+		"?": "res://assets/emotes/emote_question.png",
+		"!": "res://assets/emotes/emote_exclamation.png",
+		"...": "res://assets/emotes/emote_dots3.png",
+		"♥": "res://assets/emotes/emote_heart.png",
+		"zzz": "res://assets/emotes/emote_sleep.png",
+		"♪": "res://assets/emotes/emote_music.png"
+	}
+}

@@ -1,0 +1,56 @@
+{
+	"_note": "Art-owned (art-pass-1 T11). Fur id (data/puppy/breeds.json, unchanged) -> pose sheets. All sheets are PLACEHOLDERS: the Frakassets Shiba, fur recoloured, frames and outline unchanged. They are not the final Retriever, Corgi or Beagle (T12 redraws the Retriever; Corgi and Beagle come later). Frames are 16x16, rows down, left, right, up; walk 6, idle 8, happy 6, sleep 12 frames. Poses: walk, idle, happy (excited), sleep (lie down), and optionally sit and uneasy once drawn (until then the idle sheet shows for them). An unknown fur id, or an NPC dog that is not listed under npc_dogs, shows `fallback` (a labelled neutral placeholder) and warns once.",
+	"furs": {
+		"retriever_golden": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_retriever_golden_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_retriever_golden_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_retriever_golden_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_retriever_golden_sleep.png"
+		},
+		"retriever_cream": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_sleep.png"
+		},
+		"corgi_red": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_corgi_red_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_corgi_red_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_corgi_red_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_corgi_red_sleep.png"
+		},
+		"corgi_tricolor": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_corgi_tricolor_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_corgi_tricolor_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_corgi_tricolor_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_corgi_tricolor_sleep.png"
+		},
+		"beagle_tricolor": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_beagle_tricolor_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_beagle_tricolor_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_beagle_tricolor_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_beagle_tricolor_sleep.png"
+		},
+		"beagle_lemon": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_beagle_lemon_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_beagle_lemon_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_beagle_lemon_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_beagle_lemon_sleep.png"
+		}
+	},
+	"npc_dogs": {
+		"cooper": {
+			"walk": "res://assets/dogs/dog_PLACEHOLDER_npc_cooper_walk.png",
+			"idle": "res://assets/dogs/dog_PLACEHOLDER_npc_cooper_idle.png",
+			"happy": "res://assets/dogs/dog_PLACEHOLDER_npc_cooper_happy.png",
+			"sleep": "res://assets/dogs/dog_PLACEHOLDER_npc_cooper_sleep.png"
+		}
+	},
+	"fallback": {
+		"label": "PLACEHOLDER fallback: the cream Shiba sheet, shown for a fur id or NPC dog without sheets",
+		"walk": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_walk.png",
+		"idle": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_idle.png",
+		"happy": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_happy.png",
+		"sleep": "res://assets/dogs/dog_PLACEHOLDER_retriever_cream_sleep.png"
+	}
+}

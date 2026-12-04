@@ -40,7 +40,7 @@ PR 2
 - [x] T8 — Variant resolver and the `world_map.gd` call
 - [x] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - [x] T10 — Player visual: sheets, clothing layers, scene integration
-- [ ] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
+- [x] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - [ ] T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - [ ] T13 — Retriever review pack (G3: owner review)
 - [ ] T14 — NPC visuals: Emma and Mrs. Wilson
@@ -196,7 +196,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Every existing dog, brain, hook, reaction and boot test SHALL pass unchanged, with no edit to `dog_controller.gd` unless T5 recorded an owner-approved hook.
   - The credits row SHALL state that the delivered placeholders keep the source outline and which fur recolors were applied.
 - **Tests:** `test_dog_visual` (pose per state and reaction, hop, sheet by fur id, unknown id); an explicit emote regression (`get_emote_text()` over all kinds before and after, label visibility); existing puppy and core tests; boot smoke; movie-mode capture of Cooper and the puppy, indoors and outdoors.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/dogs/` (28 placeholder sheets: the six furs of `breeds.json` and Cooper, walk 6 / idle 8 / happy 6 / sleep 12 frames, each with `.import`), `assets/dogs/sheets.json` (furs, `npc_dogs.cooper`, labelled `fallback` = the cream sheet), `assets/emotes/` (six Kenney balloons, `emotes.json`: `?`, `!`, `...`, heart, zzz, music), `assets/actors/dog_visual.gd` and `emote_icon.gd`, `dog.tscn` (`Visual` after `FacingIndicator`, `EmoteIcon` after `Emote`, `Body` and `FacingIndicator` hidden). **The `Emote` label is made transparent with `self_modulate` alpha 0, not a font colour override:** the encounter lane gives that label a dark `StyleBoxFlat` backing while an encounter runs (`_style_emotes`), and a font colour would have left a dark box behind the balloon. The label's text, `visible` flag and `get_emote_text()` are untouched, and no script of the puppy or encounter lanes was edited. 14 tests in `tests/art/test_dog_visual.gd` (sheets per fur id, Cooper, unknown id and fallback, pose table per state and reaction, hop with grid untouched, emote regression over all kinds, unmapped text, encounter backing). Puppy, encounter and boot tests unchanged and green; suite 1364 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Capture: first visible update below.
 
 ### T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - **Goal:** one Retriever that reads as a Retriever, with the required poses, honestly credited.

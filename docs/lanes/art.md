@@ -245,3 +245,19 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
 - **`ArtTileset.build()` now builds once per process** and every world's `Art` and `Ground` layers share the one `TileSet` (nothing writes to it). Measured: about 10 ms
   per scene build before, 0.4 ms after. The ten milliseconds pushed `tests/npc/test_npc_actor.gd::test_one_real_step_takes_the_defs_step_time` (npc lane, wall clock: the
   tween's first delta includes the scene build) over its margin, 5 failures in 5 runs with the resolver on and 0 in 3 with it off. That test is unchanged.
+
+## T10 and T11 notes (2026-12-03)
+
+- **Player (T10):** `assets/characters/players.json` maps each preset id of `data/player/presets.json` (unchanged) to five layer sheets
+  (`body`, `bottom`, `shoes`, `top`, `hair`; walk 64x128, idle 32x128). `PlayerVisual` reads `GameState.player` every frame, rebuilds on a preset change and
+  tints only `bottom` (`bottom_color`) and `top` (`top_color`) through the layer sprite's `modulate`. The package delivers only baked human sheets, so the layers were
+  made by re-running the package's own fit on each layer; composited with the default colours they equal the package sheets pixel for pixel.
+- **Dogs (T11):** `DogVisual` (one 16x16 layer, sheets by `GameState.puppy.fur_id`, or by the lower-cased `dog_name` when `npc_mode`) follows the pose table above through
+  `brain.describe_key()`. `EmoteIcon` mirrors the `Emote` label (balloon from `assets/emotes/emotes.json`, else the label text). No edit to `dog_controller.gd`, `npc_actor.gd` or
+  any encounter or puppy test; the T5 conclusion (no appearance hook) held: `dog_name` is "Cooper" for the encounter's dog.
+- **Deviation from design section 5.3, label transparency:** the `Emote` label is `self_modulate` alpha 0 (still `visible`-driven, text unchanged), not a font colour override.
+  The encounter lane puts a dark `StyleBoxFlat` on that label during an encounter (`encounter_controller.gd::_style_emotes`); only a node-level alpha hides that backing as well.
+  The balloon is white with its own outline, so the encounter's readability backing is not needed behind it.
+- **Pose table status:** `sit` and `uneasy` have no sheets yet (T12); the idle sheet shows for them. Lying down is `DogVisual.lying = true` (the sleep frames); nothing in this lane sets it.
+- **Fallback:** a fur id or NPC dog without sheets shows the cream placeholder sheet (labelled in `sheets.json`) and warns once. `Visual.is_loadable` / `load_texture` give every
+  actor visual one message instead of an engine error when art is not imported.
