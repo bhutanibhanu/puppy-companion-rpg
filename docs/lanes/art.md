@@ -134,3 +134,19 @@ Owner decision 2026-11-17: art-pass-1 does not import or place these. world-m2 o
 ## Contract changes
 
 None in PR 1. PR 2 lists each shared-file change here (the `Visual` sibling in actor scenes, the tile resolver call in `world_map.gd`, the 2× framing keys).
+
+## Requests from puppy-m2 (2026-12-03, published before implementation)
+
+Canonical text: `docs/lanes/puppy.md`, section "puppy-m2 ... published interface" (`git show feat/puppy-m2:docs/lanes/puppy.md`).
+You can code against this now. All additive. No `.tscn` edit, `Body` untouched, node names kept.
+
+- **Poses:** `DogController.get_pose() -> String` (`"stand"`, `"sit"`, `"lie_down"`, constant `DogController.POSES`) and the signal
+  `pose_changed(pose)`. Required pose mapping: stand (walk/idle by movement), sit, lie down. Excited and uneasy stay the existing
+  reactions (`behavior_changed`, `brain.get_emote_kind()`).
+- **Emotes:** two new kinds, **`happy`** and **`sleepy`**, next to `curious`, `excited`, `uneasy`. Graybox texts `<3` and `z`
+  (check the Monogram glyphs). Please map both in `EmoteIcon`.
+- **`PoseCue`** (code-built `ColorRect`, graybox only): set **`pose_cue_enabled = false`** on the dog to retire it. Don't set its
+  `visible`. **`leash_line_enabled`** does the same for the outdoor `LeashLine`.
+- **Open coordination item, the bed anchor:** in the homecoming the puppy rests on the free cell **beside** the bed. `get_rest_toward()
+  -> Vector2i` is the direction to the bed, `Vector2i.ZERO` otherwise. Tell me in this file the offset, facing and draw order you want
+  so the finished art shows it resting at the bed. I won't change the grid cell it uses.

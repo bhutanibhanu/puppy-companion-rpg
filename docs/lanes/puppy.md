@@ -172,3 +172,80 @@ All in `docs/DECISIONS.md` (`active` since the PR #3 merge, 2026-11-10):
   (opening-flow); caching `BehaviorData.load_default()`; the pre-existing source-text test in
   `test_trail_follow.gd`; the controller-level coverage gaps in `docs/features/puppy-m1/qa.md`;
   capping the sniff at `leash_max` if a leash of 1 is ever wanted.
+
+## puppy-m2 (in progress on `feat/puppy-m2`): published interface and cross-lane calls
+
+_Published 2026-12-03, at design checkpoint 1, **before implementation**, so other lanes can build against it. The text is
+final unless this section says otherwise. The design is `docs/features/puppy-m2/design.md`. Read it from any lane with
+`git show feat/puppy-m2:docs/lanes/puppy.md`. Nothing below is on `main` until the lane merges. Provisional numbers stay in
+`data/puppy/needs.json` and change nothing here._
+
+### Owner decision recorded: PD-4 = Option A (2026-12-03)
+
+- Collecting the leash **attaches** it through the puppy-owned helper `scripts/puppy/leash.gd`.
+- **opening-flow calls `Leash.attach()`** after the leash is collected. **day-flow calls `Leash.detach()`** when the walk is
+  confirmed finished. Nobody else writes the flag.
+- `day1.has_leash` **keeps meaning "collected"** and is never cleared on Day 1. The flag `leash.attached` (Bool) is separate state.
+- The leash line shows **outdoors only**. **Following is unchanged.**
+- For the **planning chat**: record this in a new owner-decisions spec and update mvp-plan §0 (this lane never edits those).
+
+| Call | Behavior |
+|---|---|
+| `Leash.attach(state = GameState) -> bool` | Sets `leash.attached`. False, nothing written, if `day1.has_leash` is not true or it is already attached. |
+| `Leash.detach(state = GameState) -> bool` | Clears it. True if it changed. Never touches `day1.has_leash`. |
+| `Leash.is_attached(state = GameState) -> bool` | Read. Anything but a Bool `true` is false. The encounter and visuals read this. |
+
+### For art (`docs/lanes/art.md` has the same request): pose, emote and `PoseCue` interface
+
+All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_controller.gd`). Additive. I keep `GridMover`, `Body`,
+`FacingIndicator`, `Emote`, make **no `.tscn` edit**, and never change `Body`'s position or size, so `Visual` keeps working.
+
+- `get_pose() -> String` and signal `pose_changed(pose: String)` (only on a real change). `DogController.POSES` =
+  `["stand", "sit", "lie_down"]`. `stand`: you pick walk or idle from `GridMover` movement as you already planned. `sit` and
+  `lie_down` are held until the dog is released or the leader moves (idle `lie_down`).
+- Excited and uneasy stay reactions: `behavior_changed` and `brain.get_emote_kind()` (`excited`, `uneasy`), unchanged.
+- **Two new emote kinds**, `happy` and `sleepy`, join `curious`, `excited`, `uneasy`. `brain.get_emote_kind()` returns them and
+  `get_emote_text()` returns the graybox text (`<3`, `z`). Map them in `EmoteIcon` (Kenney emotes: a heart or smile, and the
+  sleep bubble).
+- **`PoseCue`:** a code-built `ColorRect` child of the dog, a flat dark bar over the body's lower half, shown only while the pose is
+  not `stand`. **To hide it, set `pose_cue_enabled = false` on the dog**. Do not set its `visible` yourself, because the dog drives it.
+- **`leash_line_enabled`** does the same for the outdoor `LeashLine` (a code-built `Node2D` child, a thin line from the puppy to
+  the player). Restyle or replace it as you like.
+- **`get_rest_toward() -> Vector2i`:** the unit direction from the puppy's cell to the bed while it rests at the bed in the
+  homecoming, else `Vector2i.ZERO`. The resting cell is the free cell beside `object:bed` for now (owner decision 3). **The final
+  anchor (offset, facing, draw order) is decided with art** so the finished presentation convincingly shows it resting at the
+  bed. Tell me what you need in `docs/lanes/art.md`.
+
+### For world-m2 (`docs/lanes/world.md` has the same request): the discovery contract
+
+- **Target:** an `Interactable` in the group **`discovery`** (`groups=["discovery"]` in the `.tscn`, no code).
+- **Id:** its `interaction_id`, used verbatim, non-empty, unique among discoveries, never renamed after it ships. The dotted
+  style (`neighborhood.bird_bath`) is fine. I treat it as an opaque string.
+- **Trigger:** the player's E (the dog hears `Events.interaction_requested`), or you call `DogController.react_to_discovery(target)`.
+  The puppy must be placed and following, not held, not in an active encounter, within `follow.leash_max` of the target's first cell.
+- **Flag:** `puppy.discovered.<interaction_id>`, a Bool, **written only by the puppy lane, only after a completed investigation**
+  (a blocked or cancelled attempt writes nothing and can be retried). It is **not** your `walk.discovered.<id>`. I never read or
+  write yours, and you never write mine.
+- **Reward:** `confidence +2`, once per id, from the puppy lane. **Do not apply Confidence for a discovery yourself.**
+
+### For day-flow
+
+- Call **`Leash.detach()`** when the walk is confirmed finished.
+- Call **`DogController.play_homecoming() -> String`** at the homecoming. It reads `GameState.puppy`, chooses in the plan's order
+  (Stress ≥ 50 first: `lie_down` beside the player. Else Energy ≤ 30: `lie_down` at the bed, `sleepy`. Else `sit`, `curious` for a
+  curious puppy and `happy` otherwise), walks the puppy there and poses it. It returns the pose id (`"lie_down"` / `"sit"`) so the
+  reflection can quote it, or `""` if it could not run. `release()` ends it. Day-flow chooses **when**.
+- The same thresholds drive what the player saw on the walk (Stress 50 and Energy 30, provisional).
+
+### For opening-flow
+
+- Call **`Leash.attach()`** after the leash is collected (your last task). Do not write `leash.attached`.
+- The kneel to reassure (E within 2 cells, nothing in front) is silent until `day1.met_puppy`, so it never collides with
+  `puppy.first_meeting`. Existing prop, NPC and door interactions always win over it.
+- The temperament draw stays yours. This lane adds no stat or temperament UI (spec 08).
+
+### For the encounter lane (no change needed)
+
+- The puppy is **not** held for the whole encounter, so this lane reads `EncounterDirector.is_active()` (through
+  `Main.get_encounter_director()`) and suspends its new behavior while it is true: no walking Energy, no kneel, no `lie_down`,
+  no recognition or discovery reactions. The encounter keeps its holds, its Energy cost and its Q.

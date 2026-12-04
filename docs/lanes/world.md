@@ -197,3 +197,14 @@ them today.
   - The `docs/workflow/lanes.md` marker-prefix list and §10 summary don't mention `waypoint:`
     or the camera helper yet. That file is integrator-owned.
   - After npc-m1 merges, check its `data/npcs/` waypoint names against the table above.
+
+## Requests from puppy-m2 (2026-12-03, published before implementation): the discovery contract
+
+Canonical text: `docs/lanes/puppy.md` (`git show feat/puppy-m2:docs/lanes/puppy.md`). Nothing is required of you in code.
+
+- Put each discovery `Interactable` in the group **`discovery`** (`groups=["discovery"]` in its `.tscn`).
+- Its **`interaction_id`** is the discovery id, used verbatim by the puppy lane: non-empty, unique, never renamed after shipping.
+- Trigger: the player's E, or call `DogController.react_to_discovery(target) -> bool`.
+- The puppy lane alone writes **`puppy.discovered.<interaction_id>`** (after a completed investigation) and alone applies the
+  Confidence reward (+2, once). Your `walk.discovered.<id>` is a different flag: I never read or write it. Don't apply Confidence
+  for a discovery yourself.
