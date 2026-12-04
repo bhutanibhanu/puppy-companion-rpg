@@ -10,9 +10,9 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 
 ## Task list
 
-- [ ] T1 — Baseline, `needs.json` and the `NeedsData` loader
-- [ ] T2 — `PuppyNeeds`: the pure rules
-- [ ] T3 — `BehaviorData`: `happy` / `sleepy` emotes, new describe keys, kneel texts
+- [x] T1 (1fac89a) — Baseline, `needs.json` and the `NeedsData` loader
+- [x] T2 (0d39afb) — `PuppyNeeds`: the pure rules
+- [x] T3 (774576e) — `BehaviorData`: `happy` / `sleepy` emotes, new describe keys, kneel texts
 - [ ] T4 — Brain: `stressed` / `tired` conditions and the `lie_down` activity
 - [ ] T5 — Controller: injectables and the encounter probe (suspension plumbing)
 - [ ] T6 — Controller: needs conditions, poses, `PoseCue` (published art interface)
@@ -80,7 +80,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Unknown keys SHALL be reported and ignored. Accessors SHALL return copies of plain values.
   - `const Self := preload(...)`, no `class_name` (D-017). The header comment is the full contract.
 - **Tests:** shipped file loads with zero errors and equals the defaults, each bad-file case, each out-of-range key alone, two bad keys at once, the hysteresis ordering rules, unknown key, copy independence.
-- **Status:** todo
+- **Status:** done (1fac89a)
 
 ### T2 — `PuppyNeeds`: the pure rules
 - **Goal:** Every decision in the design as a static, deterministic function over plain values and `NeedsData`.
@@ -95,7 +95,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `homecoming(stress, energy, temperament_id, data) -> {pose, place, emote}` in the design §4.7 order, using the plain thresholds (no hysteresis). Stress at or above `stress_high` wins over low Energy, and low Energy wins over temperament.
   - No function reads `GameState`, a node or a random source.
 - **Tests:** hysteresis both ways and on each line, walk cost indoors and outdoors and for an unknown scene, discovery plan for each temperament on both sides of the Confidence and stress lines (proving `go` does not depend on temperament), kneel relief at Bond 0, 50, 100, recognition rows, homecoming rows including the tie (stress and low energy) and every temperament in row 3, boundary values (49/50, 30/31), unknown temperament.
-- **Status:** todo
+- **Status:** done (0d39afb)
 
 ### T3 — `BehaviorData`: `happy` / `sleepy` emotes, new describe keys, kneel texts
 - **Goal:** Publish the two new emote kinds and the new observation lines through the existing, validated loader.
@@ -107,8 +107,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A new `kneel` section: `text` per temperament (curious, cautious, playful, plus a `default`) and `cooling` per temperament plus a `default`, each non-empty and containing `{name}`. Validated like the rest: a bad value falls back to its built-in default with a named error, others still load.
   - Existing keys, defaults and the shipped values for the three old emotes are unchanged. WHEN `react("happy")` or `react("sleepy")` is called on a brain, it SHALL be accepted, and an unknown kind SHALL still warn and change nothing.
   - **Published to art:** the interface text in `docs/lanes/puppy.md` and `art.md` already matches (this task adds a note to both only if a name changed).
+- **As built (note):** `EMOTE_KINDS` / `is_emote_kind()` stay the original three because the encounter lane validates cue emotes through them (its test uses "happy" as an unknown kind). The dog's five kinds are `DOG_EMOTE_KINDS` / `is_dog_emote_kind()`. Published docs in `puppy.md` / `art.md` say "EMOTE_KINDS gains happy and sleepy": correct that wording in T18 (art reads `brain.get_emote_kind()`, so nothing breaks).
 - **Tests:** shipped file has zero errors, the five kinds, each new describe key, the kneel section (valid, missing, empty, wrong type), the old kinds unchanged, flavor validation still accepts only the old three reaction emotes (a temperament's `reaction_emote` is unchanged by this task).
-- **Status:** todo
+- **Status:** done (774576e)
 
 ### T4 — Brain: `stressed` / `tired` conditions and the `lie_down` activity
 - **Goal:** The pure brain shows the two needs in IDLE only, deterministically.
