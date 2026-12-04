@@ -261,3 +261,13 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
 - **Pose table status:** `sit` and `uneasy` have no sheets yet (T12); the idle sheet shows for them. Lying down is `DogVisual.lying = true` (the sleep frames); nothing in this lane sets it.
 - **Fallback:** a fur id or NPC dog without sheets shows the cream placeholder sheet (labelled in `sheets.json`) and warns once. `Visual.is_loadable` / `load_texture` give every
   actor visual one message instead of an engine error when art is not imported.
+
+## Request to the puppy lane (2026-12-03, from the first captured frames of the running game)
+
+- **Spawn placement hides the puppy.** On a new game the puppy is placed on the cell directly north of the player, who faces down at arrival
+  (`place_near_leader`). The 16x32 player sprite now covers a 16x16 dog on that cell completely, so only its balloon shows above the player's head
+  (capture `01_boot_full_3x.png` in the review set). With the old colored rectangles nobody noticed. The art lane does not edit puppy code. Request: place the puppy
+  beside the player at arrival (west or east, whichever is free), or on a cell the player's sprite does not cover. Owner or puppy lane decides; tests that pin the
+  spawn cell would need the same change.
+- **Emote balloons are as large as the dog (16x16 art on a 16x16 dog).** Readable, but heavy when the puppy stands directly below the player. T16 reviews balloon size and
+  placement in bubbles; no puppy-lane change is requested.
