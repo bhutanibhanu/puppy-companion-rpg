@@ -171,6 +171,8 @@ func test_resolved_pieces_draw_over_an_opaque_ground() -> void:
 				assert_eq(_alpha_state(ground), "opaque", "%s %s: ground %s must be fully opaque" % [path, cell, ground])
 			if ground.is_empty():
 				assert_eq(_alpha_state(main), "opaque", "%s %s: %s has transparent pixels and no ground piece under it" % [path, cell, main])
+			elif ArtTileset.is_invisible(main):
+				assert_eq(_alpha_state(main), "empty", "%s %s: %s is meant to draw nothing (R1: ground shows through)" % [path, cell, main])
 			else:
 				assert_true(_alpha_state(main) != "empty", "%s %s: %s draws nothing" % [path, cell, main])
 

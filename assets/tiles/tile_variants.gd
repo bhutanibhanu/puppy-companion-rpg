@@ -47,6 +47,8 @@ const OUTSIDE_IDS: Array[String] = ["grass", "path", "sidewalk", "road", "crossw
 const HOUSE_IDS: Array[String] = ["house_wall", "door"]
 const WALL_IDS: Array[String] = ["wall", "window", "door"]
 const ROAD_IDS: Array[String] = ["road", "crosswalk"]
+## Markers of the discovery animals (world-m2, docs/lanes/art.md R1): their cells draw ground, not the `object` table.
+const DISCOVERY_MARKER_PREFIX: String = "object:discovery_"
 ## A block's colour repeats after this many houses (home, roof_1, roof_2, roof_3).
 const ROOF_COLOURS: int = 4
 
@@ -128,6 +130,10 @@ static func resolve_cell(map: AsciiMap, cell: Vector2i) -> Dictionary:
 			entry["ground"] = _door_ground(map, cell)
 		"object":
 			entry["ground"] = _context_ground(map, cell)
+			if _is_discovery_cell(map, cell):
+				# R1 (world-m2 request): the animal stands on the ground of its surroundings, not on a table. The cell stays
+				# the logical id `object` (blocked, same marker): its main piece is the invisible, solid `object_hidden`.
+				entry["main"] = "object_hidden"
 		"sidewalk":
 			if _is_any(map, cell + Vector2i.DOWN, ROAD_IDS):
 				entry["main"] = "sidewalk_curb_s"
@@ -300,6 +306,15 @@ static func _door_ground(map: AsciiMap, cell: Vector2i) -> String:
 
 
 ## Grass next to anything outdoors, else the wood floor.
+## True when `cell` carries an `object:discovery_*` marker (world-m2: the cell of a discovery animal).
+static func _is_discovery_cell(map: AsciiMap, cell: Vector2i) -> bool:
+	var markers: Dictionary = map.get_markers()
+	for name: String in markers:
+		if name.begins_with(DISCOVERY_MARKER_PREFIX) and cell in (markers[name] as Array):
+			return true
+	return false
+
+
 static func _context_ground(map: AsciiMap, cell: Vector2i) -> String:
 	for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		if _id(map, cell + dir) in OUTSIDE_IDS:

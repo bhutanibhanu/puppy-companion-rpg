@@ -435,3 +435,13 @@ for the `.json`), and each PNG loads as a 192×256 `Texture2D`; `CREDITS.md` has
 **Merge notes:** both lanes append to this file and to `CREDITS.md`, so whoever merges second keeps both. After the
 import, run the import step once (D-060). The credits cross-check test (PR 2, T6) passes once the rows are in (the rows are in;
 that test lives on art-pass-1b and was not run against this branch).
+
+## R1 done (2026-12-07): ground under the discovery cells
+
+world-m2's request R1 (above) is implemented in the tile resolver, after merging `main` (world-m2 is in, `080cbeb`).
+
+- **What:** a cell with an `object:discovery_*` marker now draws the ground of its surroundings (grass at all five cells) and no `object` table. `TileVariants.resolve_cell` gives such a cell the main piece `object_hidden` and the ground `_context_ground(...)` (grass when any neighbour is outdoors, as before).
+- **`object_hidden`** (`assets/tiles/art_tileset.gd`): a new props-atlas cell that is fully transparent, serving the logical id `object`, so it carries `object`'s solidity. `ArtTileset.INVISIBLE_PIECES` lists it and `ArtTileset.is_invisible()` names it; the two tests that demanded every piece draw a pixel exempt exactly that piece (and assert it is clear).
+- **Untouched:** the logical id (`object`), collision (the cell stays blocked), the markers and their cells, every other `object` cell (it keeps the round table), `object:park_sign` (a `sign`), and `world_map.gd`. The logical `Tiles` layer is exactly as before; only the art layers differ.
+- **Tests:** `tests/art/test_discovery_ground.gd` (5 tests: the fixture's discovery cell hidden over grass, an ordinary object cell unchanged, all five neighbourhood cells, collision, markers and logical ids on the real scene, the piece transparent in the atlas) with the fixture `tests/fixtures/art/object_world.json`. The existing "art solid cells equal logical solid cells" tests still pass unchanged.
+- **Evidence:** `~/dev/puppy-companion-art-work/review-r1-discoveries/r1_five_animals.png`: hedgehog, cat, duckling, frog and bunny on grass in the running neighbourhood, no blocks or tables. Note for captures: a 16×32 person standing directly below a 16×16 animal hides it with the head; stand beside it.

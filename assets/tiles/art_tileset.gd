@@ -59,7 +59,11 @@ const PROPS_CELLS: Array = [
 	["doormat_l", "res://assets/props/prop_draft_doormat.png", "slice:0"],
 	["doormat_m", "res://assets/props/prop_draft_doormat.png", "slice:1"],
 	["doormat_r", "res://assets/props/prop_draft_doormat.png", "slice:2"],
+	# A solid `object` cell that draws nothing (R1): the ground layer shows through where a discovery animal stands.
+	["object_hidden", "", "empty"],
 ]
+## Pieces that are fully transparent on purpose. They carry their id's `solid` flag but draw no pixel.
+const INVISIBLE_PIECES: Array[String] = ["object_hidden"]
 
 static var _pieces: Dictionary = {}
 
@@ -70,7 +74,7 @@ static func required_files() -> Array[String]:
 	for key in SHEET_KEYS:
 		out.append(SHEET_PATHS[key])
 	for cell: Array in PROPS_CELLS:
-		if not (cell[1] as String) in out:
+		if not (cell[1] as String).is_empty() and not (cell[1] as String) in out:
 			out.append(cell[1])
 	return out
 
@@ -104,6 +108,11 @@ static func id_of(piece: String) -> String:
 	if not has_piece(piece):
 		return ""
 	return _pieces[piece]["id"]
+
+
+## True for a piece that draws no pixel on purpose (INVISIBLE_PIECES).
+static func is_invisible(piece: String) -> bool:
+	return piece in INVISIBLE_PIECES
 
 
 ## `solid` of a piece: its logical id's solidity in the placeholder table. False for an unknown piece.
@@ -225,6 +234,8 @@ static func make_props_image() -> Image:
 	var image: Image = Image.create(TILE_SIZE * PROPS_CELLS.size(), TILE_SIZE, false, Image.FORMAT_RGBA8)
 	for i in PROPS_CELLS.size():
 		var cell: Array = PROPS_CELLS[i]
+		if cell[2] == "empty":
+			continue  # stays fully transparent
 		var tex := load(cell[1]) as Texture2D
 		var src: Image = tex.get_image() if tex != null else null
 		if src == null or src.is_empty():
@@ -289,6 +300,7 @@ static func _make_pieces() -> Dictionary:
 	_add(p, "toy_basket", "toy_basket", PROPS_KEY, Vector2i(2, 0))
 	_add(p, "pet_bed", "pet_bed", PROPS_KEY, Vector2i(1, 0))
 	_add(p, "leash_hook", "leash_hook", PROPS_KEY, Vector2i(3, 0))
+	_add(p, "object_hidden", "object", PROPS_KEY, Vector2i(7, 0))  # R1: the discovery cells, solid and invisible
 	_add(p, "sign", "sign", "home", _rl(20))
 	# Outside.
 	_add(p, "grass", "grass", "outdoor", _rl(62))

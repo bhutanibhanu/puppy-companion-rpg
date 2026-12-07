@@ -123,7 +123,10 @@ func test_atlas_rectangles_lie_inside_their_sheet_and_are_not_empty() -> void:
 		assert_true(Rect2i(Vector2i.ZERO, image.get_size()).encloses(rect),
 				"%s: rect %s is outside its sheet %s" % [piece, rect, image.get_size()])
 		if Rect2i(Vector2i.ZERO, image.get_size()).encloses(rect):
-			assert_true(_has_visible_pixel(image, rect), "%s draws nothing (transparent-only tile)" % piece)
+			if ArtTileset.is_invisible(piece):
+				assert_false(_has_visible_pixel(image, rect), "%s is meant to be invisible" % piece)
+			else:
+				assert_true(_has_visible_pixel(image, rect), "%s draws nothing (transparent-only tile)" % piece)
 
 
 func test_the_props_atlas_places_the_draft_props_on_their_cells() -> void:
