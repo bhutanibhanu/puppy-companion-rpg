@@ -1,7 +1,7 @@
 # Credits
 
-Every file under `assets/` is listed here with its author, source, licence, version, files and changes
-(`tests/art/test_assets_credits.gd` checks it in both directions).
+Every art file under `assets/` is listed here with its author, source, licence, version, files and changes
+(`tests/art/test_assets_credits.gd` checks it in both directions; it skips the `.import` and `.uid` files Godot writes, the audio lane's `assets/audio/` and the generated `assets/tiles/placeholder_tiles.png`).
 The in-game Credits panel (art-pass-1, PR 2) shows `assets/credits/credits.txt`, which says the same as this file; `tests/art/test_credits_panel.gd` fails if the two disagree on the CC BY group or the changes line. Art package v1.1 (approved 2026-11-16)
 holds the original sources and sourcing notes; they stay outside this repository.
 

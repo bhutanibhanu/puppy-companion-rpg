@@ -405,3 +405,94 @@ func test_the_ui_reconnects_to_scene_changed_after_leaving_and_re_entering_the_t
 	assert_true(ui.top_anchor_enabled, "still follows the scene after a tree round trip")
 	Events.scene_changed.emit("neighborhood")
 	ui.free()
+
+
+## Runs one play_dialogue per entry of `target_ys` (a screen y each, the switch on), all overlapping in one dialogue, then
+## dismisses the lines one by one and returns [was the box at the top while all were open, then the state after each
+## dismissal]. 40 is the upper half of the 270 px view (the bottom), 220 the lower half (the top).
+func _overlap(target_ys: Array) -> Array:
+	var ui: UIScript = UIScript.new()
+	_tree().root.add_child(ui)
+	ui.top_anchor_enabled = true
+	var targets: Array = []
+	for i in target_ys.size():
+		var t := Node2D.new()
+		t.position = Vector2(100, float(target_ys[i]))
+		_tree().root.add_child(t)
+		targets.append(t)
+		ui.play_dialogue("", "Narrator", PackedStringArray(["Line %d." % i]), "t19qa_overlap_%d" % i, t)
+	await _frames(2)
+	var box: Control = ui.get_dialogue_box()
+	var states: Array = [box.call("is_top_anchored")]
+	for i in target_ys.size():
+		ui.advance()
+		await _frames(3)
+		states.append(box.call("is_top_anchored"))
+	assert_false(ui.is_dialogue_open(), "every line dismissed")
+	for t: Node in targets:
+		t.free()
+	ui.free()
+	assert_false(GameState.is_input_locked(), "no lock left")
+	return states
+
+
+func test_overlapping_dialogues_never_leave_the_box_stuck_at_the_top_or_pull_it_down_early() -> void:
+	# A lower-half target asks for the top, an upper-half one does not.
+	assert_eq(await _overlap([40, 220]), [true, true, false], "bottom call then top call: top until the top call ends, then the bottom")
+	assert_eq(await _overlap([220, 40]), [true, false, false], "top call then bottom call: the top call ends first and frees the box")
+	assert_eq(await _overlap([220, 220]), [true, true, false], "two top calls: the first ending does not pull the box down under the second")
+	assert_eq(await _overlap([40, 40]), [false, false, false], "two bottom calls never move it")
+	assert_eq(await _overlap([220, 40, 220]), [true, true, true, false], "top, bottom, top")
+
+
+func test_leaving_the_tree_while_a_dialogue_is_open_at_the_top_puts_the_box_back() -> void:
+	var ui: UIScript = UIScript.new()
+	_tree().root.add_child(ui)
+	ui.top_anchor_enabled = true
+	var target := Node2D.new()
+	target.position = Vector2(100, 220)
+	_tree().root.add_child(target)
+	ui.play_dialogue("", "Narrator", PackedStringArray(["A line."]), "t19qa_exit", target)
+	await _frames(2)
+	var box: Control = ui.get_dialogue_box()
+	assert_true(box.call("is_top_anchored"))
+	_tree().root.remove_child(ui)
+	assert_false(box.call("is_top_anchored"), "back at the bottom when the UI leaves the tree")
+	assert_false(GameState.is_input_locked(), "and no lock held")
+	_tree().root.add_child(ui)
+	target.free()
+	ui.free()
+
+
+func test_a_hold_from_before_a_scene_change_cannot_pull_down_a_newer_top_dialogue() -> void:
+	var ui: UIScript = UIScript.new()
+	_tree().root.add_child(ui)
+	ui.top_anchor_enabled = true
+	var a := Node2D.new()
+	a.position = Vector2(100, 220)
+	var b := Node2D.new()
+	b.position = Vector2(100, 230)
+	_tree().root.add_child(a)
+	_tree().root.add_child(b)
+	ui.play_dialogue("", "Narrator", PackedStringArray(["First."]), "t19qa_stale_a", a)
+	await _frames(2)
+	var box: Control = ui.get_dialogue_box()
+	assert_true(box.call("is_top_anchored"))
+	Events.scene_changed.emit("neighborhood")  # the switch goes off: the box goes down and the first hold is stale
+	assert_false(box.call("is_top_anchored"))
+	Events.scene_changed.emit("house")  # the switch is on again
+	assert_true(ui.top_anchor_enabled)
+	ui.play_dialogue("", "Narrator", PackedStringArray(["Second."]), "t19qa_stale_b", b)
+	await _frames(2)
+	assert_true(box.call("is_top_anchored"), "the new dialogue holds the top")
+	ui.advance()  # the first call ends: its hold is stale
+	await _frames(3)
+	assert_true(box.call("is_top_anchored"), "the stale release did not pull the box down under the second dialogue")
+	ui.advance()
+	await _frames(3)
+	assert_false(box.call("is_top_anchored"), "the second call's own release does")
+	Events.scene_changed.emit("neighborhood")
+	a.free()
+	b.free()
+	ui.free()
+	assert_false(GameState.is_input_locked(), "no lock left")

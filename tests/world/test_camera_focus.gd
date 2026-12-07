@@ -441,7 +441,7 @@ func test_default_router_is_the_autoload_and_stays_idle() -> void:
 
 # --- Outside encounters ---
 
-func test_camera_without_a_helper_keeps_zoom_one() -> void:
+func test_camera_without_a_helper_applies_only_the_scenes_own_zoom() -> void:
 	var router: SceneRouterScript = _router()
 	assert_true(await _go(router, "neighborhood", "from_house"))
 	var camera: FollowCamera = router.get_camera()

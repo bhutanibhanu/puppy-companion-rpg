@@ -186,7 +186,11 @@ signal choice_closed(index: int)
 ## whose target stands in the lower half of the view is shown at the TOP of the screen. Default false: bottom, as before.
 var top_anchor_enabled: bool = false
 
-var _anchored_top: bool = false
+## How many play_dialogue calls hold the box at the top right now, and which "generation" of holds is current: a hold from
+## before a reset (a scene change, leaving the tree) is stale and its release does nothing, so overlapping calls can never
+## leave the box stuck at the top or pull it down under a dialogue that still needs it.
+var _top_holders: int = 0
+var _top_generation: int = 0
 var _queue: DialogueQueue = DialogueQueue.new()
 var _dialogue_open: bool = false
 var _dialogue_id: String = ""
@@ -211,8 +215,8 @@ func _enter_tree() -> void:
 ## that is already open at the top when the switch goes off goes back to the bottom at once.
 func _on_scene_changed(scene_id: String) -> void:
 	top_anchor_enabled = SceneRouter.get_scene_zoom(scene_id) > 1
-	if not top_anchor_enabled and _anchored_top:
-		_unplace_dialogue(true)
+	if not top_anchor_enabled:
+		_reset_top_placement()
 
 
 ## True when a dialogue about a target `target_y` px from the top of a view `view_height` px tall belongs at the top of the
@@ -224,6 +228,7 @@ static func dialogue_anchors_top(enabled: bool, target_y: float, view_height: fl
 func _exit_tree() -> void:
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
+	_reset_top_placement()  # a box left at the top would stay there when the UI comes back
 	# Never leave the player locked behind a UI that is gone.
 	if _dialogue_open:
 		_dialogue_open = false
@@ -319,14 +324,14 @@ func advance() -> bool:
 ## The dialogue-lane seam (see the header). Interactable calls this.
 func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
 		fallback_id: String = "", source: Node = null) -> void:
-	var top: bool = _place_dialogue(source)
+	var hold: int = _place_dialogue(source)
 	if not dialogue_id.is_empty() and _dialogue_handler.is_valid():
 		var handled: Variant = await _dialogue_handler.call(dialogue_id, source)
 		if handled is bool and handled:
-			_unplace_dialogue(top)
+			_release_top(hold)
 			return
 	await say_lines(speaker, lines, dialogue_id if not dialogue_id.is_empty() else fallback_id)
-	_unplace_dialogue(top)
+	_release_top(hold)
 
 
 ## Where the screen y of `source` (an Interactable with cells, or a Node2D) is, in view pixels, or -1 when unknown.
@@ -344,27 +349,42 @@ func _target_screen_y(source: Node) -> float:
 	return (vp.get_canvas_transform() * (world_pos as Vector2)).y
 
 
-## Puts the dialogue box at the top or the bottom for a dialogue about `source` (the PD-1 trial rule). Returns true when it
-## went to the top. Builds nothing while the switch is off.
-func _place_dialogue(source: Node) -> bool:
+## Puts the dialogue box at the top for a dialogue about `source` when the PD-1 trial rule says so (the switch is on and the
+## target is in the lower half of the view). Returns the hold to give back to `_release_top` when the dialogue ends: the
+## generation of this hold, or -1 when this dialogue did not ask for the top (it then neither moves nor frees the box).
+## Builds nothing while the switch is off.
+func _place_dialogue(source: Node) -> int:
 	if not top_anchor_enabled:
-		return false
+		return -1
 	var vp: Viewport = get_viewport()
-	var top: bool = vp != null and dialogue_anchors_top(true, _target_screen_y(source), vp.get_visible_rect().size.y)
-	if top:
-		_ensure_built()
-		if _box.has_method("set_top_anchored"):
-			_box.call("set_top_anchored", true)
-			_anchored_top = true
-		else:
-			top = false
-	return top
+	if vp == null or not dialogue_anchors_top(true, _target_screen_y(source), vp.get_visible_rect().size.y):
+		return -1
+	_ensure_built()
+	if not _box.has_method("set_top_anchored"):
+		return -1
+	_box.call("set_top_anchored", true)
+	_top_holders += 1
+	return _top_generation
 
 
-func _unplace_dialogue(top: bool) -> void:
-	if top and _anchored_top and is_instance_valid(_box):
+## Gives back one hold. The box returns to the bottom when the last hold of the current generation is given back; a stale
+## hold (from before a reset) and a -1 do nothing.
+func _release_top(hold: int) -> void:
+	if hold < 0 or hold != _top_generation:
+		return
+	_top_holders = maxi(_top_holders - 1, 0)
+	if _top_holders == 0:
+		_reset_top_placement()
+
+
+## The box to the bottom now, every outstanding hold stale.
+func _reset_top_placement() -> void:
+	if _top_holders == 0 and not (is_instance_valid(_box) and _box.has_method("is_top_anchored") and _box.call("is_top_anchored")):
+		return
+	_top_holders = 0
+	_top_generation += 1
+	if is_instance_valid(_box) and _box.has_method("set_top_anchored"):
 		_box.call("set_top_anchored", false)
-	_anchored_top = false
 
 
 ## Registers the dialogue lane's handler: func(dialogue_id: String, source: Node) -> bool
