@@ -32,6 +32,7 @@ const PuppyNeeds := preload("res://scripts/puppy/puppy_needs.gd")
 const PuppyBrain := preload("res://scripts/puppy/puppy_brain.gd")
 const Leash := preload("res://scripts/puppy/leash.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const GridMover := preload("res://scripts/core/grid_mover.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
 
 const STEP: float = 0.02
@@ -459,25 +460,69 @@ func _run_investigation(puppy: DogController, rest: Vector2i) -> Dictionary:
 	return {"done": done, "phases": seen, "farthest": farthest[0]}
 
 
+## Out of the house through the real door, outside and settled (the puppy came out too). Returns the neighborhood world.
+func _exit_outside(c: Dictionary) -> Node:
+	var router: SceneRouterScript = c["router"]
+	var player: PlayerController = c["player"]
+	for dir: Vector2i in [R, D, D, D]:
+		assert_true(await _step(player, [dir]), "indoor step %s" % dir)
+	assert_true(player.try_move(D), "step onto the door")
+	assert_true(await _wait_until(func() -> bool:
+		return router.get_current_scene_id() == "neighborhood" and not router.is_transitioning()), "went outside")
+	return await _settle_outside(c)
+
+
+## After arriving in the neighborhood (door or router): frames, then the puppy settled behind the player.
+func _settle_outside(c: Dictionary) -> Node:
+	var router: SceneRouterScript = c["router"]
+	var puppy: DogController = c["puppy"]
+	await _frames(2)
+	assert_true(await _tick_until(puppy, func() -> bool:
+		return puppy.follow.get_trail().is_empty() and not puppy.get_mover().is_moving()), "the puppy settled outside")
+	return router.get_world()
+
+
+## Points every real discovery node of `world` at `slow` (the real nodes, a UI facade that returns after one frame).
+func _inject_slow(world: Node, slow: Node) -> void:
+	for node: Node in _tree().get_nodes_in_group(DogController.DISCOVERY_GROUP):
+		if world.is_ancestor_of(node):
+			node.set("ui", slow)
+
+
+## Puts the player beside the real `cat` facing it and the puppy beside the player (free cells, not doors).
+## Returns the puppy's cell (its rest cell); NO_CELL (and a failed assert) when no such spot exists.
+func _stand_beside(c: Dictionary, cat: Node) -> Vector2i:
+	var router: SceneRouterScript = c["router"]
+	var puppy: DogController = c["puppy"]
+	var pm: GridMover = (c["player"] as PlayerController).get_mover()
+	var world: Node = router.get_world()
+	var grid: WorldGrid = world.call("get_grid")
+	var target: Vector2i = (cat.call("get_cells") as Array[Vector2i])[0]
+	var doors: Array[Vector2i] = DogController.door_cells(world)
+	for dir: Vector2i in [D, L, R, U]:
+		var front: Vector2i = target + dir
+		if not grid.in_bounds(front) or grid.is_blocked(front) or front in doors:
+			continue
+		var turn := Vector2i(dir.y, dir.x)  # perpendicular to dir
+		for side: Vector2i in [turn, -turn, dir]:
+			var beside: Vector2i = front + side
+			if not grid.in_bounds(beside) or grid.is_blocked(beside) or beside == target or beside in doors:
+				continue
+			if puppy.get_mover().place(beside) and pm.place(front, -dir):
+				return beside
+	assert_true(false, "the player and the puppy stand beside the real cat")
+	return NO_CELL
+
+
 func test_the_real_discovery_nodes_honour_the_puppy_contract() -> void:
 	var c: Dictionary = await _boot()
-	var router: SceneRouterScript = c["router"]
 	var player: PlayerController = c["player"]
 	var puppy: DogController = c["puppy"]
 	var stats := GameState.puppy
 	var pm := player.get_mover()
 
 	# Out through the real door.
-	for dir: Vector2i in [R, D, D, D]:
-		assert_true(await _step(player, [dir]), "indoor step %s" % dir)
-	assert_true(player.try_move(D), "step onto the door")
-	assert_true(await _wait_until(func() -> bool:
-		return router.get_current_scene_id() == "neighborhood" and not router.is_transitioning()), "went outside")
-	await _frames(2)
-	var world: Node = router.get_world()
-	var grid: WorldGrid = world.call("get_grid")
-	assert_true(await _tick_until(puppy, func() -> bool:
-		return puppy.follow.get_trail().is_empty() and not puppy.get_mover().is_moving()), "the puppy settled outside")
+	var world: Node = await _exit_outside(c)
 
 	# (a) the real nodes: group `discovery`, a non-empty unique interaction_id, a real marker cell.
 	var ids: Array[String] = []
@@ -499,30 +544,11 @@ func test_the_real_discovery_nodes_honour_the_puppy_contract() -> void:
 	assert_true(DogController.DISCOVERED_FLAG_PREFIX + REAL_ID != WORLD_FLAG, "the two lanes use different keys")
 	var slow := SlowUI.new()
 	_tree().root.add_child(slow)
-	for node: Node in _tree().get_nodes_in_group(DogController.DISCOVERY_GROUP):
-		if world.is_ancestor_of(node):
-			node.set("ui", slow)  # the real node, a UI facade that returns after one frame
+	_inject_slow(world, slow)  # the real nodes, a UI facade that returns after one frame
 
 	# Stand the player beside the real cat facing it, the puppy beside the player.
 	var target: Vector2i = (cat.call("get_cells") as Array[Vector2i])[0]
-	var doors: Array[Vector2i] = DogController.door_cells(world)
-	var placed: bool = false
-	for dir: Vector2i in [D, L, R, U]:
-		var front: Vector2i = target + dir
-		if not grid.in_bounds(front) or grid.is_blocked(front) or front in doors:
-			continue
-		var turn := Vector2i(dir.y, dir.x)  # perpendicular to dir
-		for side: Vector2i in [turn, -turn, dir]:
-			var beside: Vector2i = front + side
-			if not grid.in_bounds(beside) or grid.is_blocked(beside) or beside == target or beside in doors:
-				continue
-			if puppy.get_mover().place(beside) and pm.place(front, -dir):
-				placed = true
-				break
-		if placed:
-			break
-	assert_true(placed, "the player and the puppy stand beside the real cat")
-	var rest: Vector2i = puppy.get_mover().cell
+	var rest: Vector2i = _stand_beside(c, cat)
 	assert_eq(WorldGrid.manhattan(rest, pm.cell), 1, "the puppy is beside the player")
 	assert_eq(pm.cell + pm.facing, target, "the player faces the cat")
 	stats.temperament_id = "curious"
@@ -585,5 +611,268 @@ func test_the_real_discovery_nodes_honour_the_puppy_contract() -> void:
 	added.sort()
 	assert_eq(added, [puppy_flag, WORLD_FLAG] as Array, "exactly the puppy's key and world's key were added")
 
+	slow.queue_free()
+	await _teardown(c)
+
+
+# --- INTERRUPTED investigations on the REAL discovery nodes ------------------------------------------------------
+# One Main boot per test, the real cat, the real E path (player.try_interact()). The puppy lane's clock is the test's
+# own tick(dt), so "mid-investigation" is exactly where the test stops ticking.
+
+## Boots, goes outside and stands beside the real cat. Returns {c, world, cat, slow, target, rest, gain, puppy_flag, keys_before}.
+func _real_cat_setup() -> Dictionary:
+	var c: Dictionary = await _boot()
+	var puppy: DogController = c["puppy"]
+	var world: Node = await _exit_outside(c)
+	var cat: Node = _real_discovery(world, REAL_ID)
+	assert_true(cat != null, "the real cat discovery is there")
+	var slow := SlowUI.new()
+	_tree().root.add_child(slow)
+	_inject_slow(world, slow)
+	var rest: Vector2i = _stand_beside(c, cat)
+	GameState.puppy.temperament_id = "curious"
+	_stats(0.0, 100.0, 50.0)
+	assert_false(puppy.is_held(), "free")
+	return {"c": c, "world": world, "cat": cat, "slow": slow, "rest": rest,
+			"target": (cat.call("get_cells") as Array[Vector2i])[0],
+			"gain": puppy.needs.get_discovery("confidence_gain"),
+			"puppy_flag": DogController.DISCOVERED_FLAG_PREFIX + REAL_ID,
+			"keys_before": GameState.flags.keys()}
+
+
+## E on the real cat, then the world dialogue returned (world has written its own flag), plus one frame.
+func _press_e_on(player: PlayerController, cat: Node, slow: SlowUI, expected_plays: int) -> void:
+	assert_true(player.try_interact() == cat, "E reached the real discovery")
+	assert_eq(slow.played, expected_plays, "world's own interact() ran its dialogue")
+	assert_true(await _wait_until(func() -> bool: return slow.finished == expected_plays), "the dialogue returned")
+	await _frames(1)
+
+
+## Ticks the investigation until its phase is one of `phases`. True when reached while still live.
+func _tick_to_phase(puppy: DogController, phases: Array[int]) -> bool:
+	var reached: bool = await _tick_until(puppy, func() -> bool: return puppy._disc_phase in phases, 200)
+	return reached and puppy._discovery_busy
+
+
+## The puppy has no investigation sequence and no hold owner left.
+func _assert_clean_sequence(puppy: DogController, what: String) -> void:
+	assert_false(puppy._discovery_busy, "%s: no discovery sequence" % what)
+	assert_eq(puppy._hold_owner, "", "%s: no hold owner" % what)
+	assert_eq(puppy._disc_phase, DogController.DiscoveryPhase.NONE, "%s: no phase" % what)
+
+
+## Every flag key added since `keys_before`, sorted.
+func _added_flags(keys_before: Array) -> Array:
+	var added: Array = []
+	for key: Variant in GameState.flags.keys():
+		if not key in keys_before:
+			added.append(key)
+	added.sort()
+	return added
+
+
+func test_a_foreign_hold_mid_investigation_cancels_it_and_a_retry_rewards_once() -> void:
+	var s: Dictionary = await _real_cat_setup()
+	var c: Dictionary = s["c"]
+	var player: PlayerController = c["player"]
+	var puppy: DogController = c["puppy"]
+	var slow: SlowUI = s["slow"]
+	var cat: Node = s["cat"]
+	var puppy_flag: String = s["puppy_flag"]
+	var gain: float = s["gain"]
+	var stats := GameState.puppy
+	var adjacent: bool = WorldGrid.manhattan(s["rest"], s["target"]) <= 1
+
+	# --- interruption 1: while it steps out toward the cat ---
+	await _press_e_on(player, cat, slow, 1)
+	assert_true(puppy.is_held(), "the puppy is investigating")
+	assert_eq(puppy._hold_owner, DogController.OWNER_DISCOVERY, "this lane owns the hold")
+	assert_eq(GameState.get_flag(WORLD_FLAG, false), true, "world wrote its own flag after its dialogue")
+	assert_eq(GameState.get_flag(puppy_flag, false), false, "the puppy lane wrote nothing yet")
+	var first_phases: Array[int] = [DogController.DiscoveryPhase.STEP_OUT]
+	if adjacent:
+		first_phases = [DogController.DiscoveryPhase.SNIFF]
+	assert_true(await _tick_to_phase(puppy, first_phases), "the investigation reached the step out (or the sniff)")
+	if not adjacent:
+		assert_true(puppy.get_mover().is_moving(), "stepping")
+	puppy.hold()  # the encounter-style foreign hold
+	assert_true(puppy.is_held(), "held")
+	assert_eq(puppy._hold_owner, DogController.OWNER_EXTERNAL, "the hold transferred to the foreign owner")
+	assert_false(puppy._discovery_busy, "the sequence is gone")
+	assert_eq(puppy._disc_phase, DogController.DiscoveryPhase.NONE, "no phase")
+	assert_true(await _wait_until(func() -> bool: return not puppy.get_mover().is_moving()), "the step ended")
+	var held_cell: Vector2i = puppy.get_mover().cell
+	# E while held externally: world's dialogue plays, the puppy lane stays out of it.
+	await _press_e_on(player, cat, slow, 2)
+	for i: int in 500:  # 10 s of ticks: nothing releases it
+		puppy.tick(STEP)
+	assert_true(puppy.is_held(), "still held after 10 s")
+	assert_eq(puppy._hold_owner, DogController.OWNER_EXTERNAL, "still owned by the foreign hold")
+	assert_eq(puppy.get_mover().cell, held_cell, "it did not move")
+	assert_false(puppy._discovery_busy, "no sequence came back")
+	assert_eq(GameState.get_flag(puppy_flag, false), false, "no puppy flag")
+	assert_eq(stats.confidence, 50.0, "no Confidence change")
+	assert_eq(GameState.get_flag(WORLD_FLAG, false), true, "world's flag is unaffected")
+	assert_eq(_added_flags(s["keys_before"]), [WORLD_FLAG] as Array, "only world's key exists so far")
+
+	# --- interruption 2: while it sniffs (a retry after release) ---
+	assert_true(puppy.release(), "released")
+	_assert_clean_sequence(puppy, "after release")
+	assert_true(await _tick_until(puppy, func() -> bool: return not puppy.get_mover().is_moving(), 120), "settled")
+	await _press_e_on(player, cat, slow, 3)
+	assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_DISCOVERY, "the retry investigates")
+	assert_true(await _tick_to_phase(puppy, [DogController.DiscoveryPhase.SNIFF] as Array[int]), "sniffing")
+	assert_eq(stats.confidence, 50.0, "no reward before the sniff ends")
+	puppy.hold()
+	assert_eq(puppy._hold_owner, DogController.OWNER_EXTERNAL, "foreign hold during the sniff")
+	for i: int in 500:
+		puppy.tick(STEP)
+	assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_EXTERNAL, "held after 10 s again")
+	assert_false(puppy._discovery_busy, "no sequence")
+	assert_eq(GameState.get_flag(puppy_flag, false), false, "still no puppy flag")
+	assert_eq(stats.confidence, 50.0, "still no Confidence change")
+	assert_true(await _wait_until(func() -> bool: return not puppy.get_mover().is_moving()), "idle")
+
+	# --- the retry: release, a fresh E completes and rewards exactly once ---
+	assert_true(puppy.release(), "released again")
+	assert_true(await _tick_until(puppy, func() -> bool: return not puppy.get_mover().is_moving(), 120), "settled again")
+	var rest: Vector2i = puppy.get_mover().cell
+	await _press_e_on(player, cat, slow, 4)
+	assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_DISCOVERY, "the fresh E investigates")
+	var run: Dictionary = await _run_investigation(puppy, rest)
+	assert_true(run["done"], "the retry ended")
+	assert_true(DogController.DiscoveryPhase.SNIFF in (run["phases"] as Array), "it sniffed")
+	assert_eq(puppy.get_mover().cell, rest, "back on its rest cell")
+	_assert_clean_sequence(puppy, "after the retry")
+	assert_eq(GameState.get_flag(puppy_flag, false), true, "the puppy's flag, once the retry completes")
+	_near(stats.confidence, 50.0 + gain, "Confidence rose by confidence_gain, once in total")
+	assert_eq(_added_flags(s["keys_before"]), [puppy_flag, WORLD_FLAG] as Array, "only the two expected keys")
+	slow.queue_free()
+	await _teardown(c)
+
+
+func test_a_scene_change_mid_investigation_leaves_nothing_held_and_a_return_rewards_once() -> void:
+	var s: Dictionary = await _real_cat_setup()
+	var c: Dictionary = s["c"]
+	var router: SceneRouterScript = c["router"]
+	var player: PlayerController = c["player"]
+	var puppy: DogController = c["puppy"]
+	var slow: SlowUI = s["slow"]
+	var puppy_flag: String = s["puppy_flag"]
+	var gain: float = s["gain"]
+	var stats := GameState.puppy
+	var pm := player.get_mover()
+	var adjacent: bool = WorldGrid.manhattan(s["rest"], s["target"]) <= 1
+
+	await _press_e_on(player, s["cat"], slow, 1)
+	assert_eq(GameState.get_flag(WORLD_FLAG, false), true, "world wrote its own flag")
+	var phases: Array[int] = [DogController.DiscoveryPhase.STEP_OUT]
+	if adjacent:
+		phases = [DogController.DiscoveryPhase.SNIFF]
+	assert_true(await _tick_to_phase(puppy, phases), "mid-investigation")
+	assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_DISCOVERY, "this lane holds it")
+
+	assert_true(await router.go_to("house", "from_outside"), "the router went home")
+	assert_eq(router.get_current_scene_id(), "house", "in the house")
+	assert_false(router.is_transitioning(), "the swap is over")
+	assert_false(puppy.is_held(), "nothing left HELD in the new world")
+	assert_false(puppy.brain.is_held(), "the brain is free")
+	_assert_clean_sequence(puppy, "in the house")
+	assert_true(puppy.follow.is_follower_placed(), "the puppy follows again")
+	assert_true(puppy.follow.get_leader() == pm, "it follows the player")
+	assert_eq(puppy.get_parent(), router.get_world().get_node("Actors"), "in the new world's Actors")
+	assert_eq(GameState.get_flag(puppy_flag, false), false, "no puppy flag")
+	assert_eq(stats.confidence, 50.0, "no reward")
+	assert_false(GameState.is_input_locked(), "the player is free")
+	for i: int in 200:  # a dead sequence never revives
+		puppy.tick(STEP)
+	assert_false(puppy.is_held(), "still free after 4 s of ticks")
+	assert_eq(stats.confidence, 50.0, "still no reward")
+	assert_eq(GameState.get_flag(puppy_flag, false), false, "still no puppy flag")
+
+	# Back out, a fresh E on the new world's cat rewards once.
+	assert_true(await router.go_to("neighborhood", "from_house"), "back outside")
+	var world: Node = await _settle_outside(c)
+	assert_false(puppy.is_held(), "free outside")
+	var cat: Node = _real_discovery(world, REAL_ID)
+	assert_true(cat != null and cat != s["cat"], "a fresh world, a fresh cat node")
+	_inject_slow(world, slow)
+	var rest: Vector2i = _stand_beside(c, cat)
+	await _press_e_on(player, cat, slow, 2)
+	assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_DISCOVERY, "the fresh E investigates")
+	var run: Dictionary = await _run_investigation(puppy, rest)
+	assert_true(run["done"], "it ended")
+	assert_eq(puppy.get_mover().cell, rest, "back on its rest cell")
+	_assert_clean_sequence(puppy, "after the fresh E")
+	assert_eq(GameState.get_flag(puppy_flag, false), true, "the puppy's flag")
+	_near(stats.confidence, 50.0 + gain, "Confidence rose by confidence_gain, once")
+	assert_eq(_added_flags(s["keys_before"]), [puppy_flag, WORLD_FLAG] as Array, "only the two expected keys")
+	slow.queue_free()
+	await _teardown(c)
+
+
+func test_walking_away_beyond_the_leash_mid_investigation_releases_without_a_reward() -> void:
+	var s: Dictionary = await _real_cat_setup()
+	var c: Dictionary = s["c"]
+	var player: PlayerController = c["player"]
+	var puppy: DogController = c["puppy"]
+	var router: SceneRouterScript = c["router"]
+	var slow: SlowUI = s["slow"]
+	var cat: Node = s["cat"]
+	var puppy_flag: String = s["puppy_flag"]
+	var gain: float = s["gain"]
+	var stats := GameState.puppy
+	var pm := player.get_mover()
+	var grid: WorldGrid = router.get_world().call("get_grid")
+	var doors: Array[Vector2i] = DogController.door_cells(router.get_world())
+	var adjacent: bool = WorldGrid.manhattan(s["rest"], s["target"]) <= 1
+
+	# A free cell well beyond the leash from the cat.
+	var far: Vector2i = NO_CELL
+	var bounds: Rect2i = grid.get_bounds()
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			var cell := Vector2i(x, y)
+			if far == NO_CELL and WorldGrid.manhattan(cell, s["target"]) > puppy.follow.leash_max + 4 \
+					and not grid.is_blocked(cell) and not cell in doors:
+				far = cell
+	assert_true(far != NO_CELL, "a far free cell")
+
+	var rest: Vector2i = s["rest"]
+	for round: int in 2:
+		# Round 0 walks away while the puppy steps out; round 1 while it sniffs.
+		var phases: Array[int] = [DogController.DiscoveryPhase.SNIFF]
+		if round == 0 and not adjacent:
+			phases = [DogController.DiscoveryPhase.STEP_OUT]
+		await _press_e_on(player, cat, slow, round + 1)
+		assert_true(puppy.is_held() and puppy._hold_owner == DogController.OWNER_DISCOVERY, "round %d: investigating" % round)
+		assert_true(await _tick_to_phase(puppy, phases), "round %d: mid-investigation" % round)
+		assert_true(pm.place(far), "round %d: the player is far away" % round)
+		assert_true(WorldGrid.manhattan(puppy.get_mover().cell, pm.cell) > puppy.follow.leash_max, "round %d: beyond the leash" % round)
+		puppy.tick(STEP)
+		assert_false(puppy.is_held(), "round %d: released" % round)
+		_assert_clean_sequence(puppy, "round %d" % round)
+		assert_eq(GameState.get_flag(puppy_flag, false), false, "round %d: no puppy flag" % round)
+		assert_eq(stats.confidence, 50.0, "round %d: no reward" % round)
+		for i: int in 200:
+			puppy.tick(STEP)
+			if i % 20 == 0:
+				await _tree().process_frame
+		assert_false(puppy.is_held(), "round %d: nothing grabs it again" % round)
+		assert_eq(stats.confidence, 50.0, "round %d: still no reward" % round)
+		assert_eq(GameState.get_flag(WORLD_FLAG, false), true, "round %d: world's flag stays" % round)
+		# Back beside the cat (the walk-away undone) before the next try.
+		assert_true(await _tick_until(puppy, func() -> bool: return not puppy.get_mover().is_moving(), 120), "settled")
+		rest = _stand_beside(c, cat)
+
+	# The player comes back: a fresh E rewards once.
+	await _press_e_on(player, cat, slow, 3)
+	var run: Dictionary = await _run_investigation(puppy, rest)
+	assert_true(run["done"], "the third E ended")
+	assert_eq(puppy.get_mover().cell, rest, "back on its rest cell")
+	_assert_clean_sequence(puppy, "after the third E")
+	assert_eq(GameState.get_flag(puppy_flag, false), true, "the puppy's flag")
+	_near(stats.confidence, 50.0 + gain, "Confidence rose by confidence_gain in total")
+	assert_eq(_added_flags(s["keys_before"]), [puppy_flag, WORLD_FLAG] as Array, "only the two expected keys")
 	slow.queue_free()
 	await _teardown(c)

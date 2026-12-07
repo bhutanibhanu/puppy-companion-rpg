@@ -7,7 +7,7 @@ record. It is not the QA record: Verify + QA (Sonnet verifier and Codex) has not
 
 ## Summary
 
-- 19 tasks done, one commit each (T19 is this record and DEV_STATUS). Suite **1741 passed, 0 failed**, boot smoke exit 0 with zero `ERROR` lines.
+- 19 tasks done, one commit each (T19 is this record and DEV_STATUS). Suite **1744 passed, 0 failed**, boot smoke exit 0 with zero `ERROR` lines.
 - The full suite no longer fits one 120 s alarm on the merged tree, so it was run as three bounded directory groups (owner-authorized for this lane).
   See "Suite" and OQ-D16.
 - Ownership boundary holds: nothing outside the lane's paths and `docs/` changed, `data/balance/puppy.json` is unchanged, no stat or temperament UI was added.
@@ -19,10 +19,10 @@ Each group ran under its own `perl -e 'alarm 120; exec @ARGV'` after the import 
 
 | Group | Passed | Failed | Wall time |
 |---|---|---|---|
-| `tests/puppy` | 478 | 0 | 14 s |
+| `tests/puppy` | 481 | 0 | 15 s |
 | `tests/encounter` + `tests/npc` | 814 | 0 | 99 s |
 | `tests/core` + `tests/art` + `tests/dialogue` + `tests/world` + `tests/integration` | 449 | 0 | 10 s |
-| **Total** | **1741** | **0** | **123 s (sum)** |
+| **Total** | **1744** | **0** | **123 s (sum)** |
 
 - A timeout (exit 142) would not count as a pass. None occurred.
 - The group counts add up to the single-run count. That was checked on the unmerged branch earlier (1542 = 1542 at T12). It was not re-checked as one
@@ -56,7 +56,7 @@ The diff is empty for `data/balance/`, `scripts/core/`, `scripts/puppy/trail_fol
 
 - 16 new test files in `tests/puppy/`: `test_needs_data`, `test_puppy_needs`, `test_brain_conditions`, `test_dog_encounter_probe`, `test_dog_poses`, `test_dog_needs`,
   `test_dog_hold_ownership`, `test_dog_kneel`, `test_dog_discovery`, `test_dog_recognition`, `test_dog_homecoming`, `test_dog_path`, `test_leash`, `test_leash_line`,
-  `test_dog_encounter_suspension` and `test_puppy_m2_boot`. 341 test methods. Per-file counts are in `docs/lanes/puppy.md` "Tests" (the boot file has 3 now, not 2).
+  `test_dog_encounter_suspension` and `test_puppy_m2_boot`. 344 test methods. Per-file counts are in `docs/lanes/puppy.md` "Tests" (the boot file has 3 now, not 2).
 - Edits to `test_behavior_data.gd` and `test_puppy_brain.gd`, and `tests/fixtures/puppy/` (3 new and 2 edited JSON fixtures).
 - 348 tests over main's 1393.
 - `test_the_real_discovery_nodes_honour_the_puppy_contract` (in `test_puppy_m2_boot.gd`) runs the puppy against world-m2's real `Discovery` nodes in the real
@@ -97,3 +97,10 @@ The diff is empty for `data/balance/`, `scripts/core/`, `scripts/puppy/trail_fol
 - Verify + QA (Sonnet verifier and Codex), any fix rounds and `/ship` are still to come.
 - The wall times and group counts above were measured by the coordinator on the merged tree. This record does not re-run them.
 - `docs/lanes/puppy.md` "Status" still says 1640 passed and a 115 s run. It was written before the merge, so the numbers here supersede it.
+
+## Integration result: real world-m2 discovery to the puppy reaction (main at 080cbeb merged)
+Tested in `tests/puppy/test_puppy_m2_boot.gd` against the REAL discovery nodes of the real neighborhood (`neighborhood.discovery.cat`), with the real E path (`player.try_interact()` to `Events.interaction_requested`). Only the UI facade is a one-frame stand-in, so world's dialogue cannot hang; the nodes, groups, flag writes and the E path are real. 12 of 12 clean runs (about 4 s per run for the file).
+- **First discovery:** the puppy reacts through the single E path, steps out (or sniffs in place when already adjacent), sniffs, returns and is released. `puppy.discovered.neighborhood.discovery.cat` is set once and Confidence rises by exactly the gain (+2). World's own `walk.discovered.cat` is written by world after its dialogue, before the puppy has finished, and is a different key. Each lane only ever wrote its own flag (the only keys added to `GameState.flags` are those two).
+- **Repeat:** a second E plays world's dialogue and the puppy investigates again, with no second reward (flags and Confidence unchanged).
+- **Interrupted, three ways, each with no reward and no stuck hold:** (1) a foreign `hold()` mid step-out and again mid sniff: the hold is kept with owner `external`, nothing releases it over 10 s of ticks, no puppy flag, no Confidence change; after `release()` a fresh E completes and rewards once. (2) a scene change mid investigation (through the real router into the house): nothing is left held, the sequence is clean, the puppy is bound and following in the new world; back outside a fresh E rewards once. (3) the player placed beyond the leash during step-out and during sniff: released, clean, no reward; a later E rewards once. World's flag is unaffected by every interruption.
+- **No extra world-side reaction and no new `Events` signal** were needed or used.
