@@ -283,3 +283,20 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
 - **Wiring:** only `assets/dogs/sheets.json` changed (the two furs gain `sit` and `uneasy`; the fallback points at its own files). `DogVisual` already picked `sit` and `uneasy` through the pose table and falls back to idle for a fur without them.
   No edit to `dog_controller.gd`, `breeds.json` or any other lane's file. `tests/art/test_dog_visual.gd` was updated for the new sheets (the Retriever now has its own sit and uneasy sheet instead of idle frames).
 - **Honest status:** scripted pixel editing judged by eye. See the review pack for what reads well and what is weak. Not approved until the owner says so.
+
+## T13 review note (2026-12-06): Retriever review pack, gate G3 (owner decision pending)
+
+Review pack (not in the repo; captures are evidence, not a test): `~/dev/puppy-companion-art-work/review-g3-retriever/` (17 PNGs).
+Built from the running game with the real Main scene (probe and composer scripts stay in the scratchpad).
+
+- `poses_retriever_golden.png`, `poses_retriever_cream.png`: the six poses (idle, walk, happy, sit, uneasy, sleep), four facings, 5x.
+- `walk_retriever_golden.png`, `walk_retriever_cream.png`: walk, 6 frames x 4 facings.
+- `silhouettes_three_breeds.png`: same-colour silhouettes and colours, Retriever against the Corgi and Beagle **placeholders** (labelled).
+- `surfaces_retriever.png`: golden and cream, four facings, in the running game on honey wood, rug, grass, paving and road, 3x.
+- `game_home_pair_*_6x.png`, `game_street_pair_*_6x.png`, `game_home_happy_golden_6x.png`, `game_*_full_*_3x.png`: the Retriever beside Cooper (a placeholder Shiba) at home and on the street.
+
+**What reads well:** the Retriever's silhouette is clearly not the Shiba's in all four facings (drooping ears, longer softer body, feathered tail); the sit pose reads best; it stays visible on all five surfaces.
+**What is weak or unfinished:** from behind (the up row) every pose is a rounded golden shape with little detail; at 16×16 the face is a few pixels, so the breed reads mostly from the ears and tail
+in the side views; cream fur on pale paving relies on its outline for contrast; the emote balloon is as large as the dog (T16 reviews it); Corgi, Beagle and Cooper are still the Shiba
+placeholders by design; scripted pixel editing judged by eye, not hand-drawn.
+**Owner decision needed:** approve the Retriever as is, or list changes, before any Corgi or Beagle work. Not recorded as approved.

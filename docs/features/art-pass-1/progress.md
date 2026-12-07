@@ -219,7 +219,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The system SHALL produce movie-mode captures at 1× and 3×: the Retriever beside Cooper in the home and on the street; the three-breed same-colour silhouette comparison (Retriever, and the two Shiba placeholders labelled as placeholders); all six required poses; walk in four facings; on each surface.
   - The system SHALL present them, say plainly what is unfinished, and STOP. WHEN the owner approves or requests changes, the system SHALL record the decision in `docs/lanes/art.md`; Corgi and Beagle stay a follow-up.
 - **Tests:** none — review gate; the captures are evidence, not a pass.
-- **Status:** todo
+- **Status:** review pack produced 2026-12-06 and handed to the owner (`docs/lanes/art.md`, T13 review note). **Stopped at G3**: waiting for the owner to approve or list changes. Not approved yet.
 
 ### T14 — NPC visuals: Emma and Mrs. Wilson
 - **Goal:** Emma and Mrs. Wilson show their sheets, animation timed to each NPC's own step time.
