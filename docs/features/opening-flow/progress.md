@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ## Task list
 
 - [x] T1 — Reconcile ids and prove the `AUTO` start-mode detection
-- [ ] T2 — Reproduce the leash collection with a scripted walk
+- [x] T2 — Reproduce the leash collection with a scripted walk
 - [ ] T3 — `Main` start modes, the overlay switch and `game_started`
 - [ ] T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - [ ] T5 — `MenuStyle` and `MenuList`
@@ -66,7 +66,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - IF the leash walk fails, THEN the cause SHALL be written in `docs/lanes/opening.md`, the task is marked `[!]`, and I stop and report. I do not edit the map, the world lane or art's cue.
   - WHEN the scripted path passes, the note says only "this path collects it" and lists which scenarios were and were not reproduced.
 - **Tests:** the file above (this is the deliverable).
-- **Status:** todo
+- **Status:** done (passes; evidence in `docs/lanes/opening.md` "For art"; owner experience not fully reproduced, stated there)
 
 ### T3 — `Main` start modes, the overlay switch and `game_started`
 - **Goal:** `Main` can boot to a title (no world yet) or straight into the house, and publishes what `booted` and `game_started` mean.

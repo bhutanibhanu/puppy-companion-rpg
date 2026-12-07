@@ -26,3 +26,28 @@ A temporary one-line print of `get_tree().current_scene` at the top of `Main._re
 | Test runner | `godot --headless --path . -s tests/run_tests.gd -- test_main_boot test_puppy_m2_boot` (10 `Main` boots) | **false** (`current_scene` is null; `Main`'s parent is the root window too, so a parent check would not tell them apart) |
 
 **Decision: `AUTO` keeps.** Boot fixtures that instantiate `main.tscn` under the runner resolve to `QUICK` without any edit to their files.
+
+## For art: leash collection, what was and was not reproduced (T2, 2026-12-07)
+
+Test: `tests/opening/test_leash_reachability.gd` (5 tests, all pass). Real `Main` in the quick-start boot, a fresh `SceneRouter` and UI, the real
+`PlayerController` and real following puppy, the real `DialogueDirector` with the real `data/dialogue/house.json`, real movement
+(`Input.action_press`) and real key events (`Viewport.push_input`). Graybox art (art #12 is not on `main`).
+
+**Reproduced (this path works):** from `spawn:start` (5,5): hold down to (5,8), hold right to (7,8), arrive facing **right**, press down once
+(the hook tile is solid, so the player only turns to face down), press E: dialogue `house.leash` opens, E advances it, it closes, `day1.has_leash` is
+`true`, no lock left. Also works when the puppy is standing on (7,8): walking into it swaps places and the same steps follow.
+
+**Reproduced (a player's likely failures, not bugs):**
+- **E while still facing right** (the facing you arrive with): nothing happens. No cue, no message, no sound.
+- **Pressing down from (6,8)** (the cell beside the hook, above the door): steps onto the door (6,9) and **leaves the house**, with no gate today
+  (the gate is this lane's task, T15). The collected flag stays unset.
+- **(7,8) is the only cell that faces the hook.** The hook's other neighbors are the door cell (6,9) (standing there fires the door) and walls.
+  The player has to arrive at (7,8) and then press *down into a wall tile* to turn. Nothing says that.
+- **What the screen shows** (movie-mode capture, `--write-movie`, frame 50 of a normal boot, 480×270): the hook is one orange tile in the bottom wall
+  row, right of the teal door tile. It looks like part of the wall. The puppy is **not visible at all** at the start (it is on the cell above the
+  player, behind the 16×32 player picture: OQ-D22 / R5, fixed by this lane's T10 and T12).
+
+**Not reproduced, so no conclusion is drawn:** the owner's real keyboard and window (I used the physical key events the project maps: E = 69),
+art #12's new house frames and the 2× indoor trial, and whatever route the owner actually took. **Please send me the owner's exact steps** (start,
+keys, where they stood) if the leash still fails after the cue lands; I will rerun them as a test. Until then this note says only that the path
+above collects the leash and which plausible paths do not.
