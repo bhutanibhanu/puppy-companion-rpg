@@ -5,8 +5,8 @@ _Plan generated 2026-12-03 from design.md (owner-approved with amendments) · 13
 Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pending: none
 
 ## Task list
-- [x] T1 — Map: the six prop markers and the park-arrival area
-- [ ] T2 — Park region helper (pure)
+- [x] T1 (c57fe07) — Map: the six prop markers and the park-arrival area
+- [x] T2 — Park region helper (pure)
 - [ ] T3 — Real-map check: Emma's route, encounter staging, the route to the park
 - [ ] T4 — Dialogue content: `data/dialogue/walk.json`
 - [ ] T5 — `Discovery` node: once-only flag, no puppy call
@@ -58,7 +58,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - On the real neighborhood map with `start` = `waypoint:park_entrance` and the two `area:park_arrival` cells as gates, the result SHALL contain `waypoint:park_bench` and all four `path_loop_*` cells and SHALL NOT contain `spawn:from_house`, `waypoint:sidewalk_park`, any `area:encounter` cell or either gate cell.
   - `ParkRegion.contains(interior, gate_cells, cell)` SHALL be true for the interior and the gate cells and false elsewhere.
 - **Tests:** a small hand-built grid (a walled room with a 1-wide and a 2-wide gate, a closed room, a start on a wall) and the real-map case above.
-- **Status:** todo
+- **Status:** done (2026-12-06). `ParkRegion.interior` (flood fill in `neighbors4` order, gates as walls, start included, sorted row-major) and `contains`. 12 tests in `tests/world/test_park_region.gd`. Suite 1313 passed, 0 failed.
 
 ### T3 — Real-map check: Emma's route, encounter staging, the route to the park
 - **Goal:** prove on the real map that the new props change neither Emma's route nor the encounter staging, and that the route to the park is short and readable.
