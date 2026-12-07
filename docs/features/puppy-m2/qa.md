@@ -4,7 +4,15 @@ Newest round on top. Reviewers: a Sonnet verifier subagent (isolated, review onl
 
 ## Fix round 1: targeted verification
 
-_Filled in after the fixes (see the end of this file for the outcome once it is recorded)._
+Fixes F1 and F2 (commit `fix(puppy-m2): QA round 1 ...`), built by an Implementer subagent and checked by the coordinator.
+- **F1:** `_update_conditions()` now also ends an idle `lie_down` activity of the player's puppy while the encounter is active (`brain.end_activity("lie_down")` plus `_sync_pose()`). `stay_close` is left alone (it is also the cautious temperament's native idle action) and a homecoming's `lie_down` is a different mechanism (`_plan_pose`), also untouched.
+- **F2:** new `_end_internal_hold_in_place()`: when the owner being cleared is `discovery` or `homecoming` and the brain is still held, it forgets the leader and the plan pose and calls `brain.release()`, with no grid, follow or placement call. Used by `detach_from_player()` and by the non-router branch of `_exit_tree`. External holds and the router-swap branch are unchanged. `_release_own()` was deliberately not used in `detach_from_player()`: it rebinds follow and calls `follow.update()`, which could snap a dog beyond the leash, while detach is documented as "the dog stays where it is".
+- **Tests:** `test_an_encounter_starting_ends_a_lie_down_in_progress`, `test_an_encounter_leaves_a_homecoming_plan_pose_alone`, detach and tree-exit tests for each owner (discovery in STEP_OUT and SNIFF, homecoming mid-walk and posed, external survives), including re-entry and 10 s of ticks.
+- **Results:** `tests/puppy` 487 passed, 0 failed. Whole suite as three groups: 487 + 814 + 449 = **1750 passed, 0 failed**, each group under its own 120 s alarm. The real-discovery integration passed 6 of 6 runs.
+- **Targeted verification (Codex, reading only the fix diff): SHIP, no blockers.** Both blockers fixed, the new tests would fail if the fixes were reverted, and avoiding `_release_own()` in `detach_from_player()` is correct. One non-blocking note: the detach tests keep the dog on its cell but do not place it beyond the leash, so they would not catch a later switch to `_release_own()` that snaps it. Recorded as a follow-up.
+- The Sonnet verifier raised both items as non-blocking in round 1 and had given SHIP; no second pass was needed (CLAUDE.md QA rule: targeted verification by the reviewer who raised the blocker, no broader re-review, because the fix touches only the puppy lane's own file and changes no shared seam, no `scripts/core/`, and no saved data).
+
+**Outcome: both reviewers SHIP, no open blockers, one fix round used (of two).** Phase set to `approved`.
 
 ## Round 1 (initial review, both reviewers in parallel)
 

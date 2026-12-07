@@ -30,6 +30,9 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 - [x] T18 (7ebbd31) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
 - [x] T19 (this-commit) — DEV_STATUS and final verification (suite, boot smoke, ownership check)
 
+- [x] F1 (QA round 1) — end a `lie_down` in progress when the encounter starts
+- [x] F2 (QA round 1) — release the lane's own hold on detach and tree exit
+
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
 ## Plan-level notes (read before approving)

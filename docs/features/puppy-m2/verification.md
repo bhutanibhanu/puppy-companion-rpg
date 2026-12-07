@@ -7,7 +7,7 @@ record. It is not the QA record: Verify + QA (Sonnet verifier and Codex) has not
 
 ## Summary
 
-- 19 tasks done, one commit each (T19 is this record and DEV_STATUS). Suite **1744 passed, 0 failed**, boot smoke exit 0 with zero `ERROR` lines.
+- 19 tasks done, one commit each (T19 is this record and DEV_STATUS). Suite **1750 passed, 0 failed**, boot smoke exit 0 with zero `ERROR` lines.
 - The full suite no longer fits one 120 s alarm on the merged tree, so it was run as three bounded directory groups (owner-authorized for this lane).
   See "Suite" and OQ-D16.
 - Ownership boundary holds: nothing outside the lane's paths and `docs/` changed, `data/balance/puppy.json` is unchanged, no stat or temperament UI was added.
@@ -19,10 +19,10 @@ Each group ran under its own `perl -e 'alarm 120; exec @ARGV'` after the import 
 
 | Group | Passed | Failed | Wall time |
 |---|---|---|---|
-| `tests/puppy` | 481 | 0 | 15 s |
+| `tests/puppy` | 487 | 0 | 15 s |
 | `tests/encounter` + `tests/npc` | 814 | 0 | 99 s |
 | `tests/core` + `tests/art` + `tests/dialogue` + `tests/world` + `tests/integration` | 449 | 0 | 10 s |
-| **Total** | **1744** | **0** | **123 s (sum)** |
+| **Total** | **1750** | **0** | **123 s (sum)** |
 
 - A timeout (exit 142) would not count as a pass. None occurred.
 - The group counts add up to the single-run count. That was checked on the unmerged branch earlier (1542 = 1542 at T12). It was not re-checked as one
@@ -56,7 +56,7 @@ The diff is empty for `data/balance/`, `scripts/core/`, `scripts/puppy/trail_fol
 
 - 16 new test files in `tests/puppy/`: `test_needs_data`, `test_puppy_needs`, `test_brain_conditions`, `test_dog_encounter_probe`, `test_dog_poses`, `test_dog_needs`,
   `test_dog_hold_ownership`, `test_dog_kneel`, `test_dog_discovery`, `test_dog_recognition`, `test_dog_homecoming`, `test_dog_path`, `test_leash`, `test_leash_line`,
-  `test_dog_encounter_suspension` and `test_puppy_m2_boot`. 344 test methods. Per-file counts are in `docs/lanes/puppy.md` "Tests" (the boot file has 3 now, not 2).
+  `test_dog_encounter_suspension` and `test_puppy_m2_boot`. 350 test methods. Per-file counts are in `docs/lanes/puppy.md` "Tests" (the boot file has 3 now, not 2).
 - Edits to `test_behavior_data.gd` and `test_puppy_brain.gd`, and `tests/fixtures/puppy/` (3 new and 2 edited JSON fixtures).
 - 348 tests over main's 1393.
 - `test_the_real_discovery_nodes_honour_the_puppy_contract` (in `test_puppy_m2_boot.gd`) runs the puppy against world-m2's real `Discovery` nodes in the real
@@ -94,7 +94,7 @@ The diff is empty for `data/balance/`, `scripts/core/`, `scripts/puppy/trail_fol
 
 ## Not verified here
 
-- Verify + QA (Sonnet verifier and Codex), any fix rounds and `/ship` are still to come.
+- Verify + QA is done (`qa.md`): Sonnet verifier SHIP, Codex NO_SHIP in round 1 (two lifecycle findings, both also raised by the verifier as non-blocking), fixed in one round, Codex re-check SHIP. `/ship` and the owner's review are still to come.
 - The wall times and group counts above were measured by the coordinator on the merged tree. This record does not re-run them.
 - `docs/lanes/puppy.md` "Status" still says 1640 passed and a 115 s run. It was written before the merge, so the numbers here supersede it.
 

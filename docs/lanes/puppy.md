@@ -445,9 +445,9 @@ New files, with their test method counts:
 
 ### Status
 
-- T1 to T19 done and committed, `origin/main` (world-m2, PR #10) merged in. Verify + QA, fix rounds and `/ship` are still to come.
-- Suite (merged tree, after the import step): **1744 passed, 0 failed**. A single process no longer fits the 120 s alarm, so it was verified as
-  three directory groups (owner-authorized for this lane): `tests/puppy` 481 in about 15 s, `tests/encounter` plus `tests/npc` 814 in about 99 s,
+- T1 to T19 done and committed, `origin/main` (world-m2, PR #10) merged in. Verify + QA done (Sonnet verifier SHIP, Codex SHIP after one fix round, `qa.md`); `/ship` and the owner's review are next.
+- Suite (merged tree, after the import step): **1750 passed, 0 failed**. A single process no longer fits the 120 s alarm, so it was verified as
+  three directory groups (owner-authorized for this lane): `tests/puppy` 487 in about 15 s, `tests/encounter` plus `tests/npc` 814 in about 99 s,
   and `tests/core`, `tests/art`, `tests/dialogue`, `tests/world`, `tests/integration` 449 in about 10 s. A timeout is not a pass (OQ-D16).
   The details are in `docs/features/puppy-m2/verification.md`.
 - Boot smoke: exit 0, zero `ERROR` lines (T17). Movie-mode visual check: six scenarios, no code bug (`visual-check.md`).
