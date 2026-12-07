@@ -19,7 +19,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 
 - [x] T1 — Reconcile ids and prove the `AUTO` start-mode detection
 - [x] T2 — Reproduce the leash collection with a scripted walk
-- [ ] T3 — `Main` start modes, the overlay switch and `game_started`
+- [x] T3 — `Main` start modes, the overlay switch and `game_started`
 - [ ] T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - [ ] T5 — `MenuStyle` and `MenuList`
 - [ ] T6 — Title screen and the `OpeningFlow` skeleton
@@ -78,7 +78,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `start_mode` is `AUTO`, it SHALL resolve to `MENU` only when this node is the tree's `current_scene` and the user arg `--quick-start` is absent, else `QUICK` (kept only if T1 says so). `--debug-overlay` SHALL install the overlay in `MENU`.
   - Every existing check in `test_main_boot.gd`, `test_puppy_m2_boot.gd` and the encounter fixtures SHALL pass unchanged.
 - **Tests:** mode resolution as a pure static function; `MENU` boot has no world, no overlay, no puppy in the tree; `QUICK` fires `game_started` once; the install order is unchanged. Suite groups `tests/core`, `tests/puppy`, `tests/encounter`, boot smoke.
-- **Status:** todo
+- **Status:** done (12 opening tests; core/puppy/encounter/npc groups and boot smoke green)
 
 ### T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - **Goal:** One pure place builds the player profile and the puppy and assigns the temperament exactly once (spec 08).

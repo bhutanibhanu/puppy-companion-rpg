@@ -52,10 +52,10 @@ func boot(configure: Callable = Callable()) -> bool:
 	Events.scene_changed.connect(_inject)
 	main = MainScene.instantiate()
 	main.router = router
+	main.ui = ui  # Main hands it to the dialogue, npc and encounter directors (T3)
 	if configure.is_valid():
 		configure.call(main)
 	tree().root.add_child(main)
-	point_director_at_ui()
 	var puppy: DogController = main.get_puppy()
 	if puppy != null:
 		puppy.get_mover().step_time = STEP
@@ -64,18 +64,6 @@ func boot(configure: Callable = Callable()) -> bool:
 
 func puppy() -> DogController:
 	return main.get_puppy()
-
-
-## The real dialogue director plays on the fresh UI (and reads the real GameState).
-func point_director_at_ui() -> void:
-	var d: Node = main.get_dialogue_director()
-	if d != null:
-		d.ui = ui
-		ui.set_dialogue_handler(d.handle)
-	if main.get_npc_director() != null:
-		main.get_npc_director().ui = ui
-	if main.get_encounter_director() != null:
-		main.get_encounter_director().ui = ui
 
 
 ## Points every Interactable of the router's current world at the fresh UI.

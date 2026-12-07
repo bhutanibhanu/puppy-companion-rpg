@@ -236,6 +236,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 
 	var main: Main = MainScene.instantiate()
 	main.router = router
+	main.start_mode = Main.StartMode.QUICK  # explicit (opening-flow T3): AUTO would also resolve to QUICK under the runner
 	_tree().root.add_child(main)  # _ready: new_game, World, puppy, overlay, go_to("house")
 	var puppy: DogController = main.get_puppy()
 	puppy.get_mover().step_time = STEP

@@ -1,10 +1,22 @@
 ## Main boot scene (foundation T12, DECISIONS D-026). Script on the `Main` root `Node` of
 ## scenes/main/main.tscn, the project's `run/main_scene` (D-008).
 ##
-## DEBUG QUICK-START, NOT THE OPENING FLOW. Running the project drops you straight into the
-## house with default content so the foundation is playable. The opening lane replaces this
-## quick-start (title menu, character and puppy creation) and owns this file's _ready() from then
-## on. Keep it thin: it only wires the pieces the other modules already provide.
+## START MODES (opening-flow T3, D-083). `start_mode` picks what _ready() does after the shared wiring:
+##  - QUICK: the debug quick-start (D-026). Default content, GameState.new_game, straight into the
+##    house, the F3 overlay installed, no opening sequence and no gates. Tests and debugging use it.
+##    `booted(ok)` fires after the first go_to and `game_started(ok)` right after it.
+##  - MENU: the real game. The same install order, but NO new_game, NO go_to, NO world, and the
+##    puppy is created outside the tree. The title screen is shown (opening lane, T6) and
+##    `booted(true)` means only "boot wiring done, the title is up". `game_started(ok)` fires after a
+##    New Game's first go_to. Code that needs "the world is loaded and the player can act" waits for
+##    `game_started`, not `booted`. The F3 overlay (it prints the temperament and the raw stats,
+##    which spec 08 keeps out of the normal game) is installed only with the user arg
+##    `-- --debug-overlay`.
+##  - AUTO (the default): MENU when this node is the tree's `current_scene` (the project's main scene
+##    in a real run; verified at T1: true in a real run, null under the test runner) and the user arg
+##    `-- --quick-start` is absent, else QUICK. So every test that instances main.tscn under the runner
+##    keeps getting QUICK without any edit.
+## Keep it thin: _ready() only wires the pieces the other modules already provide.
 ##
 ## _ready():
 ##  0. WindowFit.fit(get_window()) (D-037): sizes the windowed game to the largest whole multiple
@@ -51,8 +63,8 @@
 ##
 ## `router` is the SceneRouter to drive. It defaults to the `SceneRouter` autoload; tests assign a
 ## fresh router instance BEFORE adding Main to the tree, so the autoload stays idle.
-## The director always uses the `UI` and `GameState` autoloads: its handler lives on the UI
-## autoload only while Main is in the tree. `get_dialogue_director()` returns it (null before
+## The dialogue director uses the `UI` autoload (or the injected `ui`) and the `GameState` autoload: its
+## handler lives on that UI only while Main is in the tree. `get_dialogue_director()` returns it (null before
 ## _ready). `get_npc_director()` returns the NPC director (null before _ready); its `ui` is null
 ## (NPCs use the `UI` autoload) unless a test injects one. `get_encounter_director()` returns the
 ## encounter director (null before _ready); its `ui` is likewise null unless a test injects one.
@@ -77,12 +89,28 @@ const PUPPY_NAME: String = "Biscuit"
 const TEMPERAMENT_ID: String = "curious"
 const START_SCENE: String = "house"
 const START_SPAWN: String = "start"
+## User args (after `--` on the command line).
+const ARG_QUICK_START: String = "--quick-start"
+const ARG_DEBUG_OVERLAY: String = "--debug-overlay"
 
-## Emitted once the first go_to finishes (`ok` is its result).
+enum StartMode { AUTO, MENU, QUICK }
+
+## Emitted once boot is done. QUICK: after the first go_to (`ok` is its result). MENU: once the title
+## is up (`ok` is true), before any world, player or puppy is in the tree.
 signal booted(ok: bool)
+## Emitted after a game's first go_to finishes (`ok` is its result): the world is loaded and the
+## player can act. QUICK fires it right after `booted`. MENU fires it after New Game's go_to.
+signal game_started(ok: bool)
 
 ## The router to drive. null = the `SceneRouter` autoload. Set before _ready (tests).
 var router: SceneRouterScript = null
+## Which boot to run (see the header). Set before _ready (tests, debugging).
+var start_mode: StartMode = StartMode.AUTO
+## The UI facade the directors and the opening flow talk to. null = the `UI` autoload. Set before
+## _ready (tests inject a fresh instance so the autoload stays idle).
+var ui: Node = null
+## The user args (after `--`). Tests assign before _ready.
+var user_args: PackedStringArray = OS.get_cmdline_user_args()
 
 var _world: Node2D = null
 var _puppy: DogController = null
@@ -95,10 +123,12 @@ var _booted: bool = false
 
 func _ready() -> void:
 	WindowFit.fit(get_window())
+	var mode: StartMode = resolve_mode(start_mode, get_tree().current_scene == self, user_args)
 	var r: SceneRouterScript = get_router()
 	var db: ContentDB = ContentDB.load_default()
-	var defaults: Dictionary = build_defaults(db)
-	GameState.new_game(defaults["profile"], defaults["puppy"])
+	if mode == StartMode.QUICK:
+		var defaults: Dictionary = build_defaults(db)
+		GameState.new_game(defaults["profile"], defaults["puppy"])
 
 	_world = Node2D.new()
 	_world.name = "World"
@@ -106,24 +136,49 @@ func _ready() -> void:
 	r.set_world_parent(_world)
 
 	_puppy = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as DogController
-	_puppy.refresh_color(db)
+	if mode == StartMode.QUICK:
+		_puppy.refresh_color(db)  # MENU: the opening flow does it once the puppy has been created
 	_puppy.attach_to_player(r)
 
-	_overlay = DebugOverlay.new()
-	_overlay.name = "DebugOverlay"
-	_overlay.router = r
-	_overlay.puppy = _puppy
-	add_child(_overlay)
+	if wants_overlay(mode, user_args):
+		_overlay = DebugOverlay.new()
+		_overlay.name = "DebugOverlay"
+		_overlay.router = r
+		_overlay.puppy = _puppy
+		add_child(_overlay)
 
 	_install_dialogue()
 	_install_npcs()
 	_install_encounters()
+
+	if mode == StartMode.MENU:
+		_booted = true
+		booted.emit(true)
+		return
 
 	var ok: bool = await r.go_to(START_SCENE, START_SPAWN)
 	if not ok:
 		push_error("Main: could not start in %s/%s: %s" % [START_SCENE, START_SPAWN, r.get_errors()])
 	_booted = true
 	booted.emit(ok)
+	game_started.emit(ok)
+
+
+## The mode `_ready` runs for `requested` (see the header): AUTO becomes MENU only for the project's
+## main scene (`is_current_scene`) without `--quick-start`, else QUICK. MENU and QUICK stay as asked.
+## Pure, so it is tested without booting.
+static func resolve_mode(requested: StartMode, is_current_scene: bool, args: PackedStringArray) -> StartMode:
+	if requested != StartMode.AUTO:
+		return requested
+	if is_current_scene and not args.has(ARG_QUICK_START):
+		return StartMode.MENU
+	return StartMode.QUICK
+
+
+## True when the F3 debug overlay is installed: always in QUICK, and in MENU only with
+## `--debug-overlay` (it prints the temperament and the raw stats: spec 08 §1). Pure.
+static func wants_overlay(mode: StartMode, args: PackedStringArray) -> bool:
+	return mode == StartMode.QUICK or args.has(ARG_DEBUG_OVERLAY)
 
 
 func _notification(what: int) -> void:
@@ -164,6 +219,7 @@ func _install_dialogue() -> void:
 		return
 	_dialogue_director = DialogueDirector.new()
 	_dialogue_director.name = "DialogueDirector"
+	_dialogue_director.ui = ui  # null = the UI autoload (resolved on enter)
 	add_child(_dialogue_director)
 
 
@@ -181,6 +237,7 @@ func _install_npcs() -> void:
 	_npc_director = NpcDirector.new()
 	_npc_director.name = "NpcDirector"
 	_npc_director.router = get_router()
+	_npc_director.ui = ui
 	add_child(_npc_director)
 
 
@@ -200,6 +257,7 @@ func _install_encounters() -> void:
 	_encounter_director = EncounterDirector.new()
 	_encounter_director.name = "EncounterDirector"
 	_encounter_director.router = get_router()
+	_encounter_director.ui = ui
 	add_child(_encounter_director)
 
 
