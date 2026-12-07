@@ -84,6 +84,11 @@ this file points at them.
 - The dog-size row now points at `scenes/actors/dog/dog.tscn` instead of the deleted
   `placeholder_puppy.tscn`. No content change for the art lane.
 
+### puppy-m2: see "puppy-m2 as built" at the end of this file
+
+- The additive changes to `dog_controller.gd`, `puppy_brain.gd` and `behavior_data.gd`, the new files, the `needs.json` shape, the
+  `DOG_EMOTE_KINDS` split and the `Leash` helper with its single-writer flag are listed under "Contract changes (puppy-m2)" there.
+
 ## Assumptions
 
 All in `docs/DECISIONS.md` (`active` since the PR #3 merge, 2026-11-10):
@@ -173,10 +178,12 @@ All in `docs/DECISIONS.md` (`active` since the PR #3 merge, 2026-11-10):
   `test_trail_follow.gd`; the controller-level coverage gaps in `docs/features/puppy-m1/qa.md`;
   capping the sniff at `leash_max` if a leash of 1 is ever wanted.
 
-## puppy-m2 (in progress on `feat/puppy-m2`): published interface and cross-lane calls
+## puppy-m2 (`feat/puppy-m2`): published interface and cross-lane calls
 
 _Published 2026-12-03, at design checkpoint 1, **before implementation**, so other lanes can build against it. The text is
-final unless this section says otherwise. The design is `docs/features/puppy-m2/design.md`. Read it from any lane with
+final unless this section says otherwise. **Corrected to the built code on 2026-12-07** (the emote kinds, the private discovery
+reaction, how long a pose lasts, when `play_homecoming()` returns). The section "puppy-m2 as built" below has the contract changes,
+the handoff and the status. The design is `docs/features/puppy-m2/design.md`. Read it from any lane with
 `git show feat/puppy-m2:docs/lanes/puppy.md`. Nothing below is on `main` until the lane merges. Provisional numbers stay in
 `data/puppy/needs.json` and change nothing here._
 
@@ -202,11 +209,13 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
 
 - `get_pose() -> String` and signal `pose_changed(pose: String)` (only on a real change). `DogController.POSES` =
   `["stand", "sit", "lie_down"]`. `stand`: you pick walk or idle from `GridMover` movement as you already planned. `sit` and
-  `lie_down` are held until the dog is released or the leader moves (idle `lie_down`).
+  `lie_down` are held until the dog is released (a homecoming pose, `release()` stands it up) or, for the idle `lie_down` of a tired puppy, until the
+  leader moves.
 - Excited and uneasy stay reactions: `behavior_changed` and `brain.get_emote_kind()` (`excited`, `uneasy`), unchanged.
-- **Two new emote kinds**, `happy` and `sleepy`, join `curious`, `excited`, `uneasy`. `brain.get_emote_kind()` returns them and
-  `get_emote_text()` returns the graybox text (`<3`, `z`). Map them in `EmoteIcon` (Kenney emotes: a heart or smile, and the
-  sleep bubble).
+- **Two new emote kinds**, `happy` and `sleepy`, join `curious`, `excited`, `uneasy` **in `BehaviorData.DOG_EMOTE_KINDS`** (checked with
+  `is_dog_emote_kind()`). `BehaviorData.EMOTE_KINDS` and `is_emote_kind()` **stay the original three**, because the encounter lane validates
+  its cue emotes through them. `brain.get_emote_kind()` returns the five and `get_emote_text()` returns the graybox text (`<3`, `z`). Map
+  them in `EmoteIcon` (Kenney emotes: a heart or smile, and the sleep bubble).
 - **`PoseCue`:** a code-built `ColorRect` child of the dog, a flat dark bar over the body's lower half, shown only while the pose is
   not `stand`. **To hide it, set `pose_cue_enabled = false` on the dog**. Do not set its `visible` yourself, because the dog drives it.
 - **`leash_line_enabled`** does the same for the outdoor `LeashLine` (a code-built `Node2D` child, a thin line from the puppy to
@@ -221,7 +230,8 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
 - **Target:** an `Interactable` in the group **`discovery`** (`groups=["discovery"]` in the `.tscn`, no code).
 - **Id:** its `interaction_id`, used verbatim, non-empty, unique among discoveries, never renamed after it ships. The dotted
   style (`neighborhood.bird_bath`) is fine. I treat it as an opaque string.
-- **Trigger:** the player's E **only** (the dog hears `Events.interaction_requested`). There is no direct-call API and no new `Events` signal. world-m2 removed its extra post-dialogue react call (agreed 2026-12-03). Repeat reactions are allowed, repeat rewards are not.
+- **Trigger:** the player's E **only** (the dog hears `Events.interaction_requested`). There is no direct-call API (the reaction is the
+  private `_react_to_discovery`) and no new `Events` signal. world-m2 removed its extra post-dialogue react call (agreed 2026-12-03). Repeat reactions are allowed, repeat rewards are not.
   The puppy must be placed and following, not held, not in an active encounter, within `follow.leash_max` of the target's first cell.
 - **Flag:** `puppy.discovered.<interaction_id>`, a Bool, **written only by the puppy lane, only after a completed investigation**
   (a blocked or cancelled attempt writes nothing and can be retried). It is **not** your `walk.discovered.<id>`. I never read or
@@ -233,8 +243,10 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
 - Call **`Leash.detach()`** when the walk is confirmed finished.
 - Call **`DogController.play_homecoming() -> String`** at the homecoming. It reads `GameState.puppy`, chooses in the plan's order
   (Stress ≥ 50 first: `lie_down` beside the player. Else Energy ≤ 30: `lie_down` at the bed, `sleepy`. Else `sit`, `curious` for a
-  curious puppy and `happy` otherwise), walks the puppy there and poses it. It returns the pose id (`"lie_down"` / `"sit"`) so the
-  reflection can quote it, or `""` if it could not run. `release()` ends it. Day-flow chooses **when**.
+  curious puppy and `happy` otherwise), walks the puppy there and poses it. It returns the pose id (`"lie_down"` / `"sit"`) **at once**, while
+  the walk is still to come (up to 8 steps, about 1.4 s), so the reflection can quote it, or `""` if it could not run (an NPC dog, an unplaced
+  dog, an active encounter, a hold someone else owns). A second call while the plan runs changes nothing and returns the same id. `release()`
+  ends it. Day-flow chooses **when**.
 - The same thresholds drive what the player saw on the walk (Stress 50 and Energy 30, provisional).
 
 ### For opening-flow
@@ -247,5 +259,194 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
 ### For the encounter lane (no change needed)
 
 - The puppy is **not** held for the whole encounter, so this lane reads `EncounterDirector.is_active()` (through
-  `Main.get_encounter_director()`) and suspends its new behavior while it is true: no walking Energy, no kneel, no `lie_down`,
-  no recognition or discovery reactions. The encounter keeps its holds, its Energy cost and its Q.
+  `Main.get_encounter_director()`, found from the dog's ancestors, with a fallback over the direct children of the tree root) and
+  suspends its new behavior while it is true: no walking Energy, no kneel, no `lie_down`, no recognition or discovery reactions. The
+  encounter keeps its holds, its Energy cost and its Q.
+
+## puppy-m2 as built (2026-12-07, `feat/puppy-m2`, T1 to T17 done)
+
+Design: `docs/features/puppy-m2/design.md` (its last section lists every difference from the design). Plan and status:
+`docs/features/puppy-m2/progress.md`. Visual check: `docs/features/puppy-m2/visual-check.md`. Nothing here is on `main` until the owner
+merges the PR. The code is the truth: each script's header comment is its full contract.
+
+### Owner decision: PD-4 = Option A (2026-12-03), as built
+
+- `Leash.attach()` is called by **opening-flow** after the leash is collected. `Leash.detach()` is called by **day-flow** when the
+  walk is confirmed finished. **Nobody else writes `leash.attached`**: a test scans `res://scripts/` and fails if another file does.
+- `day1.has_leash` still means "collected" and is never touched by the helper. `attach()` is refused (false, nothing written) while it
+  is not Bool `true`, so attached always implies collected.
+- The `LeashLine` shows outdoors only and **following is unchanged** (A-014 stays true for following).
+- DECISIONS D-068 (planned). The planning chat records the decision in a new owner-decisions spec and updates mvp-plan §0.
+
+### Contract changes (puppy-m2)
+
+All additive. No existing name or meaning changed. Nothing in `scripts/core/`, no `.tscn`, no `project.godot`, no `data/balance`, no other
+lane's code or tests was edited. `dog_controller.gd` is a lanes.md §4 seam, so each addition is listed here, in lanes.md §10 and in the PR.
+
+**`scripts/puppy/dog_controller.gd`**
+- Constants: `POSES` (`["stand", "sit", "lie_down"]`), `POSE_STAND`, `POSE_LIE_DOWN`, `DISCOVERY_GROUP` (`&"discovery"`), `BED_MARKER`
+  (`"object:bed"`), `MET_PUPPY_FLAG` (`"day1.met_puppy"`), `DISCOVERED_FLAG_PREFIX` (`"puppy.discovered."`), `OWNER_EXTERNAL`,
+  `OWNER_DISCOVERY`, `OWNER_HOMECOMING`.
+- Signal: `pose_changed(pose: String)`. Fires once per real change, after `get_pose()` already returns it.
+- Exports: `pose_cue_enabled: bool = true`, `leash_line_enabled: bool = true` (art's switches; the dog drives each node's `visible`).
+- Fields: `needs: NeedsData`, and the injectables `ui: Node`, `state: PuppyState` (default `GameState.puppy`), `memory: NpcMemory` (built on
+  first use), `encounter_probe: Callable`, `leash_state: Object` (default the `GameState` autoload). All default null or empty.
+- Methods:
+  - `get_pose() -> String`
+  - `get_rest_toward() -> Vector2i`
+  - `play_homecoming() -> String`
+  - `kneel() -> bool`
+  - `get_kneel_cooldown() -> float`
+  - `refresh_leash_line() -> void`
+  - `get_leash_anchor() -> Node2D`
+  - `is_leash_line_visible() -> bool`
+  - static `recognition_subject(name_text: String) -> String`
+- Private, but part of the lane's behavior: `_encounter_active()`, `_new_behavior_allowed()` (the one guard every new behavior asks first),
+  `_react_to_discovery(target)` (private on purpose: there is no public discovery API).
+- Code-built child nodes: `PoseCue` (`ColorRect`, 16 by 8 at (-8, 0)) and `LeashLine` (`Node2D`). `Body`, `GridMover`, `FacingIndicator`
+  and `Emote` are untouched.
+- New listeners: `Events.player_moved` (walking Energy), the player's `GridMover.step_started` (step-start sampling, D-063), the dog's own
+  `_unhandled_input` for `interact` (kneel). The existing `Events.interaction_requested` listener now sends a node in group `discovery`
+  down the discovery path, and every other target down the notice path exactly as before.
+- Hold semantics: `hold()` while one of this lane's own sequences (discovery, homecoming) holds the puppy now **takes the hold over** (the
+  sequence is cancelled and never releases it). A `hold()` while already held externally is still a full no-op. `release()` also
+  clears sequence state and a homecoming pose. A scene change releases an internal hold and leaves an external one HELD, as before (D-064).
+
+**`scripts/puppy/puppy_brain.gd`**
+- `set_conditions(stressed: bool, tired: bool)`, `is_stressed()`, `is_tired()`, `set_lie_down_after(seconds) -> bool`,
+  `get_lie_down_after() -> float`, `DEFAULT_LIE_DOWN_AFTER_S` (2.5).
+- Action `{"type": "lie_down"}`, activity `lie_down`, describe key `idle_lie_down`. Stressed in IDLE: the idle action is `face_leader` whatever
+  the flavor and the idle emote is `uneasy`. Tired in IDLE: one `lie_down` after the delay, after any sniff in flight finishes.
+- static `choose_investigate_cell(grid, dog_cell, leader_cell, excluded, actor, target_cell) -> Vector2i`: the discovery's one step (a cell
+  the idle sniff may use that is strictly closer to the target). `choose_sniff_cell` behaves as before.
+- `react(kind)` now accepts `BehaviorData.DOG_EMOTE_KINDS`. With both flags false the brain behaves exactly as in puppy-m1.
+
+**`scripts/puppy/behavior_data.gd` and `data/puppy/behavior.json`** (the DOG_EMOTE_KINDS split)
+- `EMOTE_KINDS` and `is_emote_kind()` **stay `["curious", "excited", "uneasy"]`**. The encounter lane validates its cue emotes through them
+  (its tests use `happy` as an unknown kind), so changing them would break its validation.
+- New: `DOG_EMOTE_KINDS` (adds `happy` `<3` and `sleepy` `z`) with `is_dog_emote_kind()`, used by `get_emote()`, `react()` and the `emotes`
+  section; `FLAVOR_EMOTE_KINDS` with `is_flavor_emote_kind()` (a temperament's `reaction_emote` is still one of the old three);
+  `KNEEL_LISTS` (`text`, `cooling`), `KNEEL_KEYS` (`curious`, `cautious`, `playful`, `default`), `get_kneel_text(temperament_id, dog_name)`
+  and `get_kneel_cooling(temperament_id, dog_name)`. `DESCRIBE_KEYS` gains `idle_lie_down`, `react_happy`, `react_sleepy`, `pose_lie_down`,
+  `pose_sit`. `SECTIONS` gains `kneel`.
+- `behavior.json` gains `emotes.happy`, `emotes.sleepy`, the five describe lines and a `kneel` section: `text` and `cooling`, each with the four
+  keys, each line containing `{name}` and no number. A missing or wrong `kneel` section falls back to the built-in defaults with an error naming
+  the file (D-027). Every old key and default is unchanged.
+
+**New files** (each with its `.uid`, each header comment is the contract)
+- `scripts/puppy/puppy_needs.gd` (`PuppyNeeds`, pure static rules): `update_levels(prev, stress, energy, data)`, `walk_cost(scene_id, data)`,
+  `discovery_plan(confidence, stressed, temperament_id, data)`, `kneel_relief(bond, data)`, `recognition(level, data)`,
+  `homecoming(stress, energy, temperament_id, data)`.
+- `scripts/puppy/needs_data.gd` (`NeedsData`, a D-027 loader like `BehaviorData`): `load_default()`, `load_file(path)`, `from_data(dict, source)`,
+  `get_errors()`, `get_threshold`, `get_energy`, `get_outdoor_scenes`, `get_discovery`, `get_watch_s`, `has_watch_s`, `get_watch_s_all`,
+  `get_kneel`, `get_recognition`, `get_homecoming`, static `is_snake_case`. Accessors return copies.
+- `scripts/puppy/dog_path.gd` (`DogPath`): `shortest_path(grid, from, goals, actor, avoid, max_steps)`, a deterministic breadth-first search.
+- `scripts/puppy/leash.gd` (`Leash`): `attach(state)`, `detach(state)`, `is_attached(state)`, `FLAG` (`leash.attached`), `COLLECTED_FLAG`.
+- `scripts/puppy/leash_line.gd` (`LeashLine`): the code-built child, `NODE_NAME` `"LeashLine"`, `refresh()`, `get_end()`.
+- `data/puppy/needs.json`.
+
+**`data/puppy/needs.json` shape** (all numbers provisional, A-026; keys starting with `_` are comments)
+
+| Section | Keys (shipped value) |
+|---|---|
+| `thresholds` | `stress_high` 50, `stress_clear` 40, `energy_low` 30, `energy_clear` 40 |
+| `energy` | `walk_cost_per_step` 0.15, `outdoor_scenes` `["neighborhood"]`, `lie_down_after_s` 2.5 |
+| `discovery` | `go_confidence_min` 40, `confidence_gain` 2, `watch_s` `{curious 0, playful 0.4, cautious 1.5}`, `max_total_s` 6 |
+| `kneel` | `stress_relief` 8, `bond_scale` 1.0, `cooldown_s` 20, `range_cells` 2, `feedback_every_s` 4 |
+| `recognition` | `radius_cells` 3, `rearm_s` 30, `scan_every_s` 0.5 |
+| `homecoming` | `max_steps` 8 |
+
+A bad file or key reports through `push_error` and `get_errors()` and falls back per key. Hysteresis rules (`stress_clear` at most
+`stress_high`, `energy_clear` at least `energy_low`) are checked across keys.
+
+### Handoff, as built
+
+**Planning chat**
+- Record the PD-4 Option A decision in a new owner-decisions spec and update mvp-plan §0 (the plan table and OQ-G16 still list PD-4 as
+  pending). `docs/workflow/lanes.md` §11 ends with "The leash's attached state (PD-4, pending) ..." and needs the same update. This lane
+  did not edit either.
+- Put the two leash calls in the opening-flow and day-flow prompts.
+- Ids claimed on this branch: D-063 to D-068 and A-026 to A-029 (D-061 and D-062 are on `feat/art-pass-1b`, D-070 to D-072 and A-030, A-031 are
+  on `main`). OQ-G14 is resolved, and OQ-G21 and OQ-D18 to OQ-D21 are new. Whoever merges second renumbers (lanes.md §7).
+
+**opening-flow**
+- **Call `Leash.attach()` after the leash is collected** (your last task). It returns false and writes nothing if `day1.has_leash` is not true.
+  Do not write `leash.attached` yourself, and do not clear `day1.has_leash`.
+- The kneel is silent until `day1.met_puppy` is true, so it never collides with `puppy.first_meeting`. Props, NPCs and interact doors in
+  front of the player always win over it.
+- The temperament draw and the starting stats stay yours. This lane adds no stat or temperament UI (spec 08).
+- Keep `Main.get_encounter_director()` when you replace `_ready()`. The dog finds the encounter through it (an ancestor `Main`, or a `Main`
+  that is a direct child of the tree root).
+
+**day-flow**
+- **Call `Leash.detach()` when the walk is confirmed finished.**
+- Call `DogController.play_homecoming()` at the homecoming. It returns the pose id at once (`"lie_down"` or `"sit"`) while the puppy walks to
+  its place (at most 8 steps), and `""` when it cannot run, so keep a fallback line. Quote the pose id in the reflection. `release()` ends it.
+- Where the player stands matters: a puppy directly behind or above the 16 by 32 player box is hidden in the graybox (visual-check, scenario 5).
+  Call it when the puppy has a visible cell beside the player.
+- Energy drains 0.15 per outdoor step, so a long walk ends tired. The same thresholds (Stress 50, Energy 30, provisional) drive what the
+  player saw on the walk and what the homecoming shows.
+
+**world-m2**
+- The contract is unchanged from the published section: group `discovery`, `interaction_id` verbatim, the player's E only, the flag
+  `puppy.discovered.<interaction_id>`, Confidence +2 once, from this lane only. world-m2's merged `Discovery` nodes (D-070,
+  `neighborhood.discovery.<id>`) follow it, so the flag is `puppy.discovered.neighborhood.discovery.<id>`.
+- This branch was cut before world-m2 merged, so the seam is proven here with a fixture `Interactable` in the group `discovery`, not with the
+  real five nodes. Run one real discovery after both are on `main`.
+
+**art** (`docs/lanes/art.md` has the findings from the visual check)
+- Interface as published: `get_pose()`, `pose_changed`, `POSES`, `get_rest_toward()`, `pose_cue_enabled`, `leash_line_enabled`, the `happy` and
+  `sleepy` kinds in `DOG_EMOTE_KINDS`. Open item: the final bed anchor (A-028, OQ-D18).
+
+**encounter** (no change needed)
+- The puppy is not held for the whole encounter, so this lane reads `EncounterDirector.is_active()` and suspends its new behavior (D-063).
+  The encounter keeps its holds, its Energy cost and its Q.
+- A `hold()` that arrives while a discovery or the homecoming holds the puppy takes the hold over, and this lane never releases it (D-064).
+- `scripts/encounter/encounter_controller.gd` `_style_emotes` backs the dog's emote outdoors during an encounter. Indoors nothing does.
+
+### Assumptions (pointers)
+
+All in `docs/DECISIONS.md`, `planned (puppy-m2)`:
+- **D-063:** suspension through `EncounterDirector.is_active()`, step-start sampling.
+- **D-064:** hold ownership.
+- **D-065:** the discovery contract and the once-only reward.
+- **D-066:** proximity kneel with rate-limited feedback.
+- **D-067:** poses, `PoseCue`, the `DOG_EMOTE_KINDS` split and the homecoming.
+- **D-068:** the `Leash` helper and the single-writer flag (owner decision PD-4 Option A).
+- **A-026:** the needs numbers are provisional.
+- **A-027:** recognition scope and subordination.
+- **A-028:** the homecoming bed is the free cell beside it.
+- **A-029:** a tired curious puppy may sniff once first.
+- **A-014** now points to D-068 for the leash (following is unchanged). **A-020** points to A-027.
+
+### Deferred, not built
+
+- Hesitation at a person or dog that upset the puppy (OQ-G21, A-020, spec 03 §10).
+- The final bed anchor (OQ-D18), the `happy` and `sleepy` glyph check against Monogram (OQ-D19).
+- Discovery polish (OQ-D20): the playful hop is 3 px, the dog may end facing away. The cautious `?` shows at the spot, not "as it goes"
+  (about 0.3 s gap).
+- Homecoming emotes read weakly indoors (OQ-D21). art's `EmoteIcon` should cover it. Not fixed here.
+- `sit` and `lie_down` look the same in the graybox (one `PoseCue` bar). Real sprites replace it.
+- The leash line is short (the dog follows one cell behind) and hidden when the dog is directly behind the player.
+- `NeedsData.load_default()` runs once per dog, like `BehaviorData` (caching across dogs is still deferred).
+- Off-leash behavior stays post-MVP (OQ-G15).
+
+### Tests (`tests/puppy/`)
+
+New files, with their test method counts:
+- `test_needs_data.gd` 27, `test_puppy_needs.gd` 21, `test_brain_conditions.gd` 30, `test_dog_needs.gd` 19, `test_dog_encounter_probe.gd` 22,
+  `test_dog_poses.gd` 19, `test_dog_hold_ownership.gd` 16, `test_dog_kneel.gd` 22, `test_dog_discovery.gd` 43, `test_dog_recognition.gd` 23,
+  `test_dog_homecoming.gd` 34, `test_dog_path.gd` 10, `test_leash.gd` 17, `test_leash_line.gd` 30, `test_dog_encounter_suspension.gd` 5
+  (includes the real director with the puppy unheld), `test_puppy_m2_boot.gd` 2 (the real `Main`).
+- Changed (puppy-owned): `test_behavior_data.gd` (the dog kinds, the kneel section, the unchanged old kinds) and `test_puppy_brain.gd` (the
+  describe-key reachability test loops `DOG_EMOTE_KINDS` and covers `idle_lie_down`; the two pose keys are a dog override, not a brain output).
+- Fixtures: `tests/fixtures/puppy/behavior_bad_kneel.json`, `behavior_kneel_missing.json`, `behavior_kneel_wrong_type.json` (new),
+  `behavior_bad_sections.json` and `behavior_bad_values.json` (edited).
+
+### Status
+
+- T1 to T17 done and committed. T18 (these docs) is this change. T19 (DEV_STATUS and the final ownership check) is next.
+- Suite: **1640 passed, 0 failed**. The full run takes about 115 s of the 120 s alarm, so it was verified as three directory groups (owner-authorized
+  for this lane): `tests/puppy` about 12 s, `tests/encounter` plus `tests/npc` about 99 s, and `tests/core`, `tests/art`, `tests/dialogue`,
+  `tests/world`, `tests/integration` about 6 s. The three counts sum to the full count. A timeout is not a pass (OQ-D16).
+- Boot smoke: exit 0, zero `ERROR` lines (T17). Movie-mode visual check: six scenarios, no code bug (`visual-check.md`).

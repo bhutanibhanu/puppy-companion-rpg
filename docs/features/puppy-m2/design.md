@@ -2,7 +2,7 @@
 
 Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-9 · beats 1, 2, 4 · pending: none for this lane (PD-4 was answered at checkpoint 1, Option A; the plan table still lists it as pending until the planning chat records it in a new owner-decisions spec)
 
-_Lane: puppy. Branch `feat/puppy-m2`, worktree `../puppy-companion-rpg-puppy-m2`. Status: **approved by the owner with amendments (checkpoint 1, 2026-12-03), amendments applied below. Waiting for checkpoint 2 (progress.md).**_
+_Lane: puppy. Branch `feat/puppy-m2`, worktree `../puppy-companion-rpg-puppy-m2`. Status: **approved by the owner with amendments (checkpoint 1, 2026-12-03), amendments applied below. Waiting for checkpoint 2 (progress.md).** Built in T1 to T17: see "As built (differences from this design)" at the end._
 _Sources read: CLAUDE.md, `mvp-plan.md` (all), specs 01 (§2C, §5, §7, §8), 02 (§7, §11), 03 (§5, §10), 05 (§2, §5, §6),
 06, 07, 08, `lanes.md` (§3, §4, §6, §10, §11), `GAME_DESIGN.md`, `docs/lanes/puppy.md`, `art.md`, `npc.md`, `encounter.md`, the
 puppy-m1 design, `docs/features/art-pass-1/design.md` (§5.2, §5.3), DECISIONS A-008, A-014, A-020, D-053, D-058, and the code in
@@ -48,7 +48,7 @@ current Stress and Energy), both checkable in play and by tests.
 | # | Item | Where |
 |---|---|---|
 | 1 | Pure rules: need levels with hysteresis, walk energy cost, discovery plan, kneel relief, recognition mapping, homecoming choice. All thresholds in data. | `scripts/puppy/puppy_needs.gd`, `needs_data.gd`, `data/puppy/needs.json` (new) |
-| 2 | Brain additions: `stressed` and `tired` conditions, the `lie_down` idle activity, the `happy` and `sleepy` emote kinds. | `puppy_brain.gd`, `behavior_data.gd`, `behavior.json` |
+| 2 | Brain additions: `stressed` and `tired` conditions, the `lie_down` idle activity, the `happy` and `sleepy` emote kinds (in `DOG_EMOTE_KINDS`, not `EMOTE_KINDS`). | `puppy_brain.gd`, `behavior_data.gd`, `behavior.json` |
 | 3 | Controller additions: walk energy drain, discovery investigation, kneel, recognition scan, poses, homecoming, encounter suspension. | `dog_controller.gd` |
 | 4 | Leash helper and the outdoor leash line. | `scripts/puppy/leash.gd`, `leash_line.gd` (new) |
 | 5 | Lane docs, DECISIONS rows (`planned (puppy-m2)`), OPEN_QUESTIONS, DEV_STATUS. | `docs/` |
@@ -327,7 +327,7 @@ it later (`pose_cue_enabled`-style switch `leash_line_enabled`, §6).
 |---|---|
 | `DogController` | `POSES`, `get_pose()`, signal `pose_changed(pose)`, `pose_cue_enabled`, `leash_line_enabled`, `get_rest_toward()`, `kneel() -> bool` (also driven by E), `get_kneel_cooldown() -> float`, `play_homecoming() -> String`, injectable `ui`, `state` (`PuppyState`, default `GameState.puppy`), `memory` (`NpcMemory`), `encounter_probe` (`Callable`) |
 | `PuppyBrain` | `set_conditions(stressed, tired)`, action type `lie_down`, activity `lie_down`, the new describe keys |
-| `BehaviorData` | `EMOTE_KINDS` gains `happy` and `sleepy`, `DESCRIBE_KEYS` gain the keys in §4.8 |
+| `BehaviorData` | **`DOG_EMOTE_KINDS`** (the original three plus `happy` and `sleepy`) with `is_dog_emote_kind()`. `EMOTE_KINDS` stays the original three (the encounter lane validates through it). `DESCRIBE_KEYS` gain the keys in §4.8, and a `kneel` section is added |
 | New | `PuppyNeeds`, `NeedsData`, `data/puppy/needs.json`, `Leash`, `LeashLine` |
 
 NPC dogs (`npc_mode`) never run any of this (no drain, kneel, recognition, discovery reaction or leash line), exactly like the
@@ -349,7 +349,7 @@ edited (every new node is built in code), so art-pass-1b's `Visual` and hidden `
 | **planning chat** | Record the PD-4 decision in a new owner-decisions spec and update mvp-plan §0. Put the two calls above in the opening-flow and day-flow prompts. | n/a |
 
 Listed contract changes (lanes.md §6), each under **Contract changes** in `docs/lanes/puppy.md` and in the PR:
-the `dog_controller.gd` additions, `BehaviorData.EMOTE_KINDS`, and the new `Leash` helper (the `leash.attached` flag, with its
+the `dog_controller.gd` additions, `BehaviorData.DOG_EMOTE_KINDS` (with `EMOTE_KINDS` left unchanged), and the new `Leash` helper (the `leash.attached` flag, with its
 single writer).
 
 ## 7. Assumptions (reversible, recorded in DECISIONS as `planned (puppy-m2)`)
@@ -394,3 +394,45 @@ the encounter suspension are not cuttable.
 - The final bed anchor with art (§4.7, owner decision 3).
 - `happy` and `sleepy` glyph check (§7.6).
 - Hesitation toward a person or dog that upset the puppy is not built (§2). Raise it after the playtest if wanted.
+
+## 11. As built (differences from this design)
+
+Written 2026-12-07 after T1 to T17. Everything else in this document was built as written (every behavior, number and public name above
+matches the code unless listed here). The code and `docs/lanes/puppy.md` "puppy-m2 as built" are the truth.
+
+1. **`DOG_EMOTE_KINDS`, not `EMOTE_KINDS` (§2 row 2, §5, §6).** `BehaviorData.EMOTE_KINDS` and `is_emote_kind()` stay the original three
+   (`curious`, `excited`, `uneasy`), because the encounter lane validates its cue emotes through them and its test uses `happy` as an unknown
+   kind. The dog's five kinds are `DOG_EMOTE_KINDS` with `is_dog_emote_kind()`. A third list, `FLAVOR_EMOTE_KINDS`, keeps a temperament's
+   `reaction_emote` to the old three. The published text said "`EMOTE_KINDS` gains `happy` and `sleepy`" and is corrected in `puppy.md` and
+   `art.md`. Art reads `brain.get_emote_kind()`, so nothing broke.
+2. **Encounter detection has a third source (§4.1a).** Besides the injectable `encounter_probe` and the ancestor `Main`, `_encounter_active()`
+   falls back to the **direct children of the tree root** only: a `Main` that is not an ancestor, or an `EncounterController` (a node with
+   `is_active()` and `get_session()`). The encounter test fixtures build controllers outside `Main`, so no ancestor has a director there.
+   Still no encounter script is loaded and no encounter file changed.
+3. **Walking Energy is charged by step start (§4.3, §4.1a).** The dog also samples `_encounter_active()` on every player `step_started`, and a
+   step that started while the encounter was active is never charged, even if `player_moved` fires after teardown. The design only checked
+   "active now".
+4. **Sniff in place (§4.4).** A discovery next to the dog (Manhattan 1 or less) has no closer cell to step to. The design would have ended it as
+   blocked. As built, the dog turns toward it and sniffs where it stands (same `sniff_s`, same reward block, no step back). A dog that is not
+   adjacent and has no closer allowed cell still ends blocked.
+5. **Recognition is subordinate to more than the notice and discovery reactions (§4.6).** A scan runs only while the puppy is not stressed, not
+   tired, standing, not in a reaction and showing no idle emote, and nothing is marked recognized while it is blocked, so the emote can show later.
+6. **`play_homecoming()` returns at once and is idempotent (§4.7).** It returns the pose id before the walk ends, and a second call while its
+   own plan runs changes nothing and returns the same id. A foreign `hold()` takes either sequence's hold over, as designed (§4.4).
+7. **Extra public helpers on `DogController`:** `get_leash_anchor()`, `is_leash_line_visible()`, `refresh_leash_line()`, the `leash_state` injectable
+   and static `recognition_subject()`. `PuppyBrain` gained `is_stressed()`, `is_tired()`, `set_lie_down_after()`, `get_lie_down_after()` and the
+   static `choose_investigate_cell()`. A new pure helper, `DogPath.shortest_path`, serves the homecoming walk. None changes an existing name.
+8. **Existing tests changed (puppy-owned).** `tests/puppy/test_behavior_data.gd` and `tests/puppy/test_puppy_brain.gd` loop `DOG_EMOTE_KINDS`
+   where they looped `EMOTE_KINDS`, and the brain's describe-key reachability test covers `idle_lie_down` and excludes the two `pose_*` keys (a dog
+   override, not a brain output). No other lane's test changed.
+9. **Fixtures (§8).** `tests/fixtures/puppy/` gained three JSON fixtures (`behavior_bad_kneel.json`, `behavior_kneel_missing.json`,
+    `behavior_kneel_wrong_type.json`) and two were edited (`behavior_bad_sections.json`, `behavior_bad_values.json`), all in T3.
+10. **Extra test files (§8).** `test_dog_encounter_probe.gd`, `test_dog_hold_ownership.gd`, `test_dog_path.gd`, `test_dog_poses.gd`,
+    `test_leash_line.gd`, `test_brain_conditions.gd` and `test_needs_data.gd` split the design's list further. `test_dog_encounter_suspension.gd` and
+    `test_puppy_m2_boot.gd` are as designed.
+11. **Test grouping (§8).** The suite is 1640 tests. A full run takes about 115 s of the 120 s alarm, so it was verified as three directory groups
+    (owner-authorized for this lane): `tests/puppy` about 12 s, `tests/encounter` plus `tests/npc` about 99 s, and `tests/core`, `tests/art`,
+    `tests/dialogue`, `tests/world`, `tests/integration` about 6 s. The counts sum to the full count. A timeout is not a pass.
+12. **Visual check (§8, T17).** Six scenarios in movie mode, no code bug (`visual-check.md`). Graybox findings left open: `sit` and `lie_down`
+    look the same, the playful hop is 3 px, the dog may end facing away during a discovery, the cautious `?` shows at the spot and not "as it
+    goes", and indoor emotes have no dark backing (OQ-D18 to OQ-D21).

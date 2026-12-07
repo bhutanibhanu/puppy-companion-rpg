@@ -209,3 +209,18 @@ Canonical text: `docs/lanes/puppy.md` (`git show feat/puppy-m2:docs/lanes/puppy.
 - The puppy lane alone writes **`puppy.discovered.<interaction_id>`** (after a completed investigation) and alone applies the
   Confidence reward (+2, once). Your `walk.discovered.<id>` is a different flag: I never read or write it. Don't apply Confidence
   for a discovery yourself.
+
+### puppy-m2 as built (2026-12-07): the discovery contract in the code
+
+The contract above is unchanged and built as published. Details that matter to you:
+
+- The reaction is the **private** `DogController._react_to_discovery`. There is no public method to call and no new `Events` signal. The only
+  trigger is the dog hearing `Events.interaction_requested(target)` for a node in the group **`discovery`** (`DogController.DISCOVERY_GROUP`).
+- A discovery with an empty `interaction_id` or no cell is ignored with a warning, and gets no generic notice either.
+- The puppy goes to investigate when Confidence is at least 40 and it is not stressed (the same for every temperament), otherwise it only
+  watches. A watch-only reaction writes nothing. If the puppy is already next to the discovery it sniffs in place.
+- The flag `puppy.discovered.<interaction_id>` and Confidence +2 are written together, once, at the end of a completed sniff. A blocked or
+  cancelled attempt writes nothing and can be retried by pressing E again. A repeat reaction never repeats the reward.
+- Your `walk.discovered.<id>` is separate. The puppy lane never reads or writes it.
+- Decision rows: DECISIONS D-065 (planned, puppy-m2). This branch was cut before world-m2 merged, so it is proven with a fixture `Interactable`
+  in the group `discovery`. Check one real discovery after both are on `main`.

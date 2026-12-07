@@ -143,10 +143,33 @@ You can code against this now. All additive. No `.tscn` edit, `Body` untouched, 
 - **Poses:** `DogController.get_pose() -> String` (`"stand"`, `"sit"`, `"lie_down"`, constant `DogController.POSES`) and the signal
   `pose_changed(pose)`. Required pose mapping: stand (walk/idle by movement), sit, lie down. Excited and uneasy stay the existing
   reactions (`behavior_changed`, `brain.get_emote_kind()`).
-- **Emotes:** two new kinds, **`happy`** and **`sleepy`**, next to `curious`, `excited`, `uneasy`. Graybox texts `<3` and `z`
+- **Emotes:** two new kinds, **`happy`** and **`sleepy`**, next to `curious`, `excited`, `uneasy`. They live in
+  **`BehaviorData.DOG_EMOTE_KINDS`** (`is_dog_emote_kind()`). `BehaviorData.EMOTE_KINDS` stays the original three, because the encounter
+  lane validates its cue emotes through it. Read the kind from `brain.get_emote_kind()` as before. Graybox texts `<3` and `z`
   (check the Monogram glyphs). Please map both in `EmoteIcon`.
 - **`PoseCue`** (code-built `ColorRect`, graybox only): set **`pose_cue_enabled = false`** on the dog to retire it. Don't set its
   `visible`. **`leash_line_enabled`** does the same for the outdoor `LeashLine`.
 - **Open coordination item, the bed anchor:** in the homecoming the puppy rests on the free cell **beside** the bed. `get_rest_toward()
   -> Vector2i` is the direction to the bed, `Vector2i.ZERO` otherwise. Tell me in this file the offset, facing and draw order you want
   so the finished art shows it resting at the bed. I won't change the grid cell it uses.
+
+### puppy-m2 as built (2026-12-07): what the movie-mode visual check found for art
+
+Full text: `docs/features/puppy-m2/visual-check.md`. No code bug. The interface above is as built (`get_pose()`, `pose_changed`, `POSES`,
+`get_rest_toward()`, `pose_cue_enabled`, `leash_line_enabled`, the five dog emote kinds). What concerns art:
+
+- **`sit` and `lie_down` look the same in the graybox.** One dark `PoseCue` bar covers the lower half of the body for both, so only
+  `describe()` tells them apart. Real sprites replace it. The idle `lie_down` of a tired puppy reads as "something changed" more than "lying down".
+- **Emotes have no dark backing indoors.** The dark rounded backing outdoors comes from `scripts/encounter/encounter_controller.gd`
+  `_style_emotes` (applied to both dogs while an encounter runs outdoors). In the house the emote is the bare white glyph from `dog.tscn`, so
+  the homecoming `z`, `?` and `<3` are faint on the beige floor (legible at 7x zoom, easy to miss at 1x). **`EmoteIcon` should cover this in
+  every scene.** Not fixed in the puppy lane (OQ-D21). The `<3` glyph also needs the Monogram check (OQ-D19).
+- **Bed anchor, still open (A-028, OQ-D18).** In the capture the low-Energy puppy walked to the cell directly above the bed tile, lay there with `z`
+  and faced the bed (`get_rest_toward()` returned (0, 1)). It reads as "lying right beside the bed", which is the owner's temporary answer.
+  Tell me the offset, facing and draw order you want, here, and I will wire it. The grid cell stays as it is.
+- **Discovery facing and hop (OQ-D20).** During an investigation the dog faces the ground on its step out and faces up (away from the
+  player) after the step back, not the discovery. The playful hop is 3 px for about 4 frames, a small flick at 1x. Check both at the
+  owner's 3x window with real discovery sprites, then tell me if the facing should follow the target.
+- **The 16 by 32 player box hides the puppy** when it is directly behind or above the player, and the leash line with it. The line itself is 1 px
+  dark and starts at the puppy's centre, where the facing dot is. Restyle or replace it as you like (`leash_line_enabled = false`).
+- Ownership: this lane keeps every node name, makes no `.tscn` edit and never changes `Body`'s position or size.
