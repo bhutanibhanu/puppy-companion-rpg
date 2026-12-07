@@ -49,7 +49,7 @@ PR 2
 - [x] T17 — Credits panel and attribution text
 - [x] T18 — Home props and sofa, room review
 - [x] T19 — 2× indoor framing trial behind a switch
-- [ ] T20 — Docs sync and the whole-outing visual pass
+- [x] T20 — Docs sync and the whole-outing visual pass
 - [ ] T21 — PR 2: QA and ship
 
 ## Owner-requested additions after the plan (2026-12-07), all inside PR 2
@@ -312,7 +312,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A movie-mode pass of the home, the street and the encounter meadow with the real actors SHALL be captured. The export check SHALL be written as **pending exports-e1**, not passed.
   - `git diff --stat main...feat/art-pass-1b` SHALL touch only art-owned paths plus the listed contract changes and sync-doc rows.
 - **Tests:** full suite, boot smoke, fresh-clone run, ownership diff.
-- **Status:** todo
+- **Status:** done 2026-12-07. Fresh clone of the branch: import 2.0 s, suite 1898 passed and 0 failed (2 min 15 s wall), boot smoke 2.4 s and 0 ERROR, no untracked file after the import. Ownership diff: every non-art path is a listed contract change or a listed other-lane test edit (`docs/lanes/art.md`, "PR 2 summary"). Docs synced (DECISIONS D-061/D-062/D-069/D-073, OPEN_QUESTIONS, visual-direction, DEV_STATUS, handoff). Final in-game captures (home, outdoors, NPCs, UI, the five discovery animals, the puppy's poses and emotes, bed rest, the leash, the framing trial) are in `~/dev/puppy-companion-art-work/review-final-pr2/`. The export check is written as **pending exports-e1**, not passed.
 
 ### T21 — PR 2: QA and ship
 - **Goal:** one initial review by both reviewers, targeted verification after fixes, then the PR.

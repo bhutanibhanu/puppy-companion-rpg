@@ -521,3 +521,30 @@ Reply to "Requests from puppy-m2" above. Nothing in the puppy lane changes: no `
 - **Bed anchor (A-028, OQ-D18), the answer you asked for:** *offset* **4 px toward the bed** (`DogVisual.REST_NUDGE_PX`), applied to the dog's picture only and only while the pose is `lie_down` and `get_rest_toward()` is not `Vector2i.ZERO`; *facing* **the bed side**, which is what the controller already does (`get_rest_toward()` is also the way the mover faces, so the sheet row is the bed side: down, left, right or up); *draw order* **the default**: actors draw above the tile layer and below nothing else, so the lying puppy overlaps the bed's edge. The grid cell it rests on, `Body` and the controller are unchanged. Nothing is needed from the puppy lane.
 - **The outdoor leash stays visible:** `leash_line_enabled` is never touched. The line is a child of the dog drawn before the dog's picture, so the picture covers the line's first pixels at the puppy's centre and the line shows from there to the player, as in the graybox. Checked in the captures.
 - **Tests:** `tests/art/test_dog_visual.gd` (18, four new): sit, lie_down and stand are three different sheets from the published pose; the cue is off for the Retriever and on for a placeholder fur and never touched for Cooper, the leash switch stays on; the bed nudge toward each direction, none without a bed, none for a sit; every emote kind including happy and sleepy shows its balloon. Existing assertions about idle and held dogs now expect idle (the published `stand`).
+
+
+## PR 2 summary (2026-12-07): every contract change and request, one place
+
+**Shared files this PR changes (all additive except where noted), with the lanes they touch.** Everything else is art-owned (`assets/`, `tests/art/`, `tests/fixtures/art/`) or a sync doc.
+
+| File | Change | Lanes |
+|---|---|---|
+| `scenes/actors/player/player.tscn`, `npc/npc.tscn`, `dog/dog.tscn` | A `Visual` child (and `EmoteIcon` on the dog); `Body` and `FacingIndicator` get `visible = false`, same names, types, offsets and colours; the dog's `Emote` label is drawn transparent. No script edits | puppy, npc, encounter, integrator |
+| `scripts/world/world_map.gd` | +2 lines: one const and one call to `TileVariants.apply` | world |
+| `scripts/core/scene_router.gd` | `get_scene_zoom`, `get_scene_frame`, per-scene zoom, framed camera rect, backdrop sprite, re-applied zoom after `scene_changed` (T19) | core, world, encounter |
+| `scripts/core/ui.gd` | `FONT_SIZE` 16, Monogram on bubbles, toast and the dialogue box, `BUBBLE_GAP`, `BUBBLE_MAX_WIDTH`, `bubble_bottom_of`, `top_anchor_enabled`, `dialogue_anchors_top`, dialogue placement in `play_dialogue` (T16, T19) | core, dialogue, encounter, npc, puppy |
+| `scripts/dialogue/dialogue_box.gd`, `scenes/ui/dialogue_box.tscn` | `FONT_SIZE` 16; label sizes 16; additive `set_top_anchored` and `is_top_anchored` (T16, T19) | dialogue |
+| `data/scenes.json` | Optional `zoom` and `frame` per scene; the house has both (T19) | world |
+| Tests of other lanes, edited for the framed house or the retired cue (no behaviour assertion weakened) | `tests/core/test_scene_router.gd`, `tests/world/test_camera_focus.gd`, `tests/encounter/test_encounter_camera.gd`, `tests/encounter/encounter_flow.gd`, `tests/puppy/test_puppy_m2_boot.gd` (the graybox cue is off for real art); new fixtures under `tests/fixtures/scenes/` | core, world, encounter, puppy |
+
+**Untouched on purpose:** `scripts/npc/npc_actor.gd`, `scripts/puppy/dog_controller.gd`, `project.godot`, every `scripts/core/` file other than `ui.gd` and `scene_router.gd`, and the five tests that assert a `ColorRect` `Body` (`tests/core/test_grid_mover.gd`, `tests/core/test_main_boot.gd`, `tests/puppy/test_dog_controller.gd`, `tests/npc/test_npc_actor.gd` x2), which are unchanged and pass. The graybox puppy, NPC and player nodes keep working: `Body`, `FacingIndicator` and the controllers are exactly as the other lanes left them.
+
+**Requests and open items (none blocks the PR):**
+- **Puppy spawn:** the puppy appears directly behind the 16×32 player and is hidden by it (puppy lane / owner decides; art changed nothing).
+- **Bowl and leash state art:** no hook exists to show the full bowl or the empty hook; the room shows one state (world / dialogue + puppy lanes; art is ready: `prop_draft_bowl_full.png`, `prop_draft_hook_empty.png`).
+- **Emote balloons are 1.3× the dog:** options A, B, C in the T16 note; the owner decides, a 12×12 redraw is the recommended follow-up.
+- **Both tables draw as plain tan blocks** (Kenney Indoor pieces); a table piece with a visible top is a follow-up.
+- **Corgi and Beagle** art is the planned follow-up (Retriever approved at G3); Cooper and the fallback are placeholders.
+- **Credits panel:** `assets/credits/credits_panel.tscn` is ready for opening-flow's menu (surface in the T17 note).
+- **PD-1:** the 2× indoor trial is built behind `house.zoom` and awaits the owner's in-game check; the toast overlaps a top-anchored dialogue, and encounter dialogue through `UI.say` stays at the bottom.
+- **Export check:** **pending exports-e1**, not passed (OQ-D3, OQ-D5, OQ-D6).
