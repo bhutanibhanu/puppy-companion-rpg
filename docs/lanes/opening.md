@@ -12,7 +12,7 @@ Read from `main`, `feat/art-pass-1b` (PR #12), `feat/exports-e1` (its design and
 |---|---|---|
 | Decisions | `main` ends at D-072. art-pass-1b: D-061, D-062, D-069, D-073. exports-e1: **D-090 onward** (E-10) | **D-083 to D-089** |
 | Assumptions | art: up to A-031. exports-e1: **A-040 onward** | **A-032 to A-039** |
-| Open questions | art: OQ-D22 to OQ-D26 (OQ-D22 is the hidden puppy). exports-e1: **OQ-D40 onward**. `main`/puppy: OQ-G21 | **OQ-D27 to OQ-D39**, **OQ-G22 onward** |
+| Open questions | art: OQ-D22 to OQ-D28 (OQ-D22 is the hidden puppy; PR #12 keeps OQ-D27 and OQ-D28). exports-e1: **OQ-D40 onward**. `main`/puppy: OQ-G21 | **OQ-D29 to OQ-D39**, **OQ-G22 onward** |
 
 Whoever merges second renumbers (lanes.md §7). The design's older note that exports starts at D-074 is stale and was corrected.
 
@@ -51,3 +51,9 @@ Test: `tests/opening/test_leash_reachability.gd` (5 tests, all pass). Real `Main
 art #12's new house frames and the 2× indoor trial, and whatever route the owner actually took. **Please send me the owner's exact steps** (start,
 keys, where they stood) if the leash still fails after the cue lands; I will rerun them as a test. Until then this note says only that the path
 above collects the leash and which plausible paths do not.
+
+## Coordination update (owner, 2026-12-07, during the build)
+
+Art PR #12 keeps **OQ-D27 and OQ-D28**. opening-flow's development-question ids start at **OQ-D29** (up to OQ-D39), below exports-e1's OQ-D40
+reservation. No `OPEN_QUESTIONS.md` row had been written yet, so only the notes in this file, `design.md` §13 and `progress.md` T1 were renumbered.
+Decisions D-083 to D-089 and assumptions A-032 to A-039 are unchanged. The art worktree was not touched.

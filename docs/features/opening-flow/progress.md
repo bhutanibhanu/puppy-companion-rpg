@@ -48,11 +48,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** none
 - **Files (expected):** `docs/lanes/opening.md` (new, the findings), no code kept.
 - **Acceptance:**
-  - WHEN the branches and worktrees are re-read (`DECISIONS.md` and `OPEN_QUESTIONS.md` on `main`, `feat/art-pass-1b`, `feat/exports-e1`, and exports-e1's `design.md`), the claimed ids SHALL be recorded in `docs/lanes/opening.md`: D-083 onward, A-032 onward, OQ-D27 onward, OQ-G22 onward are still free, or the next free ones are named.
+  - WHEN the branches and worktrees are re-read (`DECISIONS.md` and `OPEN_QUESTIONS.md` on `main`, `feat/art-pass-1b`, `feat/exports-e1`, and exports-e1's `design.md`), the claimed ids SHALL be recorded in `docs/lanes/opening.md`: D-083 onward, A-032 onward, OQ-D29 onward, OQ-G22 onward are still free, or the next free ones are named.
   - WHEN a temporary one-line print of `get_tree().current_scene` is added to `Main._ready()` and the project is run as a real main scene (`--path . --quit-after 60`, and `--headless`), the value at `_ready` SHALL be recorded (is it `Main` itself?). The same print under the test runner (`-s tests/run_tests.gd -- test_main_boot`) SHALL be recorded (is it null?). The temporary print is reverted and never committed.
   - The result SHALL be written as "AUTO keeps" or "AUTO rejected: explicit modes, QUICK in the boot fixtures", which decides T3.
 - **Tests:** none, this is an investigation. The evidence (the exact commands and outputs) goes into `docs/lanes/opening.md`.
-- **Status:** done (see `docs/lanes/opening.md`: AUTO keeps; ids D-083..D-089, A-032..A-039, OQ-D27..OQ-D39)
+- **Status:** done (see `docs/lanes/opening.md`: AUTO keeps; ids D-083..D-089, A-032..A-039, OQ-D29..OQ-D39)
 
 ### T2 — Reproduce the leash collection with a scripted walk
 - **Goal:** Find out whether the leash can be collected at all, so the fix targets the real fault, and relay what is found to art.
