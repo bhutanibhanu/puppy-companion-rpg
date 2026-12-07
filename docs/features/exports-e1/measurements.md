@@ -25,3 +25,60 @@ not look for another way to delete them. They are outside the repo, in the sessi
 are complete and verified, so nothing else depends on them.
 
 Note on the Web preset: `variant/thread_support=false` selects the `web_nothreads_*.zip` templates, which are present.
+
+## T2: presets and trial exports (2026-12-07)
+
+**Preset keys checked against the engine itself.** `Godot --headless --doctool <empty dir>` dumps the 4.7.2 class reference; every key under
+`[preset.0.options]` and `[preset.1.options]` in `export_presets.cfg` is a documented member of `EditorExportPlatformMacOS` or
+`EditorExportPlatformWeb` (the comparison printed no undocumented key). Two keys from my first draft (`binary_format/embed_pck`,
+`notarization/apple_team_id`) were not documented and were removed or moved (`codesign/apple_team_id`) before the first export.
+
+**Finding 1, a project setting blocks arm64 and universal macOS exports.** The first macOS export failed with: "Cannot export for universal or arm64 if
+ETC2 ASTC texture format is disabled. Enable it in the Project Settings (Rendering > Textures > VRAM Compression > Import ETC2 ASTC)."
+This Mac is `arm64` (Apple M5 Pro) and has no Rosetta (`arch -x86_64 /usr/bin/true` fails: "Bad CPU type"), so an x86_64-only build could not be run
+here. In a throwaway copy in the scratchpad (not in the repo) I added `textures/vram_compression/import_etc2_astc=true` under `[rendering]` of
+`project.godot`: the import ran with exit 0, a diff of the whole copy against the worktree showed **one changed line (that one) and no `.import` change**, and the macOS export then
+succeeded. **The owner approved this one-line change** (asked at T2, "Approve the one-line edit"). It is a listed contract change (lanes.md §6): the line
+is in `project.godot`, no autoload or input change; the `tests/core` project-config tests and the full suite stay green (below).
+
+**Finding 2, exports inside the project folder get imported.** After the first Web export, Godot wrote `index.png.import`, `index.icon.png.import` and
+`index.apple-touch-icon.png.import` next to the exported PNGs in `builds/web/`, because `builds/` is inside the project. Fix: a tracked, empty
+`builds/.gdignore`, with `.gitignore` changed from `builds/` to `builds/*` plus `!builds/.gdignore`. After deleting the six stray `.import` files and
+re-exporting, none came back (0 `.import` files under `builds/`).
+
+**Trial exports** (worktree, under `perl -e 'alarm 120; exec @ARGV'`, headless):
+
+| Preset | Mode | Exit | Seconds | Output | Size |
+|---|---|---|---|---|---|
+| macOS | debug | 0 | 5 | `builds/macos/PuppyCompanionRPG-dev-debug.zip` | 65,052,453 bytes |
+| macOS | release | 0 | 5 | `builds/macos/PuppyCompanionRPG-dev.zip` | 60,378,109 bytes |
+| Web | debug | 0 | 2 | `builds/web-debug/` (`index.wasm` 39,514,754 bytes, `index.pck` 1,037,076 bytes, `index.js` ~0.3 MB) | 38 MiB (`du`) |
+| Web | release | 0 | 1 to 2 | `builds/web/` (same files) | 39 MiB (`du`) |
+
+The Web export used the single-threaded templates (`variant/thread_support=false`; `web_nothreads_*.zip` are installed). No export needed more than
+the 120 s alarm.
+
+**Signature observation (scratch export, debug, `codesign/codesign=0`):** `codesign -dv` on the exported `.app` shows the template binary arrives already
+signed by the Godot project's team (`Identifier=godot.macos.template_debug.arm64`, `TeamIdentifier=6K46PWY5DM`, universal x86_64 + arm64,
+`Info.plist=not bound`); our preset adds no signature of its own. That scratch app ran `--headless --quit-after 300` with **exit 0 and zero `ERROR` lines**
+on this Apple Silicon Mac. (The real check on the committed presets is T8/T9.)
+
+**Boot smoke** after the `project.godot` change: `--quit-after 300`, exit 0, 2 s, 0 `ERROR` lines.
+
+**Full suite in bounded directory groups** (one process per `tests/<dir>`, each under the 120 s alarm), after the preset and `project.godot` change:
+
+| Group | Exit | Seconds | Result |
+|---|---|---|---|
+| `tests/art` | 0 | 0 | 8 passed, 0 failed |
+| `tests/core` | 0 | 4 | 170 passed, 0 failed |
+| `tests/dialogue` | 0 | 1 | 107 passed, 0 failed |
+| `tests/encounter` | 0 | **90** | 414 passed, 0 failed (30 s under the alarm) |
+| `tests/integration` | 0 | 0 | 2 passed, 0 failed |
+| `tests/npc` | 0 | 10 | 400 passed, 0 failed |
+| `tests/puppy` | 0 | 15 | 487 passed, 0 failed |
+| `tests/world` | 0 | 5 | 162 passed, 0 failed |
+| `tests/fixtures` | n/a | n/a | no `test_*.gd` files |
+| **Total** | | about 125 s | **1750 passed, 0 failed** (matches OQ-D16's 1750) |
+
+`git status` after the exports: tracked changes are `.gitignore`, `project.godot`; new files are this lane's (`export_presets.cfg`, `builds/.gdignore`,
+`measurements.md`); `builds/` content is ignored; no credentials file exists.

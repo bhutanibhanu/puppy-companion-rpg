@@ -6,7 +6,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 
 ## Task list
 - [x] T1 — Install the official 4.7.2 export templates (SHA-512 verified)
-- [ ] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
+- [x] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
 - [ ] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - [ ] T4 — Measure what the packer does to JSON and text, without the include filter
 - [ ] T5 — Set the include filter from the measurement, re-export, re-probe
@@ -60,7 +60,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `git status` is run after the exports, `builds/`, `.godot/` and any generated credentials file SHALL be untracked and ignored, and `export_presets.cfg` SHALL be the only new tracked file from this task (plus `measurements.md`).
   - The boot smoke SHALL still exit 0 with zero `ERROR` lines.
 - **Tests:** the preset guard test is T6; here the check is the trial exports and `git status`. The exact option key names for 4.7.2 are verified against what Godot itself writes or accepts (a failed or ignored key is recorded); no key is invented.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). Presets and all four trial exports pass; evidence in `measurements.md`. **Two additions outside the original file list, both recorded there:** (1) the macOS arm64/universal export needs `textures/vram_compression/import_etc2_astc=true` in `project.godot`, a one-line **contract change the owner approved** when asked (the lane could not otherwise export for this Apple Silicon Mac); (2) `builds/.gdignore` plus `.gitignore` (`builds/*`, `!builds/.gdignore`) so exports inside the project folder are not imported. Full grouped suite 1750 passed, boot smoke clean.
 
 ### T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - **Goal:** a reusable probe that checks the contents of an exported pack with the real loaders. (E-8 layer 1, §0 item 5.)
