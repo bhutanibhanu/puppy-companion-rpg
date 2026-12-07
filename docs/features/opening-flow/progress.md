@@ -1,6 +1,6 @@
 # Progress: opening-flow
 
-_Plan generated 2026-12-07 from design.md (amended at checkpoint 1) · 22 tasks · milestone mode (the owner approves this plan once; verified tasks then commit without per-task approval)_
+_Plan generated 2026-12-07 from design.md (amended at checkpoint 1) · 23 tasks · milestone mode (the owner approves this plan once; verified tasks then commit without per-task approval)_
 
 Plan alignment: mvp-plan @ c1d6593 · serves AC-1, AC-2, AC-3, AC-4 · beats 1 · pending: PD-1
 
@@ -38,7 +38,8 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [ ] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [ ] T20 — Credits entries (title and pause)
 - [ ] T21 — Sprite previews replace the swatches
-- [ ] T22 — `Leash.attach()` after collection (the last task)
+- [ ] T22 — `Leash.attach()` after collection (the last feature task)
+- [ ] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
 
 ## Tasks
 
@@ -60,8 +61,10 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN a real `SceneRouter` (tiny fade) loads the house and the real `PlayerController` is walked from `spawn:start` to (7,8) and turned down, pressing `interact` SHALL emit `interaction_requested` for `house.leash` and set `day1.has_leash` to Bool `true`, with the real dialogue director and a fresh UI.
   - The same walk to the food bowl (stand at (9,1) facing right, or (10,2) facing up) SHALL set `day1.fed_puppy`, and a second visit SHALL apply no further stat change.
+  - A passing scripted walk proves only that path. The task SHALL also reproduce the owner's experience before any conclusion: boot the real game (`MENU` mode once T3 exists, else `QUICK` with the real dog following), then try the leash from every walkable neighbor of the hook and from the doormat cells, with the real following puppy possibly standing on (7,8), by key events through the real input path, and by a movie-mode capture of the house with a person-eye look at what the hook looks like. Record the exact evidence: start cell, facing, key sequence, the puppy's cell, the result, and what the screen shows. (T2 runs before T3, so the `QUICK` boot is used; it is repeated in `MENU` mode in T17 and T23.)
+  - The exact evidence SHALL be written under "For art" in `docs/lanes/opening.md` as reproduction steps art can run. No conclusion that identification is the only cause is drawn from the passing test alone.
   - IF the leash walk fails, THEN the cause SHALL be written in `docs/lanes/opening.md`, the task is marked `[!]`, and I stop and report. I do not edit the map, the world lane or art's cue.
-  - WHEN it passes, the note SHALL say "collectable; the owner's finding is identification (art's cue)" under "For art" so art can reuse the reproduction.
+  - WHEN the scripted path passes, the note says only "this path collects it" and lists which scenarios were and were not reproduced.
 - **Tests:** the file above (this is the deliverable).
 - **Status:** todo
 
@@ -193,9 +196,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - WHEN `begin_game` finishes, an `Interactable` named `FirstMeeting` (`follow_owner_cell`, `interaction_id` and `dialogue_id` `puppy.first_meeting`) SHALL be a child of the dog and `dog.is_held()` SHALL be true with the hold owned externally.
   - WHEN the player walks east two cells and presses E (real `PlayerController` input), `puppy.first_meeting` SHALL play, pressing toward the held puppy SHALL only turn the player (never swap), and the puppy SHALL stay at least one cell from the player's cell and never on the cell above it.
-  - WHEN the dialogue ends with `day1.met_puppy` true, the flow SHALL call `release()` exactly once, free the target, and leave `is_held()` false. A hold taken by someone else in between SHALL NOT be released by the flow (test: give the dog an external hold after the meeting; the flow never touches it).
+  - WHEN the dialogue ends with `day1.met_puppy` true, the flow SHALL call `release()` exactly once, free the target, and leave `is_held()` false. The flow SHALL release only a hold it took itself (it records that it called `hold()` on an unheld dog) and only while the dog is still held, and SHALL do nothing otherwise. No claim is made about another caller's hold: the dog's API cannot tell the two apart.
   - WHEN E is pressed on the puppy afterward with nothing else in front, the puppy lane's kneel path SHALL be reachable (no target in front).
-  - WHEN the player leaves the house before meeting, a scene-change safety SHALL release the flow's own hold only, and the lock set SHALL be empty.
+  - WHEN the meeting is interrupted (the player leaves the house first; a scene change; a failed swap that rolls back; the dialogue director freed; the target, the dog or `Main` freed mid-meeting), cleanup SHALL release the flow's own hold at most once, free the target, leave no listener connected to `Events` or the dog, and leave the lock set empty. Each case is a test.
   - Each of the three options with each of the three temperaments SHALL complete with its authored reaction line (AC-2 evidence: the nine lines differ by temperament for the same option).
 - **Tests:** the bullets, with real input and a real dialogue director.
 - **Status:** todo
@@ -206,7 +209,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `scripts/menus/home_progress.gd` (+ `.uid`), `scripts/menus/opening_flow.gd`, `tests/opening/test_home_progress.gd`.
 - **Acceptance:**
   - `HomeProgress.missing(state)` SHALL return the missing items among `meet` (`day1.met_puppy`), `food` (`day1.fed_puppy`), `leash` (`day1.has_leash`), each only when the flag is not Bool `true`, for all 8 combinations, in that order.
-  - WHEN `house.food_bowl` or `house.leash` or `puppy.first_meeting` ends and nothing is missing, `opening.goal` SHALL play once and set `opening.goal_given`. A second completion SHALL not replay it. It SHALL not play while anything is missing.
+  - WHEN `house.food_bowl` or `house.leash` or `puppy.first_meeting` ends, nothing is missing **and `Leash.is_attached()` is true**, `opening.goal` SHALL play once and set `opening.goal_given`. A second completion SHALL not replay it. It SHALL not play while anything is missing or the leash is not attached, so the goal line always follows a successful attachment. Until T22 wires `attach()` the goal cannot play in the real game; T14's tests call `Leash.attach()` on a test state to prove the rule, T22 adds the wiring and T23 the end-to-end proof, in both leash orders.
   - The goal line SHALL name the park (AC-4: the player can say what the walk is for).
 - **Tests:** the 8 combinations; once-only; ordering after another dialogue's end (no overlap with an open dialogue).
 - **Status:** todo
@@ -231,13 +234,15 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Files (expected):** `scripts/menus/pause_menu.gd` (+ `.uid`), `scripts/menus/opening_flow.gd`, `tests/opening/test_pause_menu.gd`.
 - **Acceptance:**
   - WHEN `cancel` is pressed in the world with no input lock held, the menu SHALL open with Resume, Credits, Quit (no Settings) and SHALL push the lock `pause`. WHEN `cancel` is pressed with any lock held (a dialogue, a choice, the gate, an encounter, the credits panel), the menu SHALL NOT open.
+  - **Pause SHALL suspend gameplay, not only block input.** WHILE the menu is open, `SceneTree.paused` SHALL be true, the menu, the Credits panel and the dialogue-free UI SHALL keep running (`PROCESS_MODE_ALWAYS` on the menu and on the Credits panel instance, set from outside), and an NPC's route, the dog's brain and timers (kneel cooldown, needs ticks, Energy drain), tweens bound to paused nodes and any gameplay timer SHALL not advance (tests count NPC steps and `dog.tick` effects across a paused interval of real frames). WHEN the menu closes, the tree's pause state SHALL be restored to what it was when the menu opened (not blindly `false`), including after Credits opened from it, after Quit's callable returns, and after the menu node is freed while open.
   - WHEN Resume or Esc is pressed it SHALL close and pop `pause` exactly once, and never any other reason. Freed while open, it SHALL pop it.
   - WHEN Quit is chosen the injectable `quit` callable SHALL be called. WHEN Credits is chosen `credits_requested` SHALL fire (the seam T20 fills). Esc while a dialogue's choice is open SHALL still be left to the choice (UI `allow_cancel`).
+  - Resume and Credits SHALL stay operable while paused (real key events reach them; the Credits `closed` signal returns to the menu with the tree still paused).
   - The menu SHALL exist only in `MENU` mode.
-- **Tests:** the bullets with real key events and a real dialogue open/closed.
+- **Tests:** the bullets with real key events and a real dialogue open/closed; a paused NPC and dog over many frames; pause state restored when it was already paused by something else before opening.
 - **Status:** todo
 
-### T17 — Feeding guard, the full-flow test and the visual check
+### T17 — Feeding guard, the full-flow test and the visual check (preliminary; T23 repeats it on the integrated build)
 - **Goal:** Prove the whole opening works as the owner will play it, and look at it.
 - **Depends on:** T15, T16
 - **Files (expected):** `tests/opening/test_opening_flow.gd`, `docs/features/opening-flow/visual-check.md`.
@@ -306,4 +311,17 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the player then leaves, the outdoor leash line SHALL be visible through the puppy lane's own code (this lane only observes it in the capture); following SHALL be unchanged.
   - The full-flow test (T17) SHALL be extended to assert `Leash.is_attached()` at the door and after the walk starts.
 - **Tests:** the bullets; the full suite groups, boot smoke, and a last short capture.
+- **Status:** todo
+
+### T23 — Final keyboard-driven opening on the integrated build
+- **Goal:** Prove the finished opening once everything is in: real sprites, the contextual cue, Credits and the attached leash.
+- **Depends on:** T22
+- **Files (expected):** `tests/opening/test_opening_flow.gd` (extended), `docs/features/opening-flow/visual-check.md` (second section), `docs/lanes/opening.md`.
+- **Acceptance:**
+  - WHEN a real `Main` in `MENU` mode is driven by key events only from the title to the step outside, in both orders (**leash collected last**: meet, feed, leash; **leash collected first**: leash, then meet and feed in either order), the player SHALL end outdoors with all three flags true, `Leash.is_attached()` true, the puppy following and not held, no stuck lock, and `opening.goal` played exactly once, **after** the attachment in every order (the goal never plays while `Leash.is_attached()` is false).
+  - The run SHALL go through Credits from the title and from the pause menu and back (the panel's text readable, the lock released), and through a pause with NPC movement and the puppy's timers frozen and then resumed.
+  - The movie-mode capture SHALL show the real player and puppy sprites on the creation screens, the contextual cue on the leash, the bowl and the puppy, and the outdoor leash line; findings are written in `visual-check.md`, art-owned ones relayed.
+  - Each temperament (picker 0, 1, 2) SHALL complete the run.
+  - No Godot process SHALL be left running.
+- **Tests:** the run above as integration tests, plus the boot smoke.
 - **Status:** todo
