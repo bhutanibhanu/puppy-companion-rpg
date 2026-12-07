@@ -71,6 +71,13 @@ which now also accepts the `waypoint:` kind.
 | neighborhood | `waypoint:path_loop_3` | (19,23) | NPC routine waypoint (below) |
 | neighborhood | `waypoint:path_loop_4` | (4,23) | NPC routine waypoint (below) |
 | neighborhood | `waypoint:sidewalk_park` | (12,12) | NPC routine waypoint (below) |
+| neighborhood | `object:park_sign` | (9,8) | world-m2: `Neighborhood/ParkSign` Interactable, `sign` tile, read from (9,9) |
+| neighborhood | `object:discovery_hedgehog` | (3,8) | world-m2: `DiscoveryHedgehog`, tile `object` (solid) |
+| neighborhood | `object:discovery_cat` | (11,8) | world-m2: `DiscoveryCat`, tile `object` (solid) |
+| neighborhood | `object:discovery_duckling` | (12,18) | world-m2: `DiscoveryDuckling`, tile `object` (solid) |
+| neighborhood | `object:discovery_frog` | (7,19) | world-m2: `DiscoveryFrog`, tile `object` (solid) |
+| neighborhood | `object:discovery_bunny` | (17,18) | world-m2: `DiscoveryBunny`, tile `object` (solid) |
+| neighborhood | `area:park_arrival` | (10,13), (11,13) | world-m2: the two park gate cells, tile `path` (walkable). Read by `ParkArrival` |
 
 ### Waypoints (npc lane contract)
 
@@ -160,7 +167,7 @@ encounter node. Inject `router` in tests (null means the SceneRouter autoload).
 
 ## Requests to other lanes
 
-None outstanding.
+None outstanding from world-m1. world-m2's request to art (R1) is in "world-m2 as built" below.
 
 ## Status after merge (2026-11-11)
 
@@ -197,3 +204,146 @@ them today.
   - The `docs/workflow/lanes.md` marker-prefix list and §10 summary don't mention `waypoint:`
     or the camera helper yet. That file is integrator-owned.
   - After npc-m1 merges, check its `data/npcs/` waypoint names against the table above.
+
+## world-m2 as built (scoped 2026-12-03, built 2026-12-06, merged to `main` in PR #10, `180ca4a`, 2026-12-07)
+
+Design: [`docs/features/world-m2/design.md`](../features/world-m2/design.md) (owner-approved with amendments). Plan and
+status: [`docs/features/world-m2/progress.md`](../features/world-m2/progress.md). The text below describes what is on
+`main`. It was first published as "planned, provisional" on 2026-12-03 (the puppy-m2 seam text is unchanged from then).
+It is final as of the merge. D-070 to D-072 are `active` in `docs/DECISIONS.md`, and A-030 and A-031 stand there as recorded assumptions.
+
+### What was built
+
+| Path | What |
+|---|---|
+| `scripts/world/discovery.gd` (+ `.uid`) | `Discovery`: extends the core Interactable by path. `discovery_id`, `sheet_name`, injectable `state`, `auto_tick`/`tick(dt)`, `flag_name()`, `is_discovered()`, `get_errors()`, and an `interact()` that plays the dialogue and then sets `walk.discovered.<id>` once. Draws a shadow `Sprite2D` and a body `Sprite2D` under the world's `Actors` at the cell centre (`Idle_South`, row y=64, 8 frames at 83 ms). **No puppy call** (a source-scan test). |
+| `scripts/world/park_arrival.gd` (+ `.uid`) | `ParkArrival`: pending on a step onto `area:park_arrival`, re-checked every 0.25 s and on each `player_moved`, cancelled when the player leaves the park. Plays only when `GameState.is_input_locked()`, `UI.is_dialogue_open()` and `EncounterDirector.is_active()` are all false (director injected, else the main scene's `get_encounter_director()`, else none). Sets `walk.arrived_park` **before** the dialogue. |
+| `scripts/world/park_region.gd` (+ `.uid`) | `ParkRegion.interior(grid, start, gate_cells)` (pure flood fill from `waypoint:park_entrance` with the gate cells as walls) and `contains(...)`. |
+| `data/maps/neighborhood.json` | New legend chars `h a u f b` (the five discoveries, tile `object`), `<` (park sign, tile `sign`), `g` (gate cell, tile `path`, marker `area:park_arrival`). 8 row cells changed. **No tile id added** (all legend tiles are still among the 29). `_note` names the markers. |
+| `scenes/world/neighborhood.tscn` | After `Sign`, in tree order: `ParkSign` (core `Interactable`), `DiscoveryHedgehog`, `DiscoveryCat`, `DiscoveryDuckling`, `DiscoveryFrog`, `DiscoveryBunny` (each `discovery.gd`, in the group `discovery`), then `ParkArrival`. The scene's placeholder lines are distinct stand-ins ("<ANIMAL> (placeholder text)."). The neighborhood now holds **7 Interactables** (the design said 8 by mistake). |
+| `data/dialogue/walk.json` | 7 dialogues: `neighborhood.discovery.<id>` x5 (two-panel animal-only first visit, one-line repeat on `walk.discovered.<id>`), `neighborhood.park_sign`, `neighborhood.park_arrival` (two neutral panels). **Wording approved by the owner for this MVP, 2026-12-07 (A-031).** |
+| `assets/discoveries/` | 15 files (5 animals x `_16px_scroller_outline_lit.png`, `_shadow.png`, `.json`), byte-identical to the art package, plus the 10 `.import` files for the PNGs. 15 rows in `CREDITS.md`. |
+| `tests/world/` | `test_walk_map` (9), `test_park_region` (12), `test_walk_route` (4), `test_walk_content` (12), `test_discovery` (12), `test_discovery_assets` (6), `test_discovery_sprite` (17), `test_park_arrival` (17), `test_walk_scene` (4), `test_walk_flow` (8), plus the fixture `tests/fixtures/maps/discovery_world.json`. |
+
+Suite: **1393 passed, 0 failed.** Boot smoke: exit 0, 0 `ERROR` lines.
+
+### Markers and tile ids (as built)
+
+Added to the "Markers" table above. All cells are pinned by `tests/world/test_walk_map.gd`.
+
+| Marker | Cell | Logical tile | Legend char | Notes |
+|---|---|---|---|---|
+| `object:discovery_hedgehog` | (3,8) | `object` (solid) | `h` | front yard, 2 west of the path |
+| `object:discovery_cat` | (11,8) | `object` (solid) | `a` | north end of the crosswalk (moved from (12,8), see A-030) |
+| `object:discovery_duckling` | (12,18) | `object` (solid) | `u` | pond's east edge, inside the park |
+| `object:discovery_frog` | (7,19) | `object` (solid) | `f` | pond's west edge |
+| `object:discovery_bunny` | (17,18) | `object` (solid) | `b` | beside the flower bed near the east path |
+| `object:park_sign` | (9,8) | `sign` (solid) | `<` | read from (9,9) |
+| `area:park_arrival` | (10,13), (11,13) | `path` (walkable) | `g` | the park's only entrance |
+
+Each prop cell has a walkable neighbour reachable from `spawn:from_house`, lies outside `area:encounter`, is off every
+waypoint, spawn and door cell (and not 4-adjacent to a door or spawn), and is at least 2 (Manhattan) from every other
+prop cell and from the old sign (7,7). The existing waypoint tests pass unchanged.
+
+### Ids and flags
+
+**For puppy-m2 (the agreed discovery seam, from its design §4.4 request, adopted unchanged and built as agreed):**
+- Every discovery is an Interactable in the node group **`discovery`**, with `interaction_id = dialogue_id =
+  "neighborhood.discovery.<id>"`, `<id>` in `hedgehog`, `cat`, `duckling`, `frog`, `bunny`. Key your flag on that string
+  (`puppy.discovered.<interaction_id>`).
+- **No `Events` signal and no core change.** The dog's existing E notice (`Events.interaction_requested`) is the trigger.
+- **World does nothing to the puppy:** no `react`, no stat, no lookup. Your reaction and the Confidence reward are the
+  only puppy response, and a repeat visit may show a reaction but never awards Confidence again (your guard).
+- World writes `walk.discovered.<id>` (true) once, **after the discovery dialogue ends**, so a dialogue variant can tell
+  first from repeat visits. Don't use it as your guard. `Sign` (`neighborhood.sign`) and `ParkSign`
+  (`neighborhood.park_sign`) are not in the group.
+- **This seam is not tested end to end**: puppy-m2 is not merged, so no test drives E on a discovery through the real
+  dog. The world side is tested alone (the group, the id, no puppy call, the flag timing).
+
+**For day-flow and others:** flags `walk.discovered.<id>` (the five ids above) and `walk.arrived_park` (set when the park
+arrival moment starts, once, before its dialogue). Read them with `GameState.get_flag`. They are the reflection's source for
+"what you found" (lanes.md §11 S9). `walk.arrived_park` is set even if the arrival dialogue is interrupted.
+
+### Contract changes (world-m2)
+
+Same format as the table at the top. Nothing in `scripts/core/`, `scripts/npc/`, `scripts/encounter/`, `scripts/puppy/`,
+the dialogue code, art code (`assets/tiles/`), `project.godot`, `world_map.gd` or any tile id changed.
+
+| File | Exact change | Why | Lanes affected |
+|---|---|---|---|
+| `tests/core/test_interactable.gd` | The per-scene table: neighborhood 1 row -> 7 rows (`neighborhood.sign`, `neighborhood.park_sign`, then the five `neighborhood.discovery.<id>`, in tree order). The `_interactables` helper now also counts subclasses of Interactable (script == Interactable or base script == Interactable), so `Discovery` nodes are found. The placeholder-speaker assertion is skipped for ids starting `neighborhood.discovery.` (narration has no speaker). Every other check is unchanged. | The scene gains six Interactables, five of them a subclass. | integrator (owns the test) |
+| `tests/world/test_world_interactables.gd` (world-owned) | Neighborhood rows +6. New subclass-aware `_is_interactable` helper. Speaker assertion skipped for discoveries. `_first_data_speaker` reads the data node's speaker instead of a hard-coded `""` (the park sign speaks as "Sign"). A fresh `state` and `ui` are set on every world child that has them. | Same cause, plus the new nodes must not touch the real autoloads. | world |
+| `data/dialogue/walk.json` (new file) | Seven dialogues, `_provisional`, wording a draft for the design team. The loader reads every `.json` in the folder, so no code changed and no existing dialogue id changed. | Listed cross-lane change (design item 5). | dialogue (folder), design team (wording) |
+| `assets/discoveries/*` (new folder, art's tree) | The 15 files and 10 `.import` files described above. | Bounded import the owner allowed (design item 7). | art |
+| `CREDITS.md` | A new section with 15 rows, one per file (CC BY 4.0, Frakassets, "unmodified"). | Required by the licence and by art's credits cross-check test. | art |
+
+### Real-map check (Emma's route and encounter staging)
+
+Tests in `tests/world/test_walk_route.gd` run on the real `neighborhood.tscn` and the real `data/npcs/emma.json` against a
+baseline grid built from the same map with the prop cells made walkable again. Result on the real map: **Emma's 5 route legs
+are identical in length with and without the props; 18 staging cases (every stop and every cell beside it where the player
+could stand) have a stage wherever the baseline had one, 0 lost, 0 moved** (`Stage.find` with the real `tuning.json`; at
+least 10 cases asserted so the test cannot pass empty). Spawn to gate is 12 steps. Any later change of a prop cell must
+re-run these tests.
+
+### Seen in play (T11, movie-mode capture)
+
+Boot smoke exit 0 with 0 `ERROR` lines. A 1088-frame capture (movie mode records the 480x270 base viewport, so no true 2x
+view) showed:
+- all five animals with shadows on their cells, readable at actual size but small (the cat is the least distinct, its face
+  does not resolve at 1x); the bright yellow graybox `object` block shows under each, as the owner accepted;
+- layering is right: the player and puppy draw in front of a prop when standing south of it, and no prop is drawn over the player;
+- the park sign and the old sign are plain pale-yellow blocks (graybox);
+- every panel (sign, hedgehog first visit and repeat, arrival) opened and closed, with input unlocked after each;
+- the arrival fired on stepping onto (10,13) and not again on re-entry;
+- Emma and Cooper walked the sidewalk, the gate and to the bench unblocked, and no table or round piece showed under any
+  animal (art's R1 is not on this branch);
+- **Observation, not a defect:** Emma's own notice bubble (npc lane, non-blocking) was on screen over the arrival panel,
+  because the probe teleported the player beside her. The arrival is deliberately not deferred for it (the owner's rule
+  names encounters, input locks and dialogues). Recorded as OQ-D17.
+
+### Open items
+
+1. **R1 (art, not on this branch):** the tile resolver should draw ground, not the generic `object` piece (a round table in
+   art-pass-1b), on `object:discovery_*` cells, keeping the id `object` and its solidity. Until then the graybox yellow block
+   shows under each animal (owner accepted it as temporary). art-pass-1b was unmerged at the last check. If art-pass-1b merges
+   first and R1 is missing, this lane stops and asks (cross-lane seam).
+2. **The puppy-m2 seam is untested end to end** (above). If puppy-m2 merges first, add one integration test: E on a discovery
+   gives the dog's discovery reaction, the dialogue still plays and the flag is set once.
+3. **Wording approved** by the owner for this MVP, 2026-12-07 (A-031); no further wording round.
+4. **OQ-D17:** Emma's notice bubble over the arrival panel (npc lane, non-blocking).
+5. The sprites are small at 1x. The finished look waits for R1 and the art pass.
+
+### Requests to other lanes
+
+- **art:** R1, as above, in `docs/lanes/art.md` "Requests from world-m2" (the import and credits parts are done).
+- **puppy-m2:** key your discovery behaviour and reward on the group `discovery` and the id, as in the seam above. Nothing
+  else is needed from world.
+- **npc:** none required. OQ-D17 asks whether Emma's bubble should defer to an open dialogue.
+
+## Follow-ups from QA round 1 (world-m2, 2026-12-06, both reviewers SHIP, none blocking)
+
+Carry these into the next world milestone or the integration. Nothing in play reaches them today. Full text: `docs/features/world-m2/qa.md`.
+- **Tests to add:** `ParkArrival` detach and re-add (a router rollback: pending cancelled, the signal disconnected, reconnected on re-entry, the cached region reused); the scene's own `ParkArrival` against the real autoloads; an encounter becoming active mid-pending while an unrelated dialogue is open; leaving and re-entering the park while a blocker holds; an empty park interior (entrance marker missing); freeing or swapping the neighborhood while a discovery or arrival dialogue is awaiting completion (no error, no leaked lock, no stray flag).
+- **Hardening, optional:** `Discovery._exit_tree` frees its sprites with `free()` when queued for deletion. Prefer `queue_free()` if a Discovery is ever freed alone inside a live world. `ParkArrival.is_safe()` reads the `GameState` autoload lock whatever `state` is injected (documented, guarded in the tests).
+- **Test strictness:** `tests/world/test_world_interactables.gd` `_first_data_speaker()` reads the expected speaker from the data it plays. Pin `""` for the old props and `"Sign"` for the park sign to keep it strict (`test_walk_flow` already pins `"Sign"`).
+- **When art-pass-1 PR 2 lands:** verify the in-game Credits panel carries the Frakassets attribution and a true changes statement for the five discovery sheets (unmodified), and that art's request R1 (ground under `object:discovery_*`) is done.
+
+## Status after merge (2026-12-07)
+
+- world-m2 merged in PR #10 (merge commit `180ca4a`, a merge commit like PRs #1 to #9; parents `c22f169` and `b41ab2a`). D-070 to
+  D-072 are `active`. The merged tree is identical to the PR head `b41ab2a`, which ran **1393 passed, 0 failed** and a boot
+  smoke with exit 0 and 0 `ERROR` lines. No code changed in the post-merge docs commit, so the suite was not repeated.
+- The dialogue wording in `data/dialogue/walk.json` is **approved by the owner for this MVP** (2026-12-07). Final wording is the
+  design team's later.
+- **Still open, tracked:**
+  - **R1** (art): the tile resolver should draw ground under `object:discovery_*` cells and keep id `object` and solidity.
+    Until then the yellow graybox block shows under each animal. Check it again when art-pass-1 PR 2 lands.
+  - **puppy-m2 end to end:** the seam (group `discovery`, `interaction_id = neighborhood.discovery.<id>`, E as the trigger, no
+    `Events` signal) is untested together until puppy-m2 merges. Add one integration test then.
+  - **OQ-D17:** Emma's notice bubble can show over the arrival panel. Owner and npc lane decide whether it needs handling.
+- **QA follow-ups** (non-blocking, both reviewers SHIP) are in "Follow-ups from QA round 1" above and in
+  `docs/features/world-m2/qa.md`.
+- **Next merger:** puppy-m2 and art-pass-1 PR 2 touch shared files (`CREDITS.md`, `docs/lanes/art.md`, `DECISIONS.md`,
+  `DEV_STATUS.md`, `tests/world/test_world_interactables.gd`'s neighborhood rows). Whoever merges second keeps both sides and
+  renumbers any colliding ids.

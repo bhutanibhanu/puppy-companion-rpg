@@ -41,13 +41,17 @@ Only a planning chat changes this file, on `main`, with the owner's approval. La
 | **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Trial approved 2026-11-16 (spec 05 §4.4); final acceptance PENDING the in-game play check.** | The approved **trial** is **(a)**: integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, a designed backdrop and wall frame instead of the gray, and dialogue anchored to the top when the interaction target is in the lower half of the view. Final acceptance is the owner's in-game check of movement, scrolling, doors and interactions in window and fullscreen. If it fails, fall back to **(b)**: keep 1× and replace only the gray with the backdrop (spec 05 §8.8). Build the trial behind a switch, so either outcome is cheap. | Final acceptance of house framing (the trial work itself is unblocked) |
 | **PD-2** | **Fallback cut order** if the schedule slips | Cut in this order: (1) the recognition emote, (2) discoveries reduced to 3, (3) kneel to reassure (stepping back and resting at home stay as recovery), (4) Emma's repeat meeting reduced to one line. Never cut: the encounter, the reflection, art, audio, the camera fixes. | The first cut |
 | **PD-4** | **Leash attachment** (06 §2.4) | The leash clips on when collected. A separate stored flag `leash.attached`, written only by a puppy-lane helper (`attach()` / `detach()` / `is_attached()`). opening-flow calls `attach()` after collection, and day-flow calls `detach()` when the walk ends. A leash line shows outdoors. Following is unchanged. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. | puppy-m2 and opening-flow design approval |
-| **PD-5** | **Greeting cooldown intent** (owner feedback) | npc-m2 verifies the four cases in `docs/lanes/npc.md` and explains them in plain words. Then the owner chooses: 8 s from the bubble, or from the end of the notice. | npc-m2's cooldown fix |
 
 When the owner settles one, the planning chat records it in a new owner-decisions spec and
 updates this table.
 
 **Settled:**
 
+- **PD-5** (2026-12-03, merged with npc-m2, PR #7): Emma's greeting cooldown is **8 seconds from the greeting bubble**
+  (option (a), the owner's choice at the npc-m2 checkpoint). Ending the notice does not restart it. She greets once per
+  approach and re-arms only when the 8 s are over and the player has left her notice radius (2). A closed conversation
+  starts a fresh full 8 s, and so does the end of the encounter's control of her. Her pace is 0.30 s per tile (half the
+  player's), provisional and still judged in play. Recorded in D-046, A-016 and A-021.
 - **PD-6** (2026-11-16): the art package v1.1 is **approved**, with owner decisions D1–D7 recorded in
   [spec 05](specs/05-art-direction.md) §4. Package: `/Users/ray/dev/puppy-companion-art-work/package/`
   (zip `puppy-rpg-art-package-v1.1.zip`); its handoff is `package/docs/ART_PASS_1_HANDOFF.md`. It sits
@@ -329,6 +333,7 @@ The PR description repeats the line.
 
 ## 12. Done so far (details in DEV_STATUS)
 
-foundation (PR #1), dialogue-m1 (PR #2), puppy-m1 (PR #3), world-m1 (PR #4), npc-m1 (PR #5) and
-display-fill (PR #6) are merged. Before 2026-11-16 this file held a 15-milestone list for a
+foundation (PR #1), dialogue-m1 (PR #2), puppy-m1 (PR #3), world-m1 (PR #4), npc-m1 (PR #5),
+display-fill (PR #6), npc-m2 (PR #7), art-pass-1 PR 1, the import proof (PR #8) and encounter-emma-cooper (PR #9,
+Slice A) are merged. art-pass-1 PR 2 is in progress. Before 2026-11-16 this file held a 15-milestone list for a
 15–20-minute first day. §7 replaces it. npc-m5 (background residents) is future work.

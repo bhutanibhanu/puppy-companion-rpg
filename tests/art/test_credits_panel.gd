@@ -108,8 +108,9 @@ func test_the_cc_by_group_in_credits_txt_matches_credits_md() -> void:
 	for r in rows:
 		var author_cell: String = r["author"]  # Frakassets, "Free Pets Pack"
 		var author: String = author_cell.get_slice(",", 0).strip_edges()
-		var title: String = author_cell.get_slice('"', 1)
-		assert_false(title.is_empty(), "a quoted title in " + author_cell)
+		# The dog rows quote the pack title in the author cell; the discovery rows name it in the version cell.
+		var title: String = author_cell.get_slice('"', 1) if '"' in author_cell else str(r["version"]).get_slice(",", 0).strip_edges()
+		assert_false(title.is_empty(), "a pack title in " + author_cell)
 		assert_has(text, author, "author " + author)
 		assert_has(text, title, "title " + title)
 		assert_has(text, str(r["source"]), "source " + str(r["source"]))
@@ -142,12 +143,20 @@ func test_the_changes_line_matches_what_credits_md_says_about_the_shipped_assets
 		assert_has(changes, dog, "the placeholder dog " + dog)
 	assert_has(changes, "sit and uneasy", "the new poses")
 	# Every dog row of CREDITS.md that is not redrawn is a Shiba placeholder named in the line.
+	var discovery_rows: int = 0
 	for r in _cc_by_rows():
 		var asset: String = str(r["asset"])
 		if "redrawn" in asset:
 			assert_has(asset, "Retriever", "only the Retriever is redrawn")
+		elif str(r["changes"]).begins_with("None (unmodified"):
+			discovery_rows += 1  # the discovery animals (world-m2): shown unmodified
 		else:
-			assert_true("PLACEHOLDER" in str(r["files"]) or "placeholder" in asset.to_lower(), "a non-redrawn CC BY asset is a placeholder: " + asset)
+			assert_true("PLACEHOLDER" in str(r["files"]) or "placeholder" in asset.to_lower(), "a non-redrawn CC BY asset is a placeholder or unmodified: " + asset)
+	if discovery_rows > 0:
+		assert_has(changes, "discovery animals", "the unmodified discovery animals are named")
+		assert_has(changes, "unmodified", "and said to be unmodified")
+		for animal in ["hedgehog", "cat", "duckling", "frog", "bunny"]:
+			assert_has(changes, animal, "discovery animal " + animal)
 
 
 func test_a_modified_cc0_group_is_named() -> void:

@@ -377,6 +377,33 @@ Offer worktree cleanup (`git worktree remove`, `git branch -d`) and confirm befo
 anything.
 ```
 
+## 2026-12-03 opening prompts: puppy-m2 and world-m2
+
+Both start from the main checkout (`git pull --ff-only origin main` first). `/pipeline <slug>` creates the lane's own worktree
+(`../puppy-companion-rpg-<slug>`, branch `feat/<slug>`); switch into it, run the import step once (CLAUDE.md Commands), and never
+write lane files in the main checkout. Standard checkpoints: the owner approves `design.md`, then `progress.md`, then reviews and merges the PR.
+
+### puppy-m2 (puppy lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: puppy-m2 (puppy lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline puppy-m2: it creates ../puppy-companion-rpg-puppy-m2 on feat/puppy-m2. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #5, §4 "Puppy behavior" and "Leash", §5 stats, §0, AC-2 and AC-9), specs 06, 07, 08 and 05 (visuals), 01 §2C/§5, 02 §11, 03 §10, docs/workflow/lanes.md, docs/GAME_DESIGN.md, docs/lanes/puppy.md and npc.md (npc-m2's familiarity API). Start design.md with the plan alignment line and repeat it in the PR.
+Scope, only what the outing needs: Stress (stays close, "...") and Energy (lies down when idle) outside encounters; Confidence at discoveries; kneel to reassure (E on your puppy lowers Stress, with a cooldown, no Bond); a recognition emote for familiar people and dogs (npc-m2 familiarity); the homecoming poses; and the leash helper (attach / detach / is_attached, a stored flag written only by the helper).
+**PENDING, flag it in design.md: PD-4, leash attachment, is NOT decided.** Put it to me as an open decision at the design checkpoint: state the plan's recommendation (the leash clips on when collected, flag leash.attached, a leash line outdoors, following unchanged, day1.has_leash keeps meaning "collected"), the alternatives and what each costs. Build nothing leash-related until I answer.
+Spec 08: raw stats and temperament controls stay debug-only (add no stat or temperament UI to the normal game); opening-flow draws the temperament once, not you; starting stats are balanced and evolve through play; values stay provisional. Art-pass-1 is replacing the dog's Body with sprites through a listed contract change: keep the node names, coordinate in docs/lanes/art.md.
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline puppy-m2.
+```
+
+### world-m2 (world lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: world-m2 (world lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline world-m2: it creates ../puppy-companion-rpg-world-m2 on feat/world-m2. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #8, §4 "Walk content", §3 beats 2–3, §0, AC-2 and AC-4), specs 06, 07, 08 and 05, 01 §2D, docs/workflow/lanes.md, docs/GAME_DESIGN.md, docs/lanes/world.md. Start design.md with the plan alignment line and repeat it in the PR.
+Scope: discoveries as Interactables with dialogue and a puppy reaction (flags walk.discovered.<id>), a park-arrival marker with a moment, and a readable route to the park [plan]. Graybox props are fine: art-pass-1 (feat/art-pass-1b, running) is replacing the tiles through a tile resolver in world_map.gd, so do not touch tile rendering and merge main at every phase boundary. The nine discovery animals are in the art package, but art owns assets/: request any import in docs/lanes/art.md, never copy from the package.
+Seams to put in design.md for my approval: the discovery dialogue lives in data/dialogue/ (the dialogue lane's paths, so a listed cross-lane change); the puppy's reaction goes through the puppy lane's react hooks; puppy-m2 (running in parallel) needs a discovery signal for its Confidence effect, so agree the interface with it in docs/lanes/ (lanes.md §11). Never edit the Emma and encounter code paths (npc, encounter).
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline world-m2.
+```
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the

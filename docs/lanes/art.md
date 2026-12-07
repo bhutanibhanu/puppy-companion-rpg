@@ -391,3 +391,47 @@ Options (the balloon stays as built in this PR until the owner decides): **A.** 
 - **Export note (for exports-e1, pending, not claimed passed):** the text is read from `assets/credits/credits.txt` with `FileAccess`, like the repo's `data/*.json`, so an export preset must include `*.txt` under `assets/credits/` as it must include the JSON data files.
 - **Evidence:** `~/dev/puppy-companion-art-work/review-t17-credits/` (the panel at the top and scrolled, 3× the whole 480×270 frame, over the running game). Real Down and Esc through the input system scrolled it and closed it: `closed` emitted once, no lock left.
 - **Known, small:** a scroll step is three lines, so a half line can show at the bottom edge of the text area between steps.
+## Requests from world-m2 (2026-12-03, published from `feat/world-m2`; the owner approved the design)
+
+Source: `docs/features/world-m2/design.md` §7. world-m2 owns the discoveries (see "For world-m2" above) and asks art for one
+tile-resolver behaviour, plus a bounded shared-path addition that world-m2 makes itself.
+
+**Status (2026-12-07, merged to `main` in PR #10, `180ca4a`):** the markers, the import, the checks and the
+credits rows are **DONE**. **R1 is still OPEN** (art's code, not on `main`). Details: `docs/lanes/world.md`, "world-m2 as built".
+
+**Markers (names are fixed; cells are pinned by tests in `tests/world/`).** Each is one cell on the neighborhood map. The
+logical tile stays `object` (the park sign stays `sign`), so **tile ids and collision do not change**.
+
+| Marker | Cell | Ground around it | Animal |
+|---|---|---|---|
+| `object:discovery_hedgehog` | (3,8) | grass, front yard | hedgehog-brown |
+| `object:discovery_cat` | (11,8) | grass, north end of the crosswalk | cat-orange |
+| `object:discovery_duckling` | (12,18) | grass, pond's east edge | duckling-yellow |
+| `object:discovery_frog` | (7,19) | grass, pond's west edge | frog-green |
+| `object:discovery_bunny` | (17,18) | grass, beside the flower bed | bunny-white |
+| `object:park_sign` | (9,8) | grass, tile `sign` | none |
+
+**R1 (OPEN): a request to the tile resolver (art-owned code, `assets/tiles/`; world-m2 does not edit it).** A cell that carries an
+`object:discovery_*` marker should draw the ground of its surroundings (grass at all five cells today: resolve it from the
+neighbours as if the cell were `grass`) and **not** the generic `object` piece, which art-pass-1b draws as a round table.
+Keep the logical id `object` and its solidity (the cell must stay blocked). The finished discoveries show the animal
+standing on suitable ground with no table under it. `TileVariants.apply(layer, _map)` already has the map, so the markers
+are readable there. Until R1 lands, world-m2's graybox shows the bright `object` block under the sprite, which the owner
+accepted as temporary.
+
+**What world-m2 itself adds (a bounded change in art's tree, as the owner allowed). DONE, on `main`:** the 15 files are
+in `assets/discoveries/`, byte-identical to the package (all 15 sha256 matched `checksums.sha256` before and after copying and
+are pinned in `tests/world/test_discovery_assets.gd`); the import ran once with exit 0, wrote 10 `.import` files (PNGs only, none
+for the `.json`), and each PNG loads as a 192×256 `Texture2D`; `CREDITS.md` has 15 new rows; the markers exist on the map.
+- `assets/discoveries/`: for each of the five animals, `<animal>_16px_scroller_outline_lit.png`,
+  `<animal>_16px_scroller_shadow.png` and `<animal>_16px_scroller.json`, copied byte for byte from
+  `~/dev/puppy-companion-art-work/package/source/frakassets/critters/` and checked against the package's
+  `checksums.sha256`. 192×256, 16 px frames, `Idle_South` at y=64 (8 frames, about 83 ms). No other animal is imported.
+- `CREDITS.md`: one row per file (CC BY 4.0, "Frakassets", https://frakassets.itch.io/free-pets-pack, unmodified). The
+  credits panel already carries the Frakassets credit, so the rows extend it and add no new credit.
+- The sprites are drawn by world-m2's `scripts/world/discovery.gd` as children of the world's `Actors`. Nothing in
+  `assets/tiles/`, `assets/actors/` or `scripts/world/world_map.gd` changes.
+
+**Merge notes:** both lanes append to this file and to `CREDITS.md`, so whoever merges second keeps both. After the
+import, run the import step once (D-060). The credits cross-check test (PR 2, T6) passes once the rows are in (the rows are in;
+that test lives on art-pass-1b and was not run against this branch).
