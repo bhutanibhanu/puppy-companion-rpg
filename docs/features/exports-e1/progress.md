@@ -5,7 +5,7 @@ _Plan generated 2026-12-07 from design.md (checkpoint 1 approved, §0) · 12 tas
 Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: none
 
 ## Task list
-- [ ] T1 — Install the official 4.7.2 export templates (SHA-512 verified)
+- [x] T1 — Install the official 4.7.2 export templates (SHA-512 verified)
 - [ ] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
 - [ ] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - [ ] T4 — Measure what the packer does to JSON and text, without the include filter
@@ -15,7 +15,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [ ] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [ ] T9 — The timed fresh-clone chain, end to end
 - [ ] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
-- [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D30), DEV_STATUS
+- [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - [!] T12 — E2: the same chain with real art (**blocked until art PR #12 merges**)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -45,7 +45,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the install is done, the scratch download and extraction SHALL be deleted, the repo SHALL contain no `.tpz` and no templates, and the download and install durations SHALL be recorded.
   - A throwaway check that Godot sees the templates (an export attempt is T2; here, the folder contents and `version.txt`) SHALL be recorded.
 - **Tests:** none, an environment step. The evidence is the recorded hash comparison and the folder listing.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). Hash matched, templates installed, evidence in `measurements.md`. **One criterion not met:** the scratch download and extraction were **not deleted**, because the `rm -rf` was denied by the permission system (the owner can remove them; they are outside the repo). Recorded in `measurements.md`.
 
 ### T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
 - **Goal:** both presets exist, are unsigned development presets, and produce exports from the worktree. (E-2, E-3, E-4.)
@@ -167,7 +167,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Tests:** none, docs; a link check by `grep` that every `docs/…` path cited exists.
 - **Status:** todo
 
-### T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D30), DEV_STATUS
+### T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - **Goal:** the four sync docs reflect the milestone before `/ship`. (CLAUDE.md "Sync docs", §0 item 8.)
 - **Depends on:** T10
 - **Files (expected):** `docs/DECISIONS.md`, `docs/OPEN_QUESTIONS.md`, `docs/DEV_STATUS.md`. (`GAME_DESIGN.md` is untouched: no gameplay change.)
