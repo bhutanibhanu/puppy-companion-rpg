@@ -1,0 +1,35 @@
+{
+	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: every section valid and equal to the shipped file, except the kneel section is absent.",
+	"timing": {
+		"idle_delay_s": 0.5,
+		"react_s": 1.2,
+		"sniff_s": 0.8,
+		"hop_px": 3
+	},
+	"emotes": {
+		"curious": "?",
+		"excited": "!",
+		"uneasy": "...",
+		"happy": "<3",
+		"sleepy": "z"
+	},
+	"describe": {
+		"follow": "{name} trots along right behind you.",
+		"idle_sniff": "{name} wanders a step away, nose to the ground.",
+		"idle_sniff_in_place": "{name} sniffs the ground right where it stands.",
+		"idle_stay_close": "{name} stays close by your feet, watching.",
+		"idle_hop": "{name} bounces in place, tail wagging.",
+		"idle": "{name} sits nearby, looking around.",
+		"react_curious": "{name} tilts its head, ears perked.",
+		"react_excited": "{name} perks up, tail going fast.",
+		"react_uneasy": "{name} pauses, ears back, glancing at you.",
+		"held": "{name} stays put.",
+		"held_approach": "{name} takes a step forward.",
+		"held_retreat": "{name} backs up a step.",
+		"idle_lie_down": "{name} lies down, head on its paws.",
+		"react_happy": "{name} wiggles happily, looking up at you.",
+		"react_sleepy": "{name} yawns and blinks slowly.",
+		"pose_lie_down": "{name} is lying down, resting.",
+		"pose_sit": "{name} is sitting calmly, looking at you."
+	}
+}

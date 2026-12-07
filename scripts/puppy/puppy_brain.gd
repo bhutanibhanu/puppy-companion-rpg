@@ -43,6 +43,7 @@
 ##       was taken meanwhile, stay; trail-follow picks the dog up on the next leader step).
 ##   {"type": "face_leader"}  stay_close: turn to face the leader, no grid movement.
 ##   {"type": "hop"}          hop: a visual hop, no grid movement.
+##   {"type": "lie_down"}     tired only (see Conditions): lie down in place, no grid movement.
 ## sniff_result(moved): answers the last sniff_out (ignored if none is outstanding). moved: a
 ##   sniff_back becomes pending. Not moved: the stationary variant (sniffing in place), no
 ##   sniff_back.
@@ -53,6 +54,24 @@
 ##   finished, or at once when that step can't be taken (no rest cell, not adjacent, taken, the
 ##   step refused), and end_activity("hop") when the hop tween ends (or can't run). A sniff can't
 ##   be ended while its sniff_out is unanswered or its sniff_back is still pending (ignored, false).
+##
+## Conditions (puppy-m2 T4, design.md 4.2, 4.3): set_conditions(stressed, tired) stores two flags
+## the controller feeds from PuppyNeeds each tick. Setting them changes no state and emits no
+## action. They matter in IDLE only; FOLLOW and HELD ignore them (HELD: no action, no state change).
+## With both false everything above is unchanged.
+##  - stressed: the idle action is "face_leader" (stay_close) whatever the flavor's own, and the
+##    idle emote of every second action is "uneasy" instead of the flavor's reaction emote. An
+##    action or emote already started is not cancelled; the temperament's own return from the next
+##    cycle once it clears.
+##  - tired: while tired, in IDLE, with no sniff mid-flight (sniff_out unanswered, sniff_back
+##    pending, or the "sniff" activity not yet ended: a sniff finishes first) and no reaction
+##    running, idle time counts up; at >= lie down delay (set_lie_down_after(), default
+##    DEFAULT_LIE_DOWN_AFTER_S, the needs.json energy.lie_down_after_s) one {"type": "lie_down"}
+##    is emitted, the activity becomes "lie_down" and a "sleepy" idle emote shows for `react_s`.
+##    The count restarts when the stretch starts and while the puppy is not tired. Once lying, no
+##    further idle action is emitted (the activity persists, even if tired clears) until the stretch
+##    ends: the leader moves (the disturbance rule returns the base to FOLLOW, which resets the
+##    activity). A rested puppy never lies down. When both flags are on, lie_down wins.
 ##
 ## describe_key() (a BehaviorData.DESCRIBE_KEYS key) matches what is visible: "react_<kind>"
 ## while a reaction runs; HELD -> "held" / "held_approach" / "held_retreat" per
@@ -67,6 +86,7 @@
 ##     never leaves the describe text stuck on hopping.
 ##   - face_leader: "idle_stay_close", a standing posture, for the rest of the idle stretch (until
 ##     the next idle action or leaving IDLE).
+##   - lie_down: "idle_lie_down" for the rest of the idle stretch (until leaving IDLE).
 ##   The brain's activity timers (in-place sniff, hop safety net) are idle timers: they pause while
 ##   a reaction runs. A reaction over an activity shows the reaction; after it, describe_key()
 ##   shows whatever the activity status is then. A new idle action replaces the activity; leaving
@@ -77,6 +97,7 @@
 ## leader's cell, not excluded (doors), not blocked for the dog (solid, occupied, out of bounds)
 ## and within Manhattan 2 of the leader (TrailFollow's bridge can always walk it back while the
 ## rest cell is free). NO_CELL when none: the controller then reports sniff_result(false).
+## choose_investigate_cell() applies the same rules to a discovery's one step (see its comment).
 ##
 ## Extensibility (owner clarification 4): tick() matches on the base state and calls one handler
 ## per state (_tick_follow, _tick_idle, _tick_held). A later milestone can add base states (e.g.
@@ -107,6 +128,9 @@ const EPSILON: float = 0.000001
 ## Safety net: idle seconds after which a hop counts as over even if end_activity("hop") never
 ## came (the controller's tween takes 0.2 s). Presentational.
 const HOP_MAX_S: float = 0.5
+## Idle seconds a tired puppy waits before lying down unless set_lie_down_after() says otherwise
+## (matches data/puppy/needs.json energy.lie_down_after_s; the controller passes the data's value).
+const DEFAULT_LIE_DOWN_AFTER_S: float = 2.5
 
 ## Idle activities (what IDLE is showing), mapped to describe keys.
 const _ACTIVITY_NONE: String = ""
@@ -116,6 +140,7 @@ const _ACTIVITY_DESCRIBE: Dictionary = {
 	"sniff_in_place": "idle_sniff_in_place",
 	"stay_close": "idle_stay_close",
 	"hop": "idle_hop",
+	"lie_down": "idle_lie_down",
 }
 const _HELD_DESCRIBE: Dictionary = {
 	"hold": "held",
@@ -151,6 +176,10 @@ var _idle_emote_left: float = 0.0
 var _reaction_kind: String = ""
 var _reaction_left: float = 0.0
 var _held_action: String = "hold"
+var _stressed: bool = false
+var _tired: bool = false
+var _lie_down_after_s: float = DEFAULT_LIE_DOWN_AFTER_S
+var _lie_s: float = 0.0  # idle seconds counted toward lying down (tired, no sniff in flight)
 
 
 ## Sets the temperament flavor and the behavior data (null: BehaviorData.load_default()). Keeps
@@ -167,6 +196,34 @@ func configure(flavor: Dictionary, data: BehaviorData = null) -> void:
 
 func get_idle_action() -> String:
 	return _idle_action
+
+
+## Stores the stressed / tired flags (see the header). Changes no state and emits no action.
+func set_conditions(stressed: bool, tired: bool) -> void:
+	_stressed = stressed
+	_tired = tired
+
+
+func is_stressed() -> bool:
+	return _stressed
+
+
+func is_tired() -> bool:
+	return _tired
+
+
+## Idle seconds a tired puppy waits before lying down. A number >= 0 is taken; anything else is
+## ignored with a warning (returns false). The controller passes NeedsData's lie_down_after_s.
+func set_lie_down_after(seconds: float) -> bool:
+	if is_nan(seconds) or is_inf(seconds) or seconds < 0.0:
+		push_warning("PuppyBrain: invalid lie down delay %s" % seconds)
+		return false
+	_lie_down_after_s = seconds
+	return true
+
+
+func get_lie_down_after() -> float:
+	return _lie_down_after_s
 
 
 func get_reaction_emote() -> String:
@@ -256,9 +313,9 @@ func get_activity() -> String:
 
 
 ## Starts (or replaces) a reaction of `kind` for `react_s`, in any base state. Returns false and
-## changes nothing (with a warning) when `kind` isn't a BehaviorData emote kind.
+## changes nothing (with a warning) when `kind` isn't a BehaviorData dog emote kind.
 func react(kind: String) -> bool:
-	if not BehaviorData.is_emote_kind(kind):
+	if not BehaviorData.is_dog_emote_kind(kind):
 		push_warning("PuppyBrain: unknown reaction kind \"%s\"" % kind)
 		return false
 	_reaction_kind = kind
@@ -325,14 +382,41 @@ static func choose_sniff_cell(grid: WorldGrid, dog_cell: Vector2i, leader_cell: 
 	var start: int = posmod(index, count)
 	for i: int in count:
 		var candidate: Vector2i = dog_cell + WorldGrid.DIRECTIONS_4[(start + i) % count]
-		if candidate == leader_cell or candidate in excluded:
-			continue
-		if grid.is_blocked(candidate, actor):
-			continue
-		if WorldGrid.manhattan(candidate, leader_cell) > SNIFF_MAX_LEADER_DISTANCE:
+		if not _sniff_cell_allowed(grid, candidate, leader_cell, excluded, actor):
 			continue
 		return candidate
 	return NO_CELL
+
+
+## The one investigation step toward `target_cell` (puppy-m2 T11, a discovery): among the cells
+## choose_sniff_cell() allows (not the leader's cell, not an excluded door cell, not blocked for the
+## dog, within SNIFF_MAX_LEADER_DISTANCE of the leader) the one that strictly reduces the Manhattan
+## distance to `target_cell`; the lowest resulting distance wins, ties go to the first in
+## WorldGrid.DIRECTIONS_4 order. NO_CELL when none does (also when the dog is already on the target).
+## Pure and deterministic.
+static func choose_investigate_cell(grid: WorldGrid, dog_cell: Vector2i, leader_cell: Vector2i,
+		excluded: Array[Vector2i], actor: Object, target_cell: Vector2i) -> Vector2i:
+	var best: Vector2i = NO_CELL
+	var best_distance: int = WorldGrid.manhattan(dog_cell, target_cell)
+	for dir: Vector2i in WorldGrid.DIRECTIONS_4:
+		var candidate: Vector2i = dog_cell + dir
+		if not _sniff_cell_allowed(grid, candidate, leader_cell, excluded, actor):
+			continue
+		var distance: int = WorldGrid.manhattan(candidate, target_cell)
+		if distance < best_distance:
+			best = candidate
+			best_distance = distance
+	return best
+
+
+## The rules every sniff or investigation cell must meet (see choose_sniff_cell()).
+static func _sniff_cell_allowed(grid: WorldGrid, candidate: Vector2i, leader_cell: Vector2i,
+		excluded: Array[Vector2i], actor: Object) -> bool:
+	if candidate == leader_cell or candidate in excluded:
+		return false
+	if grid.is_blocked(candidate, actor):
+		return false
+	return WorldGrid.manhattan(candidate, leader_cell) <= SNIFF_MAX_LEADER_DISTANCE
 
 
 # --- Per-state handlers (one per base state; add new states here) ------------------------------
@@ -368,6 +452,19 @@ func _tick_idle(dt: float, ctx: Dictionary, out: Array[Dictionary]) -> void:
 			_sniff_back_s = 0.0
 			out.append({"type": "sniff_back"})
 		return
+	if _activity == "lie_down":
+		return  # lying until the stretch ends: no further idle action
+	if not _tired:
+		_lie_s = 0.0
+	elif not _sniff_in_flight():
+		_lie_s += dt
+		if _lie_s >= _lie_down_after_s - EPSILON:
+			_lie_s = 0.0
+			_set_activity("lie_down")
+			_idle_emote_kind = "sleepy"
+			_idle_emote_left = get_data().get_timing("react_s")
+			out.append({"type": "lie_down"})
+			return
 	_idle_s += dt
 	if _idle_s < _interval - EPSILON:
 		return
@@ -375,7 +472,7 @@ func _tick_idle(dt: float, ctx: Dictionary, out: Array[Dictionary]) -> void:
 	_cycle_count += 1
 	out.append(_idle_action_dict())
 	if _cycle_count % 2 == 0:
-		_idle_emote_kind = _reaction_emote
+		_idle_emote_kind = "uneasy" if _stressed else _reaction_emote
 		_idle_emote_left = get_data().get_timing("react_s")
 
 
@@ -389,9 +486,15 @@ func _disturbed(ctx: Dictionary) -> bool:
 	return ctx.get("leader_moving", false) == true or ctx.get("settled", false) != true
 
 
+## A sniff the brain must let finish before lying down.
+func _sniff_in_flight() -> bool:
+	return _awaiting_sniff_result or _sniff_back_pending or _activity == "sniff"
+
+
 func _idle_action_dict() -> Dictionary:
-	var action: Dictionary = {"type": _IDLE_ACTION_TYPE[_idle_action]}
-	match _idle_action:
+	var idle_action: String = "stay_close" if _stressed else _idle_action
+	var action: Dictionary = {"type": _IDLE_ACTION_TYPE[idle_action]}
+	match idle_action:
 		"sniff":
 			action["index"] = _sniff_index
 			_sniff_index += 1
@@ -400,7 +503,7 @@ func _idle_action_dict() -> Dictionary:
 		"hop":
 			_set_activity("hop", HOP_MAX_S)
 		_:
-			_set_activity(_idle_action)
+			_set_activity(idle_action)
 	return action
 
 
@@ -415,6 +518,7 @@ func _set_base(s: State) -> void:
 	_base = s
 	_still_s = 0.0
 	_idle_s = 0.0
+	_lie_s = 0.0
 	_cycle_count = 0
 	_set_activity(_ACTIVITY_NONE)
 	_awaiting_sniff_result = false

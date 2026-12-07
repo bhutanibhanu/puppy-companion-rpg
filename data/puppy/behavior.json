@@ -11,7 +11,9 @@
 	"emotes": {
 		"curious": "?",
 		"excited": "!",
-		"uneasy": "..."
+		"uneasy": "...",
+		"happy": "<3",
+		"sleepy": "z"
 	},
 	"describe": {
 		"follow": "{name} trots along right behind you.",
@@ -25,6 +27,26 @@
 		"react_uneasy": "{name} pauses, ears back, glancing at you.",
 		"held": "{name} stays put.",
 		"held_approach": "{name} takes a step forward.",
-		"held_retreat": "{name} backs up a step."
+		"held_retreat": "{name} backs up a step.",
+		"idle_lie_down": "{name} lies down, head on its paws.",
+		"react_happy": "{name} wiggles happily, looking up at you.",
+		"react_sleepy": "{name} yawns and blinks slowly.",
+		"pose_lie_down": "{name} is lying down, resting.",
+		"pose_sit": "{name} is sitting calmly, looking at you."
+	},
+	"kneel": {
+		"_note": "puppy-m2 placeholder toasts for the kneel to reassure (design 4.5), by temperament id with a default for any other. text: shown when the kneel works. cooling: shown at most once every few seconds when E is pressed during the cooldown. Every line contains {name} and no numbers. The happy and sleepy emotes above are graybox texts (flagged for the Monogram glyph check).",
+		"text": {
+			"curious": "{name} sniffs your hand, then leans in.",
+			"cautious": "{name} settles against your knee.",
+			"playful": "{name} wiggles all over and licks your chin.",
+			"default": "{name} leans against you."
+		},
+		"cooling": {
+			"curious": "{name} is calm and content for now.",
+			"cautious": "{name} is calm and content for now.",
+			"playful": "{name} is calm and content for now.",
+			"default": "{name} is calm and content for now."
+		}
 	}
 }
