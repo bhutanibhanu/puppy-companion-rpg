@@ -11,8 +11,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T4 (d84c218) — Dialogue content: `data/dialogue/walk.json`
 - [x] T5 (ea36646) — `Discovery` node: once-only flag, no puppy call
 - [x] T6 (82a1ea0) — Import the five animal sheets and credit them
-- [x] T7 — `Discovery` sprite: the animal and its shadow on the cell
-- [ ] T8 — `ParkArrival` node: pending, deferred, once
+- [x] T7 (567d3c8) — `Discovery` sprite: the animal and its shadow on the cell
+- [x] T8 — `ParkArrival` node: pending, deferred, once
 - [ ] T9 — Wire the neighborhood scene and fix the test pins
 - [ ] T10 — Integration tests through the real dialogue director
 - [ ] T11 — Boot smoke and movie-mode capture
@@ -143,7 +143,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - WHEN the flag is already set, the node SHALL never become pending.
   - WHEN no handler is registered, the placeholder lines SHALL play.
 - **Tests:** a fake UI, a fake director with a settable `is_active()`, a fresh `game_state.gd` for flags and the autoload's lock reasons pushed and popped; cases: plays at the gate; blocked by each of the three conditions then plays after the clear with the player in the park; cancelled when the player leaves; once only; no pending after the flag; fallback lines; a puppy double that fails on any call.
-- **Status:** todo
+- **Status:** done (2026-12-06). `scripts/world/park_arrival.gd`: pending on a gate step, re-checked every 0.25 s and on each `player_moved`, cancelled when the player leaves the park (`ParkRegion`), plays only when the autoload input lock, an open dialogue and an active encounter director are all clear (director injected, else the running main scene's `get_encounter_director()`, else none), sets `walk.arrived_park` before the dialogue, never touches a puppy. Processing is off unless pending. 17 tests in `tests/world/test_park_arrival.gd`. Suite 1381 passed, 0 failed. Note for T9: the test rig removes the scene's own ParkArrival before adding its own, so the scene's node would otherwise hear the same emits and write to the real `GameState`.
 
 ### T9 — Wire the neighborhood scene and fix the test pins
 - **Goal:** the real scene carries the park sign, the five discoveries and the arrival node, and every test that pinned the old list is updated.
