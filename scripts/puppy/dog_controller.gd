@@ -75,6 +75,28 @@
 ##    "The puppy" when empty. Matches what is visible (reaction, base state, the idle activity in
 ##    progress or the generic idle text once it is over, last held action); no numbers.
 ##
+## Hold ownership (puppy-m2 T8, design.md §4.4). Every hold has one owner, `_hold_owner`: "" (not
+## held by this controller's own bookkeeping), "external" (the public hold(): the encounter, npc and
+## other lanes), or an INTERNAL sequence of this lane, "discovery" or "homecoming". `_seq_id` grows
+## monotonically; every scheduled step or timer of an internal sequence captures it when scheduled and
+## does nothing if it changed (_cancel_sequences() bumps it and clears the sequences' bookkeeping, and
+## later tasks hook their state there).
+##  - Internal sequences take the hold with `_hold_for(owner)` (only when the puppy is not held; it
+##    runs the same internals as hold() and bumps `_seq_id`) and give it back only with
+##    `_release_own(owner)` (only while that owner still owns a held puppy, else a no-op returning
+##    false). They never call the public hold() / release().
+##  - hold() while an internal owner holds the puppy TRANSFERS the hold: owner = "external", the
+##    sequence is cancelled (`_seq_id` bumped), the brain's held action goes back to "hold", a
+##    homecoming plan pose is cleared, the hold is kept and no behavior_changed fires. The sequence
+##    never releases that hold. A hold() while already held externally stays a full no-op.
+##  - release() additionally clears the owner, cancels any sequence and clears the plan pose.
+##    _end_hold() (setup_follow / follow_player / attach_to_player), detach_from_player() and
+##    leaving the tree clear the owner and cancel sequences too. During a router swap the tree exit
+##    only cancels (the owner survives until scene_changed, see below).
+##  - Scene change: an EXTERNAL hold is untouched (HELD in the new world, owner stays "external").
+##    An internal owner is cancelled and its hold released with _release_own first, then the puppy is
+##    re-placed as an unheld follower (arrival reaction included).
+##
 ## Behavior:
 ##  - `brain` (PuppyBrain) gets the temperament flavor from ContentDB through
 ##    apply_temperament(id, db) (also run on _ready via refresh_color()). An empty or unknown id
@@ -210,6 +232,11 @@ const FALLBACK_NAME: String = "The puppy"
 const POSES: Array[String] = ["stand", "sit", "lie_down"]
 const POSE_STAND: String = "stand"
 const POSE_LIE_DOWN: String = "lie_down"
+## Hold owners (see the header). The internal ones belong to this lane's sequences.
+const OWNER_EXTERNAL: String = "external"
+const OWNER_DISCOVERY: String = "discovery"
+const OWNER_HOMECOMING: String = "homecoming"
+const INTERNAL_OWNERS: Array[String] = [OWNER_DISCOVERY, OWNER_HOMECOMING]
 ## The PoseCue bar: the lower half of the 16x16 Body cell, a flat dark graybox cue.
 const POSE_CUE_NAME: String = "PoseCue"
 const POSE_CUE_POSITION: Vector2 = Vector2(-8, 0)
@@ -266,6 +293,8 @@ var _last_pose: String = POSE_STAND  # what pose_changed last reported
 var _pose_cue: ColorRect = null
 var _step_source: Object = null  # the player's GridMover whose step_started we listen to (T7)
 var _step_started_in_encounter: bool = false  # the player's last step started during the encounter
+var _hold_owner: String = ""  # who owns the current hold (see the header)
+var _seq_id: int = 0  # bumped whenever an internal sequence starts or is cancelled (see the header)
 
 
 func _init() -> void:
@@ -308,6 +337,10 @@ func _exit_tree() -> void:
 	if Events.player_moved.is_connected(_on_player_moved):
 		Events.player_moved.disconnect(_on_player_moved)
 	_unwatch_player_steps()
+	if is_instance_valid(_router) and _router.call("is_transitioning"):
+		_cancel_sequences()  # a swap: scene_changed settles the owner (see the header)
+	else:
+		_clear_hold_owner()
 	_stop_hop()  # a bound tween can't finish outside the tree: never leave Body/indicator raised
 
 
@@ -452,6 +485,7 @@ func detach_from_player() -> void:
 		_router.call("remove_persistent_actor", self)
 	_router = null
 	_held_leader = null
+	_clear_hold_owner()
 	_unwatch_player_steps()
 	follow.unbind()
 
@@ -580,15 +614,15 @@ func _tick_brain(dt: float) -> void:
 ## Enters HELD and unbinds follow (no swap with the leader). A no-op when already held.
 func hold() -> void:
 	if brain.is_held():
-		return  # keeps the held action, the remembered leader and the signal quiet
-	_held_leader = follow.get_leader()
-	follow.unbind()
-	_rest_cell = NO_CELL
-	_sniff_back_step = false
-	_stop_hop()  # HELD beats idle: a hop in progress ends now (owner clarification 2)
-	brain.hold()
-	_sync_emote()
-	_sync_pose()
+		if _hold_owner in INTERNAL_OWNERS:
+			_hold_owner = OWNER_EXTERNAL  # transfer: the sequence ends, the hold stays (see the header)
+			_cancel_sequences()
+			brain.set_held_action("hold")
+			_plan_pose = ""
+			_sync_pose()
+		return  # otherwise keeps the held action, the remembered leader and the signal quiet
+	_take_hold()
+	_hold_owner = OWNER_EXTERNAL
 
 
 func is_held() -> bool:
@@ -610,6 +644,27 @@ func retreat(cell: Vector2i) -> bool:
 func release() -> bool:
 	if not brain.is_held():
 		return false
+	_clear_hold_owner()
+	_plan_pose = ""
+	_release_hold()
+	return true
+
+
+## The internals of hold() for a free puppy: unbind follow, brain HELD, hop stopped. The owner is
+## the caller's to set.
+func _take_hold() -> void:
+	_held_leader = follow.get_leader()
+	follow.unbind()
+	_rest_cell = NO_CELL
+	_sniff_back_step = false
+	_stop_hop()  # HELD beats idle: a hop in progress ends now (owner clarification 2)
+	brain.hold()
+	_sync_emote()
+	_sync_pose()
+
+
+## The internals of release() for a held puppy (the caller checked it is held and settled the owner).
+func _release_hold() -> void:
 	var leader: GridMover = _held_leader
 	_held_leader = null
 	brain.release()
@@ -619,7 +674,42 @@ func release() -> bool:
 		follow.update()
 	_sync_emote()
 	_sync_pose()
+
+
+## An internal sequence takes the hold for `owner` (see the header). False, nothing changed, when
+## the puppy is already held (by anyone) or `owner` is not an internal owner. A true result starts a
+## new sequence: `_seq_id` was bumped, so capture it after this call.
+func _hold_for(owner: String) -> bool:
+	if brain.is_held() or not owner in INTERNAL_OWNERS:
+		return false
+	_cancel_sequences()
+	_take_hold()
+	_hold_owner = owner
 	return true
+
+
+## An internal sequence gives its hold back (see the header). A no-op returning false unless
+## `owner` still owns a held puppy. It also ends the sequence (`_seq_id` bumped).
+func _release_own(owner: String) -> bool:
+	if _hold_owner != owner or not brain.is_held():
+		return false
+	_hold_owner = ""
+	_cancel_sequences()
+	_plan_pose = ""
+	_release_hold()
+	return true
+
+
+## Ends every internal sequence: every step or timer that captured the old `_seq_id` does nothing
+## from now on. Later tasks clear their own sequence state here.
+func _cancel_sequences() -> void:
+	_seq_id += 1
+
+
+## Forgets the hold's owner and cancels sequences (the hold itself is the caller's business).
+func _clear_hold_owner() -> void:
+	_hold_owner = ""
+	_cancel_sequences()
 
 
 ## Starts a reaction of `kind` (curious / excited / uneasy) in any state and shows its emote now.
@@ -821,6 +911,8 @@ func _held_step(target: Vector2i, toward: bool) -> bool:
 ## Ends a hold without re-binding (a re-bind follows): brain back to FOLLOW, leader forgotten.
 func _end_hold() -> void:
 	_held_leader = null
+	_plan_pose = ""
+	_clear_hold_owner()
 	if brain.is_held():
 		brain.release()
 		_sync_emote()
@@ -942,6 +1034,9 @@ func _on_dog_step_finished(_cell: Vector2i) -> void:
 func _on_scene_changed(_scene_id: String) -> void:
 	# Only our router's swap (it is still transitioning when it emits).
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
+		if brain.is_held() and _hold_owner in INTERNAL_OWNERS:
+			_cancel_sequences()
+			_release_own(_hold_owner)  # this lane's own hold ends here; then it is placed as a follower
 		if brain.is_held():
 			_place_held_in_world()  # stays HELD and unbound; only release() leaves HELD
 			_sync_pose()
