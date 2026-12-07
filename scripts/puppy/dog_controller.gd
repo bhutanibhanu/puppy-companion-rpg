@@ -140,6 +140,8 @@ const BehaviorData := preload("res://scripts/puppy/behavior_data.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const ContentDB := preload("res://scripts/core/content_db.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
 
 const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const DOOR_GROUP: StringName = &"doors"
@@ -170,6 +172,11 @@ var brain: PuppyBrain = PuppyBrain.new()
 var dog_name: String = ""
 ## True once configure() made this an NPC dog: it never reads GameState. Set only by configure().
 var npc_mode: bool = false
+## Injectables (see the header): null / empty means "use the autoload or build the default".
+var ui: Node = null
+var state: PuppyState = null
+var memory: NpcMemory = null
+var encounter_probe: Callable = Callable()
 
 var _router: Node = null  # set by attach_to_player()
 var _rest_cell: Vector2i = NO_CELL  # where a sniff started, until its sniff_back
@@ -180,6 +187,7 @@ var _hop_tween: Tween = null
 var _hop_offset: float = 0.0  # current hop y offset of Body and FacingIndicator (<= 0, 0 at rest)
 var _sniff_back_step: bool = false  # the dog's sniff_back step is under way (end_activity on finish)
 var _held_leader: GridMover = null  # the leader when hold() unbound follow, for release()
+var _encounter_host: Node = null  # the cached ancestor with get_encounter_director() (see the header)
 
 
 func _init() -> void:
@@ -528,6 +536,48 @@ func react(kind: String) -> bool:
 ## A short observation of what the dog visibly does now (behavior.json describe text).
 func describe() -> String:
 	return data.describe(brain.describe_key(), dog_name if not dog_name.is_empty() else FALLBACK_NAME)
+
+
+## The UI facade: the injected `ui`, else the UI autoload.
+func _ui_node() -> Node:
+	return ui if is_instance_valid(ui) else UI
+
+
+## The puppy's state: the injected `state`, else GameState.puppy.
+func _puppy_state() -> PuppyState:
+	return state if state != null else GameState.puppy
+
+
+## NPC memory for read-only use: the injected `memory`, else one built on first use (defaults).
+func _memory() -> NpcMemory:
+	if memory == null:
+		memory = NpcMemory.new()
+	return memory
+
+
+## True while the encounter owns the scene (see the header). The probe wins when valid.
+func _encounter_active() -> bool:
+	if encounter_probe.is_valid():
+		return bool(encounter_probe.call())
+	if not is_instance_valid(_encounter_host) or not _encounter_host.is_ancestor_of(self):
+		_encounter_host = null
+		var node: Node = get_parent()
+		while node != null:
+			if node.has_method("get_encounter_director"):
+				_encounter_host = node
+				break
+			node = node.get_parent()
+		if _encounter_host == null:
+			return false
+	var director: Variant = _encounter_host.call("get_encounter_director")
+	if not is_instance_valid(director) or not director.has_method("is_active"):
+		return false
+	return bool(director.call("is_active"))
+
+
+## The one guard for every new puppy-m2 behavior: the player's own puppy, encounter not active.
+func _new_behavior_allowed() -> bool:
+	return not npc_mode and not _encounter_active()
 
 
 func _held_step(target: Vector2i, toward: bool) -> bool:
