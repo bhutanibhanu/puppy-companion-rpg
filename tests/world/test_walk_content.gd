@@ -135,7 +135,12 @@ func test_every_pre_existing_id_is_still_present() -> void:
 			assert_eq(db.get_source(id), path, "%s still comes from %s" % [id, path])
 			seen += 1
 	assert_true(seen > 0, "the old files were read")
-	assert_eq(db.list_ids().size(), seen + 7, "no other id appeared or vanished")
+	# opening-flow T11 added data/dialogue/opening.json (owner-approved, additive): its ids are not world's to count.
+	var counted: int = 0
+	for id: String in db.list_ids():
+		if db.get_source(id) != "res://data/dialogue/opening.json":
+			counted += 1
+	assert_eq(counted, seen + 7, "no other id appeared or vanished")
 
 
 # --- Discoveries ---

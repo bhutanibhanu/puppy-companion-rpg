@@ -27,7 +27,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T8 — Character screen (swatch preview)
 - [x] T9 — Puppy screen (swatch preview, no temperament)
 - [x] T10 — `FirstSpawn` (the puppy's first cell)
-- [ ] T11 — `opening.json` and the `house.leash` wording
+- [x] T11 — `opening.json` and the `house.leash` wording
 - [ ] T12 — `begin_game`: new game, house, first spawn, intro, control
 - [ ] T13 — First meeting: target, owned hold, release, separation
 - [ ] T14 — `HomeProgress` and the outing-goal line
@@ -174,7 +174,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `house.leash` SHALL say the leash is clipped onto `{puppy}`'s collar, keep its three temperament reaction lines, set `day1.has_leash` exactly as before, and its already-have variant SHALL say it is already clipped on. No other `house.json` entry changes (a test compares the other entries byte for byte against `main`).
   - The file `_note`s SHALL mark the wording provisional (A-033).
 - **Tests:** the bullets; the full `tests/dialogue` group stays green.
-- **Status:** todo
+- **Status:** done (7 tests; edits to two other lanes' tests (test_content_house leash wording, test_walk_content id count) recorded for the contract list; groups green (525))
 
 ### T12 — `begin_game`: new game, house, first spawn, intro, control
 - **Goal:** From the title to the first moment of control in the house, with a stable puppy start.

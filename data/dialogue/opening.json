@@ -1,0 +1,41 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL dev draft, not gameplay decisions (opening-flow T11, A-033). All wording is a placeholder for the design team to review (spec 01 §8). Owner-approved at checkpoint 1 as a new additive file. No effects and no stats here: the opening flow reads the flags the home dialogues set. Panels must fit the dialogue box with 12-character {player} and {puppy} names (tests/opening/test_opening_dialogue.gd).",
+	"dialogues": [
+		{
+			"id": "opening.intro",
+			"_note": "Played once by the opening flow right after the first swap into the house, before the player gets control. Ends by pointing at the puppy (the first meeting, puppy.first_meeting, is E on it).",
+			"start": "arrive",
+			"nodes": {
+				"arrive": {
+					"text": [
+						"You did it, {player}. {puppy} is officially yours.",
+						"The car ride was long, and everything in this house smells new.",
+						"Walk over to {puppy} and say hello."
+					]
+				}
+			}
+		},
+		{
+			"id": "opening.front_door.meet_first",
+			"_note": "Played by the door gate while the first meeting (day1.met_puppy) is missing, whatever else is missing. The food, leash and both hints stay house.front_door.hint (A-008).",
+			"start": "wait",
+			"nodes": {
+				"wait": {"text": "{puppy} is still waiting for a proper hello. Say hi before you head out."}
+			}
+		},
+		{
+			"id": "opening.goal",
+			"_note": "Played once (flag opening.goal_given) when the puppy has been met and fed and the leash is collected AND attached. Names the walk's purpose (AC-4): the park.",
+			"start": "goal",
+			"nodes": {
+				"goal": {
+					"text": [
+						"Bowl filled, leash clipped on. {puppy} is staring at the door.",
+						"Let's take {puppy} to the park for its first walk."
+					]
+				}
+			}
+		}
+	]
+}
