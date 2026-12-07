@@ -1,10 +1,24 @@
 {
-	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: \"emotes\" is missing and \"describe\" is not an object, so both keep all their defaults. \"timing\" is valid with non-default values and must load.",
+	"_note": "Test fixture for tests/puppy/test_behavior_data.gd: \"emotes\" is missing and \"describe\" is not an object, so both keep all their defaults. \"kneel\" is valid with non-default lines and must load. \"timing\" is valid with non-default values and must load.",
 	"timing": {
 		"idle_delay_s": 2.5,
 		"react_s": 0.25,
 		"sniff_s": 1.5,
 		"hop_px": 6
 	},
-	"describe": ["follow", "idle"]
+	"describe": ["follow", "idle"],
+	"kneel": {
+		"text": {
+			"curious": "Fixture {name} text.",
+			"cautious": "Fixture {name} text.",
+			"playful": "Fixture {name} text.",
+			"default": "Fixture {name} text."
+		},
+		"cooling": {
+			"curious": "Fixture {name} cooling.",
+			"cautious": "Fixture {name} cooling.",
+			"playful": "Fixture {name} cooling.",
+			"default": "Fixture {name} cooling."
+		}
+	}
 }

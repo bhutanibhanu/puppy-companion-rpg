@@ -1,10 +1,10 @@
 # Dev status
 
-_Last updated: 2026-12-07 (world-m2 merged (PR #10, `180ca4a`, 2026-12-07); 2026-12-03: art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-12-07 (puppy-m2 built and QA-approved on `feat/puppy-m2` (PR next), not on `main`; world-m2 merged (PR #10, `180ca4a`, 2026-12-07); 2026-12-03: art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`), `npc-m1` (PR #5, `11e07df`), `art-pass-1` PR 1 (PR #8, `94d69e7`), `npc-m2` (PR #7, `57c8405`), `encounter-emma-cooper` (PR #9, `ce4d24d`) and `world-m2` (PR #10, `180ca4a`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
-PR #5. **encounter-emma-cooper** is built on `feat/encounter-emma-cooper`, is described in its own
+PR #5. **encounter-emma-cooper** came with PR #9 (merged 2026-12-03). **puppy-m2** is built on `feat/puppy-m2`, is described in its own
 sections below and is not on `main`._
 
 ## Summary
@@ -62,14 +62,24 @@ sections below and is not on `main`._
   temporary); (2) the **puppy-m2 seam is not tested end to end** (group `discovery`, `interaction_id`; puppy-m2 is not
   merged yet); (3) the discovery, sign and arrival wording is approved by the owner for this MVP (2026-12-07, A-031); final wording is the design team's later; (4) Emma's notice bubble
   can show over the arrival panel (OQ-D17). D-070 to D-072 are `active` and A-030 and A-031 stand as recorded assumptions.
+- **puppy-m2:** **built on `feat/puppy-m2`, not merged; Verify + QA (Sonnet verifier and Codex) has not run yet.** The puppy's needs and outing behavior
+  (design: `docs/features/puppy-m2/design.md`, lane notes: `docs/lanes/puppy.md` "puppy-m2 as built", verification:
+  `docs/features/puppy-m2/verification.md`): Stress and Energy conditions (a stressed puppy stays close, a tired one lies down), walking
+  Energy drain outdoors, a kneel to reassure, the discovery reaction and once-only Confidence reward keyed on world-m2's group `discovery`, a
+  recognition emote, `play_homecoming()`, and the `Leash` helper with the outdoor `LeashLine` (owner decision PD-4 Option A, 2026-12-03). 19 tasks, one commit each.
+  **Suite 1750 passed, 0 failed (three directory groups, 123 s summed); boot smoke exit 0, 0 `ERROR` lines;** movie-mode capture done, no code bug. Only the lane's
+  paths and docs are touched (ownership check in `verification.md`). **Open items:** the final bed anchor with art (OQ-D18), the `happy` and `sleepy`
+  glyph check (OQ-D19), discovery polish (OQ-D20), weak emotes indoors (OQ-D21), hesitation not built (OQ-G21), the stale PD-4 text in `mvp-plan.md` section 0 and `lanes.md`
+  section 11 (planning chat), and the suite sitting at the 120 s alarm (OQ-D16). D-063 to D-068 and A-026 to A-029 are `planned`.
 - **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **npc-m2 and art-pass-1 PR 1:** merged (PR #7 and PR #8, 2026-12-03). The merged `main` has the NPC memory and
   world-phase setter, Emma's 0.30 s pace and the 8 s greeting cooldown from the bubble (PD-5 settled), and the scripted art
   import step (D-060: run `--import` once per clone or worktree; `.uid` files are tracked). art-pass-1 PR 2 (art integration,
   `feat/art-pass-1b`) is in progress.
-- **Tests:** 1293 headless tests pass on `main` (after PR #9, 2026-12-03): import 2 s, suite 110 s against the 120 s alarm
-  (thin margin, OQ-D16), boot smoke and the encounter test scene exit 0 with no `ERROR` lines. The combined-lane checks
-  (`tests/integration/`, the shipped-pace staging test) are on `main`.
+- **Tests:** 1393 headless tests pass on `main` (after PR #10, 2026-12-07; 1293 after PR #9, 2026-12-03, in 110 s against the 120 s alarm, thin margin, OQ-D16),
+  boot smoke and the encounter test scene exit 0 with no `ERROR` lines. The combined-lane checks
+  (`tests/integration/`, the shipped-pace staging test) are on `main`. `feat/puppy-m2` merged with that `main`: **1750 passed, 0 failed**, run as three bounded directory
+  groups because one process no longer fits the alarm (see Tests).
 
 ## Milestones
 
@@ -90,7 +100,7 @@ early December 2026.
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
 | art-pass-1 | PR 1 **merged (PR #8, 2026-12-03)**; PR 2 (art integration) **in progress** on `feat/art-pass-1b` | PR 1: one scripted import step proven from a fresh clone (D-060). PR 2: tiles, people, one Retriever (owner review gate), Credits panel, trials | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | **queued for the next free lane slot** (queue #4) | Slice A is on `main`. Export templates aren't installed yet (the templates folder is empty). |
-| puppy-m2 | — | **ready; opening prompt issued 2026-12-03** (queue #5) | puppy-m2's design must put PD-4 (leash attachment) to the owner. It owns the dog's discovery reaction and the Confidence reward, keyed on world-m2's group `discovery`. Prompts: `docs/workflow/lane-prompts.md`. |
+| puppy-m2 | `feat/puppy-m2` | **built, QA SHIP (both reviewers), PR next** (queue #5) | 19 tasks done. Needs conditions, walking Energy, kneel, discovery reaction and reward on group `discovery`, recognition emote, `play_homecoming()`, `Leash` (PD-4 Option A) and `LeashLine`. Suite 1750 passed, 0 failed (three groups); boot smoke clean. D-063 to D-068 and A-026 to A-029 `planned`. Additive contract changes in `docs/workflow/lanes.md` section 10 and `docs/technical-design.md`, listed in the PR. Open: bed anchor with art (OQ-D18), glyph check (OQ-D19), discovery polish (OQ-D20), indoor emotes (OQ-D21), hesitation not built (OQ-G21), stale PD-4 text in mvp-plan section 0 and lanes.md section 11. Next: opening-flow calls `Leash.attach()`, day-flow calls `Leash.detach()` and `play_homecoming()`. Lane notes: `docs/lanes/puppy.md`. |
 | world-m2 | `feat/world-m2` | **merged (PR #10, 2026-12-07)** (queue #8) | 13 tasks done. Five discoveries, park sign, park arrival, `data/dialogue/walk.json` (wording approved for the MVP), `assets/discoveries/` + 15 `CREDITS.md` rows. Suite 1393 passed, 0 failed; boot smoke clean. D-070 to D-072 `active`, A-030 and A-031 recorded. Listed test edits: `tests/core/test_interactable.gd`, `tests/world/test_world_interactables.gd`. Open: art request R1 (graybox block under the animals), the puppy-m2 seam untested end to end, OQ-D17. Lane notes: `docs/lanes/world.md`. |
 | opening-flow, npc-m3, npc-m4, day-flow, audio-m1 | — | not started (queue #6, #7, #9–#11) | npc-m3 is unblocked (encounter and npc-m2 merged) and waits for a free slot. See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
@@ -236,6 +246,37 @@ Built on the graybox with real animal sprites. Wording approved by the owner for
   `test_walk_content`, `test_discovery`, `test_discovery_assets`, `test_discovery_sprite`, `test_park_arrival`,
   `test_walk_scene`, `test_walk_flow`) plus a fixture map, and edits to two Interactable-list tests.
 
+## What works: puppy-m2, the puppy's needs and outing behavior (on `feat/puppy-m2`, not on `main`)
+
+Built on the graybox. Every number is provisional (A-026) and nothing shows a number to the player. Contract and as-built detail: `docs/lanes/puppy.md`.
+
+- **Stress and Energy conditions:** a stressed puppy (Stress 50 or more, clears at 40) stays on the cell beside you, faces you and shows `...`. A tired puppy (Energy 30 or less,
+  clears at 40) lies down after about 2.5 s of standing still, and stands on your first step. A curious tired puppy may sniff once first (A-029).
+- **Walking Energy:** each outdoor step costs 0.15 Energy, charged when the step starts. Indoors costs nothing, and nothing is charged during the Emma encounter.
+- **Kneel:** after `day1.met_puppy`, E with the puppy within 2 cells and nothing else in front of you (no prop, NPC or door) reassures it. Stress drops by 8, up to 12 at full Bond,
+  the puppy shows `<3` and a temperament line appears as a toast. A second E inside the 20 s cooldown shows a "calm and content for now" line instead of silence.
+- **Discovery:** E on a node in group `discovery` makes the puppy react once, by temperament (curious at once, playful after 0.4 s, cautious after 1.5 s). If it is calm and has Confidence 40 or more,
+  it steps to the spot, sniffs and returns, and the Confidence reward (+2) is given once, after the dialogue, through the flag `puppy.discovered.<interaction_id>`. Otherwise it only watches, with no reward.
+  An interruption never repeats or loses the reward. Proven against world-m2's real nodes (`puppy.discovered.neighborhood.discovery.<id>`).
+- **Recognition:** a familiar person or dog within 3 cells gets an emote (`<3` for comfortable, `?` for met), below every other cue.
+- **Homecoming:** `play_homecoming()` returns `lie_down` for a stressed puppy (beside you) or a tired one (walking to the free cell beside the bed, A-028), and `sit` otherwise. It returns `""` when it cannot run.
+- **Poses:** `get_pose()` and the `pose_changed` signal. A code-built `PoseCue` bar marks any non-stand pose (the same bar for `sit` and `lie_down` until art replaces it).
+- **Leash (PD-4 Option A):** `Leash.attach()` and `Leash.detach()` are the only writers of `leash.attached`. An outdoor 1 px `LeashLine` joins the puppy and the player and stays
+  visible during holds. Following is unchanged (A-014).
+- **Holds:** every hold has one owner. A `hold()` that arrives during a discovery or the homecoming takes it over, and this lane never releases a hold it does not own (D-064).
+- **Encounter:** all the new behavior is suspended while `EncounterDirector.is_active()` is true. The encounter keeps its holds, its Energy cost and its Q.
+- **Not built:** no stat or temperament UI (spec 08), no hesitation at someone that upset the puppy (OQ-G21), and nothing calls `Leash` or `play_homecoming()` in play yet (opening-flow and day-flow).
+- **How it is tested:** 16 new test files and 350 new test methods in `tests/puppy/` (487 in the directory), edits to `test_behavior_data.gd` and `test_puppy_brain.gd`, and 5 fixtures
+  in `tests/fixtures/puppy/` (3 new, 2 edited). Pure rules (`PuppyNeeds`, `NeedsData`, `DogPath`, the brain conditions) have unit tests. The controller tests use the real `DogController` with injected `SceneRouter`
+  and `UI`. The integration tests use the real `Main` (`test_puppy_m2_boot.gd`), the real encounter director with the puppy unheld (`test_dog_encounter_suspension.gd`) and world-m2's real discovery nodes
+  (`test_the_real_discovery_nodes_honour_the_puppy_contract`). The integration test ticks at frame pace after a flaky tick-rate fix (22 of 22 clean runs, 10 under parallel load).
+  A movie-mode check of six scenarios is in `docs/features/puppy-m2/visual-check.md`.
+
+**What each next lane must call:** opening-flow calls `Leash.attach()` after the leash is collected. day-flow calls `Leash.detach()` when the walk is confirmed finished and
+`DogController.play_homecoming()` at the homecoming. world-m2 needs nothing (it already matches). art gets the pose, emote, `PoseCue` and `LeashLine` interface in `docs/lanes/art.md`.
+
+**Status:** Verify + QA done: the Sonnet verifier said SHIP and Codex said SHIP after one fix round (F1 `lie_down` ends when the encounter starts, F2 the lane's own hold is released on detach and tree exit); details in `docs/features/puppy-m2/qa.md`. `/ship` and the owner's review are next. Verification record: `docs/features/puppy-m2/verification.md`.
+
 ## Architecture (matches the code)
 
 Full module map, scene tree and data flow: [`technical-design.md`](technical-design.md).
@@ -283,6 +324,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 | `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1) | **601 passed, 0 failed** on `feat/art-pass-1` from a fresh clone after the import step (2026-11-17), exit 0; 600 passed, 1 failed without it (the one art message). Boot smoke exit 0, 0 ERROR lines. |
 | `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1, re-run 2026-12-03 after merging `main` and adding the onboarding docs and `.uid` baseline) | **601 passed, 0 failed**, exit 0, 17 s, after a fresh `.godot/` and the import step (2 s, exit 0). Boot smoke exit 0, 0 ERROR lines, 3 s. Tree clean after the import (the `.uid` and `.import` files are tracked). |
 | `godot --headless --path . -s tests/run_tests.gd` (world-m2 PR head `b41ab2a`, identical to merged `main` `180ca4a`, 2026-12-07) | **1393 passed, 0 failed** (T11 and T12 add no tests), exit 0; boot smoke exit 0, 0 `ERROR` lines; imported once in the worktree (D-060). |
+| `godot --headless --path . -s tests/run_tests.gd -- <dir>` (`feat/puppy-m2` merged with `main` at `080cbeb`, 2026-12-07) | **1750 passed, 0 failed**, run as three bounded groups under one 120 s alarm each (owner-authorized for this lane): `tests/puppy` 478 in 14 s, `tests/encounter` + `tests/npc` 814 in 99 s, `tests/core` + `tests/art` + `tests/dialogue` + `tests/world` + `tests/integration` 449 in 10 s. 123 s summed, 0 `SCRIPT ERROR` lines, every group exit 0. One process no longer fits the alarm (OQ-D16). Baseline at the branch cut: 1293 passed, 110 s. Boot smoke exit 0, 0 `ERROR` lines. Import re-run after the merge (without it 11 tests failed on missing imports). |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -299,6 +341,7 @@ npc-m1 adds `tests/npc/` (grid path, NPC DB, routine FSM, actor, re-entry and ro
 director with the real neighborhood) with fixtures in `tests/fixtures/npc/`, plus one test in
 `test_main_boot.gd` (D-039).
 encounter-emma-cooper adds `tests/encounter/` (21 test files plus a shared fixture, a flow helper and `rollback_scenes.json`) and one test in `test_main_boot.gd`, and edits one line of `tests/npc/test_npc_db.gd` (Emma's new notice bubble).
+puppy-m2 adds 16 files to `tests/puppy/` (needs data and rules, brain conditions, the dog's needs, poses, hold ownership, kneel, discovery, recognition, homecoming, path, leash, leash line, encounter probe and suspension, and the real-`Main` boot and discovery-contract test), edits `test_behavior_data.gd` and `test_puppy_brain.gd`, and adds fixtures in `tests/fixtures/puppy/`.
 Conventions: see `technical-design.md` §7 and D-027.
 
 ## How to run
@@ -390,7 +433,7 @@ overlaps.
   (Space) outside the Emma encounter, production NPC memory wiring (npc-m3), the other encounters, menus and character
   or puppy creation (Main is a debug quick-start), save files (A-004), art, audio. (world-m1
   replaces the graybox maps with the first real layouts, still placeholder tiles. world-m2 (PR #10) adds the
-  walk's discoveries and park arrival; the dog's discovery reaction and reward are puppy-m2's.)
+  walk's discoveries and park arrival. puppy-m2, on its branch, adds the dog's discovery reaction and reward, the needs behavior and the `Leash` helper.)
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,
   OQ-G12). The player can swap with its puppy (A-007, OQ-D10).
 - **Environment:** no export templates installed yet (OQ-D3). No CI (OQ-D5).

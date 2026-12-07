@@ -1,0 +1,43 @@
+{
+	"_provisional": true,
+	"_note": "puppy-m2 needs rules (stress, energy, discovery, kneel, recognition, homecoming). Every number here is a provisional placeholder (A-002, spec 04 §5) for the design team to tune. Nothing in it is shown to the player as a number. Keys starting with _ are comments.",
+	"thresholds": {
+		"_note": "Hysteresis: stressed turns on at stress_high and off at stress_clear, tired turns on at energy_low and off at energy_clear. 50 and 30 are the lines the encounter's tier cues use (D-058).",
+		"stress_high": 50,
+		"stress_clear": 40,
+		"energy_low": 30,
+		"energy_clear": 40
+	},
+	"energy": {
+		"walk_cost_per_step": 0.15,
+		"outdoor_scenes": ["neighborhood"],
+		"lie_down_after_s": 2.5
+	},
+	"discovery": {
+		"go_confidence_min": 40,
+		"confidence_gain": 2,
+		"watch_s": {
+			"_note": "Seconds the puppy watches before it goes, per temperament id. Style only: every temperament goes at the same Confidence line.",
+			"curious": 0,
+			"playful": 0.4,
+			"cautious": 1.5
+		},
+		"max_total_s": 6
+	},
+	"kneel": {
+		"_note": "Stress relief = stress_relief * (1 + bond / 100 * bond_scale).",
+		"stress_relief": 8,
+		"bond_scale": 1.0,
+		"cooldown_s": 20,
+		"range_cells": 2,
+		"feedback_every_s": 4
+	},
+	"recognition": {
+		"radius_cells": 3,
+		"rearm_s": 30,
+		"scan_every_s": 0.5
+	},
+	"homecoming": {
+		"max_steps": 8
+	}
+}
