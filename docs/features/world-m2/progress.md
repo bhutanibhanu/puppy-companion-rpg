@@ -10,8 +10,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T3 (44213d4) — Real-map check: Emma's route, encounter staging, the route to the park
 - [x] T4 (d84c218) — Dialogue content: `data/dialogue/walk.json`
 - [x] T5 (ea36646) — `Discovery` node: once-only flag, no puppy call
-- [x] T6 — Import the five animal sheets and credit them
-- [ ] T7 — `Discovery` sprite: the animal and its shadow on the cell
+- [x] T6 (82a1ea0) — Import the five animal sheets and credit them
+- [x] T7 — `Discovery` sprite: the animal and its shadow on the cell
 - [ ] T8 — `ParkArrival` node: pending, deferred, once
 - [ ] T9 — Wire the neighborhood scene and fix the test pins
 - [ ] T10 — Integration tests through the real dialogue director
@@ -127,7 +127,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - WHEN the sheet cannot be loaded, the node SHALL log one error naming the file and the discovery, show no sprite and still interact normally (never crash, never half-apply).
   - No sprite SHALL set a `texture_filter` (the project default stays nearest).
 - **Tests:** a fixture world built in code from the fixture map and `world_map.gd`; frame stepping with manual ticks; free and re-add; grid occupancy and solidity before and after; a missing-sheet case.
-- **Status:** todo
+- **Status:** done (2026-12-06). `discovery.gd` adds `sheet_name`, `auto_tick`, `tick(dt)` and a shadow plus body `Sprite2D` pair under the world's `Actors` (cell centre, whole pixels, `Idle_South` row y=64, 8 frames at 83 ms). Child-before-parent `_ready` order handled by one deferred build with a duplicate guard. Sprites survive a detach and re-add, are freed with the node or world, never touch the grid, and a missing sheet gives one error and no half-built pair. 17 tests in `tests/world/test_discovery_sprite.gd` plus a fixture map. Suite 1364 passed, 0 failed.
 
 ### T8 — `ParkArrival` node: pending, deferred, once
 - **Goal:** the arrival moment plays once, at a safe time, while the player is in the park.
