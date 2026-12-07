@@ -6,8 +6,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 
 ## Task list
 - [x] T1 (c57fe07) — Map: the six prop markers and the park-arrival area
-- [x] T2 — Park region helper (pure)
-- [ ] T3 — Real-map check: Emma's route, encounter staging, the route to the park
+- [x] T2 (90ee043) — Park region helper (pure)
+- [x] T3 — Real-map check: Emma's route, encounter staging, the route to the park
 - [ ] T4 — Dialogue content: `data/dialogue/walk.json`
 - [ ] T5 — `Discovery` node: once-only flag, no puppy call
 - [ ] T6 — Import the five animal sheets and credit them
@@ -71,7 +71,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - A shortest path SHALL exist from `spawn:from_house` to a gate cell and be at most 16 steps. Each outside discovery SHALL cost a detour of at most 4 steps over that route (spawn → its reach cell → gate), and each inside discovery SHALL lie within 14 steps of the gate.
   - A failure message SHALL name the leg, stop and player cell that broke.
 - **Tests:** the test file itself. The bounds are set to the measured values plus a margin of 2 and the margin is recorded in the test header.
-- **Status:** todo
+- **Status:** done (2026-12-06). 4 tests in `tests/world/test_walk_route.gd`. Measured on the real map: Emma's 5 route legs identical in length with and without the props; 18 staging cases, 0 lost, 0 moved (at least 10 asserted); spawn to gate 12 steps (bound 14); detours hedgehog 2, cat 0; inside distances duckling 5, frog 8, bunny 10 (each bound measured + 2, recorded in the test header). Suite 1317 passed, 0 failed.
 
 ### T4 — Dialogue content: `data/dialogue/walk.json`
 - **Goal:** the seven new dialogues, as a dev draft for the owner's review.
