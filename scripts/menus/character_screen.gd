@@ -16,6 +16,7 @@ var state: CreationState = null
 func _init(creation: CreationState = null) -> void:
 	name = "CharacterScreen"
 	state = creation if creation != null else CreationState.new()
+	initial_name = state.player_name
 	var rows: Array[Dictionary] = [
 		{"label": "Character", "text": func() -> String: return String(state.get_preset().get("label", "?")),
 				"cycle": func(dir: int) -> void: state.cycle_preset(dir)},

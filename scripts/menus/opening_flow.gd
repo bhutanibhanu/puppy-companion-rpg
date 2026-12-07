@@ -16,14 +16,19 @@ const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 const TitleScreen := preload("res://scripts/menus/title_screen.gd")
 const CreationState := preload("res://scripts/menus/creation_state.gd")
 const CharacterScreen := preload("res://scripts/menus/character_screen.gd")
+const PuppyScreen := preload("res://scripts/menus/puppy_screen.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 ## The player chose New Game on the title (T8 shows the character screen).
 signal new_game_requested
 ## The player chose Credits (T20 opens the art lane's panel).
 signal credits_requested
-## The character screen was confirmed (the profile NewGame built). T9 shows the puppy screen next.
+## The character screen was confirmed (the profile NewGame built). The puppy screen follows.
 signal character_chosen(profile: PlayerProfile)
+## Both creation screens were confirmed: the profile, and the puppy with its temperament already
+## drawn (once, by NewGame, through the picker). T12 starts the game from this.
+signal creation_finished(profile: PlayerProfile, puppy: PuppyState)
 
 var router: Node = null
 var ui: Node = null
@@ -108,6 +113,15 @@ func _show_character() -> void:
 	_set_screen(screen)
 
 
+func _show_puppy() -> void:
+	var screen := PuppyScreen.new(_creation)
+	screen.picker = get_picker()
+	screen.back_requested.connect(_show_character)
+	screen.puppy_confirmed.connect(_on_puppy_confirmed)
+	_set_screen(screen)
+
+
+## Esc on the character screen returns to the title.
 func _on_creation_back() -> void:
 	_clear_screen()
 	show_title()
@@ -116,6 +130,11 @@ func _on_creation_back() -> void:
 func _on_character_confirmed(profile: PlayerProfile) -> void:
 	_profile = profile
 	character_chosen.emit(profile)
+	_show_puppy()
+
+
+func _on_puppy_confirmed(puppy: PuppyState) -> void:
+	creation_finished.emit(_profile, puppy)
 
 
 ## Puts `screen` on the screen layer, freeing the previous one.

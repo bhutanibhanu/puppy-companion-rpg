@@ -23,6 +23,8 @@ signal back_requested
 
 var active: bool = true
 var preview: Preview = null
+## The name field starts with this (the typed name restored when the player comes back to this screen).
+var initial_name: String = ""
 
 var _rows: Array[Dictionary] = []
 var _row: int = 0
@@ -247,6 +249,8 @@ func _build() -> void:
 	_name_edit.add_theme_color_override("caret_color", MenuStyle.ACCENT_COLOR)
 	_name_edit.focus_mode = Control.FOCUS_ALL
 	_name_edit.context_menu_enabled = false
+	if not initial_name.is_empty():
+		_name_edit.text = initial_name
 	name_row.add_child(_name_edit)
 	_error_label = Label.new()
 	MenuStyle.style_label(_error_label, MenuStyle.ACCENT_COLOR)

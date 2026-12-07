@@ -25,7 +25,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T6 — Title screen and the `OpeningFlow` skeleton
 - [x] T7 — `CreationState` (pure selection logic)
 - [x] T8 — Character screen (swatch preview)
-- [ ] T9 — Puppy screen (swatch preview, no temperament)
+- [x] T9 — Puppy screen (swatch preview, no temperament)
 - [ ] T10 — `FirstSpawn` (the puppy's first cell)
 - [ ] T11 — `opening.json` and the `house.leash` wording
 - [ ] T12 — `begin_game`: new game, house, first spawn, intro, control
@@ -153,7 +153,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the name is confirmed, the screen SHALL emit `puppy_chosen` with the built state, drawn once through the picker.
   - No label, placeholder, preview text, tooltip or help line SHALL contain a temperament id or label (`curious`, `cautious`, `playful`, `Curious`, ...) or a stat name or number. A test walks every `Label`, `LineEdit` and `Button` text on both screens and on the title.
 - **Tests:** keys, the no-temperament walk, the picker is called once per confirmed puppy (Esc and back do not draw).
-- **Status:** todo
+- **Status:** done (6 tests, 62 opening total)
 
 ### T10 — `FirstSpawn` (the puppy's first cell)
 - **Goal:** A pure rule that never hides the puppy behind the player (OQ-D22, R5).

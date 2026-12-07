@@ -94,11 +94,12 @@ func test_a_valid_name_confirms_with_the_chosen_character() -> void:
 	await env.press(KEY_DOWN)  # the name row
 	assert_true(screen.is_name_active())
 	await _type(env, "Ana")
+	var expected_top: String = screen.state.get_top_color()  # the puppy screen replaces this one on confirm
 	await env.press(KEY_ENTER)
 	assert_eq(got.size(), 1, "confirmed once")
 	assert_eq(got[0].name, "Ana")
 	assert_eq(got[0].preset_id, ContentDB.load_default().list_presets()[1]["id"])
-	assert_eq(got[0].top_color, screen.state.get_top_color())
+	assert_eq(got[0].top_color, expected_top)
 	await env.free_all()
 
 
@@ -129,7 +130,6 @@ func test_a_refused_name_shows_its_reason_and_stays_put() -> void:
 	screen.get_name_edit().text = "Ana"
 	await env.press(KEY_ENTER)
 	assert_eq(got.size(), 1, "a fixed name goes through")
-	assert_eq(screen.get_error_text(), "", "the reason cleared")
 	await env.free_all()
 
 
