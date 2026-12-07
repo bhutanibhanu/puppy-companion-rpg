@@ -178,13 +178,13 @@ All in `docs/DECISIONS.md` (`active` since the PR #3 merge, 2026-11-10):
   `test_trail_follow.gd`; the controller-level coverage gaps in `docs/features/puppy-m1/qa.md`;
   capping the sniff at `leash_max` if a leash of 1 is ever wanted.
 
-## puppy-m2 (`feat/puppy-m2`): published interface and cross-lane calls
+## puppy-m2 (merged, PR #11): published interface and cross-lane calls
 
 _Published 2026-12-03, at design checkpoint 1, **before implementation**, so other lanes can build against it. The text is
 final unless this section says otherwise. **Corrected to the built code on 2026-12-07** (the emote kinds, the private discovery
 reaction, how long a pose lasts, when `play_homecoming()` returns). The section "puppy-m2 as built" below has the contract changes,
 the handoff and the status. The design is `docs/features/puppy-m2/design.md`. Read it from any lane with
-`git show feat/puppy-m2:docs/lanes/puppy.md`. Nothing below is on `main` until the lane merges. Provisional numbers stay in
+`git show feat/puppy-m2:docs/lanes/puppy.md`. All of it is on `main` since the merge (PR #11, `6b80934`). Provisional numbers stay in
 `data/puppy/needs.json` and change nothing here._
 
 ### Owner decision recorded: PD-4 = Option A (2026-12-03)
@@ -263,11 +263,10 @@ All on `DogController` (`scenes/actors/dog/dog.tscn`, `scripts/puppy/dog_control
   suspends its new behavior while it is true: no walking Energy, no kneel, no `lie_down`, no recognition or discovery reactions. The
   encounter keeps its holds, its Energy cost and its Q.
 
-## puppy-m2 as built (2026-12-07, `feat/puppy-m2`, T1 to T17 done)
+## puppy-m2 as built (2026-12-07, merged in PR #11, `6b80934`)
 
 Design: `docs/features/puppy-m2/design.md` (its last section lists every difference from the design). Plan and status:
-`docs/features/puppy-m2/progress.md`. Visual check: `docs/features/puppy-m2/visual-check.md`. Nothing here is on `main` until the owner
-merges the PR. The code is the truth: each script's header comment is its full contract.
+`docs/features/puppy-m2/progress.md`. Visual check: `docs/features/puppy-m2/visual-check.md`. It is all on `main` (PR #11, merged 2026-12-07). The code is the truth: each script's header comment is its full contract.
 
 ### Owner decision: PD-4 = Option A (2026-12-03), as built
 
@@ -276,7 +275,7 @@ merges the PR. The code is the truth: each script's header comment is its full c
 - `day1.has_leash` still means "collected" and is never touched by the helper. `attach()` is refused (false, nothing written) while it
   is not Bool `true`, so attached always implies collected.
 - The `LeashLine` shows outdoors only and **following is unchanged** (A-014 stays true for following).
-- DECISIONS D-068 (planned). The planning chat records the decision in a new owner-decisions spec and updates mvp-plan §0.
+- DECISIONS D-068 (`active`, merged in PR #11). The planning chat records the decision in a new owner-decisions spec and updates mvp-plan §0.
 
 ### Contract changes (puppy-m2)
 
@@ -366,8 +365,8 @@ A bad file or key reports through `push_error` and `get_errors()` and falls back
   pending). `docs/workflow/lanes.md` §11 ends with "The leash's attached state (PD-4, pending) ..." and needs the same update. This lane
   did not edit either.
 - Put the two leash calls in the opening-flow and day-flow prompts.
-- Ids claimed on this branch: D-063 to D-068 and A-026 to A-029 (D-061 and D-062 are on `feat/art-pass-1b`, D-070 to D-072 and A-030, A-031 are
-  on `main`). OQ-G14 is resolved, and OQ-G21 and OQ-D18 to OQ-D21 are new. Whoever merges second renumbers (lanes.md §7).
+- Ids claimed: D-063 to D-068 and A-026 to A-029, now `active` on `main` (D-061 and D-062 are still on `feat/art-pass-1b`, D-070 to D-072 and A-030, A-031
+  came from world-m2). OQ-G14 is resolved, and OQ-G21 and OQ-D18 to OQ-D21 are new. Whoever merges second renumbers (lanes.md §7).
 
 **opening-flow**
 - **Call `Leash.attach()` after the leash is collected** (your last task). It returns false and writes nothing if `day1.has_leash` is not true.
@@ -391,8 +390,8 @@ A bad file or key reports through `push_error` and `get_errors()` and falls back
 - The contract is unchanged from the published section: group `discovery`, `interaction_id` verbatim, the player's E only, the flag
   `puppy.discovered.<interaction_id>`, Confidence +2 once, from this lane only. world-m2's merged `Discovery` nodes (D-070,
   `neighborhood.discovery.<id>`) follow it, so the flag is `puppy.discovered.neighborhood.discovery.<id>`.
-- This branch was cut before world-m2 merged, so the seam is proven here with a fixture `Interactable` in the group `discovery`, not with the
-  real five nodes. Run one real discovery after both are on `main`.
+- The branch was cut before world-m2 merged, so the seam was first proven with a fixture `Interactable` in the group `discovery`. After merging
+  `main` it was also proven against the real five nodes (first discovery, repeat, three interruptions) in `tests/puppy/test_puppy_m2_boot.gd`.
 
 **art** (`docs/lanes/art.md` has the findings from the visual check)
 - Interface as published: `get_pose()`, `pose_changed`, `POSES`, `get_rest_toward()`, `pose_cue_enabled`, `leash_line_enabled`, the `happy` and
@@ -406,7 +405,7 @@ A bad file or key reports through `push_error` and `get_errors()` and falls back
 
 ### Assumptions (pointers)
 
-All in `docs/DECISIONS.md`, `planned (puppy-m2)`:
+All in `docs/DECISIONS.md`, `active` (merged in PR #11):
 - **D-063:** suspension through `EncounterDirector.is_active()`, step-start sampling.
 - **D-064:** hold ownership.
 - **D-065:** the discovery contract and the once-only reward.
@@ -445,9 +444,16 @@ New files, with their test method counts:
 
 ### Status
 
-- T1 to T19 done and committed, `origin/main` (world-m2, PR #10) merged in. Verify + QA done (Sonnet verifier SHIP, Codex SHIP after one fix round, `qa.md`); `/ship` and the owner's review are next.
-- Suite (merged tree, after the import step): **1750 passed, 0 failed**. A single process no longer fits the 120 s alarm, so it was verified as
-  three directory groups (owner-authorized for this lane): `tests/puppy` 487 in about 15 s, `tests/encounter` plus `tests/npc` 814 in about 99 s,
-  and `tests/core`, `tests/art`, `tests/dialogue`, `tests/world`, `tests/integration` 449 in about 10 s. A timeout is not a pass (OQ-D16).
-  The details are in `docs/features/puppy-m2/verification.md`.
-- Boot smoke: exit 0, zero `ERROR` lines (T17). Movie-mode visual check: six scenarios, no code bug (`visual-check.md`).
+- **Merged to `main`: PR #11, merge commit `6b80934`, 2026-12-07** (the owner approved the merge). T1 to T19 done, one commit each. D-063 to D-068 are `active`; A-026 to A-029 stand as recorded assumptions.
+- QA: the Sonnet verifier said SHIP. Codex said NO_SHIP in round 1 and SHIP after one fix round (F1 `lie_down` ends when the encounter starts, F2 the lane's own hold is released on detach and tree exit). Record: `docs/features/puppy-m2/qa.md`.
+- Verified on the merged `main` (main checkout, after the import step): **1750 passed, 0 failed.** A single process no longer fits the 120 s alarm (OQ-D16), so it ran as three bounded directory groups:
+  `tests/puppy` 487 in 16 s, `tests/encounter` plus `tests/npc` 814 in 98 s, and `tests/core`, `tests/art`, `tests/dialogue`, `tests/world`, `tests/integration` 449 in 10 s (124 s summed).
+  A timeout is not a pass. Boot smoke: exit 0, zero `ERROR` lines. Movie-mode visual check: six scenarios, no code bug (`visual-check.md`). Details: `docs/features/puppy-m2/verification.md`.
+- **QA follow-ups (non-blocking, not done):**
+  - The detach tests keep the dog on its cell and do not place it beyond the leash, so they would not catch a later switch to a different release path.
+  - `_encounter_active()` scans the tree root each tick. Kept, because the encounter test fixture (an ancestor `Main` with no director) needs the scan.
+  - `test_puppy_m2_boot.gd` mixes real tween time and synthetic tick time and asserts several private fields. It passed 22 of 22 runs (10 under parallel load) after the tick-rate fix.
+  - Kneel has no dedicated tests for an interact-trigger door versus a step door, or for the player facing the puppy's own cell (the swap case).
+  - Per-file test counts in this file are as of T18 (the directory total is 487).
+- **Still open:** the final bed anchor with art (OQ-D18), the `happy` and `sleepy` glyph check (OQ-D19), discovery polish (OQ-D20), weak emotes indoors (OQ-D21), hesitation (OQ-G21), the suite and the alarm (OQ-D16).
+- **Next calls:** opening-flow calls `Leash.attach()` and day-flow calls `Leash.detach()` and `DogController.play_homecoming()` (see "Handoff, as built"). Nothing calls them in play yet.

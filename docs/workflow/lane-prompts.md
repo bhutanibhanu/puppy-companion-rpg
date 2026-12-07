@@ -404,6 +404,25 @@ Seams to put in design.md for my approval: the discovery dialogue lives in data/
 I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline world-m2.
 ```
 
+## 2026-12-07 opening prompt: opening-flow
+
+Unblocked by the merge of puppy-m2 (PR #11, `6b80934`): the leash helper exists and PD-4 is settled (Option A, owner decision 2026-12-03). Starts from the main checkout
+(`git pull --ff-only origin main` first). `/pipeline opening-flow` creates `../puppy-companion-rpg-opening-flow` on `feat/opening-flow`; switch into it, run the import step once
+(CLAUDE.md Commands), and never write lane files in the main checkout. Standard checkpoints: the owner approves `design.md`, then `progress.md`, then reviews and merges the PR.
+Other lanes whose "Needs" are merged today and that the planning chat may open (at most three chats at once, art-pass-1 is running): `npc-m3` (encounter and npc-m2 merged) and `exports-e1` (Slice A merged).
+
+### opening-flow (opening lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: opening-flow (opening lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline opening-flow: it creates ../puppy-companion-rpg-opening-flow on feat/opening-flow. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #6, §3 beat 1, §4 "Opening" and "Leash", §5 stats and the temperament note, §0, AC-1 to AC-4), specs 06, 07, 08, 05 (§4.7 credits), 01 §2A, §2B, §2C, §3 steps 1–7, 04 §3–4, docs/workflow/lanes.md, docs/GAME_DESIGN.md, docs/lanes/puppy.md (read "puppy-m2 as built" and the published interface), dialogue.md (house.json, puppy.json), art.md (the credits panel) and world.md. Start design.md with the plan alignment line and repeat it in the PR.
+Scope (mvp-plan §4 "Opening"): main menu (New Game, Settings stub, Credits, Quit; Continue stays disabled, saving is deferred, 07 §1), character creation (4 presets, name, clothing colors), puppy selection (3 breeds x 2 furs, name), a short "just adopted" intro, the first interaction (`puppy.first_meeting`, which sets `day1.met_puppy`), feeding, collecting the leash, the door gate (A-008, hints for food, leash or both), and the outing-goal line. Credits entries in the main and pause menus open the art lane's panel (keyboard reachable). Do not pad the opening (06 §2.9).
+**PD-4 is settled, Option A (owner decision 2026-12-03; the planning chat still has to record it in a spec and update mvp-plan §0):** after the leash is collected (`day1.has_leash`, which keeps meaning "collected"), call `Leash.attach()` from scripts/puppy/leash.gd (puppy lane, merged). That call is your LAST task. Never write `leash.attached` yourself: leash.gd is the only writer and a test enforces it. day-flow calls `detach()` later, not you. The leash line outdoors and everything else about the puppy is the puppy lane's.
+**Temperament (spec 08, mvp-plan §5):** you own the draw. Draw it once when the puppy is created at the start of a new game, independent of breed, fur and name, store it in `GameState.puppy`, never re-draw it on load or scene change. Core logic stays deterministic (D-014): inject the random source and let tests pass a fixed value. Starting stats are the balanced values already in data/balance/puppy.json (unchanged). The puppy-selection UI never offers or shows a temperament, and no stat UI exists in the normal game. Debug controls stay out of the normal boot.
+Interfaces to keep: main.gd's `_ready()` boot order (`WindowFit.fit`, `_install_dialogue()`, `_install_npcs()`, `_install_encounters()`, then the first go_to), its injectable `router` and `booted` signal (update tests/core/test_main_boot.gd on your branch and list it under Contract changes if you change them), and a quick way for tests and debugging to start straight in the house. The kneel to reassure (puppy-m2) stays silent until `day1.met_puppy`, so it never collides with your first-meeting interaction.
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline opening-flow.
+```
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the

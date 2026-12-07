@@ -137,7 +137,7 @@ None in PR 1. PR 2 lists each shared-file change here (the `Visual` sibling in a
 
 ## Requests from puppy-m2 (2026-12-03, published before implementation)
 
-Canonical text: `docs/lanes/puppy.md`, section "puppy-m2 ... published interface" (`git show feat/puppy-m2:docs/lanes/puppy.md`).
+Canonical text: `docs/lanes/puppy.md`, section "puppy-m2 ... published interface" (puppy-m2 is merged, PR #11, 2026-12-07).
 You can code against this now. All additive. No `.tscn` edit, `Body` untouched, node names kept.
 
 - **Poses:** `DogController.get_pose() -> String` (`"stand"`, `"sit"`, `"lie_down"`, constant `DogController.POSES`) and the signal

@@ -207,7 +207,7 @@ them today.
 
 ## Requests from puppy-m2 (2026-12-03, published before implementation): the discovery contract
 
-Canonical text: `docs/lanes/puppy.md` (`git show feat/puppy-m2:docs/lanes/puppy.md`). Nothing is required of you in code.
+Canonical text: `docs/lanes/puppy.md` (puppy-m2 is merged, PR #11, 2026-12-07). Nothing is required of you in code.
 
 - Put each discovery `Interactable` in the group **`discovery`** (`groups=["discovery"]` in its `.tscn`).
 - Its **`interaction_id`** is the discovery id, used verbatim by the puppy lane: non-empty, unique, never renamed after shipping.
@@ -229,8 +229,8 @@ The contract above is unchanged and built as published. Details that matter to y
 - The flag `puppy.discovered.<interaction_id>` and Confidence +2 are written together, once, at the end of a completed sniff. A blocked or
   cancelled attempt writes nothing and can be retried by pressing E again. A repeat reaction never repeats the reward.
 - Your `walk.discovered.<id>` is separate. The puppy lane never reads or writes it.
-- Decision rows: DECISIONS D-065 (planned, puppy-m2). This branch was cut before world-m2 merged, so it is proven with a fixture `Interactable`
-  in the group `discovery`. Check one real discovery after both are on `main`.
+- Decision rows: DECISIONS D-065 (`active`, merged in PR #11). It was first proven with a fixture `Interactable` in the group `discovery`, because the puppy-m2
+  branch was cut before world-m2 merged. After the merge, puppy-m2's `test_the_real_discovery_nodes_honour_the_puppy_contract` drives the real five nodes.
 ## world-m2 as built (scoped 2026-12-03, built 2026-12-06, merged to `main` in PR #10, `180ca4a`, 2026-12-07)
 
 Design: [`docs/features/world-m2/design.md`](../features/world-m2/design.md) (owner-approved with amendments). Plan and
@@ -283,8 +283,8 @@ prop cell and from the old sign (7,7). The existing waypoint tests pass unchange
 - World writes `walk.discovered.<id>` (true) once, **after the discovery dialogue ends**, so a dialogue variant can tell
   first from repeat visits. Don't use it as your guard. `Sign` (`neighborhood.sign`) and `ParkSign`
   (`neighborhood.park_sign`) are not in the group.
-- **This seam is not tested end to end**: puppy-m2 is not merged, so no test drives E on a discovery through the real
-  dog. The world side is tested alone (the group, the id, no puppy call, the flag timing).
+- **This seam is tested end to end** since puppy-m2 merged (PR #11, 2026-12-07): `tests/puppy/test_puppy_m2_boot.gd` drives E on the real
+  discovery nodes through the real dog (first visit, repeat, three interruptions). The world side is also tested alone (the group, the id, no puppy call, the flag timing).
 
 **For day-flow and others:** flags `walk.discovered.<id>` (the five ids above) and `walk.arrived_park` (set when the park
 arrival moment starts, once, before its dialogue). Read them with `GameState.get_flag`. They are the reflection's source for
@@ -334,8 +334,8 @@ view) showed:
    art-pass-1b), on `object:discovery_*` cells, keeping the id `object` and its solidity. Until then the graybox yellow block
    shows under each animal (owner accepted it as temporary). art-pass-1b was unmerged at the last check. If art-pass-1b merges
    first and R1 is missing, this lane stops and asks (cross-lane seam).
-2. **The puppy-m2 seam is untested end to end** (above). If puppy-m2 merges first, add one integration test: E on a discovery
-   gives the dog's discovery reaction, the dialogue still plays and the flag is set once.
+2. **The puppy-m2 seam is tested end to end** (done by puppy-m2, PR #11, 2026-12-07): E on a discovery gives the dog's discovery reaction,
+   the dialogue still plays and the flag is set once. Nothing left for this lane.
 3. **Wording approved** by the owner for this MVP, 2026-12-07 (A-031); no further wording round.
 4. **OQ-D17:** Emma's notice bubble over the arrival panel (npc lane, non-blocking).
 5. The sprites are small at 1x. The finished look waits for R1 and the art pass.
@@ -365,11 +365,11 @@ Carry these into the next world milestone or the integration. Nothing in play re
 - **Still open, tracked:**
   - **R1** (art): the tile resolver should draw ground under `object:discovery_*` cells and keep id `object` and solidity.
     Until then the yellow graybox block shows under each animal. Check it again when art-pass-1 PR 2 lands.
-  - **puppy-m2 end to end:** the seam (group `discovery`, `interaction_id = neighborhood.discovery.<id>`, E as the trigger, no
-    `Events` signal) is untested together until puppy-m2 merges. Add one integration test then.
+  - **puppy-m2 end to end:** done. The seam (group `discovery`, `interaction_id = neighborhood.discovery.<id>`, E as the trigger, no
+    `Events` signal) is covered by puppy-m2's integration test against the real nodes (PR #11, 2026-12-07).
   - **OQ-D17:** Emma's notice bubble can show over the arrival panel. Owner and npc lane decide whether it needs handling.
 - **QA follow-ups** (non-blocking, both reviewers SHIP) are in "Follow-ups from QA round 1" above and in
   `docs/features/world-m2/qa.md`.
-- **Next merger:** puppy-m2 and art-pass-1 PR 2 touch shared files (`CREDITS.md`, `docs/lanes/art.md`, `DECISIONS.md`,
+- **Next merger:** puppy-m2 merged first (PR #11, 2026-12-07). art-pass-1 PR 2 touches shared files (`CREDITS.md`, `docs/lanes/art.md`, `DECISIONS.md`,
   `DEV_STATUS.md`, `tests/world/test_world_interactables.gd`'s neighborhood rows). Whoever merges second keeps both sides and
   renumbers any colliding ids.
