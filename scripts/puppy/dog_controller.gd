@@ -200,11 +200,33 @@
 ##    not active now AND the step did not start in it, then resets the flag, so a step that finishes
 ##    after the encounter's teardown (the walk-away step) is not charged, while a player_moved with no
 ##    fresh step_started (tests emitting it directly) behaves as before. No time-based grace.
+##  - Kneel to reassure (T9, design.md §4.5, owner correction C4): the dog reads `interact` in its own
+##    `_unhandled_input` (a non-echo press that nobody handled; a press the player's controller handled
+##    first never reaches it). It acts only while ALL hold: input unlocked, new behavior allowed (the
+##    player's puppy, no encounter), the puppy placed on its leader's grid and not held, the leader's
+##    mover idle, `day1.met_puppy` true (before it the press is completely silent), and the dog within
+##    needs.get_kneel("range_cells") (Manhattan) of the player. PRIORITY: if Interactable.find_at(world of
+##    the player, player cell + player facing) finds anything (a prop, an NPC, an interact-trigger door)
+##    the press does nothing and is NOT marked handled (the player's controller owns it). Otherwise:
+##      cooldown ready: `kneel()` applies {"stress": -PuppyNeeds.kneel_relief(bond, needs)} through
+##        `_puppy_state().apply` (ONLY Stress: no Bond, no other stat; Stress 0 changes nothing), turns the
+##        dog to the player, react("happy"), toasts data.get_kneel_text(temperament, name) through
+##        `_ui_node()`, and starts the cooldown (needs.get_kneel("cooldown_s")), even at Stress 0.
+##      cooling down: no stat, no Bond, the cooldown is neither extended nor restarted, no emote; the dog
+##        turns to the player and toasts data.get_kneel_cooling(...) at most once per
+##        needs.get_kneel("feedback_every_s") (presses inside that window are silent).
+##    The event is marked handled whenever the kneel acted (effect, feedback, or a silent press inside
+##    the feedback window). `kneel() -> bool` is the public entry point with the same gates (minus the
+##    event and the facing-priority check, which belong to the key press): true only when a relief was
+##    applied. `get_kneel_cooldown() -> float` is the seconds left (0 when ready). Both timers
+##    (`_kneel_cd`, `_kneel_feedback_cd`) are advanced only by tick(dt), on every tick path. A successful
+##    kneel does not touch the feedback timer. The toast text never shows a number.
 ##  - `leash_line_enabled` (exported, default true): the same switch for the outdoor LeashLine
 ##    (puppy-m2 T15). Declared here, used by T15.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
+const Interactable := preload("res://scripts/core/interactable.gd")
 const TrailFollow := preload("res://scripts/puppy/trail_follow.gd")
 const PuppyBrain := preload("res://scripts/puppy/puppy_brain.gd")
 const BehaviorData := preload("res://scripts/puppy/behavior_data.gd")
@@ -232,6 +254,8 @@ const FALLBACK_NAME: String = "The puppy"
 const POSES: Array[String] = ["stand", "sit", "lie_down"]
 const POSE_STAND: String = "stand"
 const POSE_LIE_DOWN: String = "lie_down"
+## The flag that opens the kneel (set by the opening flow's first meeting, A-011).
+const MET_PUPPY_FLAG: String = "day1.met_puppy"
 ## Hold owners (see the header). The internal ones belong to this lane's sequences.
 const OWNER_EXTERNAL: String = "external"
 const OWNER_DISCOVERY: String = "discovery"
@@ -295,6 +319,8 @@ var _step_source: Object = null  # the player's GridMover whose step_started we 
 var _step_started_in_encounter: bool = false  # the player's last step started during the encounter
 var _hold_owner: String = ""  # who owns the current hold (see the header)
 var _seq_id: int = 0  # bumped whenever an internal sequence starts or is cancelled (see the header)
+var _kneel_cd: float = 0.0  # seconds left on the kneel cooldown (T9)
+var _kneel_feedback_cd: float = 0.0  # seconds before the next cooling feedback line may show (T9)
 
 
 func _init() -> void:
@@ -354,6 +380,11 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if auto_tick:
 		tick(delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _on_interact_event(event):
+		get_viewport().set_input_as_handled()
 
 
 func get_mover() -> GridMover:
@@ -573,6 +604,8 @@ static func target_cells(target: Node) -> Array[Vector2i]:
 ## Advances the brain by `dt` seconds and carries out its actions (see the header). Does nothing
 ## unless the dog stands on its leader's grid.
 func tick(dt: float) -> void:
+	_kneel_cd = maxf(0.0, _kneel_cd - dt)
+	_kneel_feedback_cd = maxf(0.0, _kneel_feedback_cd - dt)
 	_update_conditions()
 	_tick_brain(dt)
 	_sync_pose()
@@ -791,6 +824,79 @@ func _root_encounter_active() -> bool:
 ## The one guard for every new puppy-m2 behavior: the player's own puppy, encounter not active.
 func _new_behavior_allowed() -> bool:
 	return not npc_mode and not _encounter_active()
+
+
+## --- Kneel to reassure (see the header) ----------------------------------------------------------
+
+## The seconds left on the kneel cooldown, 0 when ready.
+func get_kneel_cooldown() -> float:
+	return _kneel_cd
+
+
+## Kneels to reassure the puppy now (see the header). True only when a relief was applied: false when
+## a gate fails or the cooldown is running (no feedback from here, that belongs to the key press).
+func kneel() -> bool:
+	if _kneel_cd > 0.0 or not _kneel_gates_open():
+		return false
+	var puppy: PuppyState = _puppy_state()
+	puppy.apply({"stress": -PuppyNeeds.kneel_relief(puppy.bond, needs)})
+	_face_leader()
+	react("happy")
+	_ui_node().call("toast", data.get_kneel_text(puppy.temperament_id, _kneel_name()))
+	_kneel_cd = float(needs.get_kneel("cooldown_s"))
+	return true
+
+
+## The decision for one input event. True when the kneel acted and the event is to be marked handled.
+## Everything else (not a fresh `interact` press, a gate, a facing target) returns false untouched.
+func _on_interact_event(event: InputEvent) -> bool:
+	if not event.is_action_pressed(&"interact", false):
+		return false
+	if not _kneel_gates_open():
+		return false
+	var leader: GridMover = follow.get_leader()
+	var world: Node = Interactable.world_of(leader)
+	if world == null and is_instance_valid(_router):
+		world = _router.call("get_world")
+	if Interactable.find_at(world, leader.cell + leader.facing) != null:
+		return false  # a prop, an NPC or a door in front always wins
+	if _kneel_cd > 0.0:
+		_kneel_feedback()
+		return true
+	return kneel()
+
+
+## Every gate the kneel shares between the key and kneel() (not the cooldown, not the facing priority).
+func _kneel_gates_open() -> bool:
+	if GameState.is_input_locked() or not _new_behavior_allowed():
+		return false
+	if brain.is_held() or not follow.is_follower_placed():
+		return false
+	var leader: GridMover = follow.get_leader()
+	if leader.is_moving():
+		return false
+	var met: Variant = GameState.get_flag(MET_PUPPY_FLAG, false)
+	if not (met is bool and met):
+		return false
+	return WorldGrid.manhattan(get_mover().cell, leader.cell) <= int(needs.get_kneel("range_cells"))
+
+
+## The cooling-down answer: the dog turns to the player and, at most once per feedback_every_s, a
+## short non-numeric line. No stat, no cooldown change, no emote.
+func _kneel_feedback() -> void:
+	_face_leader()
+	if _kneel_feedback_cd > 0.0:
+		return
+	_kneel_feedback_cd = float(needs.get_kneel("feedback_every_s"))
+	_ui_node().call("toast", data.get_kneel_cooling(_puppy_state().temperament_id, _kneel_name()))
+
+
+func _face_leader() -> void:
+	_turn(facing_toward(get_mover().cell, follow.get_leader().cell))
+
+
+func _kneel_name() -> String:
+	return dog_name if not dog_name.is_empty() else FALLBACK_NAME
 
 
 ## Walking Energy (see the header): one step outdoors costs the puppy walk_cost_per_step Energy.
