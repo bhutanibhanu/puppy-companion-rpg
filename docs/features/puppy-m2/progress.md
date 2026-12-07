@@ -26,7 +26,7 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 - [x] T14 (15f51ec) — `Leash` helper (Option A)
 - [x] T15 (e2eedd6) — `LeashLine`: the outdoor line
 - [x] T16 (db83287) — Encounter suspension coverage with the real director
-- [ ] T17 — Integration with the real `Main`: boot smoke and a movie-mode capture
+- [x] T17 (82f4edb) — Integration with the real `Main`: boot smoke and a movie-mode capture
 - [ ] T18 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
 - [ ] T19 — DEV_STATUS and final verification (suite, boot smoke, ownership check)
 
@@ -301,7 +301,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Boot smoke: exit 0, zero `ERROR` lines. Full suite green, wall time recorded.
   - Movie-mode capture (`--write-movie`, `--fixed-fps 30`, `--max-fps 30`, scripted input through an `extends SceneTree` probe) of: stress `...`, lying down, each temperament at a discovery, the kneel, each homecoming pose, the leash line. Frames are reviewed and `visual-check.md` lists what reads, what doesn't, and anything for the owner's play check.
 - **Tests:** the integration file above.
-- **Status:** todo
+- **Status:** done (82f4edb)
 
 ### T18 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
 - **Goal:** Record what was decided and built, in the places the next lanes read.
