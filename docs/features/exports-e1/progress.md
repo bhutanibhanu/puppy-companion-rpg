@@ -7,7 +7,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 ## Task list
 - [x] T1 — Install the official 4.7.2 export templates (SHA-512 verified)
 - [x] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
-- [ ] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
+- [x] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - [ ] T4 — Measure what the packer does to JSON and text, without the include filter
 - [ ] T5 — Set the include filter from the measurement, re-export, re-probe
 - [ ] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
@@ -75,7 +75,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **No source fallback (owner ruling).** The probe SHALL be proven unable to read source files: (1) it runs from an empty scratch directory with no `project.godot` and no path to the repo, and its first action SHALL assert that a marker file which exists only in the source tree (for example `res://docs/features/exports-e1/design.md`, excluded from the pack) is **absent**, and that `ProjectSettings.globalize_path("res://")` does not point into the repo; (2) a negative demonstration SHALL be recorded: with one data file deleted from a copy of the pack's source (a deliberately broken export), the probe reports that file missing even though the file still exists in the repo; (3) the probe SHALL print the resolved root and the pack path it loaded, and fail if the pack path does not exist.
   - The probe SHALL reference loaders by `preload` of their paths (no `class_name`, D-017) and touch no file outside `res://` and stdout.
 - **Tests:** none under `tests/` (a tooling script, run as part of T4, T5, T7, T9); its own correctness is shown by the source-tree run, by one run against a pack with a deliberately missing `data/dialogue/` file (the loader error appears and the exit is non-zero), and by the `--main-pack` proof.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). `--main-pack` works with the editor binary; the no-source-fallback proof and the negative demonstration are in `measurements.md` (the broken pack lacked `data/npcs/emma.json` rather than a dialogue file, which fails the same loader check harder: zero NPC ids). Two probe bugs found and fixed on the way (compile-time autoload reference; false `PROBE OK` after a script error).
 
 ### T4 — Measure what the packer does to JSON and text, without the include filter
 - **Goal:** report the actual packaged contents instead of assuming them. (§0 item 5, design §2 row 4.)

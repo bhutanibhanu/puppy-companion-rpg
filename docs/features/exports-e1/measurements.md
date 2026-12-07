@@ -82,3 +82,36 @@ on this Apple Silicon Mac. (The real check on the committed presets is T8/T9.)
 
 `git status` after the exports: tracked changes are `.gitignore`, `project.godot`; new files are this lane's (`export_presets.cfg`, `builds/.gdignore`,
 `measurements.md`); `builds/` content is ignored; no credentials file exists.
+
+## T3: the PCK probe (2026-12-07)
+
+`docs/workflow/export_probe.gd` (a `SceneTree` script, never shipped: `docs/*` is in the exclude filter). Run for a pack as
+`cd <empty dir> && Godot --headless --main-pack <pck> -s <repo>/docs/workflow/export_probe.gd -- --expect-pack=<pck>`; for the source tree as
+`Godot --headless --path <repo> -s docs/workflow/export_probe.gd`.
+
+**`--main-pack` with the editor binary works** (the fallback in design §9 was not needed). From an empty directory the probe reports `MODE pack`,
+`ROOT ` (empty: `res://` has no folder behind it), `RES_PROJECT_GODOT false`, and its top-level listing shows `project.binary` (not `project.godot`) and only
+`.godot`, `assets`, `data`, `scenes`, `scripts`, `icon.svg(.import)`.
+
+**Bugs found in the probe's first draft and fixed before this commit:** (1) it preloaded `scene_router.gd` at compile time, which fails because that script
+names the `GameState` autoload (`Identifier not found: GameState`), and a script error inside a stage did not stop the run, so it printed `PROBE OK` anyway.
+Now `SceneRouter` is loaded at runtime, and `PROBE OK` also requires every stage to have finished. (2) It guessed pack mode from `OS.get_cmdline_args()`, which does not
+contain `--main-pack`; it reported `MODE source` on a pack run. Now mode comes from the facts above.
+
+**No source fallback (owner ruling), shown three ways:**
+1. The run starts in an empty directory with no `project.godot`; `res://` has an empty root and `res://project.godot` does not exist. With `--expect-pack` the
+   probe also requires that the source-only files `res://project.godot`, `res://docs/workflow/export_probe.gd`, `res://tests/run_tests.gd`, `res://tests/test_case.gd` are
+   **absent** (all four printed `ABSENT ... true`), that the pack file exists, and that the mode is `pack`, else `PROBE FAIL`.
+2. **Negative demonstration.** I copied the project to the scratchpad, deleted `data/npcs/emma.json` **in the copy only**, imported and exported a Web release from it, and
+   ran the probe on that pack: `PROBE FAIL` and exit 1 with `required file missing: res://data/npcs/emma.json`, `npc_db: res://data/npcs/: npc directory not found`
+   and `npc_db loaded zero ids`, **while `data/npcs/emma.json` still exists in the repo worktree** (1,317 bytes, listed after the run). A source fallback would have
+   found it.
+3. A source-mode run with `--expect-pack` fails (`expected to run from a pack, but res:// is a source folder`) by construction (the check is in the script; not run as a separate demonstration).
+
+**Source vs pack (Web release export, include filter still empty):** the `LOADER` and `SCENE` lines are **identical**
+(`diff <(grep -E '^(LOADER|SCENE)' source.txt) <(grep -E '^(LOADER|SCENE)' pack.txt)` printed no difference): content_db breeds=3 presets=4 temperaments=3,
+dialogue_db ids=14, npc_db ids=1, scene registry scenes=2, both scenes load, maps house markers=7 and neighborhood markers=19, every `errors=0`. This is the packaged data read by the
+real folder loaders (`DirAccess` over `res://data/dialogue/` and `res://data/npcs/` inside a pack works).
+
+The probe exits 0 only on `PROBE OK` (all stages finished, no failure) and 1 otherwise. It cannot catch an engine-level `SCRIPT ERROR` line by itself, so
+`export-check.sh` (T7) also fails on any `SCRIPT ERROR` in the probe's output.
