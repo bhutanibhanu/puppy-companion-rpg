@@ -277,6 +277,25 @@
 ##    that is NOT adjacent and has no strictly closer allowed cell (wall, boxed in) still ends BLOCKED.
 ##    A second E while busy is ignored (_react_to_discovery). A playful puppy's `!` hop is restarted after the
 ##    hold (taking the hold stops a hop); an external hold() stops it.
+##  - Recognition emote (T12, design.md §4.6, owner-approved scope: ONLY an emote for familiar people and dogs,
+##    comfortable -> happy, met -> curious, otherwise nothing, via PuppyNeeds.recognition). NO hesitation, no
+##    avoidance, no stat change, no memory write (GameState.to_dict() is identical before and after). A
+##    countdown `_recog_cd` advances in tick(dt) beside the other timers (every tick path; `_clock` is the tick
+##    time). When it runs out it restarts at needs.get_recognition("scan_every_s") and a scan runs ONLY while
+##    ALL hold: new behavior allowed (not an NPC dog, encounter not active), attached to a valid router, placed
+##    on the leader's grid, not held, no discovery sequence, AND the recognition is SUBORDINATE to every other
+##    cue: not stressed, not tired, pose "stand", the brain not in REACT (notice, discovery watch, kneel happy,
+##    arrival) and no idle emote showing. If any is false nothing is scanned and NOTHING is marked recognized,
+##    so the emote can still show once the dog is calm.
+##    The scan looks at the siblings under the dog's parent (the world's Actors): NPC people (nodes with
+##    get_npc_id() and get_mover(); subject = the NPC id) and NPC dogs (DogControllers in npc_mode; subject =
+##    recognition_subject(dog_name), the snake_cased name such as "cooper", skipped when not a valid id), within
+##    needs.get_recognition("radius_cells") (Manhattan, mover cells). A subject's level is the highest
+##    NpcMemory.get_familiarity(record, subject) over every String key of GameState.npcs (unfamiliar < met <
+##    comfortable). At most ONE subject per scan: the nearest one that is armed and whose emote is non-empty
+##    (ties: higher level, then subject id); the dog react()s it and marks it recognized at `_clock`. Once per
+##    sighting: a recognized subject re-arms only after a scan saw it OUT of range (or gone) AND
+##    needs.get_recognition("rearm_s") of tick time passed since it was recognized.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -310,6 +329,8 @@ const FALLBACK_NAME: String = "The puppy"
 const POSES: Array[String] = ["stand", "sit", "lie_down"]
 const POSE_STAND: String = "stand"
 const POSE_LIE_DOWN: String = "lie_down"
+## Familiarity levels, lowest first (NpcMemory's vocabulary), for the recognition scan (T12).
+const RECOGNITION_LEVELS: Array[String] = ["unfamiliar", "met", "comfortable"]
 ## The flag that opens the kneel (set by the opening flow's first meeting, A-011).
 const MET_PUPPY_FLAG: String = "day1.met_puppy"
 ## Hold owners (see the header). The internal ones belong to this lane's sequences.
@@ -394,6 +415,9 @@ var _disc_elapsed: float = 0.0  # seconds since the investigation started
 var _disc_go_emote: String = ""
 var _disc_step_pending: bool = false  # the dog's own investigation step is under way
 var _disc_rewarded: bool = false  # the reward block already ran
+var _clock: float = 0.0  # tick time accumulated by tick() (T12)
+var _recog_cd: float = 0.0  # seconds until the next recognition scan (T12)
+var _recog: Dictionary = {}  # subject -> {at: float (_clock when recognized), out: bool (seen out of range since)}
 var _reaction_hop: bool = false  # the running hop is a discovery reaction (exempt from tick()'s IDLE-only stop)
 
 
@@ -680,9 +704,12 @@ static func target_cells(target: Node) -> Array[Vector2i]:
 func tick(dt: float) -> void:
 	_kneel_cd = maxf(0.0, _kneel_cd - dt)
 	_kneel_feedback_cd = maxf(0.0, _kneel_feedback_cd - dt)
+	_clock += dt
+	_recog_cd -= dt
 	_tick_discovery(dt)
 	_update_conditions()
 	_tick_brain(dt)
+	_tick_recognition()
 	_sync_pose()
 
 
@@ -903,6 +930,115 @@ func _root_encounter_active() -> bool:
 ## The one guard for every new puppy-m2 behavior: the player's own puppy, encounter not active.
 func _new_behavior_allowed() -> bool:
 	return not npc_mode and not _encounter_active()
+
+
+## --- Recognition emote (see the header) ----------------------------------------------------------
+
+## The recognition subject id for a dog's name: lowercase, every non-alphanumeric to "_", leading digits and
+## underscores trimmed. "" when the result is not a valid snake_case id.
+static func recognition_subject(name_text: String) -> String:
+	var out: String = ""
+	for ch: String in name_text.to_lower():
+		var code: int = ch.unicode_at(0)
+		var alnum: bool = (code >= 97 and code <= 122) or (code >= 48 and code <= 57)
+		out += ch if alnum else "_"
+	var start: int = 0
+	while start < out.length() and (out[start] == "_" or (out.unicode_at(start) >= 48 and out.unicode_at(start) <= 57)):
+		start += 1
+	out = out.substr(start)
+	return out if NpcMemory.is_valid_id(out) else ""
+
+
+## True while a recognition scan may run (every gate of the header, including "subordinate to every cue").
+func _recognition_gates_open() -> bool:
+	if not _new_behavior_allowed() or not is_instance_valid(_router):
+		return false
+	if not follow.is_follower_placed() or brain.is_held() or _discovery_busy:
+		return false
+	if brain.is_stressed() or brain.is_tired() or get_pose() != POSE_STAND:
+		return false
+	return brain.get_state() != PuppyBrain.State.REACT and brain.get_emote_kind().is_empty()
+
+
+## The scan countdown: restarts it and, when the gates are open, scans (see the header).
+func _tick_recognition() -> void:
+	if _recog_cd > 0.0:
+		return
+	_recog_cd = float(needs.get_recognition("scan_every_s"))
+	if _recognition_gates_open():
+		_scan_recognition()
+
+
+## One scan: the nearby subjects, the re-arm bookkeeping and at most one recognition emote.
+func _scan_recognition() -> void:
+	var nearby: Dictionary = _nearby_subjects()  # subject -> Manhattan distance, within the radius
+	for subject: String in _recog:
+		if not nearby.has(subject):
+			_recog[subject]["out"] = true
+	var rearm: float = float(needs.get_recognition("rearm_s"))
+	var best: Dictionary = {}
+	for subject: String in nearby:
+		var entry: Variant = _recog.get(subject)
+		if entry != null and not (bool(entry["out"]) and _clock - float(entry["at"]) >= rearm - EPSILON):
+			continue  # recognized in this sighting, or not yet re-armed
+		var level: String = _familiarity_level(subject)
+		var emote: String = PuppyNeeds.recognition(level, needs)
+		if emote.is_empty():
+			continue
+		var rank: int = RECOGNITION_LEVELS.find(level)
+		var dist: int = int(nearby[subject])
+		if not best.is_empty():
+			var better: bool = dist < int(best["dist"]) or (dist == int(best["dist"]) and (rank > int(best["rank"]) \
+					or (rank == int(best["rank"]) and subject < str(best["subject"]))))
+			if not better:
+				continue
+		best = {"subject": subject, "dist": dist, "rank": rank, "emote": emote}
+	if best.is_empty():
+		return
+	if react(str(best["emote"])):
+		_recog[str(best["subject"])] = {"at": _clock, "out": false}
+
+
+## subject -> Manhattan distance for every NPC person and NPC dog among the dog's siblings within the radius.
+func _nearby_subjects() -> Dictionary:
+	var out: Dictionary = {}
+	var parent: Node = get_parent()
+	if parent == null:
+		return out
+	var mine: Vector2i = get_mover().cell
+	var radius: int = int(needs.get_recognition("radius_cells"))
+	for sibling: Node in parent.get_children():
+		if sibling == self or not is_instance_valid(sibling) or sibling.is_queued_for_deletion():
+			continue
+		var subject: String = ""
+		var mover: Variant = null
+		if sibling is Self:
+			var other: Self = sibling as Self
+			if not other.npc_mode:
+				continue
+			subject = recognition_subject(other.dog_name)
+			mover = other.get_mover()
+		elif sibling.has_method("get_npc_id") and sibling.has_method("get_mover"):
+			subject = str(sibling.call("get_npc_id"))
+			mover = sibling.call("get_mover")
+		if subject.is_empty() or not NpcMemory.is_valid_id(subject) or not is_instance_valid(mover) \
+				or not mover is GridMover or (mover as GridMover).get_grid() == null:
+			continue
+		var dist: int = WorldGrid.manhattan(mine, (mover as GridMover).cell)
+		if dist <= radius and (not out.has(subject) or dist < int(out[subject])):
+			out[subject] = dist
+	return out
+
+
+## The highest familiarity `subject` has across every record of GameState.npcs (read-only).
+func _familiarity_level(subject: String) -> String:
+	var best: int = 0
+	var mem: NpcMemory = _memory()
+	for key: Variant in GameState.npcs.keys():
+		if not key is String or not NpcMemory.is_valid_id(key):
+			continue
+		best = maxi(best, RECOGNITION_LEVELS.find(mem.get_familiarity(key, subject)))
+	return RECOGNITION_LEVELS[best]
 
 
 ## --- Kneel to reassure (see the header) ----------------------------------------------------------
