@@ -221,8 +221,23 @@
 ##    applied. `get_kneel_cooldown() -> float` is the seconds left (0 when ready). Both timers
 ##    (`_kneel_cd`, `_kneel_feedback_cd`) are advanced only by tick(dt), on every tick path. A successful
 ##    kneel does not touch the feedback timer. The toast text never shows a number.
-##  - `leash_line_enabled` (exported, default true): the same switch for the outdoor LeashLine
-##    (puppy-m2 T15). Declared here, used by T15.
+##  - `LeashLine` (puppy-m2 T15, design.md §4.9, scripts/puppy/leash_line.gd): a code-built Node2D child
+##    named "LeashLine", built in _ready for the player's puppy only (an NPC dog has none; configure() on
+##    a dog that already built one removes it). It draws a thin dark line from the body centre to the
+##    player's actor each frame and is a pure view: no collision, no grid presence, no step, no facing,
+##    Body, PoseCue, trail or stat change. FOLLOWING IS UNCHANGED (trail_follow.gd is untouched).
+##    `is_leash_line_visible()` is true only when ALL hold: Leash.is_attached(leash_state), the dog is
+##    not an NPC dog, it is placed on a grid, the router's current scene id is in
+##    needs.get_outdoor_scenes() (no router: hidden), `leash_line_enabled`, and a player endpoint exists.
+##    `leash_line_enabled` (exported, default true) is art's switch like pose_cue_enabled: while false
+##    the line is never shown and never re-shown (do not set the node's `visible` yourself).
+##    `leash_state` (default null = the GameState autoload) is the object Leash.is_attached reads, so
+##    tests need no autoload.
+##    ENDPOINT (stable while HELD): `get_leash_anchor() -> Node2D` is the player's actor, never taken from
+##    follow.get_leader() first (it is null while the puppy is held, so an encounter's staging or any hold
+##    keeps the line). Order: the router's get_player(), then the actor of the remembered `_held_leader`,
+##    then the actor of follow.get_leader(); null when none is in the tree. Held or not, an attached
+##    outdoor placed puppy shows the line, also after a scene-change placement.
 ##  - Discovery watch reaction (T10, design.md §4.4, the contract agreed with world-m2): the ONLY trigger is the
 ##    same `Events.interaction_requested(target)` listener as the notice reaction. There is no public
 ##    react_to_discovery and no new Events signal. A target is a discovery when it is a valid node in the
@@ -339,6 +354,8 @@ const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
 const NeedsData := preload("res://scripts/puppy/needs_data.gd")
 const PuppyNeeds := preload("res://scripts/puppy/puppy_needs.gd")
 const DogPath := preload("res://scripts/puppy/dog_path.gd")
+const Leash := preload("res://scripts/puppy/leash.gd")
+const LeashLine := preload("res://scripts/puppy/leash_line.gd")
 
 const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const DOOR_GROUP: StringName = &"doors"
@@ -393,8 +410,11 @@ signal pose_changed(pose: String)
 	set(value):
 		pose_cue_enabled = value
 		_refresh_pose_cue()
-## While false, the outdoor LeashLine is never shown (puppy-m2 T15; declared here, see the header).
-@export var leash_line_enabled: bool = true
+## While false, the outdoor LeashLine is never shown and never re-shown (art's switch, see the header).
+@export var leash_line_enabled: bool = true:
+	set(value):
+		leash_line_enabled = value
+		refresh_leash_line()
 
 ## The trail-follow logic (leader = the player's mover once attached).
 var follow: TrailFollow = TrailFollow.new()
@@ -414,6 +434,8 @@ var ui: Node = null
 var state: PuppyState = null
 var memory: NpcMemory = null
 var encounter_probe: Callable = Callable()
+## The object Leash.is_attached reads (a GameState-shaped fake in tests). null = the GameState autoload.
+var leash_state: Object = null
 
 var _router: Node = null  # set by attach_to_player()
 var _rest_cell: Vector2i = NO_CELL  # where a sniff started, until its sniff_back
@@ -429,6 +451,7 @@ var _levels: Dictionary = {"stressed": false, "tired": false}  # the last PuppyN
 var _plan_pose: String = ""  # the pose of a homecoming plan ("" = none, T13 sets it)
 var _last_pose: String = POSE_STAND  # what pose_changed last reported
 var _pose_cue: ColorRect = null
+var _leash_line: Node2D = null
 var _step_source: Object = null  # the player's GridMover whose step_started we listen to (T7)
 var _step_started_in_encounter: bool = false  # the player's last step started during the encounter
 var _hold_owner: String = ""  # who owns the current hold (see the header)
@@ -477,6 +500,7 @@ func _ready() -> void:
 	mover.step_finished.connect(_on_dog_step_finished)
 	_update_indicator(mover.facing)
 	_build_pose_cue()
+	_build_leash_line()
 	if not npc_mode:
 		refresh_color()
 	_sync_emote()
@@ -613,6 +637,7 @@ func apply_temperament(temperament_id: String, db: ContentDB = null) -> void:
 ## load_default() unless `db` is given) and Body color. Never touches GameState.
 func configure(name_text: String, temperament_id: String, color: Color, db: ContentDB = null) -> void:
 	npc_mode = true
+	_remove_leash_line()
 	dog_name = name_text
 	apply_temperament(temperament_id, db)
 	get_body().color = color
@@ -1249,6 +1274,65 @@ func _build_pose_cue() -> void:
 func _refresh_pose_cue() -> void:
 	if _pose_cue != null:
 		_pose_cue.visible = pose_cue_enabled and _last_pose != POSE_STAND
+
+
+## Builds the LeashLine child for the player's puppy (see the header). An NPC dog gets none.
+func _build_leash_line() -> void:
+	if _leash_line != null or npc_mode:
+		return
+	var line := Node2D.new()
+	line.set_script(LeashLine)
+	line.name = LeashLine.NODE_NAME
+	line.visible = false
+	add_child(line)
+	if _pose_cue != null:
+		move_child(line, _pose_cue.get_index())  # above Body, below PoseCue, FacingIndicator and Emote
+	_leash_line = line
+
+
+func _remove_leash_line() -> void:
+	if _leash_line == null:
+		return
+	var line: Node2D = _leash_line
+	_leash_line = null
+	if line.get_parent() == self:
+		remove_child(line)
+	line.queue_free()
+
+
+## Re-evaluates the LeashLine now (it also does so every frame). A no-op without a line.
+func refresh_leash_line() -> void:
+	if is_instance_valid(_leash_line):
+		_leash_line.call("refresh")
+
+
+## The player's actor, the LeashLine's far end (see the header), or null. Never needs the puppy to be
+## following: it is stable while HELD. Read-only.
+func get_leash_anchor() -> Node2D:
+	if is_instance_valid(_router):
+		var player: Node2D = _router.call("get_player") as Node2D
+		if is_instance_valid(player) and player != self:
+			return player
+	for leader: Variant in [_held_leader, follow.get_leader()]:
+		if is_instance_valid(leader):
+			var actor: Node2D = (leader as Node).get_parent() as Node2D
+			if is_instance_valid(actor) and actor != self:
+				return actor
+	return null
+
+
+## True when the outdoor leash line is shown right now (see the header for the full list).
+func is_leash_line_visible() -> bool:
+	if npc_mode or not leash_line_enabled or not Leash.is_attached(leash_state):
+		return false
+	if get_mover().get_grid() == null or not is_instance_valid(_router):
+		return false
+	if not _router.has_method("get_current_scene_id"):
+		return false
+	if not str(_router.call("get_current_scene_id")) in needs.get_outdoor_scenes():
+		return false
+	var anchor: Node2D = get_leash_anchor()
+	return anchor != null and anchor.is_inside_tree()
 
 
 func _held_step(target: Vector2i, toward: bool) -> bool:
