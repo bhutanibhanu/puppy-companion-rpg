@@ -492,14 +492,18 @@ func test_describe_key_is_always_a_known_key() -> void:
 		for action: String in PuppyBrain.HELD_ACTIONS:
 			brain.set_held_action(action)
 			seen[brain.describe_key()] = true
+	# puppy-m2 T4: a tired puppy lying down reaches idle_lie_down.
+	var tired_brain: PuppyBrain = _idle_brain("curious")
+	tired_brain.set_conditions(false, true)
+	tired_brain.tick(tired_brain.get_lie_down_after(), SETTLED)
+	seen[tired_brain.describe_key()] = true
 	var keys: Array = seen.keys()
 	keys.sort()
 	var expected: Array = []
 	expected.append_array(BehaviorData.DESCRIBE_KEYS)
-	# puppy-m2 T3 added these keys to the data. The brain doesn't produce them until T4 (lie down)
-	# and the dog's homecoming pose (describe override), so they are not reachable from the brain
-	# yet. T4 removes this exclusion for idle_lie_down.
-	for key: String in ["idle_lie_down", "pose_lie_down", "pose_sit"]:
+	# The homecoming poses are a describe override on the dog (puppy-m2 T3 added the keys), not
+	# something the brain produces.
+	for key: String in ["pose_lie_down", "pose_sit"]:
 		expected.erase(key)
 	expected.sort()
 	assert_eq(keys, expected, "every describe key is reachable and nothing else")
