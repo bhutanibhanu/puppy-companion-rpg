@@ -7,8 +7,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 ## Task list
 - [x] T1 (c57fe07) — Map: the six prop markers and the park-arrival area
 - [x] T2 (90ee043) — Park region helper (pure)
-- [x] T3 — Real-map check: Emma's route, encounter staging, the route to the park
-- [ ] T4 — Dialogue content: `data/dialogue/walk.json`
+- [x] T3 (44213d4) — Real-map check: Emma's route, encounter staging, the route to the park
+- [x] T4 — Dialogue content: `data/dialogue/walk.json`
 - [ ] T5 — `Discovery` node: once-only flag, no puppy call
 - [ ] T6 — Import the five animal sheets and credit them
 - [ ] T7 — `Discovery` sprite: the animal and its shadow on the cell
@@ -84,7 +84,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - No dialogue SHALL contain a digit, a rating or a safety word (02 §7). The arrival SHALL be two panels of neutral narration, true whether or not the player has met Emma.
   - WHEN `DialogueDB.load_default` reads the folder, `get_errors()` SHALL be empty for `walk.json` and every id SHALL be present. No existing dialogue id changes.
 - **Tests:** `test_walk_content.gd` loads the real folder, checks each bullet, runs the first-visit and repeat variants through a `DialogueRunner` on a fresh `game_state.gd` (flag unset, then set), and a keyword scan for puppy-action verbs on the five discovery nodes.
-- **Status:** todo
+- **Status:** done (2026-12-06). `data/dialogue/walk.json`: five animal-only discoveries (two-panel first visit, one-line repeat on `walk.discovered.<id>`), the park sign, the two-panel neutral arrival. 12 tests in `tests/world/test_walk_content.gd`. Wording is a dev draft for owner review (A-031). Suite 1329 passed, 0 failed.
 
 ### T5 — `Discovery` node: once-only flag, no puppy call
 - **Goal:** the discovery Interactable that plays its dialogue and records the first discovery, and does nothing to the puppy.
