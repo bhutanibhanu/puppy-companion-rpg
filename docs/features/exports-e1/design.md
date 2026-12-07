@@ -2,10 +2,23 @@
 
 Plan alignment: mvp-plan @ c1d6593 · serves AC-13 (and prepares AC-12's "release build", E2) · beats none (integrator lane, no player-facing change) · pending: none for this lane (PD-1 final acceptance is unrelated to the build; the `PD-6` art gate for release builds is the owner's call at E2, not here)
 
-_Lane: integrator. Branch `feat/exports-e1`, worktree `../puppy-companion-rpg-exports-e1`. Status: **design, waiting for owner checkpoint 1 (approve `design.md`).**_
+_Lane: integrator. Branch `feat/exports-e1`, worktree `../puppy-companion-rpg-exports-e1`. Status: **checkpoint 1 approved by the owner with eight clarifications (§0), applied below. Waiting for checkpoint 2 (`progress.md`). No implementation and no template installation until that plan is approved.**_
 _Sources read: CLAUDE.md, `mvp-plan.md` (all; row §7 #4, §0, §4 "Builds", §9, §10 AC-13, §7 checkpoints E1 and E2), specs 05 §2, §8.1, §8.6 and 06 §2.2, §2.7, §2.8,
 `lanes.md` (§3, §5, §6, §9), `OPEN_QUESTIONS.md` (OQ-D3, OQ-D5, OQ-D6, OQ-D16), `docs/lanes/art.md` (the import step), `.gitignore`, `project.godot`,
 `DEV_STATUS.md`, `DECISIONS.md` ids, the runtime file reads in `scripts/`, and the diff of PR #12 (`feat/art-pass-1b`, still open) against `main`._
+
+## 0. Owner decisions at checkpoint 1 (2026-12-07) and where they are applied
+
+| # | Decision | Applied in |
+|---|---|---|
+| 1 | Download and install the matching **official 4.7.2 templates**. Verify the official SHA-512 before unpacking; **stop on a mismatch.** | E-1, §9 |
+| 2 | Unsigned macOS **development** builds, the placeholder bundle id, single-threaded Web and the proposed exclusions are approved. **No publishing, no signing.** | E-2 to E-5 |
+| 3 | Keep `export-check.sh`. Run the suite in **bounded directory groups under the existing 120 s alarm**. **No alarm increase.** | E-9, §4, §5 |
+| 4 | **Defer CI.** Keep its open question (OQ-D5) recorded; schedule no lane. | §7 |
+| 5 | **Verify the packaged runtime files and the successful loading of the dialogue and NPC folders**, not only the filter strings. Report the **measured** JSON behavior, don't assume it is omitted. | E-5, E-8 (PCK probe), §5 |
+| 6 | **Confirm keyboard movement and one interaction work in the exported builds.** A non-blank canvas alone is not enough. | E-8, §5, §10 |
+| 7 | **E2 stays blocked until art #12 merges.** Its result is a development-build check, not final release approval. | §8 |
+| 8 | **Reconcile decision and question ids with the other active lanes.** opening-flow also proposes D-074 onward (D-074 to D-078, A-032 to A-034 so far), and art-pass-1b already uses D-069 to D-073 and OQ-D22 to OQ-D26. I now claim **D-090 onward, A-040 onward and OQ-D30 onward** (a block clear of both, as world-m2 did), and whoever merges second renumbers (lanes.md §7). | §4, E-10 |
 
 ## 1. Goal
 
@@ -24,25 +37,26 @@ Windows or Linux builds, hosting the web build, CI (proposed in §7 only), the E
 | Godot is `4.7.2.stable.official.ed1daf0bf`. `~/Library/Application Support/Godot/export_templates/` exists and is **empty**. | `Godot --version`, `ls`. |
 | No `export_presets.cfg` in the repo. `.gitignore` already ignores `builds/`, `export.cfg`, `export_credentials.cfg`, signing keys and `*.mobileprovision`, and says `export_presets.cfg` itself is safe to commit. | `ls`, `.gitignore`. |
 | The 4.7.2 templates are one file, `Godot_v4.7.2-stable_export_templates.tpz`, **1,281,349,702 bytes (about 1.19 GiB)**, at `github.com/godotengine/godot-builds/releases/download/4.7.2-stable/`. I did **not** download it (HTTP HEAD only: 302, then 200). Disk: 756 GiB free. | `curl -I`, `df`. |
-| The game reads **non-resource files at runtime**: 13 JSON paths by constant (`data/puppy/*`, `data/player/presets.json`, `data/balance/puppy.json`, `data/scenes.json`, `data/maps/*.json` via the world scenes, `data/encounters/emma_cooper/*.json`) and whole folders by `DirAccess` (`dialogue_db.gd`, `npc_db.gd`). Godot's default "export all resources" does **not** include non-resource files such as `.json` and `.txt`; the Resources tab's include filter is what adds them (Godot docs, "Export filters"). Unverified here until the first export: whether the JSON files in this project are picked up another way. **The first export is run without an include filter on purpose, to measure this** (T4). | `grep FileAccess`/`res://…json` on `main`; Godot docs via context7; the PCK listing in T4 settles it. |
+| The game reads **non-resource files at runtime**: 13 JSON paths by constant (`data/puppy/*`, `data/player/presets.json`, `data/balance/puppy.json`, `data/scenes.json`, `data/maps/*.json` via the world scenes, `data/encounters/emma_cooper/*.json`) and whole folders by `DirAccess` (`dialogue_db.gd`, `npc_db.gd`). Godot's default "export all resources" does **not** include non-resource files such as `.json` and `.txt`; the Resources tab's include filter is what adds them (Godot docs, "Export filters"). **Not verified here, so I do not assume it:** whether this project's JSON files are omitted, included or imported some other way. **The first export is run without an include filter on purpose, and the packed file list is measured** (PCK probe, E-8 layer 1), then again with the filter, and both results are reported as measured. | `grep FileAccess`/`res://…json` on `main`; Godot docs via context7; the PCK listing in T4 settles it. |
 | **PR #12 (art-pass-1b) adds more runtime reads of that kind:** `assets/dogs/sheets.json`, `assets/emotes/emotes.json`, `assets/characters/npcs.json`, `assets/characters/players.json`, `assets/credits/credits.txt` (a `.txt`, so `*.json` alone is not enough), and a changed `data/scenes.json`. It is **open**, so I did not build against it. | `git grep` on the fetched `feat/art-pass-1b`. |
-| `scripts/` and `scenes/` reference no `res://tests/`, `res://docs/` or `res://tools/` path. (Re-checked in T3 with a scan test.) | `git grep`. |
-| **The suite no longer fits one 120 s alarm.** OQ-D16: after puppy-m2, `main` has 1750 tests and the three directory groups sum to about 124 s (`tests/puppy` 16 s, `tests/encounter` plus `tests/npc` 98 s, the rest 10 s). A single `run_tests.gd` run can exit 142. | OQ-D16 text; I will measure it in T5 rather than trust it. |
+| `scripts/` and `scenes/` reference no `res://tests/`, `res://docs/` or `res://tools/` path. (Re-checked in T6 with a scan test.) | `git grep`. |
+| **The suite no longer fits one 120 s alarm.** OQ-D16: after puppy-m2, `main` has 1750 tests and the three directory groups sum to about 124 s (`tests/puppy` 16 s, `tests/encounter` plus `tests/npc` 98 s, the rest 10 s). A single `run_tests.gd` run can exit 142. The owner's answer: bounded directory groups, same alarm (E-9). | OQ-D16 text; I will measure each group in the chain rather than trust it. |
 | Fresh worktree import: `--import` ran clean here. | I ran it. |
 
 ## 3. Decisions to take (all reversible, all in `docs/DECISIONS.md` as `planned (exports-e1)`)
 
 | # | Decision | Why |
 |---|---|---|
-| **E-1** | **Install the 4.7.2 templates by hand**, not through the editor GUI: download the `.tpz` and `SHA512-SUMS.txt` from the official `godot-builds` release into a fresh scratch directory, verify the SHA-512, unzip it in that directory, copy the `templates/` contents to `~/Library/Application Support/Godot/export_templates/4.7.2.stable/` (the folder name Godot expects for this build), and delete the download. Nothing enters the repo. | Scriptable, repeatable on the owner's other machine (OQ-D4), no GUI. **Needs your OK first** (it is a 1.19 GiB download and writes outside the repo). |
+| **E-1** | **Install the 4.7.2 templates by hand**, not through the editor GUI: download the `.tpz` and `SHA512-SUMS.txt` from the official `godot-builds` release into a fresh scratch directory, verify the SHA-512, unzip it in that directory, copy the `templates/` contents to `~/Library/Application Support/Godot/export_templates/4.7.2.stable/` (the folder name Godot expects for this build), and delete the download. Nothing enters the repo. | Scriptable, repeatable on the owner's other machine (OQ-D4), no GUI. **Approved (checkpoint 1, item 1), to run only after checkpoint 2.** A hash mismatch, a failed download or an unexpected archive layout stops the lane and I report it; nothing is installed from an unverified archive. The expected hash is read from the release's own `SHA512-SUMS.txt` (fetched over HTTPS from the same `godot-builds` release); if the file is missing or has no entry for the `.tpz`, I stop rather than guess. |
 | **E-2** | **Two presets: `macOS` and `Web`.** Both `runnable=true`, release builds by default; the chain exports **debug first** (errors print) and release second. Paths `builds/macos/PuppyCompanionRPG.zip` and `builds/web/index.html`. `builds/` is already ignored. | OQ-D3, mvp-plan §7 row 4. |
 | **E-3** | **Web is single-threaded:** `variant/thread_support=false`. Plays on any HTTPS or localhost server with no COOP/COEP headers. Trade-off (Godot docs): more exposed to performance and audio problems. Audio does not exist yet (audio-m1). | OQ-D3 names it; threaded web needs "cross-origin isolated" hosting, which we do not have. |
-| **E-4** | **macOS is unsigned and not notarized**, `codesign/codesign=0`, no team id, no passwords, bundle id `com.example.puppycompanion` (placeholder; the owner picks the real one before any public release), architecture `universal`, format zip. The owner opens it with right-click → Open, or `xattr -dr com.apple.quarantine`, on another Mac. | The owner has no Apple developer credentials in play; credentials must not enter the repo. Notarization is a release task, not E1. |
+| **E-4** | **macOS is an unsigned, not-notarized development build**, `codesign/codesign=0`, no team id, no passwords, bundle id `com.example.puppycompanion` (placeholder; the owner picks the real one before any public release), architecture `universal`, format zip. The owner opens it with right-click → Open, or `xattr -dr com.apple.quarantine`, on another Mac. **Nothing is published or signed** (checkpoint 1, item 2), and every build, file name and doc line says "development build". | The owner has no Apple developer credentials in play; credentials must not enter the repo. Signing and notarization are release tasks, not E1. |
 | **E-5** | **Export filters:** mode all resources; `include_filter` = the file extensions the game reads at runtime (`*.json, *.txt`, finalized from T4's measurement and a scan of `data/` and `assets/`); `exclude_filter` = `tests/*, docs/*, tools/*, builds/*, *.md, HANDOFF.md, REMINDERS.md` (so the shipped PCK carries no tests, fixtures or docs). | Smaller, and fewer ways to leak local notes. A **config test** pins it (see E-6). |
 | **E-6** | **A test guards the presets** (`tests/core/test_export_presets.gd`, integrator-owned path). It parses `export_presets.cfg` and asserts: both presets exist and are named as documented; `variant/thread_support` is false; every non-resource extension that appears under `data/` and `assets/` and is read at runtime is covered by `include_filter` (it scans for `.json`, `.txt`, `.csv`, `.cfg`, `.md`... and fails with a message naming the file, so a new lane that adds a data file type breaks the test, not the build); the exclude filter covers `tests/`, `docs/`, `tools/`; no credential-looking key holds a value (`codesign/*password*`, `apple_team_id`, `api_key*`, `identity`, etc. are empty). | AC-13 and the QA rule: "broken import or build paths" are blockers, and new logic without tests is a blocker. This makes E2 a one-liner instead of a rediscovery. |
 | **E-7** | **The chain is run from a clone of the committed branch** (`git clone --branch feat/exports-e1 <worktree path> <scratch>/clone`), in the session scratchpad (not `/tmp`), so it uses only tracked content. After the PR merges, the E2 repeat clones `origin/main`. | The presets are not on `main` until the PR merges, so cloning the remote `main` now would not contain them. |
-| **E-8** | **How "the build boots" is checked (E1):** (a) macOS: run the exported binary headless with `--headless --quit-after 300`, require exit 0 and zero `ERROR`/`SCRIPT ERROR` lines, the same bar as the editor boot smoke; then (b) one visible launch with a short `--write-movie` capture if the template supports it (if not, I say so and fall back to a screenshot of the running window). Web: serve `builds/web` with `python3 -m http.server` on localhost, load it with the Playwright browser tool, require no console errors and a non-blank canvas screenshot, and press one movement key and re-screenshot. | Same evidence level as the plan's "boot smoke and a short movie-mode capture" for scene/boot changes (§9). Each check's outcome is recorded as passed, failed or unverified. |
-| **E-9** | **The suite is run in the OQ-D16 groups for the chain** (`-- tests/puppy`, `-- tests/encounter tests/npc`, and the rest by negative grouping through explicit directory filters), because one process can hit the 120 s alarm; I record each group's time and count, and the total must equal the full suite's `N passed, 0 failed`. I will **not** edit CLAUDE.md's alarm (the planning chat's call): I raise it in the PR as an option (raise to 240 s, or ship a grouped-run helper). | OQ-D16 says a timeout is not a pass. |
+| **E-8** | **How "the build works" is checked (E1), three layers, each recorded as passed, failed or unverified:** (1) **Packaged files (PCK probe, checkpoint 1 item 5).** Run the editor binary against the exported pack from an empty directory (`Godot --headless --main-pack <pck> -s <probe.gd>`, so `res://` is exactly what was packaged), with a probe script that is **not shipped** (it lives next to `export-check.sh`). It (a) lists every file in the pack and diffs it against the source files the game reads (the 13 JSON paths, the `data/` folders, later #12's `.json` and `.txt`), (b) runs the real loaders on the packaged data: `ContentDB.load_default()`, `DialogueDB.load_default()` (the **folder** `data/dialogue/`), `NpcDB.load_default()` (the **folder** `data/npcs/`), `EncounterDB`, `NeedsData`, `BehaviorData`, the scene registry and both world maps, and (c) requires `get_errors()` empty and the **same counts as the same probe run from the source tree** (dialogue ids, NPC ids, scene ids). This reports what the packager actually did to JSON with and without the include filter. (2) **Exported binary boot.** macOS: the exported app's binary, `--headless --quit-after 300`, exit 0 and zero `ERROR` / `SCRIPT ERROR` lines. Web: served from `builds/web` with `python3 -m http.server` on localhost and loaded in the Playwright browser, with zero console errors. (3) **Play check in each exported build (checkpoint 1 item 6):** with F3's debug overlay on (it shows the player's cell), press a movement key and see the cell change in the screenshot, walk to an interactable and press E and see the dialogue box open and advance. Web: Playwright key presses plus screenshots. macOS: the cmux-cua computer-use tools on the exported `.app` (keys sent without stealing focus) plus screenshots; if they are not permitted or fail, I report it as **unverified** and ask you for a one-minute manual check instead of calling it passed. A blank-canvas screenshot never counts. | A non-blank frame proves almost nothing: a build can draw and still have empty data or dead input. The probe verifies the packaged data with the real loaders, and the play check proves input reaches the exported game. I did not assume the editor binary honors `--main-pack` this way; T3 verifies it before relying on it (fallback: a throwaway `.pck`-loading scene in scratch). |
+| **E-9** | **The suite is run in bounded directory groups, each under the existing 120 s alarm** (checkpoint 1, item 3; **no alarm increase, no CLAUDE.md change**). Groups, one process each: `tests/puppy`; `tests/encounter`; `tests/npc`; and one more group per remaining `tests/<dir>/` that exists on the branch (`core`, `art`, `dialogue`, `world`, ...), merged into a "rest" group only while the rest stays well under the alarm. `export-check.sh` **enumerates `tests/*/` and fails if any directory is in no group**, so a new lane's test folder cannot be skipped silently. Each group prints `N passed, 0 failed` and its seconds; the chain sums them. `tests/encounter` is the large one (OQ-D16: `encounter` plus `npc` took about 98 s together), so it runs alone; **if any single group alarms (exit 142), that is a failure, not a pass**: I split that group further (by file filter) and record it. | The owner's rule, and OQ-D16 ("a timeout is not a pass"). Splitting beats raising the limit because the limit is a hang guard (CLAUDE.md). |
+| **E-10** | **Ids claimed on this branch:** decisions **D-090 onward**, assumptions **A-040 onward**, questions **OQ-D30 onward** (see §0 item 8), `planned (exports-e1)`. | Collision avoidance with opening-flow (D-074 to D-078, A-032 to A-034) and art-pass-1b (D-069 to D-073, OQ-D22 to OQ-D26). |
 
 ## 4. Deliverables (integrator-owned paths only)
 
@@ -51,14 +65,14 @@ Windows or Linux builds, hosting the web build, CI (proposed in §7 only), the E
 | `export_presets.cfg` | The two presets (new, the lanes.md §3 integrator row already names it). |
 | `tests/core/test_export_presets.gd` (+ `.uid`) | E-6. |
 | `docs/workflow/exports.md` | How to install the templates, export, run and check; the filter rules; "what an export needs" (the list for any lane adding a data file type); timings table; known limits (unsigned macOS, single-threaded web). |
-| `docs/workflow/export-check.sh` (+ executable bit) | The chain as one script (clone, import, grouped suite, boot smoke, export both, boot check on macOS), printing step times. It stops at the first failure and never touches credentials. **Optional, tell me if you would rather have docs only** (the script is not on the lanes.md ownership list; `docs/workflow/` is the integrator's). |
+| `docs/workflow/export-check.sh` (+ executable bit), `docs/workflow/export_probe.gd` (+ `.uid`) | **Kept (checkpoint 1, item 3).** The scripted part of the chain: clone, import, bounded-group suite (E-9, with the unassigned-directory check), boot smoke, export both presets, the PCK probe (E-8 layer 1) and the exported-binary boot (layer 2), printing step times. The interactive play check (E-8 layer 3) stays manual or tool-driven and is not in the script. It stops at the first failure, never touches credentials, and leaves no Godot process running. `docs/workflow/` is the integrator's path; the probe never ships (excluded by E-5). |
 | `docs/workflow/lanes.md` §9 | Two rows: Export and Run-the-build commands (the integrator's file). |
 | `README.md` | A short "Build" paragraph pointing to `exports.md`. |
-| `docs/DECISIONS.md` | E-1 to E-9 as the next free ids after D-073 (art-pass-1b holds D-069 to D-073, so I claim **D-074 onward**), `planned (exports-e1)`, flipped to `active` at merge. |
-| `docs/OPEN_QUESTIONS.md` | OQ-D3 to Resolved (presets and a measured export), OQ-D6 updated with the export evidence ("still open: CI, E2 after art"), OQ-D5 pointer to §7, a new OQ-D22 (exact bundle id and signing for any public release). |
+| `docs/DECISIONS.md` | E-1 to E-10 as **D-090 onward** (E-10), `planned (exports-e1)`, flipped to `active` at merge; any assumption as A-040 onward. |
+| `docs/OPEN_QUESTIONS.md` | OQ-D3 to Resolved (presets and a measured export), OQ-D6 updated with the export evidence ("still open: CI, E2 after art"), OQ-D5 kept open with a pointer to §7 (deferred by the owner, no lane), a new **OQ-D30** (real bundle id, signing and notarization for any public release). |
 | `docs/DEV_STATUS.md` | The exports-e1 row and the E1 line; the build timings. Updated before `/ship`. |
 | `docs/lanes/integrator.md` (new) | Lane notes: what E2 needs, the CLAUDE.md lines I suggest the planning chat apply (an Export row in the Commands table; the grouped-suite note), and a "contract changes: none". |
-| `docs/features/exports-e1/` | `design.md`, `progress.md`, `state.json`, `handoff.md`, `qa.md`. |
+| `docs/features/exports-e1/` | `design.md`, `progress.md`, `state.json`, `measurements.md` (raw timings, hashes, sizes and probe output, written task by task and summarized into `exports.md`), `handoff.md`, `qa.md`. |
 
 **Contract changes: none.** No `scripts/core/`, `project.godot` or lane-path edit. If an export needs a game-side fix (a file the build cannot find, a path
 that fails in a PCK), I **stop and report it** rather than patch another lane's code (CLAUDE.md "Stop and ask").
@@ -67,16 +81,17 @@ that fails in a PCK), I **stop and report it** rather than patch another lane's 
 
 Each step is timed with `date +%s` around it; results go into `exports.md` and `DEV_STATUS.md`.
 
-| Step | Command (inside the fresh clone, each under `perl -e 'alarm 120; exec @ARGV'` except the template install and the export, whose alarm I size from the first run) | Expect |
+| Step | Command (inside the fresh clone). Every Godot run is wrapped in `perl -e 'alarm 120; exec @ARGV'`. If an export needs longer than 120 s I record that and ask before raising it for that one step. | Expect |
 |---|---|---|
 | 1 clone | `git clone --branch feat/exports-e1 <worktree> <scratch>/clone` | no `.godot/` |
 | 2 import | `Godot --headless --path . --import` | exit 0, 2 to 3 s (art.md) |
-| 3 suite | the grouped runs (E-9) | `N passed, 0 failed` summed, exit 0 each |
+| 3 suite | one run per bounded group (E-9), each under the same 120 s alarm | each `N passed, 0 failed`, exit 0; no unassigned test directory; counts summed and recorded |
 | 4 boot smoke | `Godot --headless --path . --quit-after 300` | exit 0, zero `ERROR` |
-| 5 export | `Godot --headless --path . --export-debug "macOS" builds/macos/...` then `--export-release`, same for `"Web"` | exit 0, files exist, sizes recorded |
-| 6 run the build | E-8 | boots, no errors |
+| 5 export | `Godot --headless --path . --export-debug "macOS" builds/macos/...` then `--export-release`, same for `"Web"`; first without, then with the include filter (E-5) | exit 0, files exist, sizes recorded, measured pack contents for both filter settings |
+| 6 packaged files | the PCK probe (E-8 layer 1) against each exported pack | pack list equals the files the game reads; dialogue and NPC folders load with empty `get_errors()` and the same counts as from source |
+| 7 run the build | E-8 layers 2 and 3, macOS and Web | boots with no error lines; a movement key changes the player's cell; E opens and advances a dialogue |
 
-One-time, outside the chain: the template download and install (E-1), timed once, with the SHA-512 result.
+One-time, outside the chain: the template download and install (E-1), timed once, with the SHA-512 result (expected value, actual value, match or stop).
 
 ## 6. Credentials and secrets
 
@@ -86,7 +101,9 @@ One-time, outside the chain: the template download and install (E-1), timed once
   `--no-verify`. If the hook fires I stop and tell you.
 - E-6's test fails if a credential-like key holds a value, so a future edit that pastes one in is caught before a commit.
 
-## 7. CI proposal (OQ-D5, **not built**, for you to accept or decline)
+## 7. CI proposal (OQ-D5): **deferred by the owner (checkpoint 1, item 4); not built, no lane scheduled**
+
+OQ-D5 stays open in `OPEN_QUESTIONS.md` with a pointer to this section. The proposal is kept here so a later planning chat can pick it up:
 
 - **Shape:** one GitHub Actions workflow on pull requests and pushes to `main`: check out, download the Godot 4.7.2 Linux editor binary (and, only for
   the export job, the templates, cached), run the import, the grouped suite, the boot smoke, and a web export plus a headless boot check of the exported
@@ -95,12 +112,14 @@ One-time, outside the chain: the template download and install (E-1), timed once
   **unverified** (I did not look them up); check before accepting.
 - **Open issues I would settle first:** the suite is about 124 s grouped (OQ-D16) and must be split across parallel jobs; the OQ-D6 camera-service hang
   was macOS-specific, so Linux CI should not hit it, but that is unproven; the Godot binary and template downloads must be pinned by SHA-512.
-- **Decision for you:** build it as a follow-up lane after E2, or leave OQ-D5 open. I recommend deferring until the checkpoints through Slice B and E2 are done.
+- **Decision (owner, 2026-12-07):** defer. `export-check.sh` (§4) is written so a CI job could call it, but that is a side effect, not a commitment.
 
-## 8. Follow-up task: E2 (planned here, run after art PR 2 (#12) merges)
+## 8. Follow-up task: E2 (planned here; **blocked until art #12 merges**, checkpoint 1 item 7)
 
 E2 is the same chain, from a clone of `origin/main`, with real art, plus these extra checks. It is **a task in `progress.md` marked blocked until #12
-merges**, and I run it in this chat if the lane is still open then; otherwise it becomes a short lane (`exports-e2`) for a later chat.
+merges**, and I run it in this chat if the lane is still open then; otherwise it becomes a short lane (`exports-e2`) for a later chat. I do not start it
+earlier, and I do not build against the open branch. **Its result is a development-build check, not final release approval** (the placeholder-art rule below
+still needs the owner).
 
 1. Merge `origin/main` into the branch (phase-boundary rule), re-run the import (new PNGs and `.import` files, fonts).
 2. Run E-6's test: it should already fail if #12's `.txt` or `.json` files are not covered by the include filter.
@@ -116,26 +135,25 @@ merges**, and I run it in this chat if the lane is still open then; otherwise it
 | Risk | Plan |
 |---|---|
 | The 1.19 GiB download fails or the hash differs | Stop and report. Never install an unverified archive. |
-| Export succeeds but the build misses JSON or text files | E-5 and E-6 (include filter, a test), and the boot check in E-8 fails loudly. |
-| `DirAccess` folder listings behave differently inside a PCK (dialogue and NPC folders) | The boot smoke of the exported build exercises both loaders. If it fails it is a game-side issue: stop and report (not mine to patch). |
+| Export succeeds but the build misses JSON or text files | E-5 and E-6 (include filter, a test) and the PCK probe's file list (E-8 layer 1) fail loudly, with the file named. |
+| `DirAccess` folder listings behave differently inside a PCK (dialogue and NPC folders) | The PCK probe runs the real folder loaders on the packaged data and compares ids and counts to the source tree; the exported-binary boot exercises them again. If either fails it is a game-side issue: stop and report (not mine to patch). |
+| The editor binary does not honor `--main-pack` the way E-8 assumes | T3 checks this first with a trivial probe; fallback is a throwaway scene in scratch that loads the pack with `ProjectSettings.load_resource_pack`. |
+| The macOS play check (computer-use keys) is not permitted or fails | Reported as unverified, with a request for a one-minute manual check from the owner; never reported as passed. |
 | The exported macOS app is blocked by Gatekeeper on another machine | Documented workaround in `exports.md` (E-4); local runs from the terminal are unaffected. |
 | The web build is slow or stutters (single-threaded) | Recorded, not fixed here. It is the OQ-D3 trade-off. |
 | `--write-movie` or `--quit-after` is unsupported in an export template | Detected in T8; I report it as unverified and use the fallbacks in E-8. |
-| The suite hits the alarm | E-9: grouped runs, and the alarm change is raised, not made. |
+| A suite group hits the alarm | E-9: that is a failure; split the group further, never raise the alarm. |
 
 ## 10. Acceptance (for the PR)
 
-1. A fresh clone of the branch goes through all six steps in §5 with exit 0 and the expected output, with times and sizes recorded.
+1. A fresh clone of the branch goes through all seven steps in §5 with exit 0 and the expected output, with times and sizes recorded.
 2. `export_presets.cfg` has the two presets; `git status` after the chain is clean (no `builds/`, no credentials, no generated files tracked).
 3. `tests/core/test_export_presets.gd` passes and fails when I deliberately remove `*.json` from the include filter (shown once).
-4. The exported macOS build and the web build each boot with no error lines.
+4. The exported macOS build and the web build each boot with no error lines, **a movement key changes the player's cell and E opens a dialogue in each** (or the macOS result is reported unverified, with the reason). The PCK probe's measured JSON behavior (omitted or included, with and without the filter) and the dialogue/NPC folder loads are in `exports.md`.
 5. `exports.md` lists what an export needs, the timings, the known limits and the E2 steps.
 6. OQ-D3 is resolved, OQ-D6 and OQ-D5 are updated honestly, and the DECISIONS rows exist.
 7. No path outside the integrator's list is touched: `git diff --stat main...feat/exports-e1` shows only §4.
 
-## 11. Decisions I need from you now
+## 11. Questions
 
-1. **OK to download and install the 4.7.2 export templates** (1.19 GiB, SHA-512 verified, into `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`)? I will not run it until you say yes.
-2. **Approve this `design.md`**, including E-4 (unsigned, placeholder bundle id), E-5 (the exclude list) and E-9 (grouped suite runs, no change to CLAUDE.md).
-3. **`export-check.sh`: keep it or docs only?** (default: keep it).
-4. **CI:** defer (recommended) or schedule after E2?
+None open. The four questions from the first draft were answered at checkpoint 1 (§0 items 1 to 4). The template download is approved but **waits for checkpoint 2** (the plan), and nothing is installed or implemented before it.
