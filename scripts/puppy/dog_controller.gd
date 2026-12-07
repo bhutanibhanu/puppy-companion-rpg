@@ -232,7 +232,7 @@
 ##    ignored with a push_warning (no notice either). An NPC dog ignores every discovery. Non-discovery
 ##    targets run the notice path exactly as before.
 ##    `_react_to_discovery` acts only when `_new_behavior_allowed()`, the dog is placed on its leader's
-##    grid and not held, no discovery sequence runs (`_discovery_busy`, always false until T11 sets it), and
+##    grid and not held, no discovery sequence runs (`_discovery_busy`), and
 ##    the first cell is within follow.leash_max (Manhattan). Otherwise it returns false and changes nothing
 ##    (no emote, no turn). When it acts it reads PuppyNeeds.discovery_plan(Confidence, brain.is_stressed(),
 ##    the puppy's temperament, needs), turns toward the first cell (no-op mid-step), shows the plan's
@@ -240,8 +240,43 @@
 ##    plan.hop (playful), starts the visual hop AFTER react() (react() stops a running hop; that hop is
 ##    exempt from tick()'s "no hop outside IDLE" rule, `_reaction_hop`). It returns true. Repeat reactions
 ##    are allowed (each E may react again). This watch reaction moves nothing, holds nothing and writes no
-##    stat or flag. When plan.go is true it then calls the HOOK `_start_investigation(target, plan)`, a
-##    stub in this task (T11 fills it with the hold, the step, the sniff and the once-only reward).
+##    stat or flag. When plan.go is true it then calls `_start_investigation(target, plan)` (T11, below).
+##  - Investigation sequence (T11, design.md §4.4, owner corrections C2 and C3). A TICK-DRIVEN state machine:
+##    no await, no tween, no Timer node. Everything advances in tick(dt) (before _tick_brain, on every tick)
+##    and in the dog mover's step_finished, so nothing can outlive the node and tests are deterministic.
+##    OWNERSHIP: it takes the hold with `_hold_for("discovery")` (nothing happens if the puppy is already
+##    held, by anyone) and gives it back only through `_release_own("discovery")`. The private record (target
+##    id, discovery cell, rest cell = the dog's cell when it started, captured `_seq_id`, phase, phase timer,
+##    elapsed, the go emote, reward done) is "live" only while `_discovery_busy`, the captured `_seq_id` is the
+##    current one, the brain is held and `_hold_owner` is "discovery". `_cancel_sequences()` clears it.
+##    PHASES: DELAY (waits plan.watch_s, the watch reaction already showed; a mid-step dog finishes its step
+##    first) -> STEP_OUT (ONE step, `PuppyBrain.choose_investigate_cell`: a cell the idle sniff may use, within
+##    2 of the player, that strictly reduces the distance to the discovery; held action "approach"; no cell or a
+##    refused step ENDS the attempt as BLOCKED) -> SNIFF (on the step's step_finished, behavior.json
+##    timing.sniff_s, shows the plan's go emote) -> at its END, in ONE synchronous block and only while live:
+##    if `puppy.discovered.<interaction_id>` is not already true, write that flag and apply
+##    {"confidence": +discovery.confidence_gain} through `_puppy_state().apply` (the flag and that stat, once,
+##    nothing else). This is the ONLY place the flag is written; a repeat of a flagged id runs everything
+##    except the reward. -> STEP_BACK (held action "retreat", back to the rest cell if it is adjacent and free,
+##    else skipped) -> `_release_own("discovery")`.
+##    INTERRUPTIONS, each ends the sequence with NO reward unless the reward block already ran (a cancel
+##    after it keeps the reward) and never releases a hold this lane does not own:
+##      foreign hold(): ownership moves to "external", the sequence is cleared, the hold is KEPT;
+##      foreign release(): released as asked, sequence cleared;
+##      setup_follow / follow_player / attach / detach, leaving the tree: sequence cleared (_end_hold etc.);
+##      scene change: the internal hold is released first (T8), nothing stays HELD into the next world;
+##      the encounter becoming active (checked each tick) or the player leaving the leash / the leader freed
+##        (Manhattan from the dog to `_held_leader` > follow.leash_max): `_release_own`, no shrug;
+##      failed movement (no cell, a refused step, a step that never finishes: elapsed > discovery.max_total_s):
+##        BLOCKED = `_release_own`, a short `curious` shrug, no flag, no stat, `_discovery_busy` false so the
+##        player can try again. Past the reward, a timeout just ends quietly (the reward stands).
+##    SNIFF IN PLACE: when STEP_OUT would start and the dog is already adjacent to the discovery cell
+##    (Manhattan <= 1), it does not step and it is NOT blocked: it turns toward the discovery and sniffs where
+##    it stands (same sniff_s, same reward block at the end of the sniff, same interruptions). Its rest cell is
+##    its own cell, so there is no STEP_BACK and `_release_own("discovery")` follows the reward directly. A dog
+##    that is NOT adjacent and has no strictly closer allowed cell (wall, boxed in) still ends BLOCKED.
+##    A second E while busy is ignored (_react_to_discovery). A playful puppy's `!` hop is restarted after the
+##    hold (taking the hold stops a hop); an external hold() stops it.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -282,6 +317,12 @@ const OWNER_EXTERNAL: String = "external"
 const OWNER_DISCOVERY: String = "discovery"
 const OWNER_HOMECOMING: String = "homecoming"
 const INTERNAL_OWNERS: Array[String] = [OWNER_DISCOVERY, OWNER_HOMECOMING]
+## The investigation's phases (see the header).
+enum DiscoveryPhase { NONE, DELAY, STEP_OUT, SNIFF, STEP_BACK }
+## The flag the once-only reward writes: puppy.discovered.<interaction_id>.
+const DISCOVERED_FLAG_PREFIX: String = "puppy.discovered."
+## Float slack for the phase timers.
+const EPSILON: float = 0.000001
 ## The PoseCue bar: the lower half of the 16x16 Body cell, a flat dark graybox cue.
 const POSE_CUE_NAME: String = "PoseCue"
 const POSE_CUE_POSITION: Vector2 = Vector2(-8, 0)
@@ -342,7 +383,17 @@ var _hold_owner: String = ""  # who owns the current hold (see the header)
 var _seq_id: int = 0  # bumped whenever an internal sequence starts or is cancelled (see the header)
 var _kneel_cd: float = 0.0  # seconds left on the kneel cooldown (T9)
 var _kneel_feedback_cd: float = 0.0  # seconds before the next cooling feedback line may show (T9)
-var _discovery_busy: bool = false  # a discovery sequence runs (always false until T11 sets it)
+var _discovery_busy: bool = false  # a discovery sequence runs (see the header; cleared by _cancel_sequences)
+var _disc_id: String = ""  # the live investigation's discovery interaction_id
+var _disc_cell: Vector2i = NO_CELL  # the discovery's first cell
+var _disc_rest: Vector2i = NO_CELL  # the dog's cell when the investigation started
+var _disc_seq: int = -1  # the `_seq_id` the investigation captured
+var _disc_phase: int = DiscoveryPhase.NONE
+var _disc_timer: float = 0.0  # seconds left in a DELAY or SNIFF phase
+var _disc_elapsed: float = 0.0  # seconds since the investigation started
+var _disc_go_emote: String = ""
+var _disc_step_pending: bool = false  # the dog's own investigation step is under way
+var _disc_rewarded: bool = false  # the reward block already ran
 var _reaction_hop: bool = false  # the running hop is a discovery reaction (exempt from tick()'s IDLE-only stop)
 
 
@@ -629,6 +680,7 @@ static func target_cells(target: Node) -> Array[Vector2i]:
 func tick(dt: float) -> void:
 	_kneel_cd = maxf(0.0, _kneel_cd - dt)
 	_kneel_feedback_cd = maxf(0.0, _kneel_feedback_cd - dt)
+	_tick_discovery(dt)
 	_update_conditions()
 	_tick_brain(dt)
 	_sync_pose()
@@ -676,6 +728,7 @@ func hold() -> void:
 			_cancel_sequences()
 			brain.set_held_action("hold")
 			_plan_pose = ""
+			_stop_hop()  # a held puppy never hops on its own (the playful watch hop ends)
 			_sync_pose()
 		return  # otherwise keeps the held action, the remembered leader and the signal quiet
 	_take_hold()
@@ -758,9 +811,11 @@ func _release_own(owner: String) -> bool:
 
 
 ## Ends every internal sequence: every step or timer that captured the old `_seq_id` does nothing
-## from now on. Later tasks clear their own sequence state here.
+## from now on, and the discovery investigation's record is cleared. Later tasks clear their own
+## sequence state here.
 func _cancel_sequences() -> void:
 	_seq_id += 1
+	_clear_discovery()
 
 
 ## Forgets the hold's owner and cancels sequences (the hold itself is the caller's business).
@@ -1158,6 +1213,15 @@ func _on_dog_step_started(_from: Vector2i, _to: Vector2i) -> void:
 
 func _on_dog_step_finished(_cell: Vector2i) -> void:
 	_own_step = false
+	if _disc_step_pending and _discovery_live():
+		_disc_step_pending = false
+		if _disc_phase == DiscoveryPhase.STEP_OUT:
+			_disc_phase = DiscoveryPhase.SNIFF
+			_disc_timer = data.get_timing("sniff_s")
+			react(_disc_go_emote)
+		elif _disc_phase == DiscoveryPhase.STEP_BACK:
+			_end_discovery(false)  # back on the rest cell: the investigation is over
+		return
 	if _sniff_back_step:
 		_sniff_back_step = false
 		brain.end_activity("sniff")  # back on the rest cell: the sniff is over
@@ -1237,10 +1301,153 @@ func _react_to_discovery(target: Node) -> bool:
 	return true
 
 
-## HOOK for T11: the investigation of a discovery whose plan says `go` (hold, wait the style delay, one
-## step, sniff, reward once, retreat, release). A stub in T10: this task shows only the watch reaction.
-func _start_investigation(_target: Node, _plan: Dictionary) -> void:
-	pass
+## The investigation of a discovery whose plan says `go` (see the header): takes the hold and records the
+## sequence; tick() and the step_finished handler run it. Nothing happens when the puppy is already held.
+func _start_investigation(target: Node, plan: Dictionary) -> void:
+	var raw_id: Variant = target.get("interaction_id")
+	var cells: Array[Vector2i] = target_cells(target)
+	if not raw_id is String or (raw_id as String).is_empty() or cells.is_empty():
+		return
+	if not _hold_for(OWNER_DISCOVERY):
+		return
+	_discovery_busy = true
+	_disc_id = raw_id
+	_disc_cell = cells[0]
+	_disc_rest = get_mover().cell
+	_disc_seq = _seq_id
+	_disc_phase = DiscoveryPhase.DELAY
+	_disc_timer = float(plan["watch_s"])
+	_disc_elapsed = 0.0
+	_disc_go_emote = str(plan["go_emote"])
+	_disc_step_pending = false
+	_disc_rewarded = false
+	if bool(plan["hop"]):
+		_hop()  # taking the hold stopped the watch hop; it is part of the playful reaction
+		_reaction_hop = _hop_tween != null
+
+
+## True while the investigation record is the live sequence and this lane owns the hold.
+func _discovery_live() -> bool:
+	return _discovery_busy and _disc_seq == _seq_id and brain.is_held() and _hold_owner == OWNER_DISCOVERY
+
+
+## Forgets the investigation record (never touches the hold).
+func _clear_discovery() -> void:
+	_discovery_busy = false
+	_disc_id = ""
+	_disc_cell = NO_CELL
+	_disc_rest = NO_CELL
+	_disc_seq = -1
+	_disc_phase = DiscoveryPhase.NONE
+	_disc_timer = 0.0
+	_disc_elapsed = 0.0
+	_disc_go_emote = ""
+	_disc_step_pending = false
+	_disc_rewarded = false
+
+
+## Ends a live investigation: gives this lane's own hold back (never anyone else's) and clears the record.
+## `shrug` is the BLOCKED answer: a short `curious` reaction, nothing written.
+func _end_discovery(shrug: bool) -> void:
+	_release_own(OWNER_DISCOVERY)
+	_clear_discovery()
+	if shrug:
+		react("curious")
+
+
+## Advances the investigation by `dt` (see the header). Runs at the top of every tick(), before the brain.
+func _tick_discovery(dt: float) -> void:
+	if not _discovery_busy:
+		return
+	if not _discovery_live():
+		_clear_discovery()  # a stale record (nothing cancelled it): never act on it
+		return
+	if _encounter_active() or not _leader_within_leash():
+		_end_discovery(false)
+		return
+	_disc_elapsed += dt
+	if _disc_elapsed > needs.get_discovery("max_total_s"):
+		_end_discovery(not _disc_rewarded)  # BLOCKED, unless the reward already stands
+		return
+	match _disc_phase:
+		DiscoveryPhase.DELAY:
+			_disc_timer -= dt
+			if _disc_timer <= EPSILON:
+				_begin_step_out()
+		DiscoveryPhase.SNIFF:
+			_disc_timer -= dt
+			if _disc_timer <= EPSILON:
+				_finish_sniff()
+
+
+## The player (the remembered leader) is still there and within the leash of the dog.
+func _leader_within_leash() -> bool:
+	var leader: GridMover = _held_leader
+	if not is_instance_valid(leader) or leader.get_grid() == null:
+		return false
+	return WorldGrid.manhattan(get_mover().cell, leader.cell) <= follow.leash_max
+
+
+## DELAY is over: the one step toward the discovery. A dog still finishing its previous step waits for it.
+func _begin_step_out() -> void:
+	var mover: GridMover = get_mover()
+	if mover.is_moving():
+		return  # try again next tick (max_total_s bounds the wait)
+	var grid: WorldGrid = mover.get_grid()
+	if grid == null:
+		_end_discovery(true)
+		return
+	if WorldGrid.manhattan(mover.cell, _disc_cell) <= 1:
+		# Already beside the discovery: no step, not blocked. Sniff in place (the rest cell is this cell,
+		# so STEP_BACK has nothing to do and the sequence ends right after the reward).
+		_turn(facing_toward(mover.cell, _disc_cell))
+		brain.set_held_action("approach")
+		_disc_phase = DiscoveryPhase.SNIFF
+		_disc_timer = data.get_timing("sniff_s")
+		react(_disc_go_emote)
+		return
+	var cell: Vector2i = PuppyBrain.choose_investigate_cell(grid, mover.cell, _held_leader.cell,
+			follow.excluded_cells, self, _disc_cell)
+	if cell == NO_CELL:
+		_end_discovery(true)
+		return
+	_disc_phase = DiscoveryPhase.STEP_OUT
+	brain.set_held_action("approach")
+	_disc_step_pending = true  # set first: outside the tree the step finishes inside try_step
+	if not mover.try_step(cell - mover.cell):
+		_disc_step_pending = false
+		_end_discovery(true)
+
+
+## The sniff is over: the reward in ONE synchronous block (the live check above is this same tick), then
+## the way back. The flag and Confidence are written here and nowhere else.
+func _finish_sniff() -> void:
+	if not _discovery_live():
+		return
+	var flag: String = DISCOVERED_FLAG_PREFIX + _disc_id
+	var done: Variant = GameState.get_flag(flag, false)
+	if not (done is bool and done):
+		GameState.set_flag(flag, true)
+		_puppy_state().apply({"confidence": needs.get_discovery("confidence_gain")})
+	_disc_rewarded = true
+	_begin_step_back()
+
+
+## Back to the rest cell if it is adjacent and free, else the investigation just ends here.
+func _begin_step_back() -> void:
+	_disc_phase = DiscoveryPhase.STEP_BACK
+	brain.set_held_action("retreat")
+	var mover: GridMover = get_mover()
+	var grid: WorldGrid = mover.get_grid()
+	var rest: Vector2i = _disc_rest
+	if grid == null or mover.is_moving() or rest == NO_CELL or not TrailFollow.is_adjacent(mover.cell, rest) \
+			or grid.is_blocked(rest, self):
+		_end_discovery(false)
+		return
+	_disc_step_pending = true  # set first: outside the tree the step finishes inside try_step
+	if not mover.try_step(rest - mover.cell):
+		_disc_step_pending = false
+		_end_discovery(false)
 
 
 func _on_brain_state_changed(old_state: int, new_state: int) -> void:

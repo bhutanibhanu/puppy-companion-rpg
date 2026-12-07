@@ -97,6 +97,7 @@
 ## leader's cell, not excluded (doors), not blocked for the dog (solid, occupied, out of bounds)
 ## and within Manhattan 2 of the leader (TrailFollow's bridge can always walk it back while the
 ## rest cell is free). NO_CELL when none: the controller then reports sniff_result(false).
+## choose_investigate_cell() applies the same rules to a discovery's one step (see its comment).
 ##
 ## Extensibility (owner clarification 4): tick() matches on the base state and calls one handler
 ## per state (_tick_follow, _tick_idle, _tick_held). A later milestone can add base states (e.g.
@@ -381,14 +382,41 @@ static func choose_sniff_cell(grid: WorldGrid, dog_cell: Vector2i, leader_cell: 
 	var start: int = posmod(index, count)
 	for i: int in count:
 		var candidate: Vector2i = dog_cell + WorldGrid.DIRECTIONS_4[(start + i) % count]
-		if candidate == leader_cell or candidate in excluded:
-			continue
-		if grid.is_blocked(candidate, actor):
-			continue
-		if WorldGrid.manhattan(candidate, leader_cell) > SNIFF_MAX_LEADER_DISTANCE:
+		if not _sniff_cell_allowed(grid, candidate, leader_cell, excluded, actor):
 			continue
 		return candidate
 	return NO_CELL
+
+
+## The one investigation step toward `target_cell` (puppy-m2 T11, a discovery): among the cells
+## choose_sniff_cell() allows (not the leader's cell, not an excluded door cell, not blocked for the
+## dog, within SNIFF_MAX_LEADER_DISTANCE of the leader) the one that strictly reduces the Manhattan
+## distance to `target_cell`; the lowest resulting distance wins, ties go to the first in
+## WorldGrid.DIRECTIONS_4 order. NO_CELL when none does (also when the dog is already on the target).
+## Pure and deterministic.
+static func choose_investigate_cell(grid: WorldGrid, dog_cell: Vector2i, leader_cell: Vector2i,
+		excluded: Array[Vector2i], actor: Object, target_cell: Vector2i) -> Vector2i:
+	var best: Vector2i = NO_CELL
+	var best_distance: int = WorldGrid.manhattan(dog_cell, target_cell)
+	for dir: Vector2i in WorldGrid.DIRECTIONS_4:
+		var candidate: Vector2i = dog_cell + dir
+		if not _sniff_cell_allowed(grid, candidate, leader_cell, excluded, actor):
+			continue
+		var distance: int = WorldGrid.manhattan(candidate, target_cell)
+		if distance < best_distance:
+			best = candidate
+			best_distance = distance
+	return best
+
+
+## The rules every sniff or investigation cell must meet (see choose_sniff_cell()).
+static func _sniff_cell_allowed(grid: WorldGrid, candidate: Vector2i, leader_cell: Vector2i,
+		excluded: Array[Vector2i], actor: Object) -> bool:
+	if candidate == leader_cell or candidate in excluded:
+		return false
+	if grid.is_blocked(candidate, actor):
+		return false
+	return WorldGrid.manhattan(candidate, leader_cell) <= SNIFF_MAX_LEADER_DISTANCE
 
 
 # --- Per-state handlers (one per base state; add new states here) ------------------------------
