@@ -17,15 +17,15 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 - [x] T5 (8e69025) — Controller: injectables and the encounter probe (suspension plumbing)
 - [x] T6 (0c8aef6) — Controller: needs conditions, poses, `PoseCue` (published art interface)
 - [x] T7 (1ca5ebf) — Controller: walking Energy drain
-- [ ] T8 — Controller: explicit hold ownership
-- [ ] T9 — Controller: kneel to reassure, with cooldown feedback
-- [ ] T10 — Controller: discovery plan and the watch reaction
-- [ ] T11 — Controller: the investigation sequence, reward and every interruption
-- [ ] T12 — Controller: recognition scan
-- [ ] T13 — Controller: `play_homecoming`, the bed cell and `get_rest_toward`
-- [ ] T14 — `Leash` helper (Option A)
-- [ ] T15 — `LeashLine`: the outdoor line
-- [ ] T16 — Encounter suspension coverage with the real director
+- [x] T8 (b04c061) — Controller: explicit hold ownership
+- [x] T9 (42ac8c5) — Controller: kneel to reassure, with cooldown feedback
+- [x] T10 (2a2f071) — Controller: discovery plan and the watch reaction
+- [x] T11 (316a1ed) — Controller: the investigation sequence, reward and every interruption
+- [x] T12 (c653f60) — Controller: recognition scan
+- [x] T13 (faf8879) — Controller: `play_homecoming`, the bed cell and `get_rest_toward`
+- [x] T14 (15f51ec) — `Leash` helper (Option A)
+- [x] T15 (e2eedd6) — `LeashLine`: the outdoor line
+- [x] T16 (db83287) — Encounter suspension coverage with the real director
 - [ ] T17 — Integration with the real `Main`: boot smoke and a movie-mode capture
 - [ ] T18 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
 - [ ] T19 — DEV_STATUS and final verification (suite, boot smoke, ownership check)
@@ -180,7 +180,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `setup_follow` / `follow_player` / `attach_to_player` (`_end_hold`), `detach_from_player()`, `_exit_tree` and a scene change SHALL clear the owner and bump `_seq_id`. The scene-change path for an **external** hold stays exactly as puppy-m1 built it (the puppy stays HELD in the new world).
   - Every pre-existing hold, release, approach, retreat and release-path test passes unchanged (`test_dog_hooks.gd`, `test_dog_release_path.gd`).
 - **Tests:** transfer from each internal owner, `_release_own` with the wrong owner is a no-op, release by an external caller, a stale `_seq_id` step does nothing, re-bind clears, scene change with an external hold keeps HELD, repeated `hold()` unchanged.
-- **Status:** todo
+- **Status:** done (b04c061)
 
 ### T9 — Controller: kneel to reassure, with cooldown feedback
 - **Goal:** E within 2 cells lowers Stress once per cooldown, never beats another interaction, and never looks broken.
@@ -195,7 +195,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - During an active encounter the press is entirely silent (no feedback, no cooldown spent).
   - `kneel() -> bool` is the same entry point driven by E and public for tests: true only when a relief was applied.
 - **Tests:** relief at Bond 0, 50, 100, stat snapshot proving only Stress moved, cooldown from `tick`, feedback shown once then rate-limited then shown again after 4 s, **a recorded stat snapshot before and after the feedback proving no change**, no digit in any shown text, cooldown not extended by presses, a prop, an NPC and an interact door in front each win and leave the event unhandled, locked input, echo, already-handled, out of range (3 cells), gate before and after `day1.met_puppy`, held puppy, NPC dog, encounter active, Stress 0.
-- **Status:** todo
+- **Status:** done (42ac8c5)
 
 ### T10 — Controller: discovery plan and the watch reaction
 - **Goal:** React to a discovery in the temperament's style. This task never moves the puppy and never awards anything.
@@ -208,7 +208,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - When `go` is true this task only starts the plan (T11 runs it). Until T11 lands, `go` shows the watch reaction, so the task is complete and green on its own.
   - The temperament styles differ visibly in emote and timing (AC-2), and `go` is identical across temperaments for equal stats.
 - **Tests:** each temperament's turn and emote, a non-discovery target keeps the notice path, a discovery with no id, no cell, out of leash, held puppy, NPC dog, encounter active, a second call while a reaction runs, stressed puppy watches only, low Confidence watches only, equal stats give the same `go` for all three temperaments.
-- **Status:** todo
+- **Status:** done (2a2f071)
 
 ### T11 — Controller: the investigation sequence, reward and every interruption
 - **Goal:** When the plan says go, walk out, sniff, return, and award once only after a completed investigation, with every interruption handled.
@@ -223,7 +223,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A second E on a discovery while one sequence runs is ignored.
   - All timers and tweens are bound to the dog and die with it (`_exit_tree`). No `await` outlives the node.
 - **Tests:** a full run for each temperament (the reward lands once at the sniff's end, flag and Confidence both, nothing before), the repeat, the blocked first step (nothing written, retry works), timeout, **every row of the design §4.4 interruption table** each asserting: the hold state, who releases, no reward unless completed, no stray timer after (advance the clock 10 s and check nothing moved), the foreign-`hold()` case asserting the puppy is still HELD and still held after a long tick, a scene change mid-sequence leaves nothing HELD, the sequence never leaves the leash, grid occupancy consistent after each, `GameState` restored.
-- **Status:** todo
+- **Status:** done (316a1ed)
 
 ### T12 — Controller: recognition scan
 - **Goal:** The recognition emote for familiar people and dogs, within its existing scope.
@@ -236,7 +236,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **Read-only:** `GameState.npcs` and every flag are byte-identical before and after. No hesitation row, no stat change.
   - NPC dogs, held puppies, an unattached dog and an active encounter do nothing.
 - **Tests:** each familiarity level for a person and a dog, subject naming, the highest level across two records, once per sighting, leaving and re-arming (before and after 30 s), a reaction already running wins, `GameState.to_dict()` equal before and after, NPC dog, held, encounter active, an NPC that frees mid-scan.
-- **Status:** todo
+- **Status:** done (c653f60)
 
 ### T13 — Controller: `play_homecoming`, the bed cell and `get_rest_toward`
 - **Goal:** The homecoming poses of AC-9, called by day-flow, with the bed as the temporary resting place.
@@ -250,7 +250,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `get_rest_toward() -> Vector2i` is the unit direction to the bed while resting there, else `Vector2i.ZERO`.
   - `describe()` returns `pose_lie_down` / `pose_sit` text while posed. Nothing shows a number.
 - **Tests:** each row and the tie-breaks (stress+tired → stress wins, tired + curious → tired wins), every temperament in row 3, the walk (cells, timing, arrival), fallbacks (no marker, blocked, too far), `get_rest_toward` values, interruption by a foreign `hold()`/`release()`/scene change, `release()` restores FOLLOW, the same puppy at stress 49/50 and energy 30/31, grid occupancy consistent, called twice, encounter active, NPC dog.
-- **Status:** todo
+- **Status:** done (faf8879)
 
 ### T14 — `Leash` helper (Option A)
 - **Goal:** The puppy-owned helper and the single-writer flag.
@@ -265,7 +265,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **`day1.has_leash` keeps meaning "collected":** a test attaches and detaches many times and asserts `day1.has_leash` is unchanged each time.
   - The flag round-trips through `GameState.to_dict()` / `from_dict()` and a JSON trip as a Bool, and `new_game()` clears it.
 - **Tests:** each call, each guard, idempotence, junk values, `day1.has_leash` untouched, the source scan, save round trip, `new_game` clears.
-- **Status:** todo
+- **Status:** done (15f51ec)
 
 ### T15 — `LeashLine`: the outdoor line
 - **Goal:** Draw the leash outdoors without changing following.
@@ -277,7 +277,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **Following is unchanged:** with the leash attached and detached, a scripted walk produces the identical trail, cells, swap behavior and `leash_max`. `TrailFollow` is untouched (`git diff` shows no change to `trail_follow.gd`).
   - No `.tscn` edit. Occupancy is untouched (the line has no collision and no grid presence).
 - **Tests:** visibility matrix (attached x scene x placed x switch), the endpoints follow both actors, identical walk with and without the leash (cells and trail compared step by step), NPC dog has none, `trail_follow.gd` unchanged.
-- **Status:** todo
+- **Status:** done (e2eedd6)
 
 ### T16 — Encounter suspension coverage with the real director
 - **Goal:** Prove owner correction C1 against the real encounter, with the puppy unheld.
@@ -290,7 +290,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The encounter's own outcome Energy and Stress effects apply exactly once and are not altered by this lane (an outcome's stat snapshot equals the encounter-only run).
   - The same cases pass through the injected `encounter_probe`, so the suite does not depend on the fixture alone.
 - **Tests:** the cases above with both the real director and the probe, one per behavior, plus the resume case and the exactly-once stat check.
-- **Status:** todo
+- **Status:** done (db83287)
 
 ### T17 — Integration with the real `Main`: boot smoke and a movie-mode capture
 - **Goal:** Everything works in the booted game, and the visible parts read in the graybox.
