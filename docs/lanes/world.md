@@ -320,3 +320,11 @@ view) showed:
 - **puppy-m2:** key your discovery behaviour and reward on the group `discovery` and the id, as in the seam above. Nothing
   else is needed from world.
 - **npc:** none required. OQ-D17 asks whether Emma's bubble should defer to an open dialogue.
+
+## Follow-ups from QA round 1 (world-m2, 2026-12-06, both reviewers SHIP, none blocking)
+
+Carry these into the next world milestone or the integration. Nothing in play reaches them today. Full text: `docs/features/world-m2/qa.md`.
+- **Tests to add:** `ParkArrival` detach and re-add (a router rollback: pending cancelled, the signal disconnected, reconnected on re-entry, the cached region reused); the scene's own `ParkArrival` against the real autoloads; an encounter becoming active mid-pending while an unrelated dialogue is open; leaving and re-entering the park while a blocker holds; an empty park interior (entrance marker missing); freeing or swapping the neighborhood while a discovery or arrival dialogue is awaiting completion (no error, no leaked lock, no stray flag).
+- **Hardening, optional:** `Discovery._exit_tree` frees its sprites with `free()` when queued for deletion. Prefer `queue_free()` if a Discovery is ever freed alone inside a live world. `ParkArrival.is_safe()` reads the `GameState` autoload lock whatever `state` is injected (documented, guarded in the tests).
+- **Test strictness:** `tests/world/test_world_interactables.gd` `_first_data_speaker()` reads the expected speaker from the data it plays. Pin `""` for the old props and `"Sign"` for the park sign to keep it strict (`test_walk_flow` already pins `"Sign"`).
+- **When art-pass-1 PR 2 lands:** verify the in-game Credits panel carries the Frakassets attribution and a true changes statement for the five discovery sheets (unmodified), and that art's request R1 (ground under `object:discovery_*`) is done.

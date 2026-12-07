@@ -6,7 +6,7 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 Give the walk to the park its content: five animal discoveries (Interactables with a dialogue and a once-only flag), a park sign, a park-arrival moment that waits for a safe time, and a route that reads as a route, all on the graybox, without touching Emma, the encounter, the puppy or tile rendering.
 
 ## Files changed
-`git diff --shortstat main...feat/world-m2`: 67 files changed, 28986 insertions(+), 19 deletions(-). Of those, 15 are imported art files (`assets/discoveries/`, two JSON frame files hold about 9,800 lines) and about 3,600 lines are code, data and tests (`git diff --stat main...feat/world-m2 -- scripts tests data scenes`: 32 files).
+`git diff --shortstat main...feat/world-m2` at the time of writing: 67 files changed (68 after this handoff commit). Of those, 15 are imported art files (`assets/discoveries/`, two JSON frame files hold about 9,800 lines) and about 3,600 lines are code, data and tests (`git diff --stat main...feat/world-m2 -- scripts tests data scenes`: 32 files).
 
 Code and scene: `scripts/world/discovery.gd`, `park_arrival.gd`, `park_region.gd` (new, with `.uid`), `scenes/world/neighborhood.tscn`, `data/maps/neighborhood.json` (8 cells re-charred, 7 legend entries, no tile id added).
 Data: `data/dialogue/walk.json` (new file in the dialogue lane's folder, a listed cross-lane change).
