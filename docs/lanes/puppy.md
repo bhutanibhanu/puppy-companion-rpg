@@ -437,7 +437,7 @@ New files, with their test method counts:
 - `test_needs_data.gd` 27, `test_puppy_needs.gd` 21, `test_brain_conditions.gd` 30, `test_dog_needs.gd` 19, `test_dog_encounter_probe.gd` 22,
   `test_dog_poses.gd` 19, `test_dog_hold_ownership.gd` 16, `test_dog_kneel.gd` 22, `test_dog_discovery.gd` 43, `test_dog_recognition.gd` 23,
   `test_dog_homecoming.gd` 34, `test_dog_path.gd` 10, `test_leash.gd` 17, `test_leash_line.gd` 30, `test_dog_encounter_suspension.gd` 5
-  (includes the real director with the puppy unheld), `test_puppy_m2_boot.gd` 2 (the real `Main`).
+  (includes the real director with the puppy unheld), `test_puppy_m2_boot.gd` 3 (the real `Main`, including a check against world-m2's real discovery nodes).
 - Changed (puppy-owned): `test_behavior_data.gd` (the dog kinds, the kneel section, the unchanged old kinds) and `test_puppy_brain.gd` (the
   describe-key reachability test loops `DOG_EMOTE_KINDS` and covers `idle_lie_down`; the two pose keys are a dog override, not a brain output).
 - Fixtures: `tests/fixtures/puppy/behavior_bad_kneel.json`, `behavior_kneel_missing.json`, `behavior_kneel_wrong_type.json` (new),
@@ -445,8 +445,9 @@ New files, with their test method counts:
 
 ### Status
 
-- T1 to T17 done and committed. T18 (these docs) is this change. T19 (DEV_STATUS and the final ownership check) is next.
-- Suite: **1640 passed, 0 failed**. The full run takes about 115 s of the 120 s alarm, so it was verified as three directory groups (owner-authorized
-  for this lane): `tests/puppy` about 12 s, `tests/encounter` plus `tests/npc` about 99 s, and `tests/core`, `tests/art`, `tests/dialogue`,
-  `tests/world`, `tests/integration` about 6 s. The three counts sum to the full count. A timeout is not a pass (OQ-D16).
+- T1 to T19 done and committed, `origin/main` (world-m2, PR #10) merged in. Verify + QA, fix rounds and `/ship` are still to come.
+- Suite (merged tree, after the import step): **1741 passed, 0 failed**. A single process no longer fits the 120 s alarm, so it was verified as
+  three directory groups (owner-authorized for this lane): `tests/puppy` 478 in about 14 s, `tests/encounter` plus `tests/npc` 814 in about 99 s,
+  and `tests/core`, `tests/art`, `tests/dialogue`, `tests/world`, `tests/integration` 449 in about 10 s. A timeout is not a pass (OQ-D16).
+  The details are in `docs/features/puppy-m2/verification.md`.
 - Boot smoke: exit 0, zero `ERROR` lines (T17). Movie-mode visual check: six scenarios, no code bug (`visual-check.md`).

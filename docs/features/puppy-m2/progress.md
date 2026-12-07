@@ -27,8 +27,8 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 - [x] T15 (e2eedd6) — `LeashLine`: the outdoor line
 - [x] T16 (db83287) — Encounter suspension coverage with the real director
 - [x] T17 (82f4edb) — Integration with the real `Main`: boot smoke and a movie-mode capture
-- [ ] T18 — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
-- [ ] T19 — DEV_STATUS and final verification (suite, boot smoke, ownership check)
+- [x] T18 (7ebbd31) — Sync docs: DECISIONS, OPEN_QUESTIONS, lane notes, technical-design, `lanes.md` §10 rows
+- [x] T19 (this-commit) — DEV_STATUS and final verification (suite, boot smoke, ownership check)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -314,7 +314,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `technical-design.md` puppy row and `lanes.md` §10 (the new `DogController` members, `Leash`, `PuppyNeeds`, the group `discovery` and flag contract) updated additively, listed in the PR.
   - Docs do not change `mvp-plan.md`, any spec, `GAME_DESIGN.md` or `CLAUDE.md`.
 - **Tests:** none (docs). The suite is rerun.
-- **Status:** todo
+- **Status:** done (7ebbd31)
 
 ### T19 — DEV_STATUS and final verification
 - **Goal:** The milestone is recorded and the boundaries are proven.
@@ -327,4 +327,4 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Full suite green with wall time recorded (see plan note 1), boot smoke exit 0 with zero `ERROR` lines, no Godot process left running.
   - Phase set to `built` and committed.
 - **Tests:** none new.
-- **Status:** todo
+- **Status:** done (this-commit)
