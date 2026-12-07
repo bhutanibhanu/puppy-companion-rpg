@@ -279,6 +279,9 @@ func _install_opening() -> void:
 	_opening = OpeningFlow.new()
 	_opening.router = get_router()
 	_opening.ui = ui
+	_opening.dog = _puppy
+	_opening.db = ContentDB.load_default()
+	_opening.game_started.connect(func(ok: bool) -> void: game_started.emit(ok))
 	add_child(_opening)
 
 

@@ -18,7 +18,14 @@ const CreationState := preload("res://scripts/menus/creation_state.gd")
 const CharacterScreen := preload("res://scripts/menus/character_screen.gd")
 const PuppyScreen := preload("res://scripts/menus/puppy_screen.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const ContentDB := preload("res://scripts/core/content_db.gd")
+const DogController := preload("res://scripts/puppy/dog_controller.gd")
+const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
+
+const LOCK_OPENING: String = "opening"
+const HOUSE_SCENE: String = "house"
+const HOUSE_SPAWN: String = "start"
 
 ## The player chose New Game on the title (T8 shows the character screen).
 signal new_game_requested
@@ -26,6 +33,9 @@ signal new_game_requested
 signal credits_requested
 ## The character screen was confirmed (the profile NewGame built). The puppy screen follows.
 signal character_chosen(profile: PlayerProfile)
+## A game's first go_to finished and the opening intro is over: the player can act (`ok` false when the
+## swap failed). Main re-emits it as its own `game_started`.
+signal game_started(ok: bool)
 ## Both creation screens were confirmed: the profile, and the puppy with its temperament already
 ## drawn (once, by NewGame, through the picker). T12 starts the game from this.
 signal creation_finished(profile: PlayerProfile, puppy: PuppyState)
@@ -34,6 +44,10 @@ var router: Node = null
 var ui: Node = null
 var quit: Callable = Callable()
 var picker: Callable = Callable()
+## The puppy node (a DogController) Main created. null in tests that build the flow alone.
+var dog: Node = null
+## The content the puppy is refreshed from (breed and fur colors, temperament flavor). null = load default.
+var db: ContentDB = null
 
 var _title_layer: CanvasLayer = null
 var _title: TitleScreen = null
@@ -43,6 +57,9 @@ var _screen: Control = null
 var _creation: CreationState = null
 var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _beginning: bool = false
+## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
+var _own_hold: bool = false
 
 
 func _init() -> void:
@@ -135,6 +152,76 @@ func _on_character_confirmed(profile: PlayerProfile) -> void:
 
 func _on_puppy_confirmed(puppy: PuppyState) -> void:
 	creation_finished.emit(_profile, puppy)
+	begin_game(_profile, puppy)
+
+
+## Starts a new game from the finished creation: GameState.new_game, the dog refreshed from the new
+## puppy, the first swap into the house, the puppy placed by FirstSpawn and held, then `opening.intro`
+## (a dialogue, so the player cannot act during it), and `game_started(true)` once the lock is gone.
+## The temperament is NOT drawn here: the puppy arrives with the one NewGame drew (spec 08), so calling
+## this again with the same puppy never changes it. A failed swap is reported, `game_started(false)`
+## fires and the title comes back, with no lock left. A second call while one runs does nothing.
+func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
+	if _beginning:
+		return
+	_beginning = true
+	hide_title()
+	_clear_screen()
+	GameState.push_input_lock(LOCK_OPENING)
+	GameState.new_game(profile, puppy)
+	var content: ContentDB = db if db != null else ContentDB.load_default()
+	if dog != null and dog.has_method("refresh_color"):
+		dog.call("refresh_color", content)
+	var ok: bool = await _router().call("go_to", HOUSE_SCENE, HOUSE_SPAWN)
+	if not ok:
+		push_error("OpeningFlow: could not enter %s/%s: %s" % [HOUSE_SCENE, HOUSE_SPAWN, _router().call("get_errors")])
+		GameState.pop_input_lock(LOCK_OPENING)
+		_beginning = false
+		show_title()
+		game_started.emit(false)
+		return
+	_place_and_hold_puppy()
+	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", null)
+	GameState.pop_input_lock(LOCK_OPENING)
+	_beginning = false
+	game_started.emit(true)
+
+
+## True while the opening still holds the puppy (the first meeting has not released it yet).
+func is_holding_puppy() -> bool:
+	return _own_hold and dog != null and bool(dog.call("is_held"))
+
+
+## FirstSpawn (never the player's cell or the one above), then hold. Only a hold taken on an unheld dog
+## is recorded as this flow's own.
+func _place_and_hold_puppy() -> void:
+	if dog == null:
+		return
+	var world: Node = _router().call("get_world")
+	var player: Node = _router().call("get_player")
+	if world == null or player == null:
+		return
+	var player_mover: Object = player.call("get_mover")
+	var grid: Object = world.call("get_grid")
+	if not bool(dog.call("is_held")):
+		dog.call("hold")
+		_own_hold = true
+	var cell: Vector2i = FirstSpawn.choose_cell(grid, player_mover.get("cell"), DogController.door_cells(world), dog)
+	if cell == FirstSpawn.NO_CELL:
+		push_warning("OpeningFlow: no free first cell for the puppy; it stays where it was placed")
+		return
+	var facing: Vector2i = DogController.facing_toward(cell, player_mover.get("cell"))
+	var mover: Object = dog.call("get_mover")
+	if mover.call("place", cell, facing):
+		(dog.get("follow") as Object).call("reset")
+
+
+func _router() -> Node:
+	return router if router != null else SceneRouter
+
+
+func _ui() -> Node:
+	return ui if ui != null else UI
 
 
 ## Puts `screen` on the screen layer, freeing the previous one.

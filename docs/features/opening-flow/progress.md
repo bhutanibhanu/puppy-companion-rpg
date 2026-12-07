@@ -28,7 +28,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T9 — Puppy screen (swatch preview, no temperament)
 - [x] T10 — `FirstSpawn` (the puppy's first cell)
 - [x] T11 — `opening.json` and the `house.leash` wording
-- [ ] T12 — `begin_game`: new game, house, first spawn, intro, control
+- [x] T12 — `begin_game`: new game, house, first spawn, intro, control
 - [ ] T13 — First meeting: target, owned hold, release, separation
 - [ ] T14 — `HomeProgress` and the outing-goal line
 - [ ] T15 — Door gate with real held movement
@@ -187,7 +187,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - At the moment control returns, the puppy SHALL be on a free cell east of the player, adjacent cells and the cell above the player SHALL be unoccupied by it, and `get_input_lock_reasons()` SHALL be empty.
   - No debug overlay and no stat UI SHALL exist in `MENU` mode (asserted by tree scan).
 - **Tests:** a real `Main` in `MENU` mode with injected router (tiny fade), fresh UI, fixed picker; per temperament (0, 1, 2).
-- **Status:** todo
+- **Status:** done (6 tests, 82 opening total; boot smoke clean; game_started fires after the intro (player can act))
 
 ### T13 — First meeting: target, owned hold, release, separation
 - **Goal:** The player walks to the held puppy, presses E, and the meeting completes and hands the puppy back.
