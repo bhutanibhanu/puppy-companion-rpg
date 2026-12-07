@@ -1,6 +1,6 @@
 # Dev status
 
-_Last updated: 2026-12-03 (art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-12-06 (world-m2 built on `feat/world-m2`, awaiting QA and the PR, not on `main`; 2026-12-03: art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`), `npc-m1` (PR #5, `11e07df`), `art-pass-1` PR 1 (PR #8, `94d69e7`), `npc-m2` (PR #7, `57c8405`) and `encounter-emma-cooper` (PR #9, `ce4d24d`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
@@ -51,6 +51,17 @@ sections below and is not on `main`._
   from QA round 1, plus a contact-rollback fix in round 2). **Built on the graybox.** Owner playtest 1 (the debug scene, 2026-11-18) led to fixes (E after F8 mid-conversation, a readable key list, visible Cooper and emotes, teardown closing only its own dialogue). **The owner accepted the fixes on that debug feedback and the reviewers' QA (verifier and Codex SHIP at `a02ee8a`) without another manual retest (2026-12-03).**
   QA record: `docs/features/encounter-emma-cooper/qa.md`. Contract
   changes outside the lane's paths, known limits and merge notes are in `docs/lanes/encounter.md`.
+- **world-m2:** **built on `feat/world-m2`, awaiting QA and the PR (not on `main`).** The walk to the park gets its
+  content (design: `docs/features/world-m2/design.md`, lane notes: `docs/lanes/world.md` "world-m2 as built"): five animal
+  discoveries (hedgehog, cat, duckling, frog, bunny) as `Discovery` Interactables with a once-only flag after their
+  dialogue, a park sign, and a park-arrival moment that waits for any lock, open dialogue or active encounter. 11 tasks
+  built, one commit each, plus this docs sync. **Suite 1393 passed, 0 failed; boot smoke exit 0, 0 `ERROR` lines;** movie-mode
+  capture done. Real-map check: Emma's five route legs are unchanged and all 18 encounter-staging cases keep a stage.
+  **Open items:** (1) art's request **R1** (the tile resolver should draw ground, not the `object` table piece, under the
+  animals) is not on this branch, so the yellow graybox block shows under each animal until it lands (owner accepted it as
+  temporary); (2) the **puppy-m2 seam is not tested end to end** (group `discovery`, `interaction_id`; puppy-m2 is not
+  merged); (3) the discovery, sign and arrival wording is a dev draft for owner review (A-031); (4) Emma's notice bubble
+  can show over the arrival panel (OQ-D17). D-070 to D-072, A-030 and A-031 are `planned (world-m2)`.
 - **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **npc-m2 and art-pass-1 PR 1:** merged (PR #7 and PR #8, 2026-12-03). The merged `main` has the NPC memory and
   world-phase setter, Emma's 0.30 s pace and the 8 s greeting cooldown from the bubble (PD-5 settled), and the scripted art
@@ -79,7 +90,8 @@ early December 2026.
 | camera-fix | — | **deferred** (spec 07 §2) | Reopens only if the southern shake (REMINDERS R3) recurs in playtesting. House framing waits on PD-1 (art chat's comparisons). |
 | art-pass-1 | PR 1 **merged (PR #8, 2026-12-03)**; PR 2 (art integration) **in progress** on `feat/art-pass-1b` | PR 1: one scripted import step proven from a fresh clone (D-060). PR 2: tiles, people, one Retriever (owner review gate), Credits panel, trials | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | **queued for the next free lane slot** (queue #4) | Slice A is on `main`. Export templates aren't installed yet (the templates folder is empty). |
-| puppy-m2, world-m2 | — | **ready; opening prompts issued 2026-12-03** (queue #5, #8) | puppy-m2's design must put PD-4 (leash attachment) to the owner. Prompts: `docs/workflow/lane-prompts.md`. |
+| puppy-m2 | — | **ready; opening prompt issued 2026-12-03** (queue #5) | puppy-m2's design must put PD-4 (leash attachment) to the owner. It owns the dog's discovery reaction and the Confidence reward, keyed on world-m2's group `discovery`. Prompts: `docs/workflow/lane-prompts.md`. |
+| world-m2 | `feat/world-m2` | **built, awaiting QA and the PR** (queue #8) | T1–T11 done, T12 docs sync. Five discoveries, park sign, park arrival, `data/dialogue/walk.json` (draft wording), `assets/discoveries/` + 15 `CREDITS.md` rows. Suite 1393 passed, 0 failed; boot smoke clean. D-070 to D-072, A-030, A-031 `planned (world-m2)`. Listed test edits: `tests/core/test_interactable.gd`, `tests/world/test_world_interactables.gd`. Open: art request R1 (graybox block under the animals), the puppy-m2 seam untested end to end, OQ-D17. Lane notes: `docs/lanes/world.md`. |
 | opening-flow, npc-m3, npc-m4, day-flow, audio-m1 | — | not started (queue #6, #7, #9–#11) | npc-m3 is unblocked (encounter and npc-m2 merged) and waits for a free slot. See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
 
@@ -202,6 +214,28 @@ F8 or a freed controller during the opening conversation no longer leaves Emma's
 Interactable freed); the debug key list is a dark panel without an outline; Cooper is drawn above Emma's tall
 placeholder; the dogs' emotes get a dark backing during the encounter.
 
+## What works: world-m2, the walk to the park (on `feat/world-m2`, not on `main`)
+
+Built on the graybox with real animal sprites. Wording is a dev draft for owner review (A-031).
+
+- **Park sign:** a sign at (9,8), where the sidewalk meets the crosswalk, names the goal (`neighborhood.park_sign`). It
+  is an ordinary Interactable and sets no flag.
+- **Five discoveries:** hedgehog (3,8), cat (11,8), duckling (12,18), frog (7,19), bunny (17,18). Each shows its animal and
+  shadow standing on its cell (idle animation) and plays a two-panel, animal-only dialogue on E. The flag
+  `walk.discovered.<id>` is set once, after the dialogue, and a repeat plays a one-line variant. The dog's own reaction and
+  the Confidence reward are puppy-m2's (not built yet).
+- **Park arrival:** stepping onto the gate plays two neutral panels once (`walk.arrived_park`). If a lock, a dialogue or
+  Emma's encounter is active it waits, and plays when that clears while the player is still in the park. Leaving the park
+  cancels it.
+- **Route:** spawn to the gate is 12 steps. Emma's route and her encounter staging are unchanged by the props (real-map
+  tests).
+- **Not done / open:** a flat yellow graybox `object` block shows under each animal until art's R1 lands (once art's real
+  tiles merge, the same cell would draw art's round-table piece unless R1 is done). The seam with puppy-m2
+  is not tested end to end. Emma's notice bubble can overlap the arrival panel (OQ-D17).
+- **How it is tested:** 10 test files in `tests/world/` (`test_walk_map`, `test_park_region`, `test_walk_route`,
+  `test_walk_content`, `test_discovery`, `test_discovery_assets`, `test_discovery_sprite`, `test_park_arrival`,
+  `test_walk_scene`, `test_walk_flow`) plus a fixture map, and edits to two Interactable-list tests.
+
 ## Architecture (matches the code)
 
 Full module map, scene tree and data flow: [`technical-design.md`](technical-design.md).
@@ -248,6 +282,7 @@ Binary: `/Applications/Godot.app/Contents/MacOS/Godot` (shown as `godot`). macOS
 | `godot --headless --path . -s tests/run_tests.gd` | **307 passed, 0 failed** on `main` (2026-11-10); **412 passed, 0 failed** on `feat/puppy-m1` integrated with that `main`, exit 0 (2026-11-10); **467 passed, 0 failed** on `feat/display-fill` merged with world-m1 `main`, exit 0 (2026-11-11); **467 passed, 0 failed** on `main` after PR #6, exit 0, boot smoke clean (2026-11-10). **593 passed, 0 failed** on `feat/npc-m1` integrated with that `main` (2026-11-11). **593 passed, 0 failed** on `main` after PR #5, exit 0, boot smoke clean (2026-11-11). Expected `push_error` output from error-path tests is normal. **995 passed, 0 failed** on `feat/encounter-emma-cooper` (not merged), exit 0, wall time about 89 s against the 120 s alarm, boot smoke exit 0 with zero `ERROR` lines. **1293 passed, 0 failed** on `feat/encounter-emma-cooper` integrated with `main` (after PR #8) and npc-m2 (PR #7), including the owner-playtest-1 fixes and the integration tests (2026-12-03): import 2 s, suite **110 s** against the 120 s alarm (thin margin, OQ-D16), boot smoke and the encounter test scene exit 0 with no `ERROR` lines. **1293 passed, 0 failed** on `main` after PR #9 (2026-12-03): import 2 s, suite 110 s (alarm 120 s, OQ-D16), exit 0, boot smoke clean. |
 | `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1) | **601 passed, 0 failed** on `feat/art-pass-1` from a fresh clone after the import step (2026-11-17), exit 0; 600 passed, 1 failed without it (the one art message). Boot smoke exit 0, 0 ERROR lines. |
 | `godot --headless --path . -s tests/run_tests.gd` (art-pass-1 PR 1, re-run 2026-12-03 after merging `main` and adding the onboarding docs and `.uid` baseline) | **601 passed, 0 failed**, exit 0, 17 s, after a fresh `.godot/` and the import step (2 s, exit 0). Boot smoke exit 0, 0 ERROR lines, 3 s. Tree clean after the import (the `.uid` and `.import` files are tracked). |
+| `godot --headless --path . -s tests/run_tests.gd` (world-m2, `feat/world-m2`, 2026-12-06) | **1393 passed, 0 failed** (T11 and T12 add no tests), exit 0; boot smoke exit 0, 0 `ERROR` lines; imported once in the worktree (D-060). |
 | `godot --headless --path . -s tests/run_tests.gd -- test_world_grid` | Only files whose path contains the filter. |
 | `godot --headless --path . --quit-after 300` | Boot smoke: exit 0, no `ERROR` lines. |
 | `godot --headless --path . -s tools/make_placeholder_tiles.gd` | Rewrites the reference tile PNG (only after changing the tile table. A test fails while it's stale). |
@@ -354,7 +389,8 @@ overlaps.
 - **Not built (lane work):** stat-driven puppy reactions and off-leash behavior (puppy-m1 built the FSM; off-leash is post-MVP, OQ-G15), observe (Q) and contextual actions
   (Space) outside the Emma encounter, production NPC memory wiring (npc-m3), the other encounters, menus and character
   or puppy creation (Main is a debug quick-start), save files (A-004), art, audio. (world-m1
-  replaces the graybox maps with the first real layouts, still placeholder tiles.)
+  replaces the graybox maps with the first real layouts, still placeholder tiles. world-m2, on its branch only, adds the
+  walk's discoveries and park arrival; the dog's discovery reaction and reward are puppy-m2's.)
 - **Assumptions to revisit:** the door always works, with no feeding/leash gating (A-006,
   OQ-G12). The player can swap with its puppy (A-007, OQ-D10).
 - **Environment:** no export templates installed yet (OQ-D3). No CI (OQ-D5).

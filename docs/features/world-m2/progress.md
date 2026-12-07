@@ -15,8 +15,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T8 (0a097e9) — `ParkArrival` node: pending, deferred, once
 - [x] T9 (36f74aa) — Wire the neighborhood scene and fix the test pins
 - [x] T10 (7695b39) — Integration tests through the real dialogue director
-- [x] T11 — Boot smoke and movie-mode capture
-- [ ] T12 — Docs sync
+- [x] T11 (cf41619) — Boot smoke and movie-mode capture
+- [x] T12 — Docs sync
 - [ ] T13 — Pre-QA hygiene
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -195,7 +195,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - `DEV_STATUS.md` SHALL record the lane, the suite count and the open item R1.
   - No gameplay requirement SHALL be edited (`GAME_DESIGN.md` and `docs/specs/` untouched), and `docs/mvp-plan.md` untouched.
 - **Tests:** none: docs only.
-- **Status:** todo
+- **Status:** done (2026-12-06). `DECISIONS.md` D-070 to D-072, A-030, A-031 (`planned (world-m2)`); `OPEN_QUESTIONS.md` OQ-D17 (Emma's notice bubble over the arrival panel); `DEV_STATUS.md` (world-m2 row, what works, tests, open items); `docs/lanes/world.md` rewritten as built (markers, flags and ids for puppy-m2 and day-flow, contract changes, real-map check, capture notes, open items); `docs/lanes/art.md` (import DONE, R1 OPEN); `docs/technical-design.md` §3 (three script rows). No spec, plan, GAME_DESIGN or workflow file touched.
 
 ### T13 — Pre-QA hygiene
 - **Goal:** the branch is current, owned correctly and green, ready for Verify and QA.
