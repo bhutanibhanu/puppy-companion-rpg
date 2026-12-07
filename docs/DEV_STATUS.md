@@ -1,6 +1,6 @@
 # Dev status
 
-_Last updated: 2026-12-06 (world-m2 built on `feat/world-m2`, awaiting QA and the PR, not on `main`; 2026-12-03: art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
+_Last updated: 2026-12-07 (world-m2 in PR #10 on `feat/world-m2`, QA done (Verifier and Codex both SHIP), awaiting the owner's merge, not on `main`; 2026-12-03: art-pass-1 PR 1 (PR #8), npc-m2 (PR #7) and encounter-emma-cooper (PR #9) merged; first-outing plan adopted 2026-11-16: `mvp-plan.md`, spec 06) · Describes `main` after `foundation` (PR #1, `7dd57ab`),
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`), `npc-m1` (PR #5, `11e07df`), `art-pass-1` PR 1 (PR #8, `94d69e7`), `npc-m2` (PR #7, `57c8405`) and `encounter-emma-cooper` (PR #9, `ce4d24d`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
@@ -51,16 +51,16 @@ sections below and is not on `main`._
   from QA round 1, plus a contact-rollback fix in round 2). **Built on the graybox.** Owner playtest 1 (the debug scene, 2026-11-18) led to fixes (E after F8 mid-conversation, a readable key list, visible Cooper and emotes, teardown closing only its own dialogue). **The owner accepted the fixes on that debug feedback and the reviewers' QA (verifier and Codex SHIP at `a02ee8a`) without another manual retest (2026-12-03).**
   QA record: `docs/features/encounter-emma-cooper/qa.md`. Contract
   changes outside the lane's paths, known limits and merge notes are in `docs/lanes/encounter.md`.
-- **world-m2:** **built on `feat/world-m2`, awaiting QA and the PR (not on `main`).** The walk to the park gets its
+- **world-m2:** **PR #10 open on `feat/world-m2`, QA done (both reviewers SHIP, no blockers), awaiting the owner's merge (not on `main`).** The walk to the park gets its
   content (design: `docs/features/world-m2/design.md`, lane notes: `docs/lanes/world.md` "world-m2 as built"): five animal
   discoveries (hedgehog, cat, duckling, frog, bunny) as `Discovery` Interactables with a once-only flag after their
-  dialogue, a park sign, and a park-arrival moment that waits for any lock, open dialogue or active encounter. 11 tasks
-  built, one commit each, plus this docs sync. **Suite 1393 passed, 0 failed; boot smoke exit 0, 0 `ERROR` lines;** movie-mode
+  dialogue, a park sign, and a park-arrival moment that waits for any lock, open dialogue or active encounter. 13 tasks
+  done, one commit each. **Suite 1393 passed, 0 failed; boot smoke exit 0, 0 `ERROR` lines;** movie-mode
   capture done. Real-map check: Emma's five route legs are unchanged and all 18 encounter-staging cases keep a stage.
   **Open items:** (1) art's request **R1** (the tile resolver should draw ground, not the `object` table piece, under the
   animals) is not on this branch, so the yellow graybox block shows under each animal until it lands (owner accepted it as
   temporary); (2) the **puppy-m2 seam is not tested end to end** (group `discovery`, `interaction_id`; puppy-m2 is not
-  merged); (3) the discovery, sign and arrival wording is a dev draft for owner review (A-031); (4) Emma's notice bubble
+  merged); (3) the discovery, sign and arrival wording is approved by the owner for this MVP (2026-12-07, A-031); final wording is the design team's later; (4) Emma's notice bubble
   can show over the arrival panel (OQ-D17). D-070 to D-072, A-030 and A-031 are `planned (world-m2)`.
 - **Art direction (planning, 2026-11-16):** spec 05 is saved and the art package v1.1 is approved (PD-6 settled, D-043). It was sourced outside the repo (`/Users/ray/dev/puppy-companion-art-work/package/`, handoff `package/docs/ART_PASS_1_HANDOFF.md`). **art-pass-1 can start** (import proof first, then one Retriever and an owner review). The 2× indoor framing trial is approved, and PD-1 final acceptance is pending the in-game play check. No implementation changed.
 - **npc-m2 and art-pass-1 PR 1:** merged (PR #7 and PR #8, 2026-12-03). The merged `main` has the NPC memory and
@@ -91,7 +91,7 @@ early December 2026.
 | art-pass-1 | PR 1 **merged (PR #8, 2026-12-03)**; PR 2 (art integration) **in progress** on `feat/art-pass-1b` | PR 1: one scripted import step proven from a fresh clone (D-060). PR 2: tiles, people, one Retriever (owner review gate), Credits panel, trials | Encounter work proceeds on the graybox meanwhile (07 §4). The E2 build check stays pending exports-e1. |
 | exports-e1 | — | **queued for the next free lane slot** (queue #4) | Slice A is on `main`. Export templates aren't installed yet (the templates folder is empty). |
 | puppy-m2 | — | **ready; opening prompt issued 2026-12-03** (queue #5) | puppy-m2's design must put PD-4 (leash attachment) to the owner. It owns the dog's discovery reaction and the Confidence reward, keyed on world-m2's group `discovery`. Prompts: `docs/workflow/lane-prompts.md`. |
-| world-m2 | `feat/world-m2` | **built, awaiting QA and the PR** (queue #8) | T1–T11 done, T12 docs sync. Five discoveries, park sign, park arrival, `data/dialogue/walk.json` (draft wording), `assets/discoveries/` + 15 `CREDITS.md` rows. Suite 1393 passed, 0 failed; boot smoke clean. D-070 to D-072, A-030, A-031 `planned (world-m2)`. Listed test edits: `tests/core/test_interactable.gd`, `tests/world/test_world_interactables.gd`. Open: art request R1 (graybox block under the animals), the puppy-m2 seam untested end to end, OQ-D17. Lane notes: `docs/lanes/world.md`. |
+| world-m2 | `feat/world-m2` | **PR #10 open, QA done (both SHIP), awaiting the owner's merge** (queue #8) | 13 tasks done. Five discoveries, park sign, park arrival, `data/dialogue/walk.json` (wording approved for the MVP), `assets/discoveries/` + 15 `CREDITS.md` rows. Suite 1393 passed, 0 failed; boot smoke clean. D-070 to D-072, A-030, A-031 `planned (world-m2)`. Listed test edits: `tests/core/test_interactable.gd`, `tests/world/test_world_interactables.gd`. Open: art request R1 (graybox block under the animals), the puppy-m2 seam untested end to end, OQ-D17. Lane notes: `docs/lanes/world.md`. |
 | opening-flow, npc-m3, npc-m4, day-flow, audio-m1 | — | not started (queue #6, #7, #9–#11) | npc-m3 is unblocked (encounter and npc-m2 merged) and waits for a free slot. See mvp-plan §7 for what each needs. |
 | npc-m5, other encounters, save/Continue | — | future | mvp-plan §2. |
 
@@ -216,7 +216,7 @@ placeholder; the dogs' emotes get a dark backing during the encounter.
 
 ## What works: world-m2, the walk to the park (on `feat/world-m2`, not on `main`)
 
-Built on the graybox with real animal sprites. Wording is a dev draft for owner review (A-031).
+Built on the graybox with real animal sprites. Wording approved by the owner for this MVP, 2026-12-07 (A-031).
 
 - **Park sign:** a sign at (9,8), where the sidewalk meets the crosswalk, names the goal (`neighborhood.park_sign`). It
   is an ordinary Interactable and sets no flag.

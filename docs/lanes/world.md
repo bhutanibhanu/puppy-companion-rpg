@@ -221,7 +221,7 @@ It becomes final when the PR merges. D-070 to D-072, A-030 and A-031 are `planne
 | `scripts/world/park_region.gd` (+ `.uid`) | `ParkRegion.interior(grid, start, gate_cells)` (pure flood fill from `waypoint:park_entrance` with the gate cells as walls) and `contains(...)`. |
 | `data/maps/neighborhood.json` | New legend chars `h a u f b` (the five discoveries, tile `object`), `<` (park sign, tile `sign`), `g` (gate cell, tile `path`, marker `area:park_arrival`). 8 row cells changed. **No tile id added** (all legend tiles are still among the 29). `_note` names the markers. |
 | `scenes/world/neighborhood.tscn` | After `Sign`, in tree order: `ParkSign` (core `Interactable`), `DiscoveryHedgehog`, `DiscoveryCat`, `DiscoveryDuckling`, `DiscoveryFrog`, `DiscoveryBunny` (each `discovery.gd`, in the group `discovery`), then `ParkArrival`. The scene's placeholder lines are distinct stand-ins ("<ANIMAL> (placeholder text)."). The neighborhood now holds **7 Interactables** (the design said 8 by mistake). |
-| `data/dialogue/walk.json` | 7 dialogues: `neighborhood.discovery.<id>` x5 (two-panel animal-only first visit, one-line repeat on `walk.discovered.<id>`), `neighborhood.park_sign`, `neighborhood.park_arrival` (two neutral panels). **A dev draft for owner review (A-031).** |
+| `data/dialogue/walk.json` | 7 dialogues: `neighborhood.discovery.<id>` x5 (two-panel animal-only first visit, one-line repeat on `walk.discovered.<id>`), `neighborhood.park_sign`, `neighborhood.park_arrival` (two neutral panels). **Wording approved by the owner for this MVP, 2026-12-07 (A-031).** |
 | `assets/discoveries/` | 15 files (5 animals x `_16px_scroller_outline_lit.png`, `_shadow.png`, `.json`), byte-identical to the art package, plus the 10 `.import` files for the PNGs. 15 rows in `CREDITS.md`. |
 | `tests/world/` | `test_walk_map` (9), `test_park_region` (12), `test_walk_route` (4), `test_walk_content` (12), `test_discovery` (12), `test_discovery_assets` (6), `test_discovery_sprite` (17), `test_park_arrival` (17), `test_walk_scene` (4), `test_walk_flow` (8), plus the fixture `tests/fixtures/maps/discovery_world.json`. |
 
@@ -310,7 +310,7 @@ view) showed:
    first and R1 is missing, this lane stops and asks (cross-lane seam).
 2. **The puppy-m2 seam is untested end to end** (above). If puppy-m2 merges first, add one integration test: E on a discovery
    gives the dog's discovery reaction, the dialogue still plays and the flag is set once.
-3. **Wording is a draft** for owner review (A-031).
+3. **Wording approved** by the owner for this MVP, 2026-12-07 (A-031); no further wording round.
 4. **OQ-D17:** Emma's notice bubble over the arrival panel (npc lane, non-blocking).
 5. The sprites are small at 1x. The finished look waits for R1 and the art pass.
 
