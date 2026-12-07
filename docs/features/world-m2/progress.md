@@ -8,8 +8,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T1 (c57fe07) — Map: the six prop markers and the park-arrival area
 - [x] T2 (90ee043) — Park region helper (pure)
 - [x] T3 (44213d4) — Real-map check: Emma's route, encounter staging, the route to the park
-- [x] T4 — Dialogue content: `data/dialogue/walk.json`
-- [ ] T5 — `Discovery` node: once-only flag, no puppy call
+- [x] T4 (d84c218) — Dialogue content: `data/dialogue/walk.json`
+- [x] T5 — `Discovery` node: once-only flag, no puppy call
 - [ ] T6 — Import the five animal sheets and credit them
 - [ ] T7 — `Discovery` sprite: the animal and its shadow on the cell
 - [ ] T8 — `ParkArrival` node: pending, deferred, once
@@ -100,7 +100,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - The node SHALL call nothing on any puppy: no `react`, no stat, no signal, no router or persistent-actor lookup (a test with a puppy double that fails on any call, and a source scan for `react` and `get_persistent_actors`).
   - It SHALL stay an Interactable: `get_cells()`, `has_cell` and `find_at` behave as for the base class.
 - **Tests:** a fake UI object with a coroutine `play_dialogue` that records the flag value at the moment it runs, a fresh `game_state.gd`, and a puppy double. `GameState` autoload untouched and restored.
-- **Status:** todo
+- **Status:** done (2026-12-06). `scripts/world/discovery.gd` extends the Interactable by path: `discovery_id`, injectable `state`, `flag_name()`, `is_discovered()`, a tiny `get_errors()` (added so the empty-id case is testable), and the `interact()` override that sets `walk.discovered.<id>` only after the dialogue returns. No puppy call (source scan). 12 tests in `tests/world/test_discovery.gd`. Suite 1341 passed, 0 failed. The header cites D-070, which T12 writes.
 
 ### T6 — Import the five animal sheets and credit them
 - **Goal:** the five used animals are in the repo, byte-identical to the verified package, imported and credited.
