@@ -22,6 +22,7 @@ const ContentDB := preload("res://scripts/core/content_db.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
 const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
+const HomeProgress := preload("res://scripts/menus/home_progress.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
@@ -238,6 +239,23 @@ func _place_and_hold_puppy() -> void:
 func _on_dialogue_ended(dialogue_id: String) -> void:
 	if dialogue_id == FirstMeeting.DIALOGUE_ID and FirstMeeting.is_done():
 		_end_meeting()
+	if HomeProgress.is_home_dialogue(dialogue_id):
+		_check_goal()
+
+
+## Plays `opening.goal` once, when the puppy has been met and fed and the leash is collected AND
+## attached (HomeProgress.goal_ready). The flag is set before the line plays, so a second completion
+## can never replay it. It waits a frame so it never starts inside the ending dialogue's own call stack.
+func _check_goal() -> void:
+	if not HomeProgress.goal_ready():
+		return
+	GameState.set_flag(HomeProgress.GOAL_GIVEN_FLAG, true)
+	await get_tree().process_frame
+	var guard: int = 0
+	while bool(_ui().call("is_dialogue_open")) and guard < 60:
+		await get_tree().process_frame
+		guard += 1
+	await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", null)
 
 
 ## The player left the house with the meeting still pending: give the puppy back and drop the target,

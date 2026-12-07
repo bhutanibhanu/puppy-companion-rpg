@@ -30,7 +30,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T11 — `opening.json` and the `house.leash` wording
 - [x] T12 — `begin_game`: new game, house, first spawn, intro, control
 - [x] T13 — First meeting: target, owned hold, release, separation
-- [ ] T14 — `HomeProgress` and the outing-goal line
+- [x] T14 — `HomeProgress` and the outing-goal line
 - [ ] T15 — Door gate with real held movement
 - [ ] T16 — Pause menu (Resume, Credits seam, Quit)
 - [ ] T17 — Feeding guard, the full-flow test and the visual check
@@ -212,7 +212,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `house.food_bowl` or `house.leash` or `puppy.first_meeting` ends, nothing is missing **and `Leash.is_attached()` is true**, `opening.goal` SHALL play once and set `opening.goal_given`. A second completion SHALL not replay it. It SHALL not play while anything is missing or the leash is not attached, so the goal line always follows a successful attachment. Until T22 wires `attach()` the goal cannot play in the real game; T14's tests call `Leash.attach()` on a test state to prove the rule, T22 adds the wiring and T23 the end-to-end proof, in both leash orders.
   - The goal line SHALL name the park (AC-4: the player can say what the walk is for).
 - **Tests:** the 8 combinations; once-only; ordering after another dialogue's end (no overlap with an open dialogue).
-- **Status:** todo
+- **Status:** done (7 tests; the goal needs the attached leash (tests call the puppy lane's Leash.attach() until T22))
 
 ### T15 — Door gate with real held movement
 - **Goal:** Stepping on the front door before the prerequisites gives one hint, stays inside, and never sticks.
