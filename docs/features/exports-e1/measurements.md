@@ -166,3 +166,22 @@ lines before and after the filter are **identical** for each pack, and the macOS
 check was too narrow).
 
 **Gate:** boot smoke exit 0 with 0 `ERROR` lines; the full grouped suite again 1750 passed, 0 failed (`encounter` 90 s again the longest; `puppy` 16 s, `npc` 9 s, `world` 5 s, `core` 4 s).
+
+## T6: tests/core/test_export_presets.gd (2026-12-07)
+
+11 tests in `tests/core/`: presets and platforms and order; export paths relative and under `builds/`; Web single-threaded without extensions or PWA; macOS unsigned, not
+notarized, universal, placeholder bundle id; the `import_etc2_astc` project setting; dev-only folders excluded and `export_filter` all resources in every preset; the include
+filter covers every plain-data file under `data/` and `assets/` whose extension Godot does not pack itself; the filter matches `assets/credits/credits.txt`, `data/scenes.json`
+and not `tests/`; no shipped `.gd`/`.tscn`/`.tres`/`.json`/`.txt`/`.cfg` under `scripts/`, `scenes/`, `data/`, `assets/` names `res://tests/`, `docs/`, `tools/` or `builds/`
+(89 files scanned); no credential-like option holds a value (names the key, never the value); no `export_credentials.cfg`, and `.gitignore` keeps `builds/*`,
+`!builds/.gdignore` and `export_credentials.cfg`.
+
+**Failure demonstrations (each reverted, never committed; `git status` clean afterward):**
+1. `include_filter=""` on both presets: `test_include_filter_covers_every_plain_data_file_the_game_ships` and `test_include_patterns_match_the_credits_text_and_data_json` fail, one line per uncovered
+   file naming it and the preset (for example `preset.0 include_filter covers res://data/scenes.json (extension '.json' is not packed by Godot itself; add a pattern)`), 9 passed and 2 failed.
+2. `codesign/apple_team_id="ABCDE12345"`: `test_no_credential_like_option_holds_a_value` fails with `preset.0.options codesign/apple_team_id holds a value; credentials must never be committed`;
+   the value does not appear in the output.
+
+One mistake of mine fixed during the task: the "files scanned" sanity floor was 100 and the real count is 89, so the floor is now 50 (it only proves the scan ran).
+
+**Gate:** full grouped suite, 1761 passed (the 1750 before plus these 11), 0 failed: art 8, core 181, dialogue 107, encounter 414 (90 s), integration 2, npc 400, puppy 487, world 162.

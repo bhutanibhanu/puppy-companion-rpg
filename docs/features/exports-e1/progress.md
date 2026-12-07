@@ -10,7 +10,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - [x] T4 — Measure what the packer does to JSON and text, without the include filter
 - [x] T5 — Set the include filter from the measurement, re-export, re-probe
-- [ ] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
+- [x] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - [ ] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - [ ] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [ ] T9 — The timed fresh-clone chain, end to end
@@ -112,7 +112,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `include_filter` is temporarily emptied (shown once, then reverted, never committed), the test SHALL fail with the file name in the message; the demonstration SHALL be recorded.
   - The test SHALL use a fresh `ConfigFile` and restore nothing in `GameState` (it touches none). Each of its checks SHALL be a named `test_*` method with strict `assert_eq`.
 - **Tests:** this task is the tests. They run in the `tests/core` group and the grouped suite stays green.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). 11 tests; both failure demonstrations (emptied include filter, a pasted team id) shown and reverted; suite 1761 passed.
 
 ### T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - **Goal:** the whole scripted part of the chain runs from one command and prints step times. (§0 item 3, E-9.)
