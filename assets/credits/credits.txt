@@ -12,4 +12,4 @@ Font (CC0 1.0, credit not required, given anyway)
 Monogram by Vinícius Menézio (datagoblin), https://datagoblin.itch.io/monogram. Unmodified.
 
 Original art
-The home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat) are original pixel art made for this project.
+The home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat), the sofa, and the house backdrop and wall frame are original pixel art made for this project.

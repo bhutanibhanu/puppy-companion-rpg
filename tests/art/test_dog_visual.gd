@@ -618,3 +618,25 @@ func test_art_never_overrides_a_pose_cue_switch_another_owner_set() -> void:
 	dog.free()
 	GameState.new_game()
 	GameState.from_dict(saved)
+
+
+## QA: the encounter's spawner adds Cooper to the tree and configures him afterwards, so for a moment he looks like the
+## player's puppy. The cue art switched off in that moment is given back once he is an NPC dog.
+func test_cooper_configured_after_add_child_gets_the_pose_cue_back() -> void:
+	if not _imported():
+		return
+	var saved: Dictionary = GameState.to_dict()
+	GameState.puppy.fur_id = "retriever_golden"
+	var dog: DogController = DogScene.instantiate()
+	dog.auto_tick = false
+	(dog.get_node("Visual") as Visual).auto_advance = false
+	_tree().root.add_child(dog)  # _ready: not an NPC dog yet, so the Retriever's real art switches the cue off
+	assert_false(dog.pose_cue_enabled, "for the moment the dog looks like the puppy")
+	dog.npc_mode = true
+	dog.dog_name = "Cooper"
+	_visual(dog).advance(0.0)
+	assert_eq(_visual(dog).appearance_key(), "npc:cooper")
+	assert_true(dog.pose_cue_enabled, "Cooper's switch is back on: an NPC dog is never left switched off by art")
+	dog.free()
+	GameState.new_game()
+	GameState.from_dict(saved)

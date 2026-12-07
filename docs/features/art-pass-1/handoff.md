@@ -14,7 +14,8 @@ Run `git diff --stat origin/main...HEAD`. By area:
 ## How to run
 ```
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import      # once per clone or worktree
-perl -e 'alarm 300; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+# the suite, by directory group, each under the 120 s alarm (never raised): tests/art/ core/ dialogue/ encounter/ integration/ npc/ puppy/ world/
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd -- tests/<directory>/
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
 /Applications/Godot.app/Contents/MacOS/Godot --path .          # play: the house starts at 2×, the trial on
 ```
@@ -27,11 +28,11 @@ To turn the 2× trial off: set `house.zoom` to `1` in `data/scenes.json` (the ba
 - The Credits panel (`assets/credits/credits_panel.tscn`) opens and closes with Esc and names the true attribution; a test keeps it in step with `CREDITS.md`.
 
 ## Test plan
-Full suite 1898 passed, 0 failed from a fresh clone (import 2 s, suite 2 min 15 s wall, boot smoke 2.4 s, 0 ERROR); `tests/art/` holds the checks for sheets, tiles, resolver, visuals, NPCs, UI font, the Credits panel and the credits cross-check, props, R1 and the framing trial. By hand: the owner's PD-1 in-game check (movement, scrolling, doors, leash, front door, bed, basket and bowl, window and fullscreen, 16:9 and 16:10).
+Suite by directory group, art 161, core 170, dialogue 107, encounter 414, integration 2, npc 400, puppy 487, world 162 = 1903 passed, 0 failed; every directory run alone under `perl -e 'alarm 120; exec @ARGV'`, slowest (encounter) 93 s, the rest 0 to 17 s; boot smoke 2.5 s, exit 0, 0 ERROR lines; a fresh clone of the branch passed import (2.0 s) and the whole suite (1898 at that commit) and the boot smoke; `tests/art/` holds the checks for sheets, tiles, resolver, visuals, NPCs, UI font, the Credits panel and the credits cross-check, props, R1 and the framing trial. By hand: the owner's PD-1 in-game check (movement, scrolling, doors, leash, front door, bed, basket and bowl, window and fullscreen, 16:9 and 16:10).
 
 ## Known risks
 - The export check is **pending exports-e1**; the credits text is read with `FileAccess`, so an export needs `*.txt` under `assets/credits/` and the JSON data files.
-- The suite takes about 135 s on this machine (over the 120 s alarm in CLAUDE.md, OQ-D16): run it with `alarm 300`.
+- The whole suite in one run takes about 135 s here, over the 120 s alarm in CLAUDE.md (OQ-D16). The alarm is kept: the suite is run by directory, eight groups, the slowest 93 s. Real 16:10 coverage is **unverified** (no 16:10 frame exists).
 - Screenshot pipeline: a viewport texture can lag a frame behind; the captures were checked by eye.
 - The Retriever, sofa, props and frame are drawn by script and judged by eye; Corgi, Beagle and Cooper are labelled placeholders.
 

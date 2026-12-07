@@ -243,3 +243,27 @@ func test_the_dialogue_box_keeps_its_method_set_and_size() -> void:
 	assert_eq(box.get_node("LinePanel").offset_left, 8.0)
 	assert_eq(box.get_node("LinePanel").offset_right, -8.0)
 	box.free()
+
+
+## QA: the encounter's observe toast is one long line (up to about 820 px in Monogram 16 on a 480 px view), so the
+## toast wraps inside the view; a later short toast goes back to one line.
+func test_a_long_toast_wraps_inside_the_view_and_a_short_one_stays_on_one_line() -> void:
+	if not _imported():
+		return
+	var ui: UIScript = _ui()
+	var long_text: String = "Biscuit sniffs at Cooper and Cooper wags his tail right back at Biscuit, they are about three steps away from you now."
+	assert_true(long_text.length() >= 110)
+	ui.toast(long_text, 5.0)
+	await _frames(2)
+	var toast: Control = ui.get_node("UILayer/Toast")
+	var rect: Rect2 = toast.get_global_rect()
+	assert_true(rect.size.x <= UIScript.TOAST_MAX_WIDTH, "no wider than %s (%s)" % [UIScript.TOAST_MAX_WIDTH, rect.size.x])
+	assert_true(rect.position.x >= 0.0 and rect.end.x <= 480.0, "inside the 480 px view: %s" % rect)
+	assert_true(rect.size.y > 16.0, "it wrapped to more than one line (%s px tall)" % rect.size.y)
+	assert_eq((toast.get_child(0) as Label).get_line_count() > 1, true)
+	ui.toast("Saved", 5.0)
+	await _frames(2)
+	rect = toast.get_global_rect()
+	assert_eq(rect.size.y, 16.0, "a short toast is one line again")
+	assert_true(rect.size.x < 100.0, "and narrow (%s)" % rect.size.x)
+	ui.free()

@@ -211,9 +211,10 @@ func test_the_real_house_members_kneel_and_homecoming() -> void:
 		assert_true(puppy.has_method(method), "has %s()" % method)
 	assert_true(puppy.has_signal(&"pose_changed"), "has pose_changed")
 	assert_eq(DogController.POSES, ["stand", "sit", "lie_down"] as Array[String], "POSES")
-	# art-pass-1: the art lane switches the graybox cue off while the puppy has real sit and sleep art (the Retriever), so
-	# the value here is the art's choice; the switch itself is what the interface publishes (tests/art/test_dog_visual.gd).
-	assert_true("pose_cue_enabled" in puppy, "pose_cue_enabled is published")
+	# art-pass-1: the art lane switches the graybox cue off while the puppy has real sit and sleep art. Main gives the boot
+	# puppy the first fur, a Retriever (main.gd), whose pose art is real, so the cue is off here; the default (on) is
+	# pinned in test_dog_poses.gd and the on/off switching in tests/art/test_dog_visual.gd.
+	assert_true("pose_cue_enabled" in puppy and puppy.pose_cue_enabled == false, "pose_cue_enabled is off for the Retriever boot puppy")
 	assert_true("leash_line_enabled" in puppy and puppy.leash_line_enabled == true, "leash_line_enabled on")
 	assert_true(puppy.get_node_or_null("PoseCue") is ColorRect, "a PoseCue child")
 	assert_true(puppy.get_node_or_null("LeashLine") is Node2D, "a LeashLine child")

@@ -180,7 +180,14 @@ static func has_real_pose_art(entry: Dictionary) -> bool:
 ## Retires the controller's graybox PoseCue while this puppy's sheets are real pose art, and restores it only if art
 ## itself retired it.
 func _set_pose_cue(entry: Dictionary) -> void:
-	if _controller == null or _controller.get("pose_cue_enabled") == null or _controller.get("npc_mode") == true:
+	if _controller == null or _controller.get("pose_cue_enabled") == null:
+		return
+	if _controller.get("npc_mode") == true:
+		# An NPC dog is never touched. If this node switched the cue off while the dog still looked like the player's
+		# puppy (the encounter's spawner adds the dog to the tree and configures it afterwards), give it back.
+		if _cue_retired_by_art:
+			_controller.set("pose_cue_enabled", true)
+			_cue_retired_by_art = false
 		return
 	if has_real_pose_art(entry):
 		if _controller.get("pose_cue_enabled") == true:

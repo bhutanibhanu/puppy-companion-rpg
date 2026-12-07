@@ -125,7 +125,7 @@ func test_bad_zoom_and_frame_values_are_rejected_with_a_message_and_change_nothi
 	for scene_id in ["zoom_fraction", "zoom_zero", "zoom_four", "zoom_string"]:
 		assert_eq(router.get_scene_zoom(scene_id), 1, scene_id + ": zoom stays 1")
 		assert_true(_mentions(errors, [scene_id, "zoom"]), scene_id + ": a message names the scene and the key")
-	for scene_id in ["frame_not_object", "frame_short_margin", "frame_negative_margin", "frame_huge_margin", "frame_fraction_margin", "frame_backdrop_not_string"]:
+	for scene_id in ["frame_not_object", "frame_short_margin", "frame_negative_margin", "frame_huge_margin", "frame_fraction_margin", "frame_backdrop_not_string", "frame_backdrop_empty", "frame_backdrop_missing_file"]:
 		assert_eq(router.get_scene_frame(scene_id), {}, scene_id + ": no frame")
 		assert_eq(router.get_scene_zoom(scene_id), 1, scene_id + ": zoom unchanged")
 		assert_true(_mentions(errors, [scene_id, "frame"]), scene_id + ": a message names the scene and the key")
@@ -360,4 +360,48 @@ func test_the_switch_follows_the_current_scenes_zoom_through_scene_changed() -> 
 	assert_true(ui.top_anchor_enabled, "on in the house (zoom 2)")
 	Events.scene_changed.emit("neighborhood")
 	assert_false(ui.top_anchor_enabled, "off outdoors (zoom 1)")
+	ui.free()
+
+
+func test_a_frame_whose_backdrop_is_rejected_is_ignored_whole_the_margin_is_not_applied() -> void:
+	# The registry rejects an empty or missing backdrop, so the house in this registry has neither margin nor backdrop.
+	var router: SceneRouterScript = SceneRouterScript.new()
+	assert_false(router.load_registry(INVALID), "the registry reports its problems")
+	for scene_id in ["frame_backdrop_empty", "frame_backdrop_missing_file"]:
+		assert_eq(router.get_scene_frame(scene_id), {}, scene_id + ": no frame at all (no margin without a backdrop)")
+	router.free()
+
+
+func test_a_scene_change_while_a_dialogue_is_open_at_the_top_puts_it_back_at_the_bottom() -> void:
+	var ui: UIScript = UIScript.new()
+	_tree().root.add_child(ui)
+	ui.top_anchor_enabled = true
+	var target := Node2D.new()
+	target.position = Vector2(100, 220)
+	_tree().root.add_child(target)
+	ui.play_dialogue("", "Narrator", PackedStringArray(["A line."]), "t19qa", target)
+	await _frames(2)
+	var box: Control = ui.get_dialogue_box()
+	assert_true(ui.is_dialogue_open())
+	assert_true(box.call("is_top_anchored"), "open at the top while the switch is on")
+	Events.scene_changed.emit("neighborhood")  # outdoors: zoom 1, the switch goes off
+	assert_false(ui.top_anchor_enabled)
+	assert_false(box.call("is_top_anchored"), "the open dialogue is back at the bottom at once")
+	ui.advance()
+	await _frames(3)
+	assert_false(ui.is_dialogue_open())
+	assert_false(box.call("is_top_anchored"))
+	target.free()
+	ui.free()
+	assert_false(GameState.is_input_locked(), "no lock left")
+
+
+func test_the_ui_reconnects_to_scene_changed_after_leaving_and_re_entering_the_tree() -> void:
+	var ui: UIScript = UIScript.new()
+	_tree().root.add_child(ui)
+	_tree().root.remove_child(ui)
+	_tree().root.add_child(ui)
+	Events.scene_changed.emit("house")
+	assert_true(ui.top_anchor_enabled, "still follows the scene after a tree round trip")
+	Events.scene_changed.emit("neighborhood")
 	ui.free()

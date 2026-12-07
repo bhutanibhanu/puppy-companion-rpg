@@ -76,6 +76,9 @@ const BUBBLE_GAP: float = 3.0
 ## Widest a bubble gets, margins included (art-pass-1 T16): longer text wraps to more lines, so a bubble stays well
 ## inside the 480 px view (Emma's 39-character greeting is 246 px on one line with Monogram 16, T15).
 const BUBBLE_MAX_WIDTH: float = 176.0
+## Widest the toast gets, margins included (art-pass-1 QA): the encounter's observe toast is one long line (up to
+## about 820 px in Monogram 16 on a 480 px view), so it wraps inside the view.
+const TOAST_MAX_WIDTH: float = 440.0
 const BUBBLE_Z: int = 100
 const BUBBLE_NAME: String = "UIBubble"
 const PANEL_COLOR: Color = Color(0.16, 0.12, 0.2, 0.94)
@@ -199,12 +202,17 @@ var _toast_timer: Timer = null
 var _bubbles: Dictionary = {}  # node instance id -> bubble Control (a child of that node)
 
 
-func _ready() -> void:
-	Events.scene_changed.connect(_on_scene_changed)
+func _enter_tree() -> void:
+	if not Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.connect(_on_scene_changed)
 
 
+## The switch follows the zoom the game's router (the SceneRouter autoload) gives the scene just entered. A dialogue
+## that is already open at the top when the switch goes off goes back to the bottom at once.
 func _on_scene_changed(scene_id: String) -> void:
 	top_anchor_enabled = SceneRouter.get_scene_zoom(scene_id) > 1
+	if not top_anchor_enabled and _anchored_top:
+		_unplace_dialogue(true)
 
 
 ## True when a dialogue about a target `target_y` px from the top of a view `view_height` px tall belongs at the top of the
@@ -447,6 +455,7 @@ func get_bubble(node: Node2D) -> Control:
 func toast(text: String, secs: float = 2.0) -> void:
 	_ensure_built()
 	_toast_label.text = text
+	_fit_label(_toast_label, text, TOAST_MAX_WIDTH - 10.0)  # 10 = the panel's side margins
 	var size: Vector2 = _toast.get_combined_minimum_size()
 	_toast.offset_left = -roundf(size.x * 0.5)
 	_toast.offset_right = _toast.offset_left + size.x
@@ -609,18 +618,27 @@ func _make_panel(bg: Color, fg: Color, text: String, max_width: float = 0.0) -> 
 		label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.add_theme_color_override("font_color", fg)
-	if max_width > 0.0 and font != null:
-		var inner: float = max_width - style.content_margin_left - style.content_margin_right
-		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > inner:
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			label.custom_minimum_size.x = inner
-			label.size.x = inner
+	if max_width > 0.0:
+		_fit_label(label, text, max_width - style.content_margin_left - style.content_margin_right)
 	# Outside the tree a Label does not refresh its theme cache when an override is set, so its minimum size
 	# (read right after, to place a bubble) would still be the default font's. Refresh it by hand.
 	label.notification(Control.NOTIFICATION_THEME_CHANGED)
 	panel.add_child(label)
 	panel.notification(Control.NOTIFICATION_THEME_CHANGED)  # the same for the panel's stylebox margins
 	return panel
+
+
+## Wraps `label` to `inner` px when `text` is wider than that (it needs the UI font to measure), else puts it back on one
+## line (a toast label is reused for every message).
+func _fit_label(label: Label, text: String, inner: float) -> void:
+	var font: Font = UiFont.font()
+	if font != null and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > inner:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = inner
+		label.size.x = inner
+	else:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.custom_minimum_size.x = 0.0
 
 
 func _prune_bubbles() -> void:

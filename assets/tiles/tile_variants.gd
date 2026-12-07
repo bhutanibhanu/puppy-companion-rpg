@@ -305,7 +305,6 @@ static func _door_ground(map: AsciiMap, cell: Vector2i) -> String:
 	return _context_ground(map, cell)
 
 
-## Grass next to anything outdoors, else the wood floor.
 ## True when `cell` carries an `object:discovery_*` marker (world-m2: the cell of a discovery animal).
 static func _is_discovery_cell(map: AsciiMap, cell: Vector2i) -> bool:
 	var markers: Dictionary = map.get_markers()
@@ -315,6 +314,7 @@ static func _is_discovery_cell(map: AsciiMap, cell: Vector2i) -> bool:
 	return false
 
 
+## Grass next to anything outdoors, else the wood floor.
 static func _context_ground(map: AsciiMap, cell: Vector2i) -> String:
 	for dir in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		if _id(map, cell + dir) in OUTSIDE_IDS:

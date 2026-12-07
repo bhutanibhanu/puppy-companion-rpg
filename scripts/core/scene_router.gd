@@ -383,16 +383,17 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> b
 	return true
 
 
-## The scene's zoom, its framed camera rect and its backdrop (see the header, "Framing"). With no `zoom` and no
-## `frame` this is what _swap always did: zoom 1 and the map's own rect.
+## The scene's zoom, its framed camera rect and its backdrop (see the header, "Framing"). Every swap now sets the
+## camera zoom of the scene it enters (before art-pass-1 T19 a swap left the zoom alone); with no `zoom` and no
+## `frame` that is zoom 1 and the map's own rect. A frame is applied whole or not at all: if its backdrop cannot be
+## drawn, the margin is not applied either (an error is recorded, the camera rect stays the map's).
 func _apply_framing(scene_id: String, world: Node, camera: FollowCamera) -> void:
 	var world_2d: Node2D = world as Node2D
 	var rect: Rect2 = world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2)
 	var frame: Dictionary = get_scene_frame(scene_id)
-	if not frame.is_empty():
+	if not frame.is_empty() and _attach_backdrop(world, frame):
 		var m: Array = frame["margin"]
 		rect = Rect2(rect.position - Vector2(m[0], m[1]), rect.size + Vector2(m[0] + m[2], m[1] + m[3]))
-		_attach_backdrop(world, frame)
 	var zoom: int = get_scene_zoom(scene_id)
 	camera.zoom = Vector2(zoom, zoom)
 	camera.set_map_rect(rect)  # recomputes the limits for the zoomed view
@@ -408,15 +409,16 @@ func _reapply_zoom(scene_id: String) -> void:
 		_camera.refresh()
 
 
-## Hangs the frame's backdrop image behind `world` (once), its `room_origin` on the world's origin.
-func _attach_backdrop(world: Node, frame: Dictionary) -> void:
+## Hangs the frame's backdrop image behind `world` (once), its `room_origin` on the world's origin. True when the
+## world has the backdrop afterwards, false (with an error) when the image cannot be loaded.
+func _attach_backdrop(world: Node, frame: Dictionary) -> bool:
 	var path: String = frame["backdrop"]
-	if path.is_empty() or world.get_node_or_null(BACKDROP_NAME) != null:
-		return
+	if world.get_node_or_null(BACKDROP_NAME) != null:
+		return true
 	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	if texture == null:
 		_error("frame backdrop %s cannot be loaded (run the import step once, docs/lanes/art.md)" % path)
-		return
+		return false
 	var sprite := Sprite2D.new()
 	sprite.name = BACKDROP_NAME
 	sprite.texture = texture
@@ -425,6 +427,7 @@ func _attach_backdrop(world: Node, frame: Dictionary) -> void:
 	sprite.z_index = -100
 	world.add_child(sprite)
 	world.move_child(sprite, 0)
+	return true
 
 
 ## A GridMover's placement before its world leaves the tree; {} for an unplaced actor.
@@ -581,7 +584,9 @@ func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dict
 	if entry.has("frame"):
 		var frame: Dictionary = _normalize_frame(entry["frame"])
 		if frame.is_empty():
-			_error("%s: \"frame\" must be {\"margin\": [left, top, right, bottom] (integers 0 to %d), \"backdrop\": a path, \"room_origin\": [x, y]}; ignored" % [where, FRAME_MAX_MARGIN])
+			_error("%s: \"frame\" must be {\"margin\": [left, top, right, bottom] (integers 0 to %d), \"backdrop\": a non-empty path, \"room_origin\": [x, y]}; ignored" % [where, FRAME_MAX_MARGIN])
+		elif not ResourceLoader.exists(frame["backdrop"]):
+			_error("%s: frame backdrop %s does not exist; the whole frame is ignored" % [where, frame["backdrop"]])
 		else:
 			out["frame"] = frame
 	if entry.get("path") is String:
@@ -644,7 +649,7 @@ static func _normalize_frame(value: Variant) -> Dictionary:
 			return {}
 		margin.append(n)
 	var backdrop: Variant = (value as Dictionary).get("backdrop", "")
-	if not backdrop is String:
+	if not backdrop is String or (backdrop as String).is_empty():
 		return {}
 	var origin := Vector2i.ZERO
 	if (value as Dictionary).has("room_origin"):
