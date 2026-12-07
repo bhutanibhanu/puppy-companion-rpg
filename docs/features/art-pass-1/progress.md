@@ -45,7 +45,7 @@ PR 2
 - [x] T13 — Retriever review pack (G3: owner review; approved 2026-12-07)
 - [x] T14 — NPC visuals: Emma and Mrs. Wilson
 - [x] T15 — Monogram 16 measurement with real dialogue (no change)
-- [ ] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
+- [x] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - [ ] T17 — Credits panel and attribution text
 - [ ] T18 — Home props and sofa, room review
 - [ ] T19 — 2× indoor framing trial behind a switch
@@ -254,7 +254,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The dialogue box method set the facade calls SHALL be unchanged; the UI SHALL still anchor to the viewport edges (D-037); the panel size SHALL not change in this task.
   - `UI.FONT_SIZE` and other changed constants SHALL be listed in `docs/lanes/art.md`, the PR and lanes.md §10.
 - **Tests:** `test_ui_font` (font, size, render flags on dialogue, choice, bubble, toast; dog bubble offset); existing dialogue and UI tests; boot smoke; captures.
-- **Status:** todo
+- **Status:** done 2026-12-07. Monogram 16 in the dialogue box, choices, bubbles and toast (`assets/ui/ui_font.gd`, `ui.gd` `FONT_SIZE` 16); dog bubble 3 px above the dog's picture (-11), person's stays -27; bubbles wrap at 176 px. `tests/art/test_ui_font.gd` (11 tests); no existing test edited; suite 1397 passed, boot smoke 0 ERROR; captures in `~/dev/puppy-companion-art-work/review-t16-ui/`. One file outside the plan's list: `dialogue_box.gd` `FONT_SIZE` (one constant), flagged. Emote balloon review written (options A/B/C, owner decides).
 
 ### T17 — Credits panel and attribution text
 - **Goal:** an accessible panel with the true attribution, ready for opening-flow to open.

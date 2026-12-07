@@ -9,12 +9,13 @@
 extends Node2D
 
 const Visual := preload("res://assets/actors/visual.gd")
+const UiFont := preload("res://assets/ui/ui_font.gd")
 
 const MAP_PATH: String = "res://assets/emotes/emotes.json"
 ## Top-left of the 16x16 balloon relative to the actor origin: above the head, tail pointing down.
 const BALLOON_POS: Vector2 = Vector2(-8, -22)
 ## The fallback text sits where the original 24x12 label was.
-const TEXT_RECT: Rect2 = Rect2(-12, -22, 24, 12)
+const TEXT_RECT: Rect2 = Rect2(-12, -24, 24, 13)
 
 static var _map: Dictionary = {}
 
@@ -38,7 +39,10 @@ func _ready() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.add_theme_font_size_override("font_size", 8)
+	var font_theme: Theme = UiFont.theme()  # Monogram (T16); null before the import step
+	if font_theme != null:
+		_text.theme = font_theme
+	_text.add_theme_font_size_override("font_size", UiFont.SIZE)
 	_text.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05, 1.0))
 	_text.add_theme_constant_override("outline_size", 3)
 	_text.visible = false

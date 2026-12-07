@@ -345,3 +345,27 @@ Measured, not changed: `ui.gd`, `dialogue_box.tscn` and the 464×72 panel are un
 
 Recommendation line (not implemented, the owner decides): by these numbers the 464×72 panel holds speaker plus three lines at size 16 with room to spare, so no panel change is indicated; the
 open questions are visual (does 16 px read as the right weight next to 16×32 sprites at 1×) and the bubbles' missing width limit, both for T16's captures.
+
+## T16 notes (2026-12-07): Monogram 16 trial in the UI, bubbles, emote balloon review
+
+**What changed (all behind the one font constant; revert by setting `UI.FONT_SIZE` / `DialogueBox.FONT_SIZE` back to 10 and removing the font calls):**
+
+| Where | Change |
+|---|---|
+| `assets/ui/ui_font.gd` (new, art) | Loads Monogram (`assets/proof/monogram-extended.ttf`) at the integer size 16 as a `Theme`; the render flags are the font's committed import settings (antialiasing 0, hinting 0, subpixel positioning 0, oversampling 0, set in T2); null with one `push_error` before the import step |
+| `scripts/core/ui.gd` (core, contract) | `FONT_SIZE` 10 to **16**; new consts `BUBBLE_GAP = 3.0` and `BUBBLE_MAX_WIDTH = 176.0`; new static `bubble_bottom_of(node)`; `BUBBLE_BOTTOM` stays **-27** and is the default; `_ensure_built` sets the Monogram theme on the dialogue box; `_make_panel` puts the font on the bubble and toast label and wraps a bubble wider than `BUBBLE_MAX_WIDTH`; `bubble()` measures and places the bubble after adding it to the tree. `ui.gd` now preloads `assets/ui/ui_font.gd` |
+| `scenes/ui/dialogue_box.tscn` (dialogue) | Speaker and Body `font_size` 10 to 16; nothing else (the 464×72 panel, margins, 3-line limit are unchanged) |
+| `scripts/dialogue/dialogue_box.gd` (dialogue) | `FONT_SIZE` 10 to 16, **one constant for the choice labels** (not in the plan's file list; there is no other way to size those labels, because a node's explicit override beats the theme). Flagged here and in the PR; no method changed |
+| `assets/actors/emote_icon.gd` (art) | The fallback text (an unmapped emote) uses Monogram 16 in a 24×13 box |
+
+- **Bubble position:** `UI.bubble_bottom_of(node)` is 3 px above the top of the node's `Visual` picture (`Visual.anchor`): **-27 for a 16×32 person (as before)**, **-11 for the 16×16 dog** (it was -27, a whole tile above the head), -27 for a node with no `Visual`.
+- **Bubble width:** a bubble is at most 176 px wide and wraps longer text (Emma's greeting is 246 px on one line in Monogram 16, T15); the bottom edge stays put however many lines it has. The toast has no limit.
+- **Why a font override on the label, not only a theme:** a bubble is measured before it enters the tree, and a theme is inherited only inside it, so the first version sized the bubble with the engine's default font (41×23 for "Woof", 34×16 correct). Overrides plus a manual theme-changed notification fix it; `test_ui_font` pins the sizes.
+- **No existing test was edited.** `test_ui_queue`'s bubble position assertion (no `Visual` on its node) passes unchanged.
+- **Measured fit, with captures** (`~/dev/puppy-companion-art-work/review-t16-ui/`, real game, 3× is the whole 480×270 frame): a three-line dialogue (two real lines joined) and speaker fit the 72 px panel with room; four choices (the widest real choice) fit and sit above the panel; the toast, the person's wrapped bubble and the dog's bubble read cleanly. Everything is legible and inside its panel; nothing overflowed.
+- **Reported, not hidden:** (1) the dialogue and choice panels still cover the lower third of the room (the PD-1 trial in T19 addresses it); (2) the choice panel covers the middle of the room view at four options; (3) a dog's bubble and its emote balloon occupy the same space above the head (the bubble is drawn on top). Nothing raises a dog bubble today, so it is dormant, but a future producer must pick one; (4) the dog's bubble sits lower than a person's, so beside a person it can touch their hair.
+
+**Emote balloon review (owner request, T16).** The six Kenney balloons are 16×16 each and fill the whole frame (a 13 px body plus a 3 px tail). The Retriever's opaque pixels are 12×13 in its 16×16 frame, a person's head about 14×11 and a person 16×32. So a balloon is **1.3× the dog's width and 1.2× its height, and half a person's height**: it dominates the dog it belongs to (see `~/dev/puppy-companion-art-work/review-t14-npcs/npcs_beside_player_6x.png`, the "?" above the puppy).
+Options (the balloon stays as built in this PR until the owner decides): **A.** keep 16×16 (legible, loud); **B.** a 12×12 set, redrawn by hand for the six glyphs (new art, small; about 70% of today's size, still readable); **C.** keep the art and show the balloon above and to the side of the head, which removes the stacking but not the size. Recommendation: B as a follow-up task, because a nearest-neighbour shrink of the 16×16 art turns the glyphs to mush.
+
+**Request for lanes.md §10 (integrator, paste-ready):** UI facade table: `FONT_SIZE` is 16 (was 10); `BUBBLE_BOTTOM` (-27) is the default bubble bottom for a node with no `Visual`; add `BUBBLE_GAP` (3), `BUBBLE_MAX_WIDTH` (176), `bubble_bottom_of(node)`, and "a node's bubble sits 3 px above the top of its `Visual` picture". Affected lanes: dialogue (`dialogue_box.tscn`, `dialogue_box.gd` `FONT_SIZE`), encounter and npc (they call `UI.bubble` / `say`), puppy (a dog's bubble height).

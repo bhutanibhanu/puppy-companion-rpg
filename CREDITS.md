@@ -92,6 +92,7 @@ These are listed so that every file under `assets/` has a row. They contain no t
 | `assets/actors/visual.gd` | the project (art lane) | Project-owned | The `Visual` actor picture: sprite layers driven by the mover's facing and step signals and the hidden Body's hop offset (T9) |
 | `assets/characters/players.json` | the project (art lane) | Project-owned | Maps the player preset ids to their layer sheets and names the layers that take the clothing tints (T10) |
 | `assets/actors/player_visual.gd` | the project (art lane) | Project-owned | The player's `Visual`: draws the preset's layers and tints the clothing layers from the profile (T10) |
+| `assets/ui/ui_font.gd` | the project (art lane) | Project-owned | Loads Monogram (credited above) at the integer size 16 as the UI `Theme` that `ui.gd` uses (T16) |
 | `assets/characters/npcs.json` | the project (art lane) | Project-owned | Maps NPC ids (Emma, Mrs. Wilson) and a labelled fallback to the baked NPC sheets (T14) |
 | `assets/actors/npc_visual.gd` | the project (art lane) | Project-owned | The NPC's `Visual`: one baked layer by NPC id, cadence from the NPC's own step time (T14) |
 | `assets/dogs/sheets.json` | the project (art lane) | Project-owned | Maps fur ids, Cooper and a labelled fallback to the placeholder dog sheets (T11) |

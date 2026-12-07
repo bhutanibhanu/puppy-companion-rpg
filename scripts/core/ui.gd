@@ -53,6 +53,8 @@
 ## (testable without rendering). Tests may `preload(...).new()` a fresh instance.
 extends Node
 
+const UiFont := preload("res://assets/ui/ui_font.gd")
+
 const DIALOGUE_BOX_PATH: String = "res://scenes/ui/dialogue_box.tscn"
 ## Above the world (layer 0) and below SceneRouter.FADE_LAYER (100).
 const UI_LAYER: int = 10
@@ -65,8 +67,14 @@ const INPUT_ACTIONS: Array[StringName] = [
 	&"choice_1", &"choice_2", &"choice_3", &"choice_4",
 	&"move_up", &"move_down", &"confirm", &"interact", &"cancel",
 ]
-## Bubble bottom edge, relative to the node origin (a 16x32 actor's head top is at -24).
+## Bubble bottom edge, relative to the node origin (a 16x32 actor's head top is at -24). The default, used for a
+## node with no `Visual` child (art-pass-1 T16: a node that has one is placed by its own picture, see bubble_bottom_of).
 const BUBBLE_BOTTOM: float = -27.0
+## Gap between the top of an actor's picture and the bottom of its bubble (BUBBLE_BOTTOM is a 16x32 picture's -24 minus this).
+const BUBBLE_GAP: float = 3.0
+## Widest a bubble gets, margins included (art-pass-1 T16): longer text wraps to more lines, so a bubble stays well
+## inside the 480 px view (Emma's 39-character greeting is 246 px on one line with Monogram 16, T15).
+const BUBBLE_MAX_WIDTH: float = 176.0
 const BUBBLE_Z: int = 100
 const BUBBLE_NAME: String = "UIBubble"
 const PANEL_COLOR: Color = Color(0.16, 0.12, 0.2, 0.94)
@@ -74,7 +82,9 @@ const BORDER_COLOR: Color = Color(0.93, 0.86, 0.74, 1.0)
 const TEXT_COLOR: Color = Color(0.96, 0.94, 0.9, 1.0)
 const BUBBLE_COLOR: Color = Color(0.98, 0.96, 0.9, 1.0)
 const BUBBLE_TEXT_COLOR: Color = Color(0.2, 0.16, 0.22, 1.0)
-const FONT_SIZE: int = 10
+## UI text size (art-pass-1 T16, the Monogram 16 trial; was 10 with the engine's default font). Also the size of
+## the dialogue box's labels (scenes/ui/dialogue_box.tscn, scripts/dialogue/dialogue_box.gd).
+const FONT_SIZE: int = 16
 ## Shortest timer the bubble/toast accept (Timer needs a positive time).
 const MIN_SECS: float = 0.01
 
@@ -320,6 +330,18 @@ func choose(options: PackedStringArray, allow_cancel: bool = false) -> int:
 
 # --- Bubbles and toasts ---
 
+## The bubble's bottom edge above `node`, relative to its origin: BUBBLE_GAP above the top of its `Visual` picture
+## (the art lane's actor node, its `anchor` is the picture's top-left at rest) so a 16x16 dog's bubble sits just above its
+## head and a 16x32 person's stays at -27 as before; BUBBLE_BOTTOM for a node with no `Visual`.
+static func bubble_bottom_of(node: Node) -> float:
+	var visual: Node = node.get_node_or_null("Visual") if node != null else null
+	if visual != null:
+		var anchor: Variant = visual.get("anchor")
+		if anchor is Vector2i:
+			return float((anchor as Vector2i).y) - BUBBLE_GAP
+	return BUBBLE_BOTTOM
+
+
 ## Shows `text` in a bubble above `node` for `secs` (see the header). Non-blocking.
 func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	if node == null or not is_instance_valid(node):
@@ -330,13 +352,10 @@ func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	if old != null:
 		node.remove_child(old)
 		old.queue_free()
-	var b: PanelContainer = _make_panel(BUBBLE_COLOR, BUBBLE_TEXT_COLOR, text)
+	var b: PanelContainer = _make_panel(BUBBLE_COLOR, BUBBLE_TEXT_COLOR, text, BUBBLE_MAX_WIDTH)
 	b.name = BUBBLE_NAME
 	b.z_as_relative = false
 	b.z_index = BUBBLE_Z
-	var size: Vector2 = b.get_combined_minimum_size()
-	b.size = size
-	b.position = Vector2(-size.x * 0.5, BUBBLE_BOTTOM - size.y).round()
 	var timer := Timer.new()
 	timer.one_shot = true
 	timer.wait_time = maxf(secs, MIN_SECS)
@@ -344,6 +363,10 @@ func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	timer.timeout.connect(b.queue_free)
 	b.add_child(timer)
 	node.add_child(b)
+	# Measured after it is in the tree, where the label's wrapped height and the panel margins are final.
+	var size: Vector2 = b.get_combined_minimum_size()
+	b.size = size
+	b.position = Vector2(-size.x * 0.5, bubble_bottom_of(node) - size.y).round()
 	_bubbles[node.get_instance_id()] = b
 
 
@@ -477,6 +500,9 @@ func _ensure_built() -> void:
 	_layer.layer = UI_LAYER
 	add_child(_layer)
 	_box = (load(DIALOGUE_BOX_PATH) as PackedScene).instantiate() as Control
+	var font_theme: Theme = UiFont.theme()  # Monogram (T16); null before the import step, then the default font stays
+	if font_theme != null:
+		_box.theme = font_theme
 	_layer.add_child(_box)
 	_toast = _make_panel(PANEL_COLOR, TEXT_COLOR, "")
 	_toast.name = "Toast"
@@ -494,7 +520,8 @@ func _ensure_built() -> void:
 
 
 ## A PanelContainer with a 1 px bordered rounded StyleBoxFlat and one Label child.
-func _make_panel(bg: Color, fg: Color, text: String) -> PanelContainer:
+## `max_width` > 0 wraps the text so the whole panel is at most that wide (a bubble; the toast has no limit).
+func _make_panel(bg: Color, fg: Color, text: String, max_width: float = 0.0) -> PanelContainer:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
 	style.border_color = BORDER_COLOR if bg == PANEL_COLOR else BUBBLE_TEXT_COLOR
@@ -511,9 +538,24 @@ func _make_panel(bg: Color, fg: Color, text: String) -> PanelContainer:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font: Font = UiFont.font()
+	if font != null:
+		# A font override on the label itself, not a theme on the panel: a bubble is measured before it enters
+		# the tree, and an inherited theme is not seen until then (it would be sized with the engine's default font).
+		label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.add_theme_color_override("font_color", fg)
+	if max_width > 0.0 and font != null:
+		var inner: float = max_width - style.content_margin_left - style.content_margin_right
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > inner:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = inner
+			label.size.x = inner
+	# Outside the tree a Label does not refresh its theme cache when an override is set, so its minimum size
+	# (read right after, to place a bubble) would still be the default font's. Refresh it by hand.
+	label.notification(Control.NOTIFICATION_THEME_CHANGED)
 	panel.add_child(label)
+	panel.notification(Control.NOTIFICATION_THEME_CHANGED)  # the same for the panel's stylebox margins
 	return panel
 
 

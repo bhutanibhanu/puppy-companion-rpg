@@ -10,14 +10,15 @@
 ##  - ChoicePanel: a small panel just above the bottom-right corner of LinePanel, one label per
 ##    option ("1. Yes"); the highlighted option is prefixed with "> " in the accent color.
 ## Both start hidden. Placeholder look: soft dark plum panels with a 1 px light warm border,
-## Godot's default font at 10 px, warm yellow speaker names and cursor.
+## Monogram at 16 px (art-pass-1 T16; the engine's default font at 10 px before), warm yellow speaker names and cursor.
 ## Child nodes are looked up by path on use (not @onready), so it works before entering the tree.
 ## Reference it as `const DialogueBox := preload("res://scripts/dialogue/dialogue_box.gd")`.
 extends Control
 
 const TEXT_COLOR: Color = Color(0.96, 0.94, 0.9, 1.0)
 const ACCENT_COLOR: Color = Color(1.0, 0.84, 0.45, 1.0)
-const FONT_SIZE: int = 10
+## art-pass-1 T16 (the Monogram 16 trial): was 10. The font itself comes from the theme `ui.gd` sets on this box.
+const FONT_SIZE: int = 16
 ## Options 1-4 show their number key.
 const NUMBERED_OPTIONS: int = 4
 const CURSOR_PREFIX: String = "> "
