@@ -5,7 +5,7 @@ _Plan generated 2026-12-03 from design.md (owner-approved with amendments) · 13
 Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pending: none
 
 ## Task list
-- [ ] T1 — Map: the six prop markers and the park-arrival area
+- [x] T1 — Map: the six prop markers and the park-arrival area
 - [ ] T2 — Park region helper (pure)
 - [ ] T3 — Real-map check: Emma's route, encounter staging, the route to the park
 - [ ] T4 — Dialogue content: `data/dialogue/walk.json`
@@ -46,7 +46,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - Every `waypoint:` cell SHALL stay reachable and not a chokepoint (the existing `test_waypoints.gd` passes **unchanged**).
   - The map `_note` SHALL name the new markers.
 - **Tests:** `test_walk_map.gd` asserts each bullet above on the real map. Run the whole suite: any other test that pins the neighborhood is read, and a needed edit is made and listed in `docs/lanes/world.md` (T12).
-- **Status:** todo
+- **Status:** done (2026-12-06). Legend chars `h a u f b` (the five discoveries, tile `object`), `<` (park sign, tile `sign`), `g` (gate, tile `path`, `area:park_arrival`). 8 row cells changed. 9 tests in `tests/world/test_walk_map.gd`. Suite 1301 passed, 0 failed. No other test needed an edit.
 
 ### T2 — Park region helper (pure)
 - **Goal:** a pure function that returns the park's interior cells from data, so "the player is still in the park" needs no hard-coded geometry.
