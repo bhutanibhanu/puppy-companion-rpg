@@ -26,7 +26,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T7 — `CreationState` (pure selection logic)
 - [x] T8 — Character screen (swatch preview)
 - [x] T9 — Puppy screen (swatch preview, no temperament)
-- [ ] T10 — `FirstSpawn` (the puppy's first cell)
+- [x] T10 — `FirstSpawn` (the puppy's first cell)
 - [ ] T11 — `opening.json` and the `house.leash` wording
 - [ ] T12 — `begin_game`: new game, house, first spawn, intro, control
 - [ ] T13 — First meeting: target, owned hold, release, separation
@@ -163,7 +163,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `choose_cell(grid, player_cell, excluded, puppy)` runs, it SHALL try, in order, three east, three west, two below, then one east, one west, one below, and return the first walkable, unoccupied cell not in `excluded`. It SHALL never return the player's cell or `player_cell + UP`, for any facing, even when every other candidate is blocked (then `NO_CELL`).
   - On the real house at `spawn:start` the result SHALL be (8,5). On the real neighborhood at `spawn:from_house` the puppy lane's own placement SHALL be asserted (regression guard) not to be the player's cell or the cell above.
 - **Tests:** a synthetic grid with all four facings and blocked neighbors; the two real maps.
-- **Status:** todo
+- **Status:** done (7 tests; house start gives (8,5); neighborhood arrival not hidden)
 
 ### T11 — `opening.json` and the `house.leash` wording
 - **Goal:** The authored lines (dev drafts) and the clip-on wording spec 09 requires.
