@@ -14,11 +14,16 @@ extends Node
 
 const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 const TitleScreen := preload("res://scripts/menus/title_screen.gd")
+const CreationState := preload("res://scripts/menus/creation_state.gd")
+const CharacterScreen := preload("res://scripts/menus/character_screen.gd")
+const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 ## The player chose New Game on the title (T8 shows the character screen).
 signal new_game_requested
 ## The player chose Credits (T20 opens the art lane's panel).
 signal credits_requested
+## The character screen was confirmed (the profile NewGame built). T9 shows the puppy screen next.
+signal character_chosen(profile: PlayerProfile)
 
 var router: Node = null
 var ui: Node = null
@@ -27,6 +32,11 @@ var picker: Callable = Callable()
 
 var _title_layer: CanvasLayer = null
 var _title: TitleScreen = null
+var _screen_layer: CanvasLayer = null
+var _screen_root: Control = null
+var _screen: Control = null
+var _creation: CreationState = null
+var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -59,7 +69,7 @@ func show_title() -> void:
 	_title_layer = made["layer"]
 	_title = TitleScreen.new()
 	(made["root"] as Control).add_child(_title)
-	_title.new_game_chosen.connect(func() -> void: new_game_requested.emit())
+	_title.new_game_chosen.connect(_on_new_game_chosen)
 	_title.credits_chosen.connect(func() -> void: credits_requested.emit())
 	_title.quit_chosen.connect(_quit)
 	add_child(_title_layer)
@@ -71,6 +81,62 @@ func hide_title() -> void:
 		return
 	_title.set_active(false)
 	_title_layer.visible = false
+
+
+## The character screen on screen, or null.
+func get_character_screen() -> CharacterScreen:
+	return _screen as CharacterScreen if is_instance_valid(_screen) else null
+
+
+## The screen on top (character or puppy), or null.
+func get_screen() -> Control:
+	return _screen if is_instance_valid(_screen) else null
+
+
+func _on_new_game_chosen() -> void:
+	new_game_requested.emit()
+	_creation = CreationState.new()
+	_profile = null
+	hide_title()
+	_show_character()
+
+
+func _show_character() -> void:
+	var screen := CharacterScreen.new(_creation)
+	screen.back_requested.connect(_on_creation_back)
+	screen.character_confirmed.connect(_on_character_confirmed)
+	_set_screen(screen)
+
+
+func _on_creation_back() -> void:
+	_clear_screen()
+	show_title()
+
+
+func _on_character_confirmed(profile: PlayerProfile) -> void:
+	_profile = profile
+	character_chosen.emit(profile)
+
+
+## Puts `screen` on the screen layer, freeing the previous one.
+func _set_screen(screen: Control) -> void:
+	_clear_screen()
+	if _screen_layer == null:
+		var made: Dictionary = MenuStyle.make_layer("ScreenLayer")
+		_screen_layer = made["layer"]
+		_screen_root = made["root"]
+		add_child(_screen_layer)
+	_screen = screen
+	_screen_root.add_child(screen)
+	if screen.has_method("set_active"):
+		screen.call("set_active", true)
+
+
+func _clear_screen() -> void:
+	if is_instance_valid(_screen):
+		_screen.get_parent().remove_child(_screen)
+		_screen.queue_free()
+	_screen = null
 
 
 func _quit() -> void:

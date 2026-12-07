@@ -24,7 +24,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T5 — `MenuStyle` and `MenuList`
 - [x] T6 — Title screen and the `OpeningFlow` skeleton
 - [x] T7 — `CreationState` (pure selection logic)
-- [ ] T8 — Character screen (swatch preview)
+- [x] T8 — Character screen (swatch preview)
 - [ ] T9 — Puppy screen (swatch preview, no temperament)
 - [ ] T10 — `FirstSpawn` (the puppy's first cell)
 - [ ] T11 — `opening.json` and the `house.leash` wording
@@ -142,7 +142,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The preview SHALL be drawn only through `Preview` (one function), so T21 swaps it for the sprites. The swatch is marked a development placeholder in the file header (A-035).
   - Every control SHALL be reachable and operable with the keyboard alone.
 - **Tests:** real key events through the node; the rows and the rejection reason text; Esc path.
-- **Status:** todo
+- **Status:** done (8 tests, 56 opening total; swatch Preview is a labelled dev placeholder)
 
 ### T9 — Puppy screen (swatch preview, no temperament)
 - **Goal:** Breed, fur and name, with nothing about temperament.

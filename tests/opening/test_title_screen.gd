@@ -77,6 +77,8 @@ func test_new_game_and_credits_emit_their_requests() -> void:
 	await env.frames(1)
 	await env.press(KEY_ENTER)
 	assert_eq(requested, ["new"], "Enter on New Game")
+	await env.press(KEY_ESCAPE)  # the character screen is open: Esc returns to the title
+	await env.frames(1)
 	await env.press(KEY_DOWN)
 	await env.press(KEY_E)
 	assert_eq(requested, ["new", "credits"], "E on Credits")
