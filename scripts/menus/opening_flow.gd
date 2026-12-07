@@ -23,6 +23,7 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
 const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
 const HomeProgress := preload("res://scripts/menus/home_progress.gd")
+const HomeGates := preload("res://scripts/menus/home_gates.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
@@ -59,6 +60,7 @@ var _screen: Control = null
 var _creation: CreationState = null
 var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _gates: HomeGates = null
 var _beginning: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
@@ -74,6 +76,21 @@ func _enter_tree() -> void:
 		Events.dialogue_ended.connect(_on_dialogue_ended)
 	if not Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.connect(_on_scene_changed)
+
+
+func _ready() -> void:
+	# The front-door gate exists before any door does (the first go_to makes them), so it runs first on
+	# Events.player_moved. MENU mode only: this flow is only installed there.
+	_gates = HomeGates.new()
+	_gates.name = "HomeGates"
+	_gates.router = router
+	_gates.ui = ui
+	add_child(_gates)
+
+
+## The front-door gate (see HomeGates).
+func get_gates() -> HomeGates:
+	return _gates if is_instance_valid(_gates) else null
 
 
 func _exit_tree() -> void:

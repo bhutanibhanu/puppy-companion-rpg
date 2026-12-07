@@ -31,7 +31,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T12 — `begin_game`: new game, house, first spawn, intro, control
 - [x] T13 — First meeting: target, owned hold, release, separation
 - [x] T14 — `HomeProgress` and the outing-goal line
-- [ ] T15 — Door gate with real held movement
+- [x] T15 — Door gate with real held movement
 - [ ] T16 — Pause menu (Resume, Credits seam, Quit)
 - [ ] T17 — Feeding guard, the full-flow test and the visual check
 - [ ] T18 — Lane notes, contract docs and sync docs
@@ -226,7 +226,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - In `QUICK` mode the gate SHALL not exist (the foundation walkthrough in `test_main_boot` still leaves freely).
   - `data/scenes.json` and `scripts/world/door.gd` SHALL be unchanged.
 - **Tests:** the bullets; the AC-3 matrix (food, leash, both) through the real dialogue text.
-- **Status:** todo
+- **Status:** done (13 tests with real held movement (stable over 3 runs); no transition before prerequisites, one hint per approach, no stuck lock, leave and re-enter)
 
 ### T16 — Pause menu (Resume, Credits seam, Quit)
 - **Goal:** Esc in play opens a small pause menu.
