@@ -13,8 +13,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T6 (82a1ea0) — Import the five animal sheets and credit them
 - [x] T7 (567d3c8) — `Discovery` sprite: the animal and its shadow on the cell
 - [x] T8 (0a097e9) — `ParkArrival` node: pending, deferred, once
-- [x] T9 — Wire the neighborhood scene and fix the test pins
-- [ ] T10 — Integration tests through the real dialogue director
+- [x] T9 (36f74aa) — Wire the neighborhood scene and fix the test pins
+- [x] T10 — Integration tests through the real dialogue director
 - [ ] T11 — Boot smoke and movie-mode capture
 - [ ] T12 — Docs sync
 - [ ] T13 — Pre-QA hygiene
@@ -170,7 +170,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - Two discovery ids visited SHALL not touch each other's flags.
   - `GameState` is restored after each test, all nodes are freed, and no test drives the real `UI` or `SceneRouter` autoload.
 - **Tests:** the file above, with every `await` on a frame or time budget.
-- **Status:** todo
+- **Status:** done (2026-12-06). 8 tests in `tests/world/test_walk_flow.gd` on the real scene's own nodes with a real `DialogueDirector` on a fresh UI: first visit (flag only after the dialogue ends), repeat line with the flags unchanged, two discoveries independent, the park sign (no flag), arrival at the gate, deferred by an active encounter and played without a new gate step, cancelled by leaving the park, blocked by an open discovery dialogue. Mutation check at review: making the encounter check always false fails 6 tests across `test_walk_flow` and `test_park_arrival`. Suite 1393 passed, 0 failed.
 
 ### T11 — Boot smoke and movie-mode capture
 - **Goal:** the game boots clean with the new scene, and the sprites, sign and arrival are seen in play.
