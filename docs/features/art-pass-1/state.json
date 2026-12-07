@@ -4,6 +4,6 @@
   "pr": 12,
   "branch": "feat/art-pass-1b",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-art-pass-1",
-  "note": "PR 1 (#8) merged. PR 2 is #12, opened, not merged (only the owner merges). QA: verifier and Codex both SHIP in round 3 (qa.md). PD-1 final acceptance pending the owner; real 16:10 unverified; export check pending exports-e1.",
-  "updated": "2026-12-07T15:30:00Z"
+  "note": "PR 1 (#8) merged. PR 2 is #12, opened, not merged (only the owner merges). QA rounds 1-3 SHIP (qa.md); owner playtest 2 follow-up (E cue, silent Emma notice after the meeting, D-074) reviewed in round 4: verifier SHIP, Codex SHIP after one fix round. PD-1 final acceptance pending the owner; real 16:10 unverified; export check pending exports-e1.",
+  "updated": "2026-12-07T16:55:00Z"
 }

@@ -1,9 +1,10 @@
 ## Owner playtest 2 (art-pass-1 follow-up, D-074): after the Emma and Cooper meeting was over, walking away
 ## and coming back made Emma show her proximity bubble again, and its text is the encounter's own opening
 ## line ("Aww, is that your puppy? He's adorable!"). The bubble is her ROUTINE's, so it did not know the
-## encounter was completed. Every test here keeps Emma's routine ACTIVE (a real NpcRoutine, ticked, not parked
-## and not bypassed) and moves the player with REAL STEPS (PlayerController.try_move, which honors the input
-## locks), never with place().
+## encounter was completed. The four behaviour tests (first approach, decline, walked away, round trip) keep
+## Emma's routine ACTIVE (a real NpcRoutine, ticked, not parked and not bypassed) and move the player with
+## REAL STEPS (PlayerController.try_move, which honors the input locks), never with place() for the walks. The
+## last two tests are unit-style (the override API on a parked Emma, and silence_notice on non-NPC nodes).
 ## Covered: the first approach still gets the bubble (nothing about the first greeting changed); a decline
 ## through the real UI completes the encounter and the same Emma, same routine, then notices the player who
 ## walked away and came back silently (she still stops and faces; no bubble); the same after the player walked
