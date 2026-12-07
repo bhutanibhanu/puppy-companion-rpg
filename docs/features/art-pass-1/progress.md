@@ -47,7 +47,7 @@ PR 2
 - [x] T15 — Monogram 16 measurement with real dialogue (no change)
 - [x] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - [x] T17 — Credits panel and attribution text
-- [ ] T18 — Home props and sofa, room review
+- [x] T18 — Home props and sofa, room review
 - [ ] T19 — 2× indoor framing trial behind a switch
 - [ ] T20 — Docs sync and the whole-outing visual pass
 - [ ] T21 — PR 2: QA and ship
@@ -277,7 +277,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the bowl or the leash hook has a state change that the existing flags and dialogue already drive, the system SHALL show it only if a hook exists; otherwise the draft shows one state and the gap is recorded as a request in `docs/lanes/art.md` (no flag logic here).
   - The system SHALL capture the whole room at 3× for the owner and say which props are still draft.
 - **Tests:** `test_props` (ids, sizes, solidity equal, sofa cells); world tests; capture.
-- **Status:** todo
+- **Status:** done 2026-12-07. New 16×32 draft sofa (left wall) as two props-atlas cells, `tests/art/test_props.gd` (5 tests), CREDITS row; the care props keep their draft art. No state hook exists for the bowl or leash: one state shown, request recorded in `docs/lanes/art.md`. Draft props and the two weak table pieces named there. Capture: `~/dev/puppy-companion-art-work/review-t18-room/`.
 
 ### T19 — 2× indoor framing trial behind a switch
 - **Goal:** the trial is available and reversible, and the owner can check it in game.

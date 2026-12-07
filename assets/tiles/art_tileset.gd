@@ -50,7 +50,8 @@ const PROPS_KEY: String = "props"
 const PROPS_SOURCE_ID: int = 8
 ## Cell name -> [prop file, mode]. "bottom": the prop is centred on the cell with its lowest row one
 ## pixel above the cell's bottom edge (as the package preview places it); "slice:N": the Nth 16 px
-## slice of a prop that is a whole number of cells wide (the 3-cell doormat).
+## slice of a prop that is a whole number of cells wide (the 3-cell doormat); "vslice:N": the Nth 16 px slice of a
+## prop that is a whole number of cells tall (the 2-cell sofa); "empty": a cell left fully transparent.
 const PROPS_CELLS: Array = [
 	["food_bowl", "res://assets/props/prop_draft_bowl_empty.png", "bottom"],
 	["pet_bed", "res://assets/props/prop_draft_dog_bed.png", "bottom"],
@@ -61,6 +62,9 @@ const PROPS_CELLS: Array = [
 	["doormat_r", "res://assets/props/prop_draft_doormat.png", "slice:2"],
 	# A solid `object` cell that draws nothing (R1): the ground layer shows through where a discovery animal stands.
 	["object_hidden", "", "empty"],
+	# The sofa (T18): one 16x32 prop against the left wall, drawn by its two cells (the map's two `couch` cells, top and bottom).
+	["couch", "res://assets/props/prop_draft_sofa_left.png", "vslice:0"],
+	["couch_bottom", "res://assets/props/prop_draft_sofa_left.png", "vslice:1"],
 ]
 ## Pieces that are fully transparent on purpose. They carry their id's `solid` flag but draw no pixel.
 const INVISIBLE_PIECES: Array[String] = ["object_hidden"]
@@ -243,7 +247,10 @@ static func make_props_image() -> Image:
 			return null
 		src.convert(Image.FORMAT_RGBA8)
 		var mode: String = cell[2]
-		if mode.begins_with("slice:"):
+		if mode.begins_with("vslice:"):
+			var v: int = int(mode.get_slice(":", 1))
+			image.blit_rect(src, Rect2i(0, v * TILE_SIZE, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
+		elif mode.begins_with("slice:"):
 			var n: int = int(mode.get_slice(":", 1))
 			image.blit_rect(src, Rect2i(n * TILE_SIZE, 0, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
 		else:
@@ -290,7 +297,7 @@ static func _make_pieces() -> Dictionary:
 	_add(p, "furniture", "furniture", "home", _rl(841))  # bookshelf
 	_add(p, "counter", "counter", "indoor", Vector2i(5, 12))
 	_add(p, "table", "table", "indoor", Vector2i(0, 0))  # dining table, top left
-	_add(p, "couch", "couch", "indoor", Vector2i(3, 2))  # the preview's stand-in chair; the sofa is T18
+	_add(p, "couch", "couch", PROPS_KEY, Vector2i(8, 0))  # the top cell of the 16x32 sofa (T18)
 	_add(p, "houseplant", "houseplant", "indoor", Vector2i(16, 0))
 	# Shared.
 	_add(p, "door", "door", "home", _rl(32))
@@ -356,7 +363,7 @@ static func _add_variants(p: Dictionary) -> void:
 	_add(p, "table_br", "table", "indoor", Vector2i(1, 1))
 	_add(p, "coffee_top", "table", "indoor", Vector2i(5, 0))
 	_add(p, "coffee_bottom", "table", "indoor", Vector2i(5, 1))
-	_add(p, "couch_bottom", "couch", "indoor", Vector2i(3, 3))
+	_add(p, "couch_bottom", "couch", PROPS_KEY, Vector2i(9, 0))  # the bottom cell of the sofa
 	_add(p, "houseplant_b", "houseplant", "indoor", Vector2i(17, 0))
 	# Street: sidewalk curb pieces, house face and window, fence and bench parts, pond edges.
 	_add(p, "sidewalk_curb_s", "sidewalk", "city", Vector2i(4, 22))  # curb on the south side (road to the south)
