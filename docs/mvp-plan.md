@@ -11,7 +11,7 @@ it before scoping, planning or building (§11).
 
 **Labels used below**
 
-- **[06]** / **[07]** / **[08]**: approved by the owner (spec 06, 07 or 08, or specs 01–04 and 05 where noted).
+- **[06]** / **[07]** / **[08]** / **[09]**: approved by the owner (spec 06, 07, 08 or 09, or specs 01–04 and 05 where noted).
 - **[plan]**: working plan. A development recommendation adopted to make the approved direction
   buildable. It's reversible. The owner approves it per lane at that lane's `design.md`
   checkpoint. A lane that needs to change it says so in its design.
@@ -38,9 +38,8 @@ Only a planning chat changes this file, on `main`, with the owner's approval. La
 
 | ID | Decision | Recommendation | Needed before |
 |---|---|---|---|
-| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Trial approved 2026-11-16 (spec 05 §4.4); final acceptance PENDING the in-game play check.** | The approved **trial** is **(a)**: integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, a designed backdrop and wall frame instead of the gray, and dialogue anchored to the top when the interaction target is in the lower half of the view. Final acceptance is the owner's in-game check of movement, scrolling, doors and interactions in window and fullscreen. If it fails, fall back to **(b)**: keep 1× and replace only the gray with the backdrop (spec 05 §8.8). Build the trial behind a switch, so either outcome is cheap. | Final acceptance of house framing (the trial work itself is unblocked) |
+| **PD-1** | **House fullscreen framing** (owner feedback, 06 §1). **Trial approved 2026-11-16 (spec 05 §4.4); final acceptance PENDING the in-game play check.** | The approved **trial** is **(a)**: integer 2× camera zoom indoors, so the 224×160 px house fills most of the view with a small vertical scroll, a designed backdrop and wall frame instead of the gray, and dialogue anchored to the top when the interaction target is in the lower half of the view. Final acceptance is the owner's in-game check of movement, scrolling, doors and interactions in window and fullscreen, **plus a real 16:10 check** (art PR 2 could only cover 16:10 by tests, with no real frame). Both stay pending. If it fails, fall back to **(b)**: keep 1× and replace only the gray with the backdrop (spec 05 §8.8). Build the trial behind a switch, so either outcome is cheap. | Final acceptance of house framing (the trial work itself is unblocked) |
 | **PD-2** | **Fallback cut order** if the schedule slips | Cut in this order: (1) the recognition emote, (2) discoveries reduced to 3, (3) kneel to reassure (stepping back and resting at home stay as recovery), (4) Emma's repeat meeting reduced to one line. Never cut: the encounter, the reflection, art, audio, the camera fixes. | The first cut |
-| **PD-4** | **Leash attachment** (06 §2.4) | The leash clips on when collected. A separate stored flag `leash.attached`, written only by a puppy-lane helper (`attach()` / `detach()` / `is_attached()`). opening-flow calls `attach()` after collection, and day-flow calls `detach()` when the walk ends. A leash line shows outdoors. Following is unchanged. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. | puppy-m2 and opening-flow design approval |
 
 When the owner settles one, the planning chat records it in a new owner-decisions spec and
 updates this table.
@@ -52,6 +51,11 @@ updates this table.
   approach and re-arms only when the 8 s are over and the player has left her notice radius (2). A closed conversation
   starts a fresh full 8 s, and so does the end of the encounter's control of her. Her pace is 0.30 s per tile (half the
   player's), provisional and still judged in play. Recorded in D-046, A-016 and A-021.
+- **PD-4** (2026-12-07, [spec 09](specs/09-owner-decisions-2026-12-07.md)): **Option A.** The leash clips on when collected. The flag
+  `leash.attached` is written only by the puppy lane's helper (`Leash.attach()` / `detach()` / `is_attached()`, D-068, merged with
+  puppy-m2). opening-flow calls `attach()` after collection (its last task). day-flow calls `detach()` when the outing is confirmed
+  finished and calls the puppy's `play_homecoming()`. `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1. A leash
+  line shows outdoors, and following is unchanged.
 - **PD-6** (2026-11-16): the art package v1.1 is **approved**, with owner decisions D1–D7 recorded in
   [spec 05](specs/05-art-direction.md) §4. Package: `/Users/ray/dev/puppy-companion-art-work/package/`
   (zip `puppy-rpg-art-package-v1.1.zip`); its handoff is `package/docs/ART_PASS_1_HANDOFF.md`. It sits
@@ -120,7 +124,7 @@ the opening to reach a duration.
 | System | December scope | Lane |
 |---|---|---|
 | Opening | Menu (New Game, Settings, Credits, Quit; the Credits entry opens the art lane's panel, spec 05 §4.7), creation, intro, first interaction, feeding, leash, door gate, the outing-goal line | opening-flow |
-| Leash | PD-4 | puppy-m2 (helper, line), opening-flow (attach), day-flow (detach) |
+| Leash [09] | PD-4 settled, Option A (spec 09) | puppy-m2 (helper, line: merged), opening-flow (`attach()`), day-flow (`detach()` and `play_homecoming()`) |
 | Walk content | Discoveries as Interactables with dialogue and a puppy reaction, flags `walk.discovered.<id>`, a park-arrival marker, a readable route [plan] | world-m2 |
 | Encounter | Spec 02 §14 in full, plus stat-dependent reactions, pushing too far and recovering, stats applied once, and **behavior tags** for the reflection (lanes.md §11 S9) [plan] | encounter-emma-cooper |
 | NPC memory | One memory record per NPC. Line priority [plan, from 06 §2.5]: (1) open concern not yet acknowledged → check-in line; (2) concern just resolved → recovery line, once; (3) latest meaningful outcome; (4) met before; (5) first meeting. A later calm or positive interaction with that NPC resolves an open concern. Setting a boundary is never a concern (03 §5). Relationships go Stranger → Acquaintance only, never down. Familiar and Friendly stay reserved names with no rules [06]. Puppy familiarity per person or dog: unfamiliar / met / comfortable. Also the world-phase setter, Emma's speed as per-NPC data, and checking the cooldown (PD-5). Saving [07 §1]: no player-facing save. Memory persists across scene changes, and the serialization tests stay. | npc-m2 |
@@ -199,8 +203,8 @@ its opening prompt (`docs/workflow/lane-prompts.md`). **art-pass-1 jumps the que
 | ★ | `art-pass-1` | art | §6 art per spec 05, the house backdrop and the 2× indoor trial per PD-1, E2. **Ready to start**: the art package v1.1 and spec 05 are approved (PD-6). Import proof first, then one Retriever and an owner review. | PD-6 settled. PD-1 final acceptance is pending the play check. | AC-11, AC-12, AC-13 |
 | — | `camera-fix` | integrator | **Deferred** (07 §2). Reopens only if the southern shake (R3) recurs in playtesting. | the shake recurs | AC-11 |
 | 4 | `exports-e1` | integrator | Export templates installed (the folder is empty today), `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build | Slice A | AC-13 |
-| 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
-| 6 | `opening-flow` | opening | Beat 1. Leash `attach()` is its last task. | puppy-m2 for that last task; PD-4 | AC-1, AC-2, AC-3, AC-4 |
+| 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4, settled) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
+| 6 | `opening-flow` | opening | Beat 1. Leash `attach()` is its last task. Draws the temperament once (spec 08) and addresses the hidden-puppy first spawn (OQ-D22). **Ready**: puppy-m2 is merged and PD-4 is settled. | puppy-m2 (merged) | AC-1, AC-2, AC-3, AC-4 |
 | 7 | `npc-m3` | npc | Emma & Cooper integration (S6–S7) | encounter, npc-m2 | AC-8 |
 | 8 | `world-m2` | world | Discoveries, park arrival, a readable route | — (graybox props are fine before art) | AC-2, AC-4 |
 | 9 | `npc-m4` | npc | Mrs. Wilson | npc-m3 | AC-10 |
@@ -286,7 +290,7 @@ Lanes cite these IDs in their plan alignment line (§11).
 1. `CLAUDE.md` (loaded automatically).
 2. **This file**: all of it, especially its own lane row (§7), §0 and the ACs it serves (§10).
 3. The owner-decision specs [`06`](specs/06-owner-decisions-2026-11-16.md) and
-   [`07`](specs/07-owner-decisions-2026-11-16.md), the art-direction spec [`05`](specs/05-art-direction.md) (for anything visual, and for the art lane's whole scope), and the other specs its lane row and §3 cite (01 and 04 always).
+   [`07`](specs/07-owner-decisions-2026-11-16.md), [`08`](specs/08-owner-decisions-2026-12-03.md) and [`09`](specs/09-owner-decisions-2026-12-07.md), the art-direction spec [`05`](specs/05-art-direction.md) (for anything visual, and for the art lane's whole scope), and the other specs its lane row and §3 cite (01 and 04 always).
 4. [`workflow/lanes.md`](workflow/lanes.md): ownership (§3), contracts (§4, §6), and the shared
    interface (§11) if it touches it.
 5. [`GAME_DESIGN.md`](GAME_DESIGN.md), plus the [`DECISIONS.md`](DECISIONS.md) and
