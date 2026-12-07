@@ -205,12 +205,12 @@ them today.
     or the camera helper yet. That file is integrator-owned.
   - After npc-m1 merges, check its `data/npcs/` waypoint names against the table above.
 
-## world-m2 as built (scoped 2026-12-03, built 2026-12-06 on `feat/world-m2`, not on `main` until the PR merges)
+## world-m2 as built (scoped 2026-12-03, built 2026-12-06, merged to `main` in PR #10, `180ca4a`, 2026-12-07)
 
 Design: [`docs/features/world-m2/design.md`](../features/world-m2/design.md) (owner-approved with amendments). Plan and
-status: [`docs/features/world-m2/progress.md`](../features/world-m2/progress.md). The text below describes what is on the
-branch. It was first published as "planned, provisional" on 2026-12-03 (the puppy-m2 seam text is unchanged from then).
-It becomes final when the PR merges. D-070 to D-072, A-030 and A-031 are `planned (world-m2)` in `docs/DECISIONS.md`.
+status: [`docs/features/world-m2/progress.md`](../features/world-m2/progress.md). The text below describes what is on
+`main`. It was first published as "planned, provisional" on 2026-12-03 (the puppy-m2 seam text is unchanged from then).
+It is final as of the merge. D-070 to D-072 are `active` in `docs/DECISIONS.md`, and A-030 and A-031 stand there as recorded assumptions.
 
 ### What was built
 
@@ -328,3 +328,22 @@ Carry these into the next world milestone or the integration. Nothing in play re
 - **Hardening, optional:** `Discovery._exit_tree` frees its sprites with `free()` when queued for deletion. Prefer `queue_free()` if a Discovery is ever freed alone inside a live world. `ParkArrival.is_safe()` reads the `GameState` autoload lock whatever `state` is injected (documented, guarded in the tests).
 - **Test strictness:** `tests/world/test_world_interactables.gd` `_first_data_speaker()` reads the expected speaker from the data it plays. Pin `""` for the old props and `"Sign"` for the park sign to keep it strict (`test_walk_flow` already pins `"Sign"`).
 - **When art-pass-1 PR 2 lands:** verify the in-game Credits panel carries the Frakassets attribution and a true changes statement for the five discovery sheets (unmodified), and that art's request R1 (ground under `object:discovery_*`) is done.
+
+## Status after merge (2026-12-07)
+
+- world-m2 merged in PR #10 (merge commit `180ca4a`, a merge commit like PRs #1 to #9; parents `c22f169` and `b41ab2a`). D-070 to
+  D-072 are `active`. The merged tree is identical to the PR head `b41ab2a`, which ran **1393 passed, 0 failed** and a boot
+  smoke with exit 0 and 0 `ERROR` lines. No code changed in the post-merge docs commit, so the suite was not repeated.
+- The dialogue wording in `data/dialogue/walk.json` is **approved by the owner for this MVP** (2026-12-07). Final wording is the
+  design team's later.
+- **Still open, tracked:**
+  - **R1** (art): the tile resolver should draw ground under `object:discovery_*` cells and keep id `object` and solidity.
+    Until then the yellow graybox block shows under each animal. Check it again when art-pass-1 PR 2 lands.
+  - **puppy-m2 end to end:** the seam (group `discovery`, `interaction_id = neighborhood.discovery.<id>`, E as the trigger, no
+    `Events` signal) is untested together until puppy-m2 merges. Add one integration test then.
+  - **OQ-D17:** Emma's notice bubble can show over the arrival panel. Owner and npc lane decide whether it needs handling.
+- **QA follow-ups** (non-blocking, both reviewers SHIP) are in "Follow-ups from QA round 1" above and in
+  `docs/features/world-m2/qa.md`.
+- **Next merger:** puppy-m2 and art-pass-1 PR 2 touch shared files (`CREDITS.md`, `docs/lanes/art.md`, `DECISIONS.md`,
+  `DEV_STATUS.md`, `tests/world/test_world_interactables.gd`'s neighborhood rows). Whoever merges second keeps both sides and
+  renumbers any colliding ids.
