@@ -12,7 +12,7 @@ extends SceneTree
 ## the files the export excludes or remaps).
 ##
 ## Options (after `--`):
-##   --require-present=res://a,res://b   each must exist (FileAccess.file_exists), else FAIL
+##   --require-present=res://a,res://b   each must exist (a file, an imported resource or a folder), else FAIL
 ##   --require-absent=res://a,res://b    each must NOT exist, else FAIL (used for the no-source-fallback proof)
 ##   --expect-pack=<file>                the run must be pack-only and <file> must exist, else FAIL (no source fallback)
 ##   --list=data,assets                  top folders of res:// to list file by file (default data,assets)
@@ -105,12 +105,13 @@ func _check_presence(opts: Dictionary) -> void:
 	for path: String in opts.get("present", PackedStringArray()):
 		var raw: bool = FileAccess.file_exists(path)
 		var imported: bool = ResourceLoader.exists(path)
-		var ok: bool = raw or imported
-		print("PRESENT ", path, " ", ok, " raw=", raw, " resource=", imported)
+		var folder: bool = DirAccess.dir_exists_absolute(path)
+		var ok: bool = raw or imported or folder
+		print("PRESENT ", path, " ", ok, " raw=", raw, " resource=", imported, " folder=", folder)
 		if not ok:
 			_fail("required file missing: " + path)
 	for path: String in opts.get("absent", PackedStringArray()):
-		var there: bool = FileAccess.file_exists(path) or ResourceLoader.exists(path)
+		var there: bool = FileAccess.file_exists(path) or ResourceLoader.exists(path) or DirAccess.dir_exists_absolute(path)
 		print("ABSENT ", path, " ", not there)
 		if there:
 			_fail("file that must be absent is readable (source fallback?): " + path)

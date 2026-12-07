@@ -150,3 +150,19 @@ tree was not touched):
 
 So: **`.json` does not need the filter, `.txt` does** (a Godot resource type versus plain text). PR #12 reads `assets/credits/credits.txt` at runtime
 (`credits_panel.gd`, `TEXT_PATH`), so without a `*.txt` pattern the credits panel would be empty in an export, with no error at export time.
+
+## T5: include filter set and re-verified (2026-12-07)
+
+**Setting:** `include_filter="*.json, *.txt"` on both presets. The measurement in T4 says `.json` is already packed and `.txt` is not, so the filter's effect today is nil
+(the packs are byte-for-byte the same size before and after: 1,037,076 bytes each) and its **purpose** is `credits.txt` from art PR #12 plus a guard if Godot ever stops
+treating `.json` as a resource. It is deliberately minimal: no `.cfg`, `.dat`, `.md` or other extension is read by the game, and none is added.
+
+**Re-export and re-probe (release, worktree):** macOS zip 60,378,005 bytes (5 s), Web 2 s. For both packs the probe, from an empty directory with `--expect-pack`, printed `MODE pack`
+and `PROBE OK` with `--require-present` on `res://data/scenes.json`, the folders `res://data/dialogue` and `res://data/npcs`, `data/npcs/emma.json`, `data/puppy/needs.json`,
+`data/encounters/emma_cooper/dialogue.json`, `data/maps/house.json` and `scenes/world/neighborhood.tscn` (all present). The `FILE`, `EXT`, `TOP`, `LOADER` and `SCENE`
+lines before and after the filter are **identical** for each pack, and the macOS pack's `LOADER` and `SCENE` lines are identical to the source-tree run.
+
+**Probe fix on the way:** `--require-present` rejected a folder (`res://data/dialogue`); it now accepts a file, an imported resource or a folder (the pack was fine, the
+check was too narrow).
+
+**Gate:** boot smoke exit 0 with 0 `ERROR` lines; the full grouped suite again 1750 passed, 0 failed (`encounter` 90 s again the longest; `puppy` 16 s, `npc` 9 s, `world` 5 s, `core` 4 s).

@@ -9,7 +9,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
 - [x] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
 - [x] T4 — Measure what the packer does to JSON and text, without the include filter
-- [ ] T5 — Set the include filter from the measurement, re-export, re-probe
+- [x] T5 — Set the include filter from the measurement, re-export, re-probe
 - [ ] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - [ ] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - [ ] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
@@ -98,7 +98,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The pack size change from T4 SHALL be recorded.
   - The suite groups and the boot smoke SHALL pass unchanged.
 - **Tests:** covered by T6 (the filter guard) and the probe runs here.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). Filter `*.json, *.txt` on both presets; packs unchanged in size today (the filter is for `credits.txt` from #12 and as a guard); both packs probe clean; boot smoke clean; suite 1750 passed.
 
 ### T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - **Goal:** a broken preset, an uncovered data file type, or a pasted credential fails a test before it fails a build. (E-6.)
