@@ -48,7 +48,7 @@ PR 2
 - [x] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - [x] T17 — Credits panel and attribution text
 - [x] T18 — Home props and sofa, room review
-- [ ] T19 — 2× indoor framing trial behind a switch
+- [x] T19 — 2× indoor framing trial behind a switch
 - [ ] T20 — Docs sync and the whole-outing visual pass
 - [ ] T21 — PR 2: QA and ship
 
@@ -291,7 +291,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Doors, spawns, markers, collision and grid coordinates SHALL be unchanged (suite).
   - The system SHALL deliver movie-mode captures of movement, scrolling, doors, and the leash, front door, bed, basket and bowl interactions in window and fullscreen (16:9 and 16:10) and SHALL report any jitter seen without investigating it; final acceptance is the owner's in-game check (PD-1 stays pending).
 - **Tests:** `test_indoor_framing` (zoom applied and restored across a door, frame in the rect, focus release, validation, dialogue anchor rule as a pure function); scene router tests; boot smoke; captures.
-- **Status:** todo
+- **Status:** built and verified 2026-12-07 (suite 1536 passed, boot smoke 0 ERROR; `tests/art/test_indoor_framing.gd`, 14 tests). Contract changes, the other lanes' tests edited for the framed house, and the walk numbers are in `docs/lanes/art.md` (T19). **The in-game capture set (movement, scrolling, doors, leash, front door, bed, basket, bowl; 16:9 and 16:10) is taken in the final pass (T20), after merging main.** PD-1 final acceptance stays the owner's.
 
 ### T20 — Docs sync and the whole-outing visual pass
 - **Goal:** the sync docs and notes are true, and the final fresh-clone check is done.

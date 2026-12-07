@@ -54,6 +54,7 @@
 extends Node
 
 const UiFont := preload("res://assets/ui/ui_font.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const DIALOGUE_BOX_PATH: String = "res://scenes/ui/dialogue_box.tscn"
 ## Above the world (layer 0) and below SceneRouter.FADE_LAYER (100).
@@ -177,6 +178,12 @@ signal line_dismissed(token: int)
 ## The open choice closed with `index` (-1 = cancelled). Internal; choose() returns it.
 signal choice_closed(index: int)
 
+## The PD-1 trial's dialogue placement (art-pass-1 T19, docs/lanes/art.md): while true (the current scene has a camera
+## `zoom` above 1, set from the router's registry on every scene change), a dialogue opened through play_dialogue
+## whose target stands in the lower half of the view is shown at the TOP of the screen. Default false: bottom, as before.
+var top_anchor_enabled: bool = false
+
+var _anchored_top: bool = false
 var _queue: DialogueQueue = DialogueQueue.new()
 var _dialogue_open: bool = false
 var _dialogue_id: String = ""
@@ -192,7 +199,23 @@ var _toast_timer: Timer = null
 var _bubbles: Dictionary = {}  # node instance id -> bubble Control (a child of that node)
 
 
+func _ready() -> void:
+	Events.scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed(scene_id: String) -> void:
+	top_anchor_enabled = SceneRouter.get_scene_zoom(scene_id) > 1
+
+
+## True when a dialogue about a target `target_y` px from the top of a view `view_height` px tall belongs at the top of the
+## screen: the switch is on and the target is in the lower half of the view (the bottom panel would cover it).
+static func dialogue_anchors_top(enabled: bool, target_y: float, view_height: float) -> bool:
+	return enabled and view_height > 0.0 and target_y > view_height * 0.5
+
+
 func _exit_tree() -> void:
+	if Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.disconnect(_on_scene_changed)
 	# Never leave the player locked behind a UI that is gone.
 	if _dialogue_open:
 		_dialogue_open = false
@@ -288,11 +311,52 @@ func advance() -> bool:
 ## The dialogue-lane seam (see the header). Interactable calls this.
 func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
 		fallback_id: String = "", source: Node = null) -> void:
+	var top: bool = _place_dialogue(source)
 	if not dialogue_id.is_empty() and _dialogue_handler.is_valid():
 		var handled: Variant = await _dialogue_handler.call(dialogue_id, source)
 		if handled is bool and handled:
+			_unplace_dialogue(top)
 			return
 	await say_lines(speaker, lines, dialogue_id if not dialogue_id.is_empty() else fallback_id)
+	_unplace_dialogue(top)
+
+
+## Where the screen y of `source` (an Interactable with cells, or a Node2D) is, in view pixels, or -1 when unknown.
+func _target_screen_y(source: Node) -> float:
+	var world_pos: Variant = null
+	if source != null and source.has_method("get_cells"):
+		var cells: Array = source.call("get_cells")
+		if not cells.is_empty():
+			world_pos = WorldGrid.cell_to_world(cells[0])
+	elif source is Node2D:
+		world_pos = (source as Node2D).global_position
+	var vp: Viewport = get_viewport()
+	if world_pos == null or vp == null:
+		return -1.0
+	return (vp.get_canvas_transform() * (world_pos as Vector2)).y
+
+
+## Puts the dialogue box at the top or the bottom for a dialogue about `source` (the PD-1 trial rule). Returns true when it
+## went to the top. Builds nothing while the switch is off.
+func _place_dialogue(source: Node) -> bool:
+	if not top_anchor_enabled:
+		return false
+	var vp: Viewport = get_viewport()
+	var top: bool = vp != null and dialogue_anchors_top(true, _target_screen_y(source), vp.get_visible_rect().size.y)
+	if top:
+		_ensure_built()
+		if _box.has_method("set_top_anchored"):
+			_box.call("set_top_anchored", true)
+			_anchored_top = true
+		else:
+			top = false
+	return top
+
+
+func _unplace_dialogue(top: bool) -> void:
+	if top and _anchored_top and is_instance_valid(_box):
+		_box.call("set_top_anchored", false)
+	_anchored_top = false
 
 
 ## Registers the dialogue lane's handler: func(dialogue_id: String, source: Node) -> bool

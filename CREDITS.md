@@ -40,6 +40,12 @@ script that stays outside the repository (with the sourcing files); only the res
 | Draft puppy-care props: food bowl (empty, full), puppy bed, toy basket, leash hook (with leash, empty), ball, bone, doormat | Original pixel art drawn by Claude for the project owner, in the art direction palette | Art package v1.1 `adapted/props_draft/*` (manifest items P01-P08, H13) | Project-owned original art | art package v1.1, drafts (not final art) | `assets/props/prop_draft_bowl_empty.png` (12×6), `assets/props/prop_draft_bowl_full.png` (12×6), `assets/props/prop_draft_dog_bed.png` (14×8), `assets/props/prop_draft_toy_basket.png` (14×9), `assets/props/prop_draft_leash_hook.png` (10×11), `assets/props/prop_draft_hook_empty.png` (10×4), `assets/props/prop_draft_ball.png` (5×5), `assets/props/prop_draft_bone.png` (10×5), `assets/props/prop_draft_doormat.png` (48×16) | none (copied unchanged) | Credits panel (T17), as project art |
 | Draft sofa, 16×32, backrest against the left wall (the home's `couch` cells) | Original pixel art made for this project (art lane, art-pass-1 T18), in the draft props' palette | Drawn by script for this project; not from any pack | Project-owned original art | draft, 2026-12-07 (not final art) | `assets/props/prop_draft_sofa_left.png` (16×32) | none (original; no third-party content) | Credits panel (T17), as project art |
 
+## House backdrop and wall frame (`assets/frames/`)
+
+| Asset | Author | Source | Licence | Version | Files | Changes | Credited in game |
+|---|---|---|---|---|---|---|---|
+| House backdrop and wall frame, 512×352 (PD-1 framing trial) | Original pixel art made for this project (art lane, art-pass-1 T19) | Drawn by script from the art package's `proposals/house_frame_recipe.json` (canvas, room origin, five backdrop bands, camera rect); no third-party tiles | Project-owned original art | draft, 2026-12-07 | `assets/frames/house_frame.png` | none (original; no third-party content) | Credits panel (T17), as project art |
+
 ## Player character layers (`assets/characters/`)
 
 | Asset | Author | Source | Licence | Version | Files | Changes | Credited in game |

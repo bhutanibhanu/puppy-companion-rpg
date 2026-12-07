@@ -24,6 +24,9 @@ const VIEW: Vector2 = Vector2(480, 270)
 const VIEW_Z2: Vector2 = Vector2(240, 135)
 const NEIGHBORHOOD_PX: Rect2 = Rect2(0, 0, 768, 448)
 const HOUSE_PX: Rect2 = Rect2(0, 0, 224, 160)
+## data/scenes.json frames the house for the PD-1 trial (art-pass-1 T19): zoom 2, margin [16, 32, 16, 16].
+const HOUSE_FRAMED_PX: Rect2 = Rect2(-16, -32, 256, 208)
+const HOUSE_ZOOM: int = 2
 
 var _host: Node2D = null
 var _ui: UIScript = null
@@ -134,11 +137,12 @@ func _anchors_on(player: Node) -> int:
 
 
 ## The camera is back on the player at zoom 1 with unzoomed limits for `map_px`.
-func _assert_restored(camera: FollowCamera, player: Node2D, map_px: Rect2, label: String) -> void:
+## `scene_zoom` is the zoom the router gives the current scene (1, or the framed house's 2).
+func _assert_restored(camera: FollowCamera, player: Node2D, map_px: Rect2, label: String, scene_zoom: int = 1) -> void:
 	assert_eq(camera.get_parent(), player, "%s: camera rides on the player again" % label)
-	assert_eq(camera.zoom, Vector2.ONE, "%s: original zoom" % label)
-	assert_eq(camera.get_view_size(), VIEW, "%s: unzoomed view" % label)
-	assert_eq(_limits(camera), FollowCamera.compute_limits(map_px, VIEW), "%s: limits refreshed" % label)
+	assert_eq(camera.zoom, Vector2(scene_zoom, scene_zoom), "%s: the scene's own zoom" % label)
+	assert_eq(camera.get_view_size(), VIEW / float(scene_zoom), "%s: the scene's own view" % label)
+	assert_eq(_limits(camera), FollowCamera.compute_limits(map_px, VIEW / float(scene_zoom)), "%s: limits refreshed" % label)
 	assert_true(camera.is_current(), "%s: still the current camera" % label)
 
 
@@ -292,8 +296,8 @@ func test_scene_change_while_focused_auto_releases() -> void:
 	var anchor: Node2D = helper.get_anchor()
 	assert_true(await _go(router, "house", "from_outside"), "went to the house")
 	assert_false(helper.is_focused(), "auto-released on scene_changed")
-	_assert_restored(camera, player, HOUSE_PX, "after the swap")
-	assert_eq(camera.map_rect, HOUSE_PX)
+	_assert_restored(camera, player, HOUSE_FRAMED_PX, "after the swap", HOUSE_ZOOM)
+	assert_eq(camera.map_rect, HOUSE_FRAMED_PX)
 	assert_eq(_anchors_on(player), 0)
 	await _frames(1)
 	assert_false(is_instance_valid(anchor), "anchor freed")
@@ -352,7 +356,7 @@ func test_helper_inside_the_old_world_releases_during_a_swap() -> void:
 	var anchor: Node2D = helper.get_anchor()
 	# The swap takes the player out first, then detaches the old world (the helper's _exit_tree).
 	assert_true(await _go(router, "house", "from_outside"), "went to the house")
-	_assert_restored(camera, player, HOUSE_PX, "helper left with the old world")
+	_assert_restored(camera, player, HOUSE_FRAMED_PX, "helper left with the old world", HOUSE_ZOOM)
 	assert_eq(_anchors_on(player), 0)
 	await _frames(1)
 	assert_false(is_instance_valid(anchor), "anchor freed")
@@ -445,6 +449,6 @@ func test_camera_without_a_helper_keeps_zoom_one() -> void:
 	assert_eq(camera.get_parent(), router.get_player())
 	assert_eq(_limits(camera), FollowCamera.compute_limits(NEIGHBORHOOD_PX, VIEW))
 	assert_true(await _go(router, "house", "from_outside"))
-	assert_eq(camera.zoom, Vector2.ONE, "a swap never zooms")
+	assert_eq(camera.zoom, Vector2(HOUSE_ZOOM, HOUSE_ZOOM), "a swap applies only the scene's own zoom (the framed house's 2)")
 	assert_eq(GameState.get_input_lock_reasons(), PackedStringArray(), "router popped its lock")
 	await _cleanup({"router": router})

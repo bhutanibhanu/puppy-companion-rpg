@@ -1,8 +1,10 @@
 {
-	"_note": "World scene registry (foundation T9, DECISIONS D-023), read by scripts/core/scene_router.gd. scene_id -> {path, spawns, doors}. Spawn CELLS come from the map markers `spawn:<id>` in each scene's data/maps/*.json; this file only adds the facing (up/down/left/right) the player has on arrival. Doors: `marker` names a `door:<id>` map marker (its cells are the door), `to_scene`/`to_spawn` is where it leads, `trigger` is `step` (walk onto it) or `interact` (face it and press E; T11 emits Events.interaction_requested for it). Spawns sit next to (never on) door cells, so arriving never re-triggers a door. A new area = a new scene + map + an entry here, no code.",
+	"_note": "World scene registry (foundation T9, DECISIONS D-023), read by scripts/core/scene_router.gd. scene_id -> {path, spawns, doors}. Spawn CELLS come from the map markers `spawn:<id>` in each scene's data/maps/*.json; this file only adds the facing (up/down/left/right) the player has on arrival. Doors: `marker` names a `door:<id>` map marker (its cells are the door), `to_scene`/`to_spawn` is where it leads, `trigger` is `step` (walk onto it) or `interact` (face it and press E; T11 emits Events.interaction_requested for it). Spawns sit next to (never on) door cells, so arriving never re-triggers a door. A new area = a new scene + map + an entry here, no code. Optional per scene (art-pass-1 T19, the PD-1 framing trial): `zoom` (an integer 1 to 3, default 1) is the camera zoom while the scene is current, and `frame` = {margin: [left, top, right, bottom] px added to the camera rect, backdrop: an image drawn behind the world, room_origin: [x, y] px of the world's origin inside that image}. The house has both: set its `zoom` to 1 to go back to 1x framing with the backdrop kept. Neither key changes a door, spawn, marker or collision.",
 	"scenes": {
 		"house": {
 			"path": "res://scenes/world/house.tscn",
+			"zoom": 2,
+			"frame": {"margin": [16, 32, 16, 16], "backdrop": "res://assets/frames/house_frame.png", "room_origin": [144, 96]},
 			"spawns": {
 				"start": {"facing": "down"},
 				"from_outside": {"facing": "up"}
