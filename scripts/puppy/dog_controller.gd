@@ -154,6 +154,30 @@
 ##    pose_cue_enabled = false (for example in Visual._ready) and it is never shown, never
 ##    re-shown, even on a pose change; do not set its `visible` yourself, the dog drives it. The
 ##    cue never touches Body's position, size or color.
+##  - Walking Energy (T7, design.md §4.3): the controller listens to Events.player_moved while in the
+##    tree (connected in _enter_tree, disconnected in _exit_tree). Each signal applies
+##    {"energy": -cost} once through `_puppy_state().apply`, where cost =
+##    PuppyNeeds.walk_cost(router.get_current_scene_id(), needs), ONLY when all hold: new behavior is
+##    allowed (not an NPC dog, encounter not active), the dog is attached to a valid router, placed on
+##    its leader's grid (follow.is_follower_placed()), not held, and cost > 0 (outdoors only). Else
+##    nothing happens. Only Energy changes (PuppyState clamps it at its minimum). Nothing is queued: a
+##    step during an encounter is never charged later.
+##  - Encounter probe (T5/T7, design.md §4.1a): `_encounter_active()` asks, in order, the injected
+##    `encounter_probe` (wins when valid), the director of the nearest ancestor with
+##    get_encounter_director() (cached while valid), and then a bounded fallback over only the direct
+##    children of the tree root: a node with get_encounter_director() (a Main that is not our
+##    ancestor) is asked for its director's is_active(), and a node with both is_active() and
+##    get_session() (an EncounterController) answers with its is_active(). True if any says active.
+##    has_method / call only, nothing from scripts/encounter is loaded, null and freed nodes are
+##    skipped, a negative answer is never cached. An NPC dog never gets this far.
+##    A step that STARTED during the encounter belongs to it: the dog also listens to the player's
+##    GridMover `step_started` (connected once, with an is_connected guard, when it binds to the player in
+##    follow_player() and _place_held_in_world(); disconnected in detach_from_player() and _exit_tree, and
+##    re-connected if the router's player changed) and samples `_encounter_active()` into the private
+##    `_step_started_in_encounter` on every step start. _on_player_moved charges only when the encounter is
+##    not active now AND the step did not start in it, then resets the flag, so a step that finishes
+##    after the encounter's teardown (the walk-away step) is not charged, while a player_moved with no
+##    fresh step_started (tests emitting it directly) behaves as before. No time-based grace.
 ##  - `leash_line_enabled` (exported, default true): the same switch for the outdoor LeashLine
 ##    (puppy-m2 T15). Declared here, used by T15.
 extends Node2D
@@ -240,6 +264,8 @@ var _levels: Dictionary = {"stressed": false, "tired": false}  # the last PuppyN
 var _plan_pose: String = ""  # the pose of a homecoming plan ("" = none, T13 sets it)
 var _last_pose: String = POSE_STAND  # what pose_changed last reported
 var _pose_cue: ColorRect = null
+var _step_source: Object = null  # the player's GridMover whose step_started we listen to (T7)
+var _step_started_in_encounter: bool = false  # the player's last step started during the encounter
 
 
 func _init() -> void:
@@ -269,6 +295,8 @@ func _enter_tree() -> void:
 		Events.scene_changed.connect(_on_scene_changed)
 	if not Events.interaction_requested.is_connected(_on_interaction_requested):
 		Events.interaction_requested.connect(_on_interaction_requested)
+	if not Events.player_moved.is_connected(_on_player_moved):
+		Events.player_moved.connect(_on_player_moved)
 
 
 func _exit_tree() -> void:
@@ -277,6 +305,9 @@ func _exit_tree() -> void:
 		Events.scene_changed.disconnect(_on_scene_changed)
 	if Events.interaction_requested.is_connected(_on_interaction_requested):
 		Events.interaction_requested.disconnect(_on_interaction_requested)
+	if Events.player_moved.is_connected(_on_player_moved):
+		Events.player_moved.disconnect(_on_player_moved)
+	_unwatch_player_steps()
 	_stop_hop()  # a bound tween can't finish outside the tree: never leave Body/indicator raised
 
 
@@ -421,6 +452,7 @@ func detach_from_player() -> void:
 		_router.call("remove_persistent_actor", self)
 	_router = null
 	_held_leader = null
+	_unwatch_player_steps()
 	follow.unbind()
 
 
@@ -436,7 +468,9 @@ func follow_player() -> bool:
 	_join_actors(world)
 	var player: Node = _router.call("get_player")
 	follow.excluded_cells = door_cells(world)
-	return setup_follow(player.call("get_mover") as GridMover)
+	var leader: GridMover = player.call("get_mover") as GridMover
+	_watch_player_steps(leader)
+	return setup_follow(leader)
 
 
 ## The scene-change placement of a HELD attached puppy (see the header): into the world's Actors,
@@ -449,6 +483,7 @@ func _place_held_in_world() -> bool:
 	_join_actors(world)
 	var leader: GridMover = _router.call("get_player").call("get_mover") as GridMover
 	_held_leader = leader
+	_watch_player_steps(leader)
 	_rest_cell = NO_CELL
 	_sniff_back_step = false
 	follow.excluded_cells = door_cells(world)
@@ -620,7 +655,8 @@ func _memory() -> NpcMemory:
 	return memory
 
 
-## True while the encounter owns the scene (see the header). The probe wins when valid.
+## True while the encounter owns the scene (see the header). Order: the injected probe (wins when
+## valid), then the ancestor host's director, then the bounded root fallback.
 func _encounter_active() -> bool:
 	if encounter_probe.is_valid():
 		return bool(encounter_probe.call())
@@ -632,17 +668,76 @@ func _encounter_active() -> bool:
 				_encounter_host = node
 				break
 			node = node.get_parent()
-		if _encounter_host == null:
-			return false
-	var director: Variant = _encounter_host.call("get_encounter_director")
-	if not is_instance_valid(director) or not director.has_method("is_active"):
+	if _encounter_host != null and _director_active(_encounter_host.call("get_encounter_director")):
+		return true
+	return _root_encounter_active()
+
+
+## True when `director` is a live node whose is_active() says so.
+func _director_active(director: Variant) -> bool:
+	return is_instance_valid(director) and director.has_method("is_active") and bool(director.call("is_active"))
+
+
+## The bounded fallback: only the DIRECT children of the tree root (no recursion, a handful of
+## nodes, nothing cached). A Main that is not our ancestor (has get_encounter_director) is asked
+## for its director; an EncounterController (has both is_active and get_session, published in
+## docs/lanes/encounter.md) answers for itself. True if any says active.
+func _root_encounter_active() -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.root == null:
 		return false
-	return bool(director.call("is_active"))
+	for child: Node in tree.root.get_children():
+		if not is_instance_valid(child) or child == _encounter_host or child == self:
+			continue
+		if child.has_method("get_encounter_director"):
+			if _director_active(child.call("get_encounter_director")):
+				return true
+		elif child.has_method("is_active") and child.has_method("get_session"):
+			if bool(child.call("is_active")):
+				return true
+	return false
 
 
 ## The one guard for every new puppy-m2 behavior: the player's own puppy, encounter not active.
 func _new_behavior_allowed() -> bool:
 	return not npc_mode and not _encounter_active()
+
+
+## Walking Energy (see the header): one step outdoors costs the puppy walk_cost_per_step Energy.
+func _on_player_moved(_cell: Vector2i) -> void:
+	var started_in_encounter: bool = _step_started_in_encounter
+	_step_started_in_encounter = false
+	if started_in_encounter or not _new_behavior_allowed() or not is_instance_valid(_router):
+		return
+	if not follow.is_follower_placed() or brain.is_held():
+		return
+	var cost: float = PuppyNeeds.walk_cost(str(_router.call("get_current_scene_id")), needs)
+	if cost > 0.0:
+		_puppy_state().apply({"energy": -cost})
+
+
+## Listens to `mover`'s step_started once (guarded), dropping a previous, different source first.
+func _watch_player_steps(mover: Object) -> void:
+	if mover != null and mover == _step_source and is_instance_valid(mover):
+		if not mover.is_connected(&"step_started", _on_player_step_started):
+			mover.connect(&"step_started", _on_player_step_started)
+		return
+	_unwatch_player_steps()
+	if is_instance_valid(mover) and mover.has_signal(&"step_started"):
+		_step_source = mover
+		mover.connect(&"step_started", _on_player_step_started)
+
+
+func _unwatch_player_steps() -> void:
+	if is_instance_valid(_step_source) and _step_source.is_connected(&"step_started", _on_player_step_started):
+		_step_source.disconnect(&"step_started", _on_player_step_started)
+	_step_source = null
+	_step_started_in_encounter = false
+
+
+## A player step starts: remember whether the encounter was active (see the header).
+func _on_player_step_started(_from: Vector2i, _to: Vector2i) -> void:
+	_step_started_in_encounter = _encounter_active()
 
 
 ## Feeds the brain's conditions (see the header): the hysteresis levels from the puppy's stats

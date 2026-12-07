@@ -176,8 +176,11 @@ func test_cache_drops_a_host_that_is_no_longer_an_ancestor() -> void:
 	assert_true(dog._encounter_active(), "active under Main")
 	dog.get_parent().remove_child(dog)
 	_root().add_child(dog)  # moved out from under Main, which stays alive
-	assert_false(dog._encounter_active(), "Main is no longer an ancestor")
+	# T7: a Main beside the dog (a direct child of the root) is still asked by the root fallback.
+	assert_true(dog._encounter_active(), "Main is no longer an ancestor but is a root child: still asked")
 	assert_eq(dog._encounter_host, null, "cache cleared")
+	director.active = false
+	assert_false(dog._encounter_active(), "and idle once its director is idle")
 	_free([main, director, dog])
 
 
@@ -245,3 +248,118 @@ func test_memory_is_built_lazily_and_kept() -> void:
 	assert_eq(dog2._memory(), mine, "an injected memory wins")
 	dog.free()
 	dog2.free()
+
+
+## Stands in for an EncounterController: is_active() and get_session() (the published pair).
+class FakeController extends Node:
+	var active: bool = false
+	var calls: int = 0
+
+	func is_active() -> bool:
+		calls += 1
+		return active
+
+	func get_session() -> Variant:
+		return null
+
+
+# --- The bounded root fallback (direct children of the tree root only) -------------------------
+
+func test_root_controller_is_seen_when_there_is_no_ancestor_host() -> void:
+	var dog: DogController = _new_dog()
+	var controller := FakeController.new()
+	_root().add_child(controller)
+	assert_false(dog._encounter_active(), "idle controller")
+	controller.active = true
+	assert_true(dog._encounter_active(), "active controller under root")
+	assert_false(dog._new_behavior_allowed(), "suspended")
+	controller.active = false
+	assert_false(dog._encounter_active(), "idle again: a negative is never cached")
+	controller.active = true
+	assert_true(dog._encounter_active(), "and seen again")
+	_free([controller, dog])
+
+
+func test_root_main_that_is_not_an_ancestor_is_asked() -> void:
+	var dog: DogController = _new_dog()
+	var director := FakeDirector.new()
+	var main := FakeMain.new()
+	main.director = director
+	_root().add_child(main)
+	assert_false(dog._encounter_active(), "idle director")
+	director.active = true
+	assert_true(dog._encounter_active(), "active director of a Main beside the dog")
+	main.director = null
+	assert_false(dog._encounter_active(), "no director")
+	_free([main, director, dog])
+
+
+func test_root_fallback_runs_when_the_ancestor_host_has_no_active_director() -> void:
+	# The fixture shape: the dog's own Main lost its director, the controller sits under root.
+	var parts: Array = _under_main(null)
+	var dog: DogController = parts[1]
+	var controller := FakeController.new()
+	controller.active = true
+	_root().add_child(controller)
+	assert_true(dog._encounter_active(), "the root controller is seen past an empty ancestor Main")
+	_free([parts[0], controller])
+
+
+func test_ancestor_active_director_short_circuits_the_fallback() -> void:
+	var director := FakeDirector.new()
+	director.active = true
+	var parts: Array = _under_main(director)
+	var dog: DogController = parts[1]
+	var controller := FakeController.new()
+	_root().add_child(controller)
+	assert_true(dog._encounter_active(), "the ancestor says active")
+	assert_eq(controller.calls, 0, "the root controller was never asked")
+	_free([parts[0], director, controller])
+
+
+func test_probe_still_wins_over_the_root_fallback() -> void:
+	var dog: DogController = _new_dog()
+	var controller := FakeController.new()
+	controller.active = true
+	_root().add_child(controller)
+	dog.encounter_probe = func() -> bool: return false
+	assert_false(dog._encounter_active(), "probe false beats an active root controller")
+	assert_eq(controller.calls, 0, "never asked")
+	_free([controller, dog])
+
+
+func test_freed_and_look_alike_root_nodes_are_skipped() -> void:
+	var dog: DogController = _new_dog()
+	var gone := FakeController.new()
+	gone.active = true
+	_root().add_child(gone)
+	gone.free()
+	var half := Node.new()  # no methods
+	_root().add_child(half)
+	var almost := FakeDirector.new()  # is_active but no get_session: not a controller
+	almost.active = true
+	_root().add_child(almost)
+	assert_false(dog._encounter_active(), "nothing valid says active")
+	_free([half, almost, dog])
+
+
+func test_the_fallback_does_not_recurse() -> void:
+	var dog: DogController = _new_dog()
+	var holder := Node.new()
+	_root().add_child(holder)
+	var deep := FakeController.new()
+	deep.active = true
+	holder.add_child(deep)
+	assert_false(dog._encounter_active(), "a controller below a root child is not looked for")
+	assert_eq(deep.calls, 0, "never asked")
+	_free([holder, dog])
+
+
+func test_npc_dog_never_reaches_the_fallback() -> void:
+	var dog: DogController = _new_dog()
+	dog.configure("Cooper", "playful", Color.WHITE)
+	var controller := FakeController.new()
+	_root().add_child(controller)
+	assert_false(dog._new_behavior_allowed(), "npc: false")
+	assert_eq(controller.calls, 0, "the controller was never asked")
+	_free([controller, dog])
