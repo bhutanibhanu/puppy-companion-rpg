@@ -1,9 +1,9 @@
 {
   "slug": "art-pass-1",
-  "phase": "approved",
-  "pr": 2,
+  "phase": "shipped",
+  "pr": 12,
   "branch": "feat/art-pass-1b",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-art-pass-1",
-  "note": "PR 1 (#8) merged. PR 2 built (T1-T20), main merged three times (world-m2, puppy-m2, PD-4 docs). QA: verifier and Codex both SHIP in round 3 after 2 fix rounds (docs/features/art-pass-1/qa.md). PD-1 final acceptance pending the owner; real 16:10 unverified; export check pending exports-e1. Next: /ship (push, open PR, do not merge).",
-  "updated": "2026-12-07T15:00:00Z"
+  "note": "PR 1 (#8) merged. PR 2 is #12, opened, not merged (only the owner merges). QA: verifier and Codex both SHIP in round 3 (qa.md). PD-1 final acceptance pending the owner; real 16:10 unverified; export check pending exports-e1.",
+  "updated": "2026-12-07T15:30:00Z"
 }
