@@ -12,8 +12,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T5 (ea36646) — `Discovery` node: once-only flag, no puppy call
 - [x] T6 (82a1ea0) — Import the five animal sheets and credit them
 - [x] T7 (567d3c8) — `Discovery` sprite: the animal and its shadow on the cell
-- [x] T8 — `ParkArrival` node: pending, deferred, once
-- [ ] T9 — Wire the neighborhood scene and fix the test pins
+- [x] T8 (0a097e9) — `ParkArrival` node: pending, deferred, once
+- [x] T9 — Wire the neighborhood scene and fix the test pins
 - [ ] T10 — Integration tests through the real dialogue director
 - [ ] T11 — Boot smoke and movie-mode capture
 - [ ] T12 — Docs sync
@@ -152,11 +152,11 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
 - **Acceptance:**
   - The scene SHALL hold, in this tree order after `Sign`: `ParkSign` (a core `Interactable`, `interaction_id = dialogue_id = "neighborhood.park_sign"`, marker `object:park_sign`), `DiscoveryHedgehog`, `DiscoveryCat`, `DiscoveryDuckling`, `DiscoveryFrog`, `DiscoveryBunny` (each `discovery.gd`, `interaction_id = dialogue_id = "neighborhood.discovery.<id>"`, marker `object:discovery_<id>`, `discovery_id`, `sheet_name`, `groups = ["discovery"]`), then `ParkArrival`.
   - Only the five discovery nodes SHALL be in the group `discovery`. `Sign` and `ParkSign` SHALL NOT.
-  - The per-scene table in `tests/core/test_interactable.gd` SHALL list the neighborhood's 8 Interactables in that order, each on its marker with `dialogue_id == interaction_id`.
+  - The per-scene table in `tests/core/test_interactable.gd` SHALL list the neighborhood's 7 Interactables in that order (the sign, the park sign, five discoveries; `ParkArrival` is a plain Node), each on its marker with `dialogue_id == interaction_id`.
   - The full suite SHALL pass. Each additional test edit SHALL be minimal, keep every existing check and be listed (file and exact change) for `docs/lanes/world.md`.
   - No node SHALL be added to the house scene or to any other lane's scene.
-- **Tests:** `test_world_interactables.gd` extends its neighborhood list to 8 rows (cells, markers, ids). Suite.
-- **Status:** todo
+- **Tests:** `test_world_interactables.gd` extends its neighborhood list to 7 rows (cells, markers, ids). Suite.
+- **Status:** done (2026-12-06). `neighborhood.tscn` now holds, after `Sign`: `ParkSign`, five `Discovery` nodes (group `discovery`, `interaction_id = dialogue_id = neighborhood.discovery.<id>`, `discovery_id`, `sheet_name`, marker) and `ParkArrival`. Scene placeholder lines are distinct stand-ins ("<ANIMAL> (placeholder text)."), so the existing strict "no placeholder line shown" check stays unrelaxed. Test edits (listed): `tests/core/test_interactable.gd` and `tests/world/test_world_interactables.gd` (neighborhood rows, subclass-aware Interactable helper, no speaker required on discovery narration, the data speaker read from the dialogue instead of a hard-coded empty string, the fresh state and UI set on the new nodes). New `tests/world/test_walk_scene.gd` (4 tests). The count is 7 Interactables, not 8 (the design said 8 by mistake; docs corrected). No other existing test needed an edit. Suite 1385 passed, 0 failed. Boot smoke exit 0, 0 ERROR lines.
 
 ### T10 — Integration tests through the real dialogue director
 - **Goal:** every new prop plays its real data dialogue, the flags behave, and the arrival defers correctly, in the real scene.

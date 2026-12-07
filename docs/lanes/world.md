@@ -226,6 +226,6 @@ bounded `assets/discoveries/` import.
 tile id changes) and `area:park_arrival` on the two gate cells (10,13) and (11,13). Cells: hedgehog (3,8), cat (11,8),
 duckling (12,18), frog (7,19), bunny (17,18), park sign (9,8).
 
-**Contract changes (planned):** `tests/core/test_interactable.gd` per-scene table (neighborhood 1 → 8 rows).
+**Contract changes (planned):** `tests/core/test_interactable.gd` per-scene table (neighborhood 1 → 7 rows).
 `assets/discoveries/*` and `CREDITS.md` rows (art's tree). Nothing in `scripts/core/`, npc, encounter, puppy, dialogue or
 art code.

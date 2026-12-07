@@ -184,7 +184,7 @@ this design update. Nothing in the running art worktree is touched.
 
 ## Contract changes (to be listed in `docs/lanes/world.md` and the PR)
 
-- **Test edit:** `tests/core/test_interactable.gd`, the per-scene Interactable table: the neighborhood grows from 1 to 8
+- **Test edit:** `tests/core/test_interactable.gd`, the per-scene Interactable table: the neighborhood grows from 1 to 7
   rows (sign, park sign, five discoveries, in tree order). The same kind of edit world-m1 made (integrator-owned, listed).
 - **Shared-path addition:** `assets/discoveries/*` (new folder, art's tree) and rows in `CREDITS.md`.
 - **No `scripts/core/`, `project.godot`, autoload, tile-id, `world_map.gd`, npc, encounter, puppy or art-code change.**

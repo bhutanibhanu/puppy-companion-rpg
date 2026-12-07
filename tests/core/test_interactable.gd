@@ -66,7 +66,9 @@ func _house() -> Node2D:
 func _interactables(world: Node) -> Array[Node]:
 	var out: Array[Node] = []
 	for child: Node in world.get_children():
-		if child.get_script() == Interactable:
+		var script: Script = child.get_script() as Script
+		# Core Interactables and their subclasses (world-m2: the neighborhood's Discovery nodes).
+		if script == Interactable or (script != null and script.get_base_script() == Interactable):
 			out.append(child)
 	return out
 
@@ -113,6 +115,12 @@ func test_each_world_scene_has_its_interactables_on_their_markers() -> void:
 		]],
 		[NeighborhoodScene, "res://data/maps/neighborhood.json", [
 			["neighborhood.sign", "object:sign"],
+			["neighborhood.park_sign", "object:park_sign"],
+			["neighborhood.discovery.hedgehog", "object:discovery_hedgehog"],
+			["neighborhood.discovery.cat", "object:discovery_cat"],
+			["neighborhood.discovery.duckling", "object:discovery_duckling"],
+			["neighborhood.discovery.frog", "object:discovery_frog"],
+			["neighborhood.discovery.bunny", "object:discovery_bunny"],
 		]],
 	]
 	for c: Array in cases:
@@ -134,7 +142,9 @@ func test_each_world_scene_has_its_interactables_on_their_markers() -> void:
 			assert_eq(it.marker, marker, "%s marker" % id)
 			assert_eq(it.dialogue_id, id, "%s: dialogue_id = interaction_id" % id)
 			assert_eq(it.get_dialogue_key(), id, "%s dialogue key" % id)
-			assert_false(it.speaker.is_empty(), "%s has a placeholder speaker" % id)
+			# World-m2 discoveries are narration (no speaker); every other prop names one.
+			if not id.begins_with("neighborhood.discovery."):
+				assert_false(it.speaker.is_empty(), "%s has a placeholder speaker" % id)
 			assert_true(it.lines.size() >= 1 and it.lines.size() <= 3, "%s: 1-3 placeholder lines" % id)
 			assert_false(map.get_marker_cells(marker).is_empty(), "%s: the map has %s" % [id, marker])
 			assert_eq(it.get_cells(), map.get_marker_cells(marker), "%s: cells from the map marker" % id)
