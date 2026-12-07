@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world_map.gd" id="1_world_map"]
 [ext_resource type="Script" path="res://scripts/core/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/world/discovery.gd" id="3_discovery"]
+[ext_resource type="Script" path="res://scripts/world/park_arrival.gd" id="4_park_arrival"]
 
 [node name="Neighborhood" type="Node2D"]
 script = ExtResource("1_world_map")
@@ -20,3 +22,64 @@ dialogue_id = "neighborhood.sign"
 speaker = "Sign"
 lines = PackedStringArray("NEIGHBORHOOD SIGN (placeholder text).")
 marker = "object:sign"
+
+[node name="ParkSign" type="Node" parent="."]
+script = ExtResource("2_interactable")
+interaction_id = "neighborhood.park_sign"
+dialogue_id = "neighborhood.park_sign"
+speaker = "Sign"
+lines = PackedStringArray("PARK SIGN (placeholder text).")
+marker = "object:park_sign"
+
+[node name="DiscoveryHedgehog" type="Node" parent="." groups=["discovery"]]
+script = ExtResource("3_discovery")
+interaction_id = "neighborhood.discovery.hedgehog"
+dialogue_id = "neighborhood.discovery.hedgehog"
+speaker = ""
+lines = PackedStringArray("HEDGEHOG (placeholder text).")
+marker = "object:discovery_hedgehog"
+discovery_id = "hedgehog"
+sheet_name = "hedgehog-brown"
+
+[node name="DiscoveryCat" type="Node" parent="." groups=["discovery"]]
+script = ExtResource("3_discovery")
+interaction_id = "neighborhood.discovery.cat"
+dialogue_id = "neighborhood.discovery.cat"
+speaker = ""
+lines = PackedStringArray("CAT (placeholder text).")
+marker = "object:discovery_cat"
+discovery_id = "cat"
+sheet_name = "cat-orange"
+
+[node name="DiscoveryDuckling" type="Node" parent="." groups=["discovery"]]
+script = ExtResource("3_discovery")
+interaction_id = "neighborhood.discovery.duckling"
+dialogue_id = "neighborhood.discovery.duckling"
+speaker = ""
+lines = PackedStringArray("DUCKLING (placeholder text).")
+marker = "object:discovery_duckling"
+discovery_id = "duckling"
+sheet_name = "duckling-yellow"
+
+[node name="DiscoveryFrog" type="Node" parent="." groups=["discovery"]]
+script = ExtResource("3_discovery")
+interaction_id = "neighborhood.discovery.frog"
+dialogue_id = "neighborhood.discovery.frog"
+speaker = ""
+lines = PackedStringArray("FROG (placeholder text).")
+marker = "object:discovery_frog"
+discovery_id = "frog"
+sheet_name = "frog-green"
+
+[node name="DiscoveryBunny" type="Node" parent="." groups=["discovery"]]
+script = ExtResource("3_discovery")
+interaction_id = "neighborhood.discovery.bunny"
+dialogue_id = "neighborhood.discovery.bunny"
+speaker = ""
+lines = PackedStringArray("BUNNY (placeholder text).")
+marker = "object:discovery_bunny"
+discovery_id = "bunny"
+sheet_name = "bunny-white"
+
+[node name="ParkArrival" type="Node" parent="."]
+script = ExtResource("4_park_arrival")
