@@ -2,6 +2,19 @@
 
 Two reviewers per round, in parallel, on the whole diff `git diff origin/main...HEAD` (about 290 files): the **Sonnet verifier** (an isolated subagent, review only) and **Codex** (`codex exec -m gpt-6-sol`, review only). Newest round on top. Raw reviewer text is kept outside the repo (`scratchpad/codex_round1.md`, `codex_round2.md`, `codex.md` = round 3).
 
+## Follow-up round (owner playtest 2: the E cue and the replayed invitation bubble), commit `a856dae`, then a tests-only fix
+
+Owner-authorized after PR #12 was opened (the follow-up touches `scripts/core/` and, additively, the npc and encounter scripts, so both reviewers read the whole PR diff plus the follow-up diff `d7ea3be..a856dae`). Prompt kept outside the repo (`scratchpad/qa_prompt_r4.txt`, Codex output `codex_r4.md`).
+
+| Reviewer | Verdict on `a856dae` | Note |
+|---|---|---|
+| Sonnet verifier | **SHIP**, no blockers | the cue's lookup is the old `try_interact()` body minus the emission (diffed against `d7ea3be`); the notice fix is additive and complete for completion, re-entry and `place_on`; docs do not overclaim. Non-blocking: `silence_notice` also runs when `complete()` returned false (that is the already-completed case, wanted); the director's completed branch has no retry for a not-yet-spawned Emma (theoretical, Main installs the NPC director first); core count 177 (the stale 176 in the prompt) |
+| Codex | **NO_SHIP**, one blocker | the new tests teleported the player with `place()` and the re-entry test called `build_for_current_world()` by hand, while the follow-up record claimed a real walk and a new Emma on re-entry: an overclaimed verification. Cue and notice logic otherwise judged sound; non-blocking: a cached target could read as showing until the next frame after it is freed (the next refresh clears it) |
+
+Fix (tests and docs only, no product code; fix round 1 of 2 for this follow-up): `tests/encounter/test_post_encounter_notice.gd` now moves the player with real steps (`PlayerController.try_move`), adds the walked-away completion path and a real router round trip (house and back, the real NPC director spawning a new Emma, an encounter director connected to `scene_changed`, a real walk from the doorstep to her). Checked to fail without the fix: with `silence_notice` disabled the decline, walked-away and round-trip tests fail. `docs/lanes/art.md` states exactly what is and is not covered. A re-check of Codex on the fix diff is recorded below when it returns.
+
+Counts at the final code (every directory alone under the 120 s alarm, never raised): art 164, core 177, dialogue 107, encounter 420 (98 s, the slowest, margin shrinking, OQ-D16), integration 2, npc 400, puppy 487, world 162 = **1919 passed, 0 failed**. Boot smoke exit 0, 0 ERROR lines. The earlier tables below record the earlier rounds.
+
 ## Result: SHIP from both reviewers in round 3, no blockers. Fix rounds used: 2 of 2.
 
 | Round | Commit reviewed | Verifier | Codex |
