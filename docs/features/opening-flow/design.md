@@ -2,6 +2,8 @@
 
 Plan alignment: mvp-plan @ c1d6593 · serves AC-1, AC-2, AC-3, AC-4 · beats 1 (and the goal line that opens beat 2) · pending: PD-1 (house framing, only affects how the house looks, not this lane's logic)
 
+**Status: checkpoint 1 approved with amendments (owner, 2026-12-07).** The amendments are folded into the sections below and summarized in §15. The questions in §14 are answered there.
+
 Branch `feat/opening-flow`, worktree `../puppy-companion-rpg-opening-flow`. Read before writing this: CLAUDE.md, mvp-plan (all), specs 01, 04, 05, 06, 07, 08, 09, lanes.md (§3, §4, §6, §10, §11), GAME_DESIGN, `docs/lanes/{puppy,dialogue,art,world}.md`, and the code it touches (`main.gd`, `interactable.gd`, `player_controller.gd`, `door.gd`, `scene_router.gd`, `dog_controller.gd`, `trail_follow.gd`, `puppy_state.gd`, `content_db.gd`, `game_state.gd`, `ui.gd`, `data/dialogue/{house,puppy}.json`, `data/maps/house.json`).
 
 ## 1. Goal
@@ -12,7 +14,7 @@ main menu → character creation → puppy selection → "just adopted" intro �
 
 No padding (06 §2.9). The only required steps are creation, the first interaction, feeding and the leash. Every other home object stays optional (04 §4).
 
-**Not in this lane:** Emma, Cooper, the encounter, discoveries, the park arrival (other lanes' code, not touched), the homecoming and reflection (day-flow), any stat UI (spec 08), saving and Continue (07 §1), the interact cue (art's, see §3), the outdoor leash line and all other puppy behavior (puppy lane).
+**Not in this lane:** Emma, Cooper, the encounter, discoveries, the park arrival (other lanes' code, not touched), the homecoming and reflection (day-flow), any stat UI (spec 08), saving and Continue (07 §1), the interact cue (art's, see §3), the outdoor leash line and all other puppy behavior (puppy lane), a Settings screen (no functional options exist yet, so no player-facing menu lists one; audio-m1 adds it with the volume sliders), and return-to-title (§14).
 
 ## 2. What exists today (verified in the code, 2026-12-07)
 
@@ -44,18 +46,20 @@ The owner's normal-game playtest found the house furniture not identifiable and 
 
 - `QUICK` = today's behavior, unchanged: defaults, `new_game`, straight into the house, overlay installed, **no gates and no opening sequence**. Tests and debugging use it.
 - `MENU` = the real game: title screen first; nothing else runs until New Game.
-- `AUTO` = `MENU` when this `Main` is the tree's `current_scene` (the project's main scene, a real run) and the user arg `-- --quick-start` is absent, else `QUICK`. Test runners add `Main` under a runner node, so every existing test (`test_main_boot`, `test_puppy_m2_boot`, `encounter_fixture`) keeps getting `QUICK` without touching other lanes' files. **Task 1 proves `current_scene` is set before `_ready` in a real run and unset in the test runner.** If it is not, the fallback is an explicit `start_mode = QUICK` line in those three tests (the other two are another lane's files, so I would stop and ask first).
+- `AUTO` = `MENU` when this `Main` is the tree's `current_scene` (the project's main scene, a real run) and the user arg `-- --quick-start` is absent, else `QUICK`. Test runners add `Main` under a runner node, so every existing test (`test_main_boot`, `test_puppy_m2_boot`, `encounter_fixture`) keeps getting `QUICK` without touching other lanes' files. **Task 1 proves `current_scene` is set before `_ready` in a real run and unset in the test runner, before anything relies on `AUTO`.** If it is unreliable during startup, `AUTO` is dropped: the default becomes explicit (`MENU` for the project's main scene through the scene's own setting, `QUICK` assigned in the affected boot fixtures). The owner authorized minimal `start_mode = QUICK` assignments in `test_puppy_m2_boot.gd` and `tests/encounter/encounter_fixture.gd` for that case, with every original check kept as it is.
 
 `_ready()` keeps its order exactly: `WindowFit.fit` → `_install_dialogue()` → `_install_npcs()` → `_install_encounters()` → first `go_to`. In `MENU` mode the first `go_to` is replaced by "show the title screen". `router`, `get_router()` and all getters are unchanged.
 
-`booted(ok)`: in `QUICK` it fires after the first `go_to`, as today. In `MENU` it fires once the title screen is up (`ok = true`). A new signal `game_started(ok)` fires after a New Game's first `go_to` (both modes: `QUICK` fires it right after `booted`). New getter `get_opening()`.
+`booted(ok)`: in `QUICK` it fires after the first `go_to`, as today. In `MENU` it fires once the title screen is up (`ok = true`), **before any world, player or puppy is in the tree**. A new signal `game_started(ok)` fires after a New Game's first `go_to` (both modes: `QUICK` fires it right after `booted`, so a lane that waits for `game_started` works in either mode). New getter `get_opening()`.
+
+**Published meaning for other lanes** (also in `docs/lanes/opening.md`, lanes.md §10 and the PR): code or tests that need "the world is loaded and the player can act" must wait for `game_started`, not `booted`. Only `QUICK` guarantees both together. day-flow and audio-m1 read this.
 
 The F3 debug overlay is installed only in `QUICK` mode or with `-- --debug-overlay`. It prints temperament and raw stats, which spec 08 §1 says never belong to the normal game. `get_overlay()` is null otherwise.
 
 ### 4.2 Sequence (`MENU` mode)
 
 ```
-Title (New Game / Continue [disabled] / Settings / Credits / Quit)
+Title (New Game / Continue [disabled] / Credits / Quit)
   New Game → Character screen → Puppy screen
            → begin_game(profile, puppy):
                GameState.new_game(profile, puppy); puppy.refresh_color(db)
@@ -77,15 +81,14 @@ All built in code under a `CanvasLayer` (layer 12: above the UI at 10, below the
 
 | Screen | Controls |
 |---|---|
-| Title | `MenuList`: up/down, Enter or E picks. **Continue is drawn greyed and skipped by the cursor** (07 §1). Settings opens the stub. Credits opens the art panel. Quit asks the tree to quit (injectable in tests). |
-| Settings (stub) | One panel: "Nothing to adjust yet." plus Back. Volume sliders arrive with audio-m1 as a listed change in this same screen. |
+| Title | `MenuList`: up/down, Enter or E picks. Entries: New Game, Continue, Credits, Quit. **Continue is drawn greyed and skipped by the cursor** (07 §1). Credits opens the art panel. Quit asks the tree to quit (injectable in tests). **No Settings entry**: it would have no functional option (owner amendment). audio-m1 adds a Settings entry to this title and the pause menu together with the volume sliders, as a listed change. |
 | Character | Rows: **Character** (4 presets, left/right), **Top** and **Bottom** (8 palette colors, left/right), then **Name**. Up/down moves between rows, Enter on the last step confirms, Esc goes back. A preview swatch (skin, top, bottom colors) updates live. |
 | Puppy | Rows: **Breed** (3), **Fur** (2 per breed), then **Name**. A fur-colored swatch previews it. **No temperament appears anywhere** (spec 08). |
-| Pause (Esc in play, only while input is unlocked) | Resume, Settings (stub), Credits, Quit. Quit-to-title is not built (see Open question 3). |
+| Pause (Esc in play, only while input is unlocked) | Resume, Credits, Quit (to the desktop). No Settings, no Quit-to-title (§14). |
 
 Names: trimmed, 1 to 12 characters, letters, digits, space, apostrophe and hyphen only. Empty means the default suggestion ("Sam", "Biscuit"), shown as placeholder text. Long names are checked against the dialogue panel in the visual check, because `{puppy}` and `{player}` expand at run time (`dialogue.md` follow-up).
 
-The preview is a swatch built from the same data the real actors use, so Art PR 2's new player visuals do not change the screens' contracts. If PR 2's sprites are on `main` by then, swapping the swatch for the sprite is one function.
+**Previews.** The creation screens must end up showing the **actual player and puppy sprites** (the preset's sheet with the chosen clothing colors, the chosen breed and fur). Until art #12 is on `main` the preview is a swatch built from the same data the real actors use. **The swatch is a development placeholder and not the final creation screen.** It sits behind one `Preview` function so swapping in the sprites is a single-place change, and that swap is a plan task that waits for the art merge. The release does not ship with swatches (placeholder art needs the owner's approval, 06 §2.8).
 
 ### 4.4 Credits entries (spec 05 §4.7, an opening-flow check in 05 §8.7)
 
@@ -132,11 +135,21 @@ A `HomeGates` node, installed **only in `MENU` mode**, connects to `Events.playe
 
 If nothing is missing the gate does nothing and the door fires as before. `data/scenes.json` is not edited. Held direction keys chain into the next step in the same frame, so the lock being pushed synchronously is what stops that chain.
 
+**Holding the key toward the door (owner amendment).** After the step back the lock is popped and a still-held key would walk the player straight onto the door again. Rules:
+
+- **One hint per approach.** The gate is *armed* when the player is not at the door. After a hint it is *disarmed*. It re-arms when the player finishes a step onto any other cell than the step-back cell, or when no move key is held. While disarmed, a step onto the door cell is still blocked and stepped back silently (lock, step back, pop), but plays no hint. So holding the key shows one hint, then the player bumps quietly against the door, and never sees two hints overlap.
+- **Never overlapping.** A hint in progress holds the lock `opening_gate` and the dialogue lock. A second `player_moved` onto the door while one runs is ignored (no second dialogue, no second step back).
+- **Never stuck.** The `opening_gate` lock is popped on every path: the step back finished, the step back refused (the cell above is blocked, then the player is placed with `GridMover.place`), the dialogue returned without a result, a scene change during the hint, and the node leaving the tree (`_exit_tree` pops it). A watchdog test asserts `GameState.get_input_lock_reasons()` is empty after each case.
+- **Leaving and re-entering.** The gate reads the flags on every step, so once all three are done the door fires normally. Walking out and back in (`neighborhood` door to `house` `from_outside`) does not trigger the gate on arrival (spawns are never door cells), and a second exit still fires. The gate is installed once on `Main`, not per world, and looks the door cell up from the *current* world each step, so it works after any number of swaps and after a rolled-back swap.
+- **Proof with actual movement.** The gate tests drive real `Input` actions (`Input.action_press` or the player's `poll_input` on a real `DirectionInput`) through the real `PlayerController` and real `SceneRouter` with a tiny fade, not only calls to `_on_player_moved`: hold *down* from above the door with food missing, with leash missing, with both, with the meeting missing; assert no transition, one hint, no stuck lock; then complete the prerequisites and assert the same held key leaves; then return and leave again.
+
 **Assumption A-032 (reversible):** the first meeting counts as required (mvp-plan §3 "the only required steps are creation, the first interaction, feeding and the leash") although spec 04 §3 names only food and leash. Leaving without it would leave the kneel silent for the whole outing (it waits for `day1.met_puppy`) and the held puppy stuck. The new hint is checked first, so AC-3's food / leash / both hints are unchanged once the player has said hello.
 
 ### First meeting
 
-The puppy is **held** from the first placement until the meeting ends, so the player cannot swap into it (A-007) and "press toward it" only turns them to face it. A small `Interactable` child (`follow_owner_cell`, `dialogue_id puppy.first_meeting`) is added to the dog at runtime. When `puppy.first_meeting` ends I release the hold and free the target, which hands E-on-the-puppy back to the puppy lane's kneel (silent until `day1.met_puppy`, so they never collide). If the player somehow leaves the house first, a scene-change safety releases my hold. The puppy's reaction to the chosen hello is already authored per temperament (A-011) and is what AC-2 checks.
+The puppy is **held** from the first placement until the meeting ends, so the player cannot swap into it (A-007) and "press toward it" only turns them to face it. A small `Interactable` child (`follow_owner_cell`, `dialogue_id puppy.first_meeting`) is added to the dog at runtime. When `puppy.first_meeting` ends I release the hold and free the target, which hands E-on-the-puppy back to the puppy lane's kneel (silent until `day1.met_puppy`, so they never collide). If the player somehow leaves the house first, a scene-change safety releases my hold.
+
+**Verified, not assumed (owner amendment):** tests drive the real meeting end to end (walk east two cells, E on the held puppy, pick each of the three options with each of the three temperaments) and assert: the dialogue completes and `day1.met_puppy` is true; the dog's hold *owner* was mine (`"external"`) and `is_held()` is false afterwards; `release()` ran once and only once (no double release, no release of someone else's hold: a test gives the dog an encounter-style hold first and asserts mine is not taken over); the first-meeting target is freed; E on the puppy afterwards reaches the puppy lane's kneel (no target left in front); and **the puppy is visibly separated from the player**: at placement, at the end of the meeting and after release plus the first steps outdoors it never stands on the player's cell or the cell above (it may stand beside or in front: the meeting needs it adjacent, and `FirstSpawn` guarantees east or west). If following later puts the puppy behind a player who walks down (the cell above them), that is the puppy and art lanes' follow placement, not this lane: I relay the finding (§15) and add no competing fix. The puppy's reaction to the chosen hello is already authored per temperament (A-011) and is what AC-2 checks.
 
 ### Outing-goal line (AC-4)
 
@@ -155,8 +168,9 @@ A **new file** `data/dialogue/opening.json` (additive; no existing dialogue chan
 
 | File | Change | Why | Lanes affected |
 |---|---|---|---|
-| `scripts/core/main.gd` (opening owns the `_ready()` body) | Adds `start_mode` (`AUTO`/`MENU`/`QUICK`), `--quick-start` and `--debug-overlay` user args, signal `game_started(ok)`, getter `get_opening()`. `booted` fires when the title is up in `MENU` mode. Install order, `router`, `get_router()`, all other getters and signals unchanged. | The real game starts at a menu. Tests and debugging keep a straight-into-the-house start. The overlay shows stats and temperament, which spec 08 keeps out of the normal game. | integrator (test), puppy and encounter (their boot tests keep `QUICK` through `AUTO`) |
+| `scripts/core/main.gd` (opening owns the `_ready()` body) | Adds `start_mode` (`AUTO`/`MENU`/`QUICK`), `--quick-start` and `--debug-overlay` user args, signal `game_started(ok)`, getter `get_opening()`. **`booted` now means "boot wiring done": in `MENU` mode the title is up and no world, player or puppy exists yet. `game_started` means "the first go_to finished and the player can act".** Install order, `router`, `get_router()`, all other getters and signals unchanged. | The real game starts at a menu. Tests and debugging keep a straight-into-the-house start. The overlay shows stats and temperament, which spec 08 keeps out of the normal game. | integrator (test), puppy and encounter (their boot tests keep `QUICK`, through `AUTO` or, if task 1 rejects `AUTO`, one explicit assignment each, original checks kept), day-flow and audio-m1 (wait for `game_started`) |
 | `tests/core/test_main_boot.gd` | New tests for the modes. The existing walkthrough stays, with `start_mode = QUICK` set explicitly. | Brief: update it on this branch when `main.gd` changes. | integrator |
+| `tests/puppy/test_puppy_m2_boot.gd`, `tests/encounter/encounter_fixture.gd` | **Only if task 1 rejects `AUTO`:** one `start_mode = QUICK` line each. | Authorized by the owner at checkpoint 1. | puppy, encounter |
 | `data/dialogue/house.json` | `house.leash` wording only (§7). | Spec 09 settled OQ-G14. | dialogue |
 | `data/dialogue/opening.json` | New file. | The intro, goal and gate hint for the meeting. | dialogue |
 | `docs/workflow/lanes.md` §10 Main row, `docs/technical-design.md` §3 | API summary for the above. | Protocol step 4. | integrator |
@@ -165,17 +179,18 @@ Nothing else in `scripts/core/`, no `project.godot`, no new autoload, no `class_
 
 ## 10. Files (all owned by this lane unless listed above)
 
-`scripts/menus/` (new): `menu_style.gd`, `menu_list.gd`, `title_screen.gd`, `settings_stub.gd`, `creation_state.gd`, `character_screen.gd`, `puppy_screen.gd`, `new_game.gd`, `first_spawn.gd`, `home_progress.gd`, `home_gates.gd`, `opening_flow.gd`, `pause_menu.gd`. `data/dialogue/opening.json`. `tests/opening/` (new). `docs/lanes/opening.md` (new). Rows in `DECISIONS.md` (planned D-074 and up, A-032 and up), `OPEN_QUESTIONS.md`, `DEV_STATUS.md`. Each script gets its `.uid`.
+`scripts/menus/` (new): `menu_style.gd`, `menu_list.gd`, `title_screen.gd`, `creation_state.gd`, `character_screen.gd`, `puppy_screen.gd`, `new_game.gd`, `first_spawn.gd`, `home_progress.gd`, `home_gates.gd`, `opening_flow.gd`, `pause_menu.gd`. `data/dialogue/opening.json`. `tests/opening/` (new). `docs/lanes/opening.md` (new). Rows in `DECISIONS.md` (planned D-074 and up, A-032 and up), `OPEN_QUESTIONS.md`, `DEV_STATUS.md`. Each script gets its `.uid`.
 
 ## 11. Tests (scaled to the change, mvp-plan §9)
 
 | Area | Tests |
 |---|---|
+| Start modes (task 1, before anything relies on them) | A real-run probe (`godot --headless` main scene with a one-shot print, and the test runner) shows `current_scene` at `_ready`. Only then `AUTO` is kept. |
 | `NewGame` | Fixed picks hit each temperament. Bad index falls back and reports. Second call and a reload keep the first draw. Stats equal the balance start. A new game draws again. Name rules. |
 | `CreationState`, `MenuList` | Row and cursor logic, disabled Continue skipped, clothing cycling wraps, fur list follows the breed. |
 | `FirstSpawn` | Never the player's or the above cell, all four facings, blocked candidates, the real house and neighborhood spawns. |
 | `HomeProgress` | Every missing/ready combination, AC-3 (food, leash, both) through the real dialogue text. |
-| `HomeGates` | With a real `Main` in `MENU` mode and an injected router and UI: step on the door with each combination, the door does not fire, the hint id is right, the player ends on the cell above, the lock is released; with everything done the door fires. |
+| `HomeGates` | With a real `Main` in `MENU` mode, real `PlayerController` input and an injected router and UI, **actual held movement toward the door** (§7): each missing combination (food, leash, both, meeting): no transition, exactly one hint, quiet bumps afterwards, no overlapping hints, no stuck lock (the lock set is empty after every case, including a refused step back and a scene change mid-hint); with everything done the held key leaves; walk back in and out again. |
 | Leash | Scripted walk to (7,8), face down, E: `day1.has_leash` true then `Leash.is_attached()` true. Repeat: unchanged. A source scan test that nothing in this lane's files writes `leash.attached`. |
 | Flow | One integration test: New Game from the title to the door with fixed picks. Each temperament produces a different first-meeting reaction line (AC-2). |
 | Boot | `AUTO` in a test runner is `QUICK`. `MENU` boots to the title without a world or a puppy in the tree, no overlay. Boot smoke: exit 0, zero `ERROR`. |
@@ -185,22 +200,39 @@ Every `await` has a budget. Tests inject fresh `SceneRouter` and `UI` instances 
 
 ## 12. Build order (the plan in `progress.md` follows it)
 
-1. Reproduce the leash and the start-mode proof. 2. `Main` start modes and the overlay switch. 3. `NewGame` and the temperament draw. 4. Menu widgets, title and settings stub. 5. Character and puppy screens. 6. `OpeningFlow`: `begin_game`, first spawn, intro, first meeting. 7. Door gate and `HomeProgress`. 8. Pause menu. 9. Merge `main` (cue and credits panel), then the Credits entries. 10. Docs and the full-flow test. 11. **`Leash.attach()` after collection (last task).**
+0. Reconcile decision ids with exports-e1 and art-pass-1b, and prove `AUTO` (task 1 does both before any code). 1. Reproduce the leash. 2. `Main` start modes and the overlay switch. 3. `NewGame` and the temperament draw. 4. Menu widgets and the title screen. 5. Character and puppy screens (swatch previews). 6. `OpeningFlow`: `begin_game`, first spawn, intro, first meeting. 7. `HomeProgress` and the door gate with real held movement. 8. Pause menu. 9. Feeding guard test, docs and the full-flow test. 10. **After art #12 is on `main` (phase boundary, merge `main`):** the interact cue is verified (not built), the Credits entries, the sprite previews. 11. **`Leash.attach()` after collection (last task).**
 
-Phase boundaries: `git fetch origin` and the §11 diff before plan, before build, before QA and before ship. The art PR 2 merge is the one I expect to need (Credits panel, the cue, new player visuals, the 2× indoor trial). Menus and screens use only the existing node contracts, so none of it changes this design.
+Independent work (tasks 0 to 9) can proceed once the plan is approved. Only task 10 waits for art #12. `Leash.attach()` stays the **last task** (the owner's rule, spec 09 and the brief), so it follows task 10. If art #12 is still not on `main` when I finish task 9, I stop and ask rather than reorder, as CLAUDE.md requires.
+
+Phase boundaries: `git fetch origin` and the §11 diff before plan, before build, before QA and before ship. Art #12 (Credits panel, the cue, new player visuals, the 2× indoor trial) is the merge I expect. Screens use only the existing node contracts, so none of it changes this design.
 
 ## 13. Decisions and assumptions I will record (reversible)
 
-- **D-074** start modes and the quick-start switch, the overlay rule. **D-075** the single temperament draw and its injected picker. **D-076** the door gate through `Events.player_moved` and an input lock, no edit to `scenes.json` or `door.gd`. **D-077** the first-meeting target and hold. **D-078** `Leash.attach()` on `dialogue_ended`, with no write of `leash.attached`. (Ids are claimed on commit and renumbered by whoever merges second, lanes.md §7.)
-- **A-032** the first meeting is required to leave (above). **A-033** the dialogue wording in §8 and the menu copy are dev drafts. **A-034** name rules (1 to 12 characters).
+**Ids, reconciled 2026-12-07 against every branch and worktree** (re-checked in task 0 immediately before the first claim): `main` ends at D-072; art-pass-1b holds D-061, D-062, D-069 and D-073; exports-e1's design claims **D-074 onward** (E-1 to E-9, so up to about D-082) and plans a new OQ-D22; art-pass-1b already uses OQ-D22 to OQ-D26 (the hidden puppy is OQ-D22), so exports renumbers theirs, not me. No branch claims an A-id above A-031. **I claim D-083 onward, A-032 onward, OQ-D27 onward and OQ-G22 onward.** Whoever merges second renumbers (lanes.md §7).
 
-## 14. Open questions for the owner at this checkpoint
+- **D-083** start modes (`AUTO`/`MENU`/`QUICK`), the quick-start switch, the overlay rule, and the `booted` / `game_started` meanings. **D-084** the single temperament draw and its injected picker. **D-085** the door gate through `Events.player_moved` and an input lock, one hint per approach, no edit to `scenes.json` or `door.gd`. **D-086** the first-meeting target and the held puppy. **D-087** `Leash.attach()` on `dialogue_ended`, with no write of `leash.attached`.
+- **A-032** the first meeting is required to leave (owner-approved). **A-033** the dialogue wording in §8 and the menu copy are dev drafts. **A-034** name rules (1 to 12 characters). **A-035** the swatch previews are development placeholders until art #12.
 
-Each has a default I will build unless you say otherwise.
+## 14. Dependencies published for other lanes
 
-1. **Is the first meeting required to leave?** Default yes (A-032). If no, the puppy is released on leaving and the kneel stays silent that outing.
-2. **`AUTO` start mode via `current_scene`.** Default yes; task 1 verifies it before anything depends on it. The alternative is an explicit flag set in the three boot tests.
-3. **Return to the title.** The end card's "back to the menu" (day-flow, beat 5) needs the world, router and puppy torn down, which the core has no API for. Default: not built here, pause menu has no "Quit to title", and I hand day-flow the finding. Tell me if you want me to build a teardown (a core change, so a bigger design).
-4. **Edit to `house.leash` wording in the dialogue lane's file** (§7, §9). Default yes, wording only.
-5. **Overlay off in the normal game** unless `-- --debug-overlay`. Default yes.
-6. **Pause menu contents:** Resume, Settings (stub), Credits, Quit. Default as listed.
+**Return to the title (needed by day-flow beat 5, "Thanks for playing, back to the menu").** Not built here. Going back to the title means tearing down the loaded world, the router's persistent player and camera, the persistent puppy, the three directors' per-world state and `GameState`, and the core has no API for that (`scene_router.gd` has none, `Main` has none). **Owner of the work: the integrator, as a contract change to `scene_router.gd` and `main.gd` (lanes.md §3: `scripts/core/` is the integrator's, §6 protocol). Consumer: day-flow.** Until it exists, day-flow's end card can offer Quit only, or the planning chat can schedule the integrator task before day-flow's end card. I publish it in `docs/lanes/opening.md` ("Needs from other lanes") and in the PR description, and I hand the title screen a ready entry point (`Main.get_opening().show_title()` is a stub that works only before a game starts; it is documented as such) so the integrator's teardown has a place to call.
+
+**Pause menu extension points for audio-m1** (the Settings entry and the volume sliders) and **for day-flow** (none) are listed in the same file.
+
+**Changed `booted` / `game_started` meaning** is published in `docs/lanes/opening.md`, lanes.md §10 and the PR (§4.1, §9).
+
+**Relays to the art chat** (I implement none of their work): my leash reproduction result (task 1), any case where a following puppy ends on the cell above a walking player, and any Emma repeat-greeting symptom I happen to see in the full-flow capture, all written under "For art" in `docs/lanes/opening.md` and repeated in my summaries. Nothing is fixed in art's cue code or in Emma, encounter or discovery code.
+
+## 15. Owner decisions at checkpoint 1 (2026-12-07), applied
+
+- First meeting is required before leaving, with feeding and the leash (A-032).
+- Approved: the `house.leash` wording change, the new `data/dialogue/opening.json`, the `Leash.attach()` integration and the hidden normal-game overlay.
+- Pause contents kept (Resume, Credits, Quit), and **Settings is omitted from every player-facing menu** while it has no functional option.
+- Return-to-title teardown stays outside this lane; the dependency and its owner are published (§14).
+- `AUTO` is verified before use. If `current_scene` is unreliable during startup the modes become explicit, and minimal `QUICK` assignments in the affected boot fixtures are authorized with their original checks preserved (§4.1).
+- The door gate is proven with real movement, including a held key toward the door: no transition before the prerequisites, one hint per approach and never overlapping hints, no stuck lock, and leaving and re-entering the house (§7).
+- Previews end up as the actual player and puppy sprites once art is available. Swatches are placeholders only (§4.3).
+- The first meeting's completion, its owned hold's release, and the puppy's visible separation from the player are verified (§7).
+- Art owns the interact cue and the Emma investigation. I relay overlapping findings and ship no competing fix (§3, §14).
+- `booted` and `game_started` meanings are published (§4.1, §9).
+- Decision ids are reconciled with exports-e1 before building (§13).
