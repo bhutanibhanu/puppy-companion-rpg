@@ -4,8 +4,8 @@ _Last updated: 2026-12-07 (world-m2 merged (PR #10, `180ca4a`, 2026-12-07); 2026
 `dialogue-m1` (PR #2, `6113f91`), `puppy-m1` (PR #3, `16fe0f0`), `world-m1` (PR #4, `b6ea4d3`),
 `display-fill` (PR #6, `80534ce`), `npc-m1` (PR #5, `11e07df`), `art-pass-1` PR 1 (PR #8, `94d69e7`), `npc-m2` (PR #7, `57c8405`), `encounter-emma-cooper` (PR #9, `ce4d24d`) and `world-m2` (PR #10, `180ca4a`) merged. Items marked
 **dialogue-m1** came with PR #2, **puppy-m1** with PR #3, **world-m1** with PR #4, **npc-m1** with
-PR #5. **encounter-emma-cooper** is built on `feat/encounter-emma-cooper`, is described in its own
-sections below and is not on `main`._
+PR #5. **encounter-emma-cooper** came with PR #9 (merged 2026-12-03) and is described in its own
+sections below._
 
 ## Summary
 
