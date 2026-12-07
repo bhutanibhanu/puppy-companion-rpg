@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - [x] T5 — `MenuStyle` and `MenuList`
 - [x] T6 — Title screen and the `OpeningFlow` skeleton
-- [ ] T7 — `CreationState` (pure selection logic)
+- [x] T7 — `CreationState` (pure selection logic)
 - [ ] T8 — Character screen (swatch preview)
 - [ ] T9 — Puppy screen (swatch preview, no temperament)
 - [ ] T10 — `FirstSpawn` (the puppy's first cell)
@@ -130,7 +130,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `build()` is called with valid names, it SHALL return a `PlayerProfile` and call `NewGame.create_puppy` through the injected picker exactly once per call.
   - It SHALL expose no temperament and no stat (the state has no such member; asserted).
 - **Tests:** each bullet; the ContentDB is the shipped data and one fixture with a single breed.
-- **Status:** todo
+- **Status:** done (8 tests green)
 
 ### T8 — Character screen (swatch preview)
 - **Goal:** Character, clothing colors and name, keyboard only.
