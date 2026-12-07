@@ -29,7 +29,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T10 — `FirstSpawn` (the puppy's first cell)
 - [x] T11 — `opening.json` and the `house.leash` wording
 - [x] T12 — `begin_game`: new game, house, first spawn, intro, control
-- [ ] T13 — First meeting: target, owned hold, release, separation
+- [x] T13 — First meeting: target, owned hold, release, separation
 - [ ] T14 — `HomeProgress` and the outing-goal line
 - [ ] T15 — Door gate with real held movement
 - [ ] T16 — Pause menu (Resume, Credits seam, Quit)
@@ -201,7 +201,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the meeting is interrupted (the player leaves the house first; a scene change; a failed swap that rolls back; the dialogue director freed; the target, the dog or `Main` freed mid-meeting), cleanup SHALL release the flow's own hold at most once, free the target, leave no listener connected to `Events` or the dog, and leave the lock set empty. Each case is a test.
   - Each of the three options with each of the three temperaments SHALL complete with its authored reaction line (AC-2 evidence: the nine lines differ by temperament for the same option).
 - **Tests:** the bullets, with real input and a real dialogue director.
-- **Status:** todo
+- **Status:** done (13 tests (95 opening total); ownership claim limited to what the flow recorded (stated in design §7 and the tests))
 
 ### T14 — `HomeProgress` and the outing-goal line
 - **Goal:** Know what is missing (meet, food, leash) and say the walk's goal once.

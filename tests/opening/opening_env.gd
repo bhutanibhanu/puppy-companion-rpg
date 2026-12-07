@@ -62,6 +62,37 @@ func boot(configure: Callable = Callable()) -> bool:
 	return await wait_until(func() -> bool: return main.is_booted())
 
 
+## MENU boot, then the title -> character -> puppy screens with real keys (default names), the picker fixed
+## to `pick`, and the intro dismissed. Returns {"started": Array of game_started results, "picks": Array of
+## picker calls, "ok": bool}. `configure` (optional, takes the Main) runs before Main enters the tree.
+## `before_keys` (optional, no args) runs once Main has booted (the puppy node exists, no key was pressed).
+func start_game(pick: int, configure: Callable = Callable(), before_keys: Callable = Callable()) -> Dictionary:
+	var log: Dictionary = {"started": [], "picks": [], "ok": false}
+	var booted: bool = await boot(func(m: Main) -> void:
+		m.start_mode = Main.StartMode.MENU
+		m.game_started.connect(func(ok: bool) -> void: log["started"].append(ok))
+		if configure.is_valid():
+			configure.call(m))
+	if not booted:
+		return log
+	var opening: Node = main.get_opening()
+	opening.picker = func(count: int) -> int:
+		log["picks"].append(count)
+		return pick
+	if before_keys.is_valid():
+		before_keys.call()
+	await frames(1)
+	await press(KEY_ENTER)  # New Game
+	await press(KEY_UP)  # the name row
+	await press(KEY_ENTER)  # "Sam"
+	await press(KEY_UP)
+	await press(KEY_ENTER)  # "Biscuit": drawn, begin_game runs
+	await wait_until(func() -> bool: return ui.is_dialogue_open())
+	await finish_dialogue()
+	log["ok"] = await wait_until(func() -> bool: return not log["started"].is_empty())
+	return log
+
+
 func puppy() -> DogController:
 	return main.get_puppy()
 

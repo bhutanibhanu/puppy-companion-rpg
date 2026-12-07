@@ -21,6 +21,7 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const ContentDB := preload("res://scripts/core/content_db.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
+const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
@@ -65,6 +66,21 @@ var _own_hold: bool = false
 func _init() -> void:
 	name = "OpeningFlow"
 	_rng.randomize()
+
+
+func _enter_tree() -> void:
+	if not Events.dialogue_ended.is_connected(_on_dialogue_ended):
+		Events.dialogue_ended.connect(_on_dialogue_ended)
+	if not Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.connect(_on_scene_changed)
+
+
+func _exit_tree() -> void:
+	if Events.dialogue_ended.is_connected(_on_dialogue_ended):
+		Events.dialogue_ended.disconnect(_on_dialogue_ended)
+	if Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.disconnect(_on_scene_changed)
+	_end_meeting(false)  # leaving the tree with Main: the world and the dog go too, nothing to hand back
 
 
 ## The default temperament source: an index in 0..count-1 from this node's own generator.
@@ -206,6 +222,7 @@ func _place_and_hold_puppy() -> void:
 	if not bool(dog.call("is_held")):
 		dog.call("hold")
 		_own_hold = true
+	FirstMeeting.attach_to(dog, ui)
 	var cell: Vector2i = FirstSpawn.choose_cell(grid, player_mover.get("cell"), DogController.door_cells(world), dog)
 	if cell == FirstSpawn.NO_CELL:
 		push_warning("OpeningFlow: no free first cell for the puppy; it stays where it was placed")
@@ -214,6 +231,36 @@ func _place_and_hold_puppy() -> void:
 	var mover: Object = dog.call("get_mover")
 	if mover.call("place", cell, facing):
 		(dog.get("follow") as Object).call("reset")
+
+
+## `puppy.first_meeting` ended: if the meeting really happened (its flag), the opening gives the puppy
+## back. A meeting that was interrupted before a choice leaves everything as it was, so it can be retried.
+func _on_dialogue_ended(dialogue_id: String) -> void:
+	if dialogue_id == FirstMeeting.DIALOGUE_ID and FirstMeeting.is_done():
+		_end_meeting()
+
+
+## The player left the house with the meeting still pending: give the puppy back and drop the target,
+## so the walk is not spent with a held puppy.
+func _on_scene_changed(scene_id: String) -> void:
+	if _own_hold and scene_id != HOUSE_SCENE:
+		_end_meeting()
+
+
+## Ends the opening's claim on the puppy. Idempotent. Releases a hold ONLY if this flow took it (on a
+## puppy that was not already held) and only while the puppy is still held: the dog's API cannot tell
+## this flow's hold from another caller's, so the flow never claims more than it recorded. Frees the
+## target either way.
+func _end_meeting(release_hold: bool = true) -> void:
+	var node: Node = dog if is_instance_valid(dog) else null
+	if node == null:
+		_own_hold = false
+		return
+	var release: bool = release_hold and _own_hold and bool(node.call("is_held"))
+	_own_hold = false
+	FirstMeeting.remove_from(node)
+	if release:
+		node.call("release")
 
 
 func _router() -> Node:
