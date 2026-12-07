@@ -223,6 +223,25 @@
 ##    kneel does not touch the feedback timer. The toast text never shows a number.
 ##  - `leash_line_enabled` (exported, default true): the same switch for the outdoor LeashLine
 ##    (puppy-m2 T15). Declared here, used by T15.
+##  - Discovery watch reaction (T10, design.md §4.4, the contract agreed with world-m2): the ONLY trigger is the
+##    same `Events.interaction_requested(target)` listener as the notice reaction. There is no public
+##    react_to_discovery and no new Events signal. A target is a discovery when it is a valid node in the
+##    group `discovery` (DISCOVERY_GROUP). Such a target gets exactly ONE reaction path: the private
+##    `_react_to_discovery(target) -> bool`, never also the generic notice reaction, whether that returns
+##    true or false. A discovery with an empty `interaction_id` or no first cell (target_cells()) is
+##    ignored with a push_warning (no notice either). An NPC dog ignores every discovery. Non-discovery
+##    targets run the notice path exactly as before.
+##    `_react_to_discovery` acts only when `_new_behavior_allowed()`, the dog is placed on its leader's
+##    grid and not held, no discovery sequence runs (`_discovery_busy`, always false until T11 sets it), and
+##    the first cell is within follow.leash_max (Manhattan). Otherwise it returns false and changes nothing
+##    (no emote, no turn). When it acts it reads PuppyNeeds.discovery_plan(Confidence, brain.is_stressed(),
+##    the puppy's temperament, needs), turns toward the first cell (no-op mid-step), shows the plan's
+##    `watch_emote` with react() (curious "curious", playful "excited", cautious "uneasy") and, for a
+##    plan.hop (playful), starts the visual hop AFTER react() (react() stops a running hop; that hop is
+##    exempt from tick()'s "no hop outside IDLE" rule, `_reaction_hop`). It returns true. Repeat reactions
+##    are allowed (each E may react again). This watch reaction moves nothing, holds nothing and writes no
+##    stat or flag. When plan.go is true it then calls the HOOK `_start_investigation(target, plan)`, a
+##    stub in this task (T11 fills it with the hold, the step, the sniff and the once-only reward).
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -240,6 +259,8 @@ const PuppyNeeds := preload("res://scripts/puppy/puppy_needs.gd")
 
 const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const DOOR_GROUP: StringName = &"doors"
+## The group world-m2 puts a discovery Interactable in (see the header).
+const DISCOVERY_GROUP: StringName = &"discovery"
 ## Body color while no valid fur is selected (before new_game). A placeholder, not a fur.
 const PLACEHOLDER_COLOR: Color = Color(0.6, 0.6, 0.6, 1.0)
 ## Facing indicator center offset from the body center, toward the facing side.
@@ -321,6 +342,8 @@ var _hold_owner: String = ""  # who owns the current hold (see the header)
 var _seq_id: int = 0  # bumped whenever an internal sequence starts or is cancelled (see the header)
 var _kneel_cd: float = 0.0  # seconds left on the kneel cooldown (T9)
 var _kneel_feedback_cd: float = 0.0  # seconds before the next cooling feedback line may show (T9)
+var _discovery_busy: bool = false  # a discovery sequence runs (always false until T11 sets it)
+var _reaction_hop: bool = false  # the running hop is a discovery reaction (exempt from tick()'s IDLE-only stop)
 
 
 func _init() -> void:
@@ -638,7 +661,8 @@ func _tick_brain(dt: float) -> void:
 	if brain.get_base_state() != PuppyBrain.State.IDLE:
 		_rest_cell = NO_CELL
 		_sniff_back_step = false
-		_stop_hop()  # leaving IDLE ends a hop at once: no autonomous motion outside IDLE
+		if not _reaction_hop:
+			_stop_hop()  # leaving IDLE ends a hop at once: no autonomous motion outside IDLE
 	_sync_emote()
 
 
@@ -1089,6 +1113,7 @@ func _hop() -> void:
 
 func _end_hop() -> void:
 	_hop_tween = null
+	_reaction_hop = false
 	_set_hop_offset(0.0)
 	brain.end_activity("hop")
 
@@ -1098,6 +1123,7 @@ func _kill_hop_tween() -> void:
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
 	_hop_tween = null
+	_reaction_hop = false
 	_set_hop_offset(0.0)
 
 
@@ -1153,8 +1179,12 @@ func _on_scene_changed(_scene_id: String) -> void:
 		_sync_pose()
 
 
-## Notice reaction (placeholder, see the header).
+## Interaction listener: a discovery gets its own single reaction path, everything else the notice
+## reaction (placeholder, see the header).
 func _on_interaction_requested(target: Node) -> void:
+	if target != null and is_instance_valid(target) and target.is_in_group(DISCOVERY_GROUP):
+		_on_discovery_requested(target)
+		return  # a discovery never also runs the notice reaction below
 	if npc_mode or brain.is_held() or not follow.is_follower_placed():
 		return
 	if target == null or not is_instance_valid(target):
@@ -1167,6 +1197,50 @@ func _on_interaction_requested(target: Node) -> void:
 		return
 	_turn(facing_toward(mover.cell, cells[0]))  # no-op mid-step or on the dog's own cell
 	react(brain.get_reaction_emote())
+
+
+## A discovery target was interacted with: validate it, then react (see the header). Never throws.
+func _on_discovery_requested(target: Node) -> void:
+	if npc_mode:
+		return  # NPC dogs never react to discoveries
+	var raw_id: Variant = target.get("interaction_id")
+	var id: String = raw_id if raw_id is String else ""
+	if id.is_empty() or target_cells(target).is_empty():
+		push_warning("DogController: discovery %s has no interaction_id or no cell; ignored" % target.get_path())
+		return
+	_react_to_discovery(target)
+
+
+## The watch reaction to a validated discovery (see the header). True when it acted, false (nothing
+## changed) when a gate failed.
+func _react_to_discovery(target: Node) -> bool:
+	if not _new_behavior_allowed() or _discovery_busy:
+		return false
+	if brain.is_held() or not follow.is_follower_placed():
+		return false
+	var cells: Array[Vector2i] = target_cells(target)
+	if cells.is_empty():
+		return false
+	var mover: GridMover = get_mover()
+	if WorldGrid.manhattan(mover.cell, cells[0]) > follow.leash_max:
+		return false
+	var puppy: PuppyState = _puppy_state()
+	var plan: Dictionary = PuppyNeeds.discovery_plan(puppy.confidence, brain.is_stressed(), puppy.temperament_id, needs)
+	_turn(facing_toward(mover.cell, cells[0]))  # no-op mid-step or on the dog's own cell
+	if not react(str(plan["watch_emote"])):
+		return false
+	if bool(plan["hop"]):
+		_hop()  # after react(): react() stops a running hop
+		_reaction_hop = _hop_tween != null
+	if bool(plan["go"]):
+		_start_investigation(target, plan)
+	return true
+
+
+## HOOK for T11: the investigation of a discovery whose plan says `go` (hold, wait the style delay, one
+## step, sniff, reward once, retreat, release). A stub in T10: this task shows only the watch reaction.
+func _start_investigation(_target: Node, _plan: Dictionary) -> void:
+	pass
 
 
 func _on_brain_state_changed(old_state: int, new_state: int) -> void:
