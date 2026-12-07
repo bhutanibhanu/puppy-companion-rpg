@@ -320,3 +320,28 @@ Corgi and Beagle stay the planned follow-up and are **not** part of PR 2.
 - **Evidence:** `~/dev/puppy-companion-art-work/review-t14-npcs/` holds `npcs_beside_player_6x.png` (the player, Mrs. Wilson and Emma side by side at actual size; the player's preset and
   the two NPCs read as three different people) and `npcs_full_3x.png` (the running neighbourhood: the real Emma by the park bench, the puppy and the player). Mrs. Wilson and the beside-the-player Emma in the close-up are real `npc.tscn` instances placed for the capture; the real Emma in the full frame is spawned by the game.
 - **Tests:** `tests/art/test_npc_visual.gd` (14 tests: mapping, sheet contract, own sheet by id, characters differ, unknown id and unconfigured placeholder, configure after ready, cadence at 0.30, 0.15 and 0.40 s, facing rows, scene shape, Body colour still written, the Visual never writes).
+
+## T15 measurement (2026-12-07): Monogram 16 against the real dialogue
+
+Measured, not changed: `ui.gd`, `dialogue_box.tscn` and the 464×72 panel are untouched. Method: a headless probe outside the repo (scratchpad `measure_font.gd`) loads
+`assets/proof/monogram-extended.ttf`, sets integer size 16, and uses real `Label` nodes and `TextParagraph` (the wrap the dialogue box's Body label uses: smart word wrap, 440 px wide,
+`max_lines_visible = 3`) over every text string in `data/dialogue/*.json`, `data/encounters/emma_cooper/dialogue.json` and `data/npcs/emma.json` (108 strings; `{puppy}` expanded as the 7-character
+"Biscuit"; the real name is chosen in play). Pixel rendering (antialiasing and hinting off, `.import` says `antialiasing=0`, `hinting=0`) is judged by eye in T16's captures, not here.
+
+| What | Monogram 16 |
+|---|---|
+| Line height | **13 px** (ascent 11, descent 2); a one-line `Label` is 13 px tall |
+| Advance | **6 px per character**, monospace (M and i both 6) |
+| Panel text width | 464 − 8 − 16 = **440 px**, so **73 characters per line** (219 in three lines) |
+| Panel content height | 72 − 4 − 4 = **64 px** |
+| Speaker + 3 body lines | 13 + 1 + 3×13 = **53 px: fits, 11 px spare** (speaker + 3 lines also fit the 64 px) |
+| Longest 20 lines | 76 to 93 characters each, **every one wraps to 2 lines** (puppy, house and encounter text) |
+| All 108 strings | 83 fit on 1 line, 25 need 2 lines, **none needs more than 3** (so nothing is cut by `max_lines_visible`) |
+| Four choices | 4×13 + 6 = **58 px tall**; the choice panel's bottom edge sits 82 px above the screen bottom, so its top is at y = 130 of 270 |
+| Most choices in one real node | **5** (the fifth shows without a number key): 5×13 + 6 = 71 px, top at y = 117 |
+| Widest real choice | `> 1. No thanks, let's give them space`, **222 px** (the choice panel is right-anchored, 8 px from the edge) |
+| Speech bubbles | one unwrapped line (the UI sets no width limit), 5 + 5 px margins: Emma's two lines are **228 px** and **246 px** wide on a 480 px screen, 16 px tall including margins |
+| Longest dialogue string as a bubble | 570 px, wider than the screen. It is not shown as a bubble today; a bubble with text this long would need a wrap width (T16 notes it) |
+
+Recommendation line (not implemented, the owner decides): by these numbers the 464×72 panel holds speaker plus three lines at size 16 with room to spare, so no panel change is indicated; the
+open questions are visual (does 16 px read as the right weight next to 16×32 sprites at 1×) and the bubbles' missing width limit, both for T16's captures.

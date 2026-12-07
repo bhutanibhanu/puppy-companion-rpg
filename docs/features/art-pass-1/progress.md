@@ -44,7 +44,7 @@ PR 2
 - [x] T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - [x] T13 — Retriever review pack (G3: owner review; approved 2026-12-07)
 - [x] T14 — NPC visuals: Emma and Mrs. Wilson
-- [ ] T15 — Monogram 16 measurement with real dialogue (no change)
+- [x] T15 — Monogram 16 measurement with real dialogue (no change)
 - [ ] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - [ ] T17 — Credits panel and attribution text
 - [ ] T18 — Home props and sofa, room review
@@ -241,7 +241,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN run against the real data in `data/dialogue/` (the longest lines first) and the real choice sets, the system SHALL record Monogram 16's line height, characters per line in the panel's text width, the number of lines each of the longest 20 lines needs, whether speaker plus three body lines fit 72 px, and whether four choices fit.
   - The note SHALL state the measurements without a recommendation about changing the 464×72 panel; any recommendation SHALL come in a separate line, after the numbers, and SHALL NOT be implemented without the owner.
 - **Tests:** none — measurement. The numbers go to the owner.
-- **Status:** todo
+- **Status:** done 2026-12-07. Numbers in `docs/lanes/art.md` (T15): 13 px line height, 6 px per character, 73 characters per 440 px line, speaker + 3 lines = 53 of 64 px (fits), longest 20 lines all wrap to 2 lines, none of 108 strings needs more than 3, four choices 58 px (five: 71 px), bubbles are unwrapped (228 and 246 px for Emma). No UI file touched.
 
 ### T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - **Goal:** the dialogue, choices, bubbles and toasts use Monogram 16 for the integration trial.
