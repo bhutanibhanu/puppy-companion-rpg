@@ -548,3 +548,18 @@ Reply to "Requests from puppy-m2" above. Nothing in the puppy lane changes: no `
 - **Credits panel:** `assets/credits/credits_panel.tscn` is ready for opening-flow's menu (surface in the T17 note).
 - **PD-1:** the 2× indoor trial is built behind `house.zoom` and awaits the owner's in-game check; the toast overlaps a top-anchored dialogue, and encounter dialogue through `UI.say` stays at the bottom.
 - **Export check:** **pending exports-e1**, not passed (OQ-D3, OQ-D5, OQ-D6).
+
+
+## For opening-flow (2026-12-07): placement requirement, Credits panel, leash
+
+Relayed from art-pass-1 PR 2. Nothing here changes a file outside art; these are requirements and a ready surface for opening-flow's tasks.
+
+1. **Where the puppy first appears (requirement).** A 16×32 person's picture covers the cell directly above their feet, so a puppy placed on the cell north of the player at the first spawn is hidden behind the player, and so is its leash line (seen in the first captured frames, `Request to the puppy lane` above; OQ-D22). When opening-flow spawns or places the puppy at the start of the first outing, the puppy's first cell must **not** be `player_cell + Vector2i.UP` (nor any cell the player's picture covers: the player's cell and the cell above it). A cell to the east or west, or one below the player, shows it. The puppy lane's `place_near_leader` currently picks north first; that rule is the puppy lane's, so opening-flow either chooses the cell itself or asks the puppy lane to prefer a side cell. Art does not move the puppy.
+2. **The Credits panel** is ready: `assets/credits/credits_panel.tscn`, `open()`, `close()`, signal `closed`, input lock reason `"credits"`, Esc closes (the T17 note has the whole surface). opening-flow adds the menu entry that calls `open()`.
+3. **The leash:** opening-flow calls `Leash.attach()` after collection (puppy-m2's helper). The outdoor line is drawn by the puppy lane's `LeashLine` and art leaves it on (`leash_line_enabled` is never touched).
+4. **The kneel pose** stays conditional on opening-flow's request (owner decision); no art exists for it.
+
+## What is verified and what is not (2026-12-07)
+
+- **Verified:** the full suite from a fresh clone, the boot smoke, and the in-game captures at the 16:9 base view (480×270 base, 2× indoors, 1× outdoors).
+- **Not verified:** **real 16:10 coverage.** No 16:10 frame was captured, because the window kept its 16:9 shape in the capture environment (`visible 480×270` with `--no-window-fit` and a 1440×900 window). The camera rect and limits math and the dialogue anchor rule are tested for taller views, nothing more. PD-1 final acceptance, including 16:10 and fullscreen, is the owner's in-game check and stays pending.
