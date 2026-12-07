@@ -296,6 +296,34 @@
 ##    (ties: higher level, then subject id); the dog react()s it and marks it recognized at `_clock`. Once per
 ##    sighting: a recognized subject re-arms only after a scan saw it OUT of range (or gone) AND
 ##    needs.get_recognition("rearm_s") of tick time passed since it was recognized.
+##  - Homecoming (T13, design.md §4.7, owner decision 3): `play_homecoming() -> String`, called by day-flow. Returns ""
+##    and changes nothing for an NPC dog, an encounter that is active (_new_behavior_allowed()), a dog that is not on
+##    a grid (unplaced), or a hold someone else owns (a push_warning); a SECOND call while this method's own plan is
+##    still running or posed is idempotent: it changes nothing and returns the same pose id again. Otherwise it reads
+##    PuppyNeeds.homecoming(stress, energy, temperament, needs) from `_puppy_state()` (no hysteresis, nothing is
+##    written to any stat), takes the hold as owner "homecoming" (no swap, no autonomous action) and returns the plan's
+##    pose ("lie_down" / "sit") AT ONCE, while the walk is still to come.
+##    PLACE: "player" = stay when already within Manhattan 1 of the remembered leader (`_held_leader`), else the
+##    nearest free cell beside it (DogPath.shortest_path, goals in DIRECTIONS_4 order); "bed" = the free walkable cell
+##    beside the world's `object:bed` marker (the first cell of get_marker_cells; the world is Interactable.world_of(self),
+##    else the router's get_world()): candidates are the four neighbours of the bed cell that are in bounds, not solid,
+##    not door cells (follow.excluded_cells and the world's `doors`) and not the leader's cell, chosen by the shortest
+##    path, ties in DIRECTIONS_4 order. The bed tile itself is NEVER entered (it is also avoided as a path cell), no
+##    occupancy rule is bent, and the path may be at most needs.get_homecoming("max_steps") steps. No marker, no free
+##    neighbour, no path or too far: it falls back to beside the player (and still returns the pose).
+##    WALK: tick-driven like the discovery sequence (no await, no tween, no Timer): in tick(dt), whenever the dog's
+##    mover is free, ONE try_step along the stored path (held action "approach"). A refused step, or the time passing
+##    the safety cap (max(path steps, max_steps) * 3 * the mover's step_time + 2 s), ends the walk and poses the dog
+##    WHERE IT STANDS. If the encounter becomes active mid-walk this lane releases its own hold (like the discovery).
+##    ARRIVAL (or no walk needed): `_plan_pose` = the plan pose (so get_pose() and pose_changed follow), the held
+##    action goes back to "hold", the dog turns toward the bed when resting at the bed, and react(plan.emote) shows
+##    the emote ("sleepy" / "curious" / "happy"; none for the stress row). The hold stays until release().
+##    `get_rest_toward() -> Vector2i`: the unit direction from the dog's cell to the bed cell once it has ARRIVED at the
+##    bed resting cell, else Vector2i.ZERO (beside the player, still walking, a walk that ended early, or not posed).
+##    describe(): while a plan pose is set and no reaction runs it says data.describe("pose_" + pose).
+##    Interruptions: a foreign hold() (the hold is kept, the plan and its pose cleared), a foreign release(), setup_follow,
+##    attach / detach, leaving the tree and a scene change all clear the record through _cancel_sequences() and nothing
+##    continues. release() (T8) clears the owner and the pose and stands the dog up (pose_changed("stand")).
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -310,11 +338,14 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
 const NeedsData := preload("res://scripts/puppy/needs_data.gd")
 const PuppyNeeds := preload("res://scripts/puppy/puppy_needs.gd")
+const DogPath := preload("res://scripts/puppy/dog_path.gd")
 
 const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const DOOR_GROUP: StringName = &"doors"
 ## The group world-m2 puts a discovery Interactable in (see the header).
 const DISCOVERY_GROUP: StringName = &"discovery"
+## The world marker of the pet bed (data/maps/house.json): the homecoming's bed place.
+const BED_MARKER: String = "object:bed"
 ## Body color while no valid fur is selected (before new_game). A placeholder, not a fur.
 const PLACEHOLDER_COLOR: Color = Color(0.6, 0.6, 0.6, 1.0)
 ## Facing indicator center offset from the body center, toward the facing side.
@@ -419,6 +450,15 @@ var _clock: float = 0.0  # tick time accumulated by tick() (T12)
 var _recog_cd: float = 0.0  # seconds until the next recognition scan (T12)
 var _recog: Dictionary = {}  # subject -> {at: float (_clock when recognized), out: bool (seen out of range since)}
 var _reaction_hop: bool = false  # the running hop is a discovery reaction (exempt from tick()'s IDLE-only stop)
+var _home_busy: bool = false  # the homecoming walk runs (cleared by _cancel_sequences)
+var _home_seq: int = -1  # the `_seq_id` the homecoming plan captured
+var _home_pose: String = ""  # the live plan's pose ("" = no plan), kept while the pose is held
+var _home_emote: String = ""  # the live plan's emote ("" = none)
+var _home_path: Array[Vector2i] = []  # the cells still to step to
+var _home_bed: Vector2i = NO_CELL  # the bed cell when the walk goes to the bed's resting cell
+var _home_rest_bed: Vector2i = NO_CELL  # the bed cell once ARRIVED at the bed resting cell (get_rest_toward)
+var _home_elapsed: float = 0.0  # seconds of the walk so far
+var _home_cap: float = 0.0  # the walk's safety cap in seconds
 
 
 func _init() -> void:
@@ -707,6 +747,7 @@ func tick(dt: float) -> void:
 	_clock += dt
 	_recog_cd -= dt
 	_tick_discovery(dt)
+	_tick_homecoming(dt)
 	_update_conditions()
 	_tick_brain(dt)
 	_tick_recognition()
@@ -843,6 +884,7 @@ func _release_own(owner: String) -> bool:
 func _cancel_sequences() -> void:
 	_seq_id += 1
 	_clear_discovery()
+	_clear_homecoming()
 
 
 ## Forgets the hold's owner and cancels sequences (the hold itself is the caller's business).
@@ -864,6 +906,8 @@ func react(kind: String) -> bool:
 
 ## A short observation of what the dog visibly does now (behavior.json describe text).
 func describe() -> String:
+	if _plan_pose in POSES and brain.get_state() != PuppyBrain.State.REACT:
+		return data.describe("pose_" + _plan_pose, dog_name if not dog_name.is_empty() else FALLBACK_NAME)
 	return data.describe(brain.describe_key(), dog_name if not dog_name.is_empty() else FALLBACK_NAME)
 
 
@@ -1584,6 +1628,181 @@ func _begin_step_back() -> void:
 	if not mover.try_step(rest - mover.cell):
 		_disc_step_pending = false
 		_end_discovery(false)
+
+
+## --- Homecoming (see the header) -----------------------------------------------------------------
+
+## The homecoming of day-flow: choose, hold, walk, pose (see the header). The pose id, or "" when it
+## could not run (nothing changed).
+func play_homecoming() -> String:
+	if not _new_behavior_allowed():
+		return ""
+	if _homecoming_live():
+		return _home_pose  # a second call: the same plan, nothing restarts
+	var mover: GridMover = get_mover()
+	if mover.get_grid() == null:
+		return ""  # unplaced
+	var puppy: PuppyState = _puppy_state()
+	var plan: Dictionary = PuppyNeeds.homecoming(puppy.stress, puppy.energy, puppy.temperament_id, needs)
+	var pose: String = str(plan["pose"])
+	if not pose in POSES:
+		return ""
+	if not _hold_for(OWNER_HOMECOMING):
+		push_warning("DogController.play_homecoming: the puppy is already held by someone else; nothing done")
+		return ""
+	var route: Dictionary = _homecoming_route(str(plan["place"]))
+	var path: Array[Vector2i] = route["path"]
+	_home_seq = _seq_id
+	_home_pose = pose
+	_home_emote = str(plan["emote"])
+	_home_bed = route["bed"]
+	_home_path = path.slice(1)
+	_home_elapsed = 0.0
+	_home_cap = float(maxi(_home_path.size(), needs.get_homecoming("max_steps"))) * 3.0 * mover.step_time + 2.0
+	_home_busy = true
+	if _home_path.is_empty() and not mover.is_moving():
+		_finish_homecoming(true)  # no walk needed
+	return pose
+
+
+## The unit direction from the puppy's cell to the bed while it rests at the bed's resting cell, else
+## Vector2i.ZERO (see the header).
+func get_rest_toward() -> Vector2i:
+	if _home_rest_bed == NO_CELL or _home_busy or not _homecoming_live():
+		return Vector2i.ZERO
+	var cell: Vector2i = get_mover().cell
+	if WorldGrid.manhattan(cell, _home_rest_bed) != 1:
+		return Vector2i.ZERO
+	return _home_rest_bed - cell
+
+
+## True while a homecoming plan (walking or posed) is the live sequence and this lane owns the hold.
+func _homecoming_live() -> bool:
+	return not _home_pose.is_empty() and _home_seq == _seq_id and brain.is_held() and _hold_owner == OWNER_HOMECOMING
+
+
+## Forgets the homecoming record and its plan pose (never touches the hold).
+func _clear_homecoming() -> void:
+	if not _home_pose.is_empty():
+		_plan_pose = ""
+	_home_busy = false
+	_home_seq = -1
+	_home_pose = ""
+	_home_emote = ""
+	_home_path = []
+	_home_bed = NO_CELL
+	_home_rest_bed = NO_CELL
+	_home_elapsed = 0.0
+	_home_cap = 0.0
+
+
+## The path (the dog's own cell first) to the plan's place, and the bed cell when it ends at the bed's resting
+## cell (else NO_CELL). Falls back to beside the player, and to standing still.
+func _homecoming_route(place: String) -> Dictionary:
+	var mover: GridMover = get_mover()
+	var grid: WorldGrid = mover.get_grid()
+	var leader: GridMover = null
+	if is_instance_valid(_held_leader) and _held_leader.get_grid() == grid:
+		leader = _held_leader
+	var avoid: Array[Vector2i] = _homecoming_avoid(leader)
+	if place == PuppyNeeds.PLACE_BED:
+		var bed: Vector2i = _bed_cell()
+		if bed != NO_CELL:
+			var goals: Array[Vector2i] = []
+			for dir: Vector2i in WorldGrid.DIRECTIONS_4:
+				var cell: Vector2i = bed + dir
+				if grid.in_bounds(cell) and not grid.is_solid(cell) and not cell in avoid:
+					goals.append(cell)
+			var walls: Array[Vector2i] = avoid.duplicate()
+			walls.append(bed)  # the bed tile is never entered, even if a map left it walkable
+			var path: Array[Vector2i] = DogPath.shortest_path(grid, mover.cell, goals, self, walls,
+					needs.get_homecoming("max_steps"))
+			if not path.is_empty():
+				return {"path": path, "bed": bed}
+	var here: Array[Vector2i] = [mover.cell]
+	if leader == null or WorldGrid.manhattan(mover.cell, leader.cell) <= 1:
+		return {"path": here, "bed": NO_CELL}
+	var beside: Array[Vector2i] = []
+	for dir: Vector2i in WorldGrid.DIRECTIONS_4:
+		var cell: Vector2i = leader.cell + dir
+		if grid.in_bounds(cell) and not grid.is_solid(cell) and not cell in avoid:
+			beside.append(cell)
+	var to_player: Array[Vector2i] = DogPath.shortest_path(grid, mover.cell, beside, self, avoid)
+	return {"path": to_player if not to_player.is_empty() else here, "bed": NO_CELL}
+
+
+## Cells the homecoming never walks into or rests on: doors and the leader's cell.
+func _homecoming_avoid(leader: GridMover) -> Array[Vector2i]:
+	var out: Array[Vector2i] = follow.excluded_cells.duplicate()
+	var world: Node = _current_world()
+	if world != null:
+		for cell: Vector2i in door_cells(world):
+			if not cell in out:
+				out.append(cell)
+	if leader != null and not leader.cell in out:
+		out.append(leader.cell)
+	return out
+
+
+## The world the dog stands in: a node above it with get_grid and get_marker_cells, else the router's.
+func _current_world() -> Node:
+	var world: Node = Interactable.world_of(self)
+	if world == null and is_instance_valid(_router):
+		world = _router.call("get_world")
+	return world
+
+
+## The first cell of the world's `object:bed` marker, or NO_CELL when there is no world or no marker.
+func _bed_cell() -> Vector2i:
+	var world: Node = _current_world()
+	if world == null or not world.has_method("get_marker_cells"):
+		return NO_CELL
+	var cells: Variant = world.call("get_marker_cells", BED_MARKER)
+	if cells is Array and not (cells as Array).is_empty() and cells[0] is Vector2i:
+		return cells[0]
+	return NO_CELL
+
+
+## Advances the walk by `dt` (see the header). Runs in tick() beside the discovery.
+func _tick_homecoming(dt: float) -> void:
+	if not _home_busy:
+		return
+	if not _homecoming_live():
+		_clear_homecoming()  # a stale record (nothing cancelled it): never act on it
+		return
+	if _encounter_active():
+		_release_own(OWNER_HOMECOMING)
+		return
+	_home_elapsed += dt
+	if _home_elapsed > _home_cap:
+		_finish_homecoming(false)
+		return
+	var mover: GridMover = get_mover()
+	if mover.is_moving():
+		return
+	if _home_path.is_empty():
+		_finish_homecoming(true)
+		return
+	brain.set_held_action("approach")
+	var next: Vector2i = _home_path[0]
+	if not mover.try_step(next - mover.cell):
+		_finish_homecoming(false)  # refused or blocked: pose where it stands
+		return
+	_home_path.remove_at(0)
+
+
+## The walk is over: pose the dog (where it stands when it did not arrive) and show the emote.
+func _finish_homecoming(arrived: bool) -> void:
+	_home_busy = false
+	_home_path = []
+	brain.set_held_action("hold")
+	if arrived and _home_bed != NO_CELL:
+		_turn(facing_toward(get_mover().cell, _home_bed))
+		_home_rest_bed = _home_bed
+	_plan_pose = _home_pose
+	if not _home_emote.is_empty():
+		react(_home_emote)
+	_sync_pose()
 
 
 func _on_brain_state_changed(old_state: int, new_state: int) -> void:
