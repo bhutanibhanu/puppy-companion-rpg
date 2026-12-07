@@ -46,7 +46,7 @@ PR 2
 - [x] T14 — NPC visuals: Emma and Mrs. Wilson
 - [x] T15 — Monogram 16 measurement with real dialogue (no change)
 - [x] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
-- [ ] T17 — Credits panel and attribution text
+- [x] T17 — Credits panel and attribution text
 - [ ] T18 — Home props and sofa, room review
 - [ ] T19 — 2× indoor framing trial behind a switch
 - [ ] T20 — Docs sync and the whole-outing visual pass
@@ -266,7 +266,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a non-CC0 or modified asset group exists in `assets/`, the text SHALL name it; a test SHALL fail if `credits.txt` and `CREDITS.md` disagree on the CC BY group or the changes line.
   - The panel SHALL read keyboard only. This task SHALL build no main or pause menu and SHALL record the panel surface (`open`, `close`, `closed`, lock reason) in `docs/lanes/art.md` for opening-flow.
 - **Tests:** `test_credits_panel` (content, Esc closes, `closed` emitted once, lock pushed and popped exactly once, text matches `CREDITS.md`); boot smoke; a capture at 3×.
-- **Status:** todo
+- **Status:** done 2026-12-07. `assets/credits/{credits_panel.tscn,credits_panel.gd,credits.txt}`; `tests/art/test_credits_panel.gd` (15 tests, including the CREDITS.md consistency check); suite 1412 passed, boot smoke 0 ERROR; real Down and Esc verified in the running game; capture in `~/dev/puppy-companion-art-work/review-t17-credits/`. The test found nine-cell rows in CREDITS.md (T12) and they are fixed. Panel surface recorded in `docs/lanes/art.md`. No menu built.
 
 ### T18 — Home props and sofa, room review
 - **Goal:** the care props and sofa read in the home, reviewed as one room.

@@ -369,3 +369,25 @@ open questions are visual (does 16 px read as the right weight next to 16×32 sp
 Options (the balloon stays as built in this PR until the owner decides): **A.** keep 16×16 (legible, loud); **B.** a 12×12 set, redrawn by hand for the six glyphs (new art, small; about 70% of today's size, still readable); **C.** keep the art and show the balloon above and to the side of the head, which removes the stacking but not the size. Recommendation: B as a follow-up task, because a nearest-neighbour shrink of the 16×16 art turns the glyphs to mush.
 
 **Request for lanes.md §10 (integrator, paste-ready):** UI facade table: `FONT_SIZE` is 16 (was 10); `BUBBLE_BOTTOM` (-27) is the default bubble bottom for a node with no `Visual`; add `BUBBLE_GAP` (3), `BUBBLE_MAX_WIDTH` (176), `bubble_bottom_of(node)`, and "a node's bubble sits 3 px above the top of its `Visual` picture". Affected lanes: dialogue (`dialogue_box.tscn`, `dialogue_box.gd` `FONT_SIZE`), encounter and npc (they call `UI.bubble` / `say`), puppy (a dog's bubble height).
+
+## T17 notes (2026-12-07): Credits panel and attribution text
+
+**Credits panel surface, for opening-flow (and anyone who adds a menu).** No menu was built here.
+
+| Item | Contract |
+|---|---|
+| Scene | `res://assets/credits/credits_panel.tscn` (root `CanvasLayer`, layer 20: above the dialogue UI at 10, below the debug overlay at 50 and the fade at 100). `add_child` an instance anywhere; it starts hidden |
+| `open()` | Shows the panel at the top of the text and pushes the input lock reason **`"credits"`** (`CreditsPanel.LOCK_REASON`). Opening an open panel does nothing |
+| `close()` | Hides it, pops `"credits"` and emits `closed`. Closing a closed panel does nothing |
+| `signal closed` | Emitted once per close, after the lock is released, so a listener may reopen |
+| Keys while open | `cancel` (Esc) closes; `move_up` / `move_down` scroll three lines; read in `_input` and marked handled |
+| Locks | Takes and releases only `"credits"`; also releases it if the panel is freed while open |
+| Queries | `is_open()`, `get_text()` |
+| Look | The dialogue panel's style (same colours and 1 px border), Monogram 16 through `assets/ui/ui_font.gd`, no buttons, no focus, mouse ignored (keyboard only) |
+
+- **Text:** `assets/credits/credits.txt`: the Frakassets attribution (title "Free Pets Pack", author, source, licence link `https://creativecommons.org/licenses/by/4.0/`, and a **Changes:** line that says the Retriever's ears, tail, body and outlines are redrawn, fur recoloured, sit and uneasy poses added, and that the Corgi, Beagle and Cooper are still the same recoloured Shiba frames with frames and outlines unchanged), then the CC0 credits (Kenney, cyanowl, Monogram) and the project's original props.
+- **Kept honest by a test:** `tests/art/test_credits_panel.gd` parses `CREDITS.md` and fails if `credits.txt` disagrees with it on the CC BY group (author, title, source, licence link of every CC BY row, exactly one CC BY group in the text), on the changes line (redrawn with ears, tail, body, outlines for the Retriever, unchanged placeholders for the rest, the placeholder dogs named; if `CREDITS.md` stopped saying "redrawn" the panel would fail until the text changed), on a graded CC0 group, or on a CC0 author left out.
+- **A documentation bug found by that test and fixed:** the two Retriever rows and the neutral-fallback row of `CREDITS.md` (T12) had nine cells under an eight-column header, so their Files, Changes and Credited-in-game columns were shifted. They are eight cells now, with the "Frakassets frames, modified (CC BY 4.0 requires saying so)" statement moved into the Changes cell.
+- **Export note (for exports-e1, pending, not claimed passed):** the text is read from `assets/credits/credits.txt` with `FileAccess`, like the repo's `data/*.json`, so an export preset must include `*.txt` under `assets/credits/` as it must include the JSON data files.
+- **Evidence:** `~/dev/puppy-companion-art-work/review-t17-credits/` (the panel at the top and scrolled, 3× the whole 480×270 frame, over the running game). Real Down and Esc through the input system scrolled it and closed it: `closed` emitted once, no lock left.
+- **Known, small:** a scroll step is three lines, so a half line can show at the bottom edge of the text area between steps.
