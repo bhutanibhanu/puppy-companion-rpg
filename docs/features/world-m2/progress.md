@@ -14,8 +14,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T7 (567d3c8) — `Discovery` sprite: the animal and its shadow on the cell
 - [x] T8 (0a097e9) — `ParkArrival` node: pending, deferred, once
 - [x] T9 (36f74aa) — Wire the neighborhood scene and fix the test pins
-- [x] T10 — Integration tests through the real dialogue director
-- [ ] T11 — Boot smoke and movie-mode capture
+- [x] T10 (7695b39) — Integration tests through the real dialogue director
+- [x] T11 — Boot smoke and movie-mode capture
 - [ ] T12 — Docs sync
 - [ ] T13 — Pre-QA hygiene
 
@@ -183,7 +183,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - Whether art's resolver request R1 has landed on `main` SHALL be recorded: if the table shows under an animal, the lane notes say so and the open item stays listed.
   - No Godot process SHALL be left running.
 - **Tests:** not applicable (visual and boot checks). The frames are viewed and described in the lane notes.
-- **Status:** todo
+- **Status:** done (2026-12-06). Boot smoke exit 0, 0 ERROR lines. Movie-mode capture (1088 frames, exit 0, no ERROR/WARNING/SCRIPT lines in the log; frames kept in the scratchpad, not the repo; movie mode records the 480×270 base viewport, so there is no true 2× capture). Seen in frames: all five animals with shadows on their bright yellow graybox blocks, readable at actual size but small (the cat is the least distinct; its face is not resolvable at 1×); the park sign and the old sign as plain pale-yellow blocks; the player and puppy draw in front of a prop when standing south of it (cat, hedgehog fully covered), no prop ever over the player; every panel (sign, hedgehog first, second and repeat, arrival) opened and closed and input unlocked after each; the arrival fired on stepping onto (10,13) and not again on re-entry; Emma and Cooper walked the sidewalk, the gate and to the bench unblocked; no table or round piece under any animal (art's resolver request R1 is not on this branch, so the graybox block shows, as accepted). Observation, not a defect: Emma's own notice bubble (npc lane, non-blocking) was on screen over the arrival panel because the probe teleported the player beside her; the arrival is deliberately not deferred for it (the owner's rule names encounters, input locks and dialogues).
 
 ### T12 — Docs sync
 - **Goal:** the four sync docs and the lane notes match what was built.
