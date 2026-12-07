@@ -9,8 +9,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T2 (90ee043) — Park region helper (pure)
 - [x] T3 (44213d4) — Real-map check: Emma's route, encounter staging, the route to the park
 - [x] T4 (d84c218) — Dialogue content: `data/dialogue/walk.json`
-- [x] T5 — `Discovery` node: once-only flag, no puppy call
-- [ ] T6 — Import the five animal sheets and credit them
+- [x] T5 (ea36646) — `Discovery` node: once-only flag, no puppy call
+- [x] T6 — Import the five animal sheets and credit them
 - [ ] T7 — `Discovery` sprite: the animal and its shadow on the cell
 - [ ] T8 — `ParkArrival` node: pending, deferred, once
 - [ ] T9 — Wire the neighborhood scene and fix the test pins
@@ -113,7 +113,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - The copied `.json` SHALL show `Idle_South` as 8 frames of 16×16 starting at y=64.
   - No other animal and no other file SHALL be copied. The `.import` files are committed and a fresh import leaves the tree clean.
 - **Tests:** `test_discovery_assets.gd` (sha256 pins, texture sizes, JSON idle-row facts, one `CREDITS.md` row per file). Fresh `--import` from a clean state.
-- **Status:** todo
+- **Status:** done (2026-12-06). 15 files (5 animals × outline_lit PNG, shadow PNG, JSON) copied byte for byte into `assets/discoveries/`, all 15 sha256 matched the package's `checksums.sha256` before and after copying and again at review. Godot wrote `.import` for the 10 PNGs only (none for the JSONs); a repeat import leaves the tree unchanged. `CREDITS.md`: new section with 15 rows. 6 tests in `tests/world/test_discovery_assets.gd` (hashes pinned, 192×256 textures, `Idle_South` 8 frames from y=64, credits row per file, no stray files). Suite 1347 passed, 0 failed.
 
 ### T7 — `Discovery` sprite: the animal and its shadow on the cell
 - **Goal:** a discovery shows its animal, with a shadow, standing on its cell, drawn by the world and never touching the grid.
