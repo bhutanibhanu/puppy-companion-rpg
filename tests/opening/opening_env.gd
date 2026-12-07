@@ -176,6 +176,7 @@ func finish_dialogue(max_presses: int = 12) -> bool:
 
 ## Frees everything and restores GameState. Call at the end of every test that called boot().
 func free_all() -> void:
+	tree().paused = false  # a failed test must never leave the whole run paused
 	for action: StringName in _holds:
 		Input.action_release(action)
 	_holds.clear()

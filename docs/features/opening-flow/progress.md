@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T13 — First meeting: target, owned hold, release, separation
 - [x] T14 — `HomeProgress` and the outing-goal line
 - [x] T15 — Door gate with real held movement
-- [ ] T16 — Pause menu (Resume, Credits seam, Quit)
+- [x] T16 — Pause menu (Resume, Credits seam, Quit)
 - [ ] T17 — Feeding guard, the full-flow test and the visual check
 - [ ] T18 — Lane notes, contract docs and sync docs
 - [ ] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
@@ -240,7 +240,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Resume and Credits SHALL stay operable while paused (real key events reach them; the Credits `closed` signal returns to the menu with the tree still paused).
   - The menu SHALL exist only in `MENU` mode.
 - **Tests:** the bullets with real key events and a real dialogue open/closed; a paused NPC and dog over many frames; pause state restored when it was already paused by something else before opening.
-- **Status:** todo
+- **Status:** done (9 tests: real tree pause (NPC, puppy, player stop; cooldown frozen), pause state restored, Resume/Credits operable; Credits panel wiring is T20)
 
 ### T17 — Feeding guard, the full-flow test and the visual check (preliminary; T23 repeats it on the integrated build)
 - **Goal:** Prove the whole opening works as the owner will play it, and look at it.

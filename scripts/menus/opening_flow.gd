@@ -24,6 +24,7 @@ const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
 const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
 const HomeProgress := preload("res://scripts/menus/home_progress.gd")
 const HomeGates := preload("res://scripts/menus/home_gates.gd")
+const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
@@ -61,6 +62,7 @@ var _creation: CreationState = null
 var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _gates: HomeGates = null
+var _pause: PauseMenu = null
 var _beginning: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
@@ -86,6 +88,15 @@ func _ready() -> void:
 	_gates.router = router
 	_gates.ui = ui
 	add_child(_gates)
+	_pause = PauseMenu.new()
+	_pause.quit = Callable(self, "_quit")
+	_pause.credits_requested.connect(func() -> void: credits_requested.emit())
+	add_child(_pause)
+
+
+## The pause menu (Esc in play; see PauseMenu).
+func get_pause_menu() -> PauseMenu:
+	return _pause if is_instance_valid(_pause) else null
 
 
 ## The front-door gate (see HomeGates).
@@ -199,6 +210,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	if _beginning:
 		return
 	_beginning = true
+	if _pause != null:
+		_pause.enabled = false
 	hide_title()
 	_clear_screen()
 	GameState.push_input_lock(LOCK_OPENING)
@@ -218,6 +231,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", null)
 	GameState.pop_input_lock(LOCK_OPENING)
 	_beginning = false
+	if _pause != null:
+		_pause.enabled = true
 	game_started.emit(true)
 
 
