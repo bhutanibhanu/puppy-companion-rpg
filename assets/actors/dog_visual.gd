@@ -6,14 +6,24 @@
 ## and warns once; an empty fur id (no puppy yet) shows the fallback silently. Art not imported:
 ## one push_error, nothing is drawn. All sheets today are PLACEHOLDERS (recoloured Shiba, CREDITS.md).
 ##
-## Pose table (docs/lanes/art.md), chosen from `brain.describe_key()`, which already names what the dog
-## visibly does. A step in progress always shows walk (the base class). A pose with no sheet
+## Pose table (docs/lanes/art.md). The player's puppy publishes its pose (puppy-m2): `DogController.get_pose()` is
+## "stand", "sit" or "lie_down" (a tired puppy, the homecoming's rest and sit). Those win, then `brain.describe_key()`
+## names what the dog visibly does. A step in progress always shows walk (the base class). A pose with no sheet
 ## shows the idle sheet:
-##   follow, idle_stay_close, idle_sniff, idle_sniff_in_place, idle_hop, react_curious -> idle
-##   idle (nothing in progress), held, held_approach, held_retreat                       -> sit  (idle sheet until T12)
-##   react_excited                                                                         -> happy
-##   react_uneasy                                                                          -> uneasy (idle sheet until T12)
-##   `lying = true` (low Energy, homecoming: set by puppy-m2 / day-flow, not by this lane) -> lie (the sleep frames)
+##   get_pose() == "lie_down"                                                               -> lie (the sleep frames)
+##   get_pose() == "sit"                                                                    -> sit
+##   follow, idle, idle_*, held*, react_curious                                             -> idle (stand)
+##   react_excited                                                                          -> happy
+##   react_uneasy                                                                           -> uneasy
+##   `lying = true` (an explicit override, kept for tests and other owners)                 -> lie
+## PoseCue (the controller's graybox bar for sit and lie down): this node sets `pose_cue_enabled = false` on the puppy
+## while its sheets are real pose art (sit and sleep sheets that are not PLACEHOLDER files), and gives it back (true)
+## only if it was the one that turned it off, when a fur that still shows placeholders replaces the art. So the cue never
+## doubles real art, never leaves a placeholder pose unmarked, and never overrides a switch another owner set.
+## `leash_line_enabled` is left alone: the outdoor leash stays visible.
+## Bed rest (`get_rest_toward()`, the direction to the bed while the puppy rests beside it): a lying puppy's picture is
+## nudged REST_NUDGE_PX toward the bed (the grid cell and `Body` never move; the controller already faces it that way,
+## so the sheet row is the bed side). Actors draw above the tile layer, so it lies over the bed's edge.
 ## The hop is `Body.position`, which the base class follows. Facing, cadence and the rest: visual.gd.
 extends "res://assets/actors/visual.gd"
 
@@ -21,7 +31,7 @@ const SHEETS_PATH: String = "res://assets/dogs/sheets.json"
 const LAYER_ID: String = "dog"
 const POSE_OF_KEY: Dictionary = {
 	"follow": "idle",
-	"idle": "sit",
+	"idle": "idle",
 	"idle_stay_close": "idle",
 	"idle_sniff": "idle",
 	"idle_sniff_in_place": "idle",
@@ -29,10 +39,12 @@ const POSE_OF_KEY: Dictionary = {
 	"react_curious": "idle",
 	"react_excited": "happy",
 	"react_uneasy": "uneasy",
-	"held": "sit",
-	"held_approach": "sit",
-	"held_retreat": "sit",
+	"held": "idle",
+	"held_approach": "idle",
+	"held_retreat": "idle",
 }
+## How far (px) a lying puppy's picture is nudged toward the bed it rests beside.
+const REST_NUDGE_PX: int = 4
 
 static var _data: Dictionary = {}
 static var _warned: Dictionary = {}
@@ -41,6 +53,7 @@ static var _warned: Dictionary = {}
 var lying: bool = false
 
 var _applied_key: String = "<none>"
+var _cue_retired_by_art: bool = false  # true while the PoseCue is off because of this node
 var _controller: Node = null
 
 
@@ -102,12 +115,30 @@ func _sync() -> void:
 	var pose: String = _pose_wanted()
 	if not pose.is_empty():
 		set_pose(pose)
+	_apply_rest_nudge()
+
+
+## A lying puppy resting beside the bed leans REST_NUDGE_PX toward it (the picture only).
+func _apply_rest_nudge() -> void:
+	var sprite: Sprite2D = get_layer(LAYER_ID)
+	if sprite == null:
+		return
+	var toward := Vector2i.ZERO
+	if _pose == "lie" and _controller != null and _controller.has_method("get_rest_toward"):
+		toward = _controller.call("get_rest_toward")
+	sprite.position = Vector2(anchor) + Vector2(toward * REST_NUDGE_PX)
 
 
 ## The pose the controller's state calls for (see the table in the header), "" when there is no controller.
 func _pose_wanted() -> String:
 	if lying:
 		return "lie"
+	if _controller != null and _controller.has_method("get_pose"):
+		match str(_controller.call("get_pose")):
+			"lie_down":
+				return "lie"
+			"sit":
+				return "sit"
 	var brain: Object = _controller.get("brain") if _controller != null else null
 	if brain == null:
 		return ""
@@ -132,9 +163,32 @@ func _build_layer(key: String) -> void:
 	if sheets.has("sleep"):
 		sheets["lie"] = sheets["sleep"]  # lying down shows the sleep frames
 	add_layer(LAYER_ID, sheets)
+	_set_pose_cue(entry)
 	if not missing.is_empty() and not _warned.has("missing"):
 		_warned["missing"] = true
 		push_error("DogVisual: art not imported yet: %s. Run `godot --headless --path . --import` once in this checkout (see docs/lanes/art.md)." % ", ".join(missing))
+
+
+## True when `entry` has its own sit and sleep sheets that are real art, not PLACEHOLDER files.
+static func has_real_pose_art(entry: Dictionary) -> bool:
+	for pose in ["sit", "sleep"]:
+		if not entry.has(pose) or "PLACEHOLDER" in str(entry[pose]):
+			return false
+	return true
+
+
+## Retires the controller's graybox PoseCue while this puppy's sheets are real pose art, and restores it only if art
+## itself retired it.
+func _set_pose_cue(entry: Dictionary) -> void:
+	if _controller == null or _controller.get("pose_cue_enabled") == null or _controller.get("npc_mode") == true:
+		return
+	if has_real_pose_art(entry):
+		if _controller.get("pose_cue_enabled") == true:
+			_controller.set("pose_cue_enabled", false)
+			_cue_retired_by_art = true
+	elif _cue_retired_by_art:
+		_controller.set("pose_cue_enabled", true)
+		_cue_retired_by_art = false
 
 
 func _on_behavior_changed(_old_state: int, _new_state: int) -> void:

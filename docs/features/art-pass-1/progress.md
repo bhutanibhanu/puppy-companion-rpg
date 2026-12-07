@@ -52,6 +52,14 @@ PR 2
 - [ ] T20 — Docs sync and the whole-outing visual pass
 - [ ] T21 — PR 2: QA and ship
 
+## Owner-requested additions after the plan (2026-12-07), all inside PR 2
+
+- **G3** recorded: the Retriever approved for the MVP; the rear-facing sleep pose redrawn as lying down (`c191905`).
+- **Merge of `main`** twice, keeping both sides' assets, credits, decisions and lane notes: world-m2 (PR #10, `79202b9`) and puppy-m2 (PR #11, `07aeba7`). My `D-063` was renumbered to `D-069` (puppy-m2 also claimed D-063).
+- **R1** (world-m2's request): ground under the discovery cells, collision and markers unchanged (`d6aab0c`).
+- **puppy-m2 wired into the art:** distinct sit and lie_down from `get_pose()`, `PoseCue` retired when real pose art replaces it, `<3` and `z` balloons, the bed-rest nudge via `get_rest_toward()`, the outdoor leash left on (this commit).
+- The final capture pass (T20) includes the five discovery animals, the puppy's poses and emotes indoors and outdoors, the bed rest, the outdoor leash, NPC art, the final UI and the framing trial.
+
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
 ## Tasks

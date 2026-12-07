@@ -5,7 +5,9 @@
 		"!": "res://assets/emotes/emote_exclamation.png",
 		"...": "res://assets/emotes/emote_dots3.png",
 		"♥": "res://assets/emotes/emote_heart.png",
+		"<3": "res://assets/emotes/emote_heart.png",
 		"zzz": "res://assets/emotes/emote_sleep.png",
+		"z": "res://assets/emotes/emote_sleep.png",
 		"♪": "res://assets/emotes/emote_music.png"
 	}
 }

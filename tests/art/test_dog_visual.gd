@@ -20,12 +20,26 @@ const POSES: Array[String] = ["walk", "idle", "happy", "sleep"]
 const SHEET_SIZES: Dictionary = {"walk": [96, 64], "idle": [128, 64], "happy": [96, 64], "sleep": [192, 64]}
 const FRAMES: Dictionary = {"walk": 6, "idle": 8, "happy": 6, "sleep": 12}
 ## What dog_controller.gd shows today for each reaction kind (data/puppy/behavior.json).
-const EMOTE_TEXT: Dictionary = {"curious": "?", "excited": "!", "uneasy": "..."}
+const EMOTE_TEXT: Dictionary = {"curious": "?", "excited": "!", "uneasy": "...", "happy": "<3", "sleepy": "z"}
 const BALLOON: Dictionary = {
 	"?": "res://assets/emotes/emote_question.png",
 	"!": "res://assets/emotes/emote_exclamation.png",
 	"...": "res://assets/emotes/emote_dots3.png",
+	"<3": "res://assets/emotes/emote_heart.png",
+	"z": "res://assets/emotes/emote_sleep.png",
 }
+## A stand-in for the player's puppy controller: the published pose and bed interface of puppy-m2 and nothing else.
+const STUB_SOURCE: String = """extends Node2D
+var npc_mode: bool = false
+var brain: Object = null
+var pose_cue_enabled: bool = true
+var pose: String = "stand"
+var rest_toward: Vector2i = Vector2i.ZERO
+func get_pose() -> String:
+	return pose
+func get_rest_toward() -> Vector2i:
+	return rest_toward
+"""
 
 
 func _tree() -> SceneTree:
@@ -283,25 +297,26 @@ func test_the_pose_follows_the_dogs_state_and_reactions() -> void:
 	visual.advance(0.0)
 	assert_eq(dog.brain.describe_key(), "follow")
 	assert_eq(visual.get_pose(), "idle")
-	# IDLE with nothing in progress ("sits nearby"): sit (the Retriever's sit sheet, T12).
+	# IDLE with nothing in progress: the controller publishes "stand", so the idle frames (a sit is a published
+	# pose of puppy-m2, see the sit and lie_down tests below).
 	dog.brain.tick(dog.data.get_timing("idle_delay_s"), {"leader_moving": false, "settled": true})
 	assert_eq(dog.get_state(), PuppyBrain.State.IDLE)
 	visual.advance(0.0)
 	assert_eq(dog.brain.describe_key(), "idle")
-	assert_eq(visual.get_pose(), "sit")
-	assert_eq(_shown_sheet(visual), _sheet(entry, "sit"))
-	# HELD, not stepping: sit; a held step is walking.
+	assert_eq(dog.get_pose(), "stand")
+	assert_eq(visual.get_pose(), "idle")
+	# HELD, not stepping: stand (idle); a held step is walking.
 	dog.hold()
 	visual.advance(0.0)
-	assert_eq(visual.get_pose(), "sit")
+	assert_eq(visual.get_pose(), "idle")
 	mover.step_started.emit(Vector2i.ZERO, Vector2i.RIGHT)
 	assert_eq(visual.get_pose(), "walk")
 	mover.step_finished.emit(Vector2i.RIGHT)
-	assert_eq(visual.get_pose(), "sit")
+	assert_eq(visual.get_pose(), "idle")
 	dog.release()
 	visual.advance(0.0)
 	assert_eq(visual.get_pose(), "idle")
-	# lying down (set later by puppy-m2 / day-flow): the sleep frames.
+	# the explicit override: the sleep frames.
 	visual.lying = true
 	visual.advance(0.0)
 	assert_eq(visual.get_pose(), "lie")
@@ -451,3 +466,155 @@ func test_the_encounters_label_backing_does_not_leak_through_the_transparent_lab
 	assert_eq(label.self_modulate.a, 0.0, "the whole label, backing included, is transparent")
 	assert_eq(label.modulate, Color.WHITE, "modulate is untouched (children and tests may use it)")
 	dog.free()
+
+
+# --- puppy-m2's published pose and bed interface (art wiring) --------------------------------------
+
+func test_sit_and_lie_down_come_from_the_published_pose_and_look_different() -> void:
+	if not _imported():
+		return
+	var saved: Dictionary = GameState.to_dict()
+	GameState.puppy.fur_id = "retriever_golden"
+	var entry: Dictionary = DogVisual.sheets_data()["furs"]["retriever_golden"]
+	var dog: DogController = _dog()
+	var visual: DogVisual = _visual(dog)
+	assert_eq(dog.get_pose(), "stand")
+	assert_eq(visual.get_pose(), "idle", "stand shows the idle frames")
+	var shown: Dictionary = {}
+	for pair in [["sit", "sit"], ["lie_down", "lie"], ["stand", "idle"]]:
+		dog.set("_plan_pose", "" if pair[0] == "stand" else pair[0])
+		assert_eq(dog.get_pose(), pair[0], "the controller publishes " + pair[0])
+		visual.advance(0.0)
+		assert_eq(visual.get_pose(), pair[1], "%s shows the %s pose" % [pair[0], pair[1]])
+		shown[pair[0]] = _shown_sheet(visual)
+	assert_eq(shown["sit"], entry["sit"], "sit is the Retriever's sit sheet")
+	assert_eq(shown["lie_down"], entry["sleep"], "lie down is the sleep sheet")
+	assert_eq(shown["stand"], entry["idle"])
+	assert_true(shown["sit"] != shown["lie_down"] and shown["sit"] != shown["stand"] and shown["lie_down"] != shown["stand"], "three different sheets")
+	# lie_down is not hidden by a reaction over it (the published pose wins).
+	dog.set("_plan_pose", "lie_down")
+	assert_true(dog.react("sleepy"))
+	visual.advance(0.0)
+	assert_eq(visual.get_pose(), "lie", "a reaction over lie_down keeps the lying frames")
+	dog.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
+func test_pose_cue_is_retired_for_real_pose_art_and_kept_for_placeholders() -> void:
+	if not _imported():
+		return
+	var saved: Dictionary = GameState.to_dict()
+	assert_true(DogVisual.has_real_pose_art(DogVisual.sheets_data()["furs"]["retriever_cream"]), "the Retriever has real sit and sleep art")
+	assert_false(DogVisual.has_real_pose_art(DogVisual.sheets_data()["furs"]["corgi_red"]), "the Corgi is still a placeholder")
+	assert_false(DogVisual.has_real_pose_art(DogVisual.sheets_data()["fallback"]))
+	GameState.puppy.fur_id = "retriever_golden"
+	var dog: DogController = _dog()
+	var visual: DogVisual = _visual(dog)
+	visual.advance(0.0)
+	assert_false(dog.pose_cue_enabled, "real art: the graybox cue is switched off")
+	var cue: CanvasItem = dog.get_node_or_null("PoseCue") as CanvasItem
+	assert_true(cue != null, "the controller still builds its PoseCue node")
+	dog.set("_plan_pose", "sit")
+	dog.call("_sync_pose")
+	visual.advance(0.0)
+	assert_false(cue.visible, "and never shown for a real sit")
+	dog.set("_plan_pose", "lie_down")
+	dog.call("_sync_pose")
+	visual.advance(0.0)
+	assert_false(cue.visible, "nor for a real lie down")
+	# a placeholder fur gets the cue back, so its sit and lie down are still marked.
+	GameState.puppy.fur_id = "corgi_red"
+	visual.advance(0.0)
+	assert_true(dog.pose_cue_enabled, "placeholder art: the cue is on again")
+	dog.set("_plan_pose", "sit")
+	dog.call("_sync_pose")
+	visual.advance(0.0)
+	assert_true(cue.visible, "and marks the placeholder's sit")
+	# back to real art.
+	GameState.puppy.fur_id = "retriever_golden"
+	visual.advance(0.0)
+	assert_false(dog.pose_cue_enabled)
+	assert_false(cue.visible)
+	# the outdoor leash switch is never touched by art.
+	assert_true(dog.leash_line_enabled, "the leash line stays enabled")
+	dog.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
+func test_a_cooper_npc_dog_leaves_the_pose_cue_switch_alone() -> void:
+	if not _imported():
+		return
+	var dog: DogController = DogScene.instantiate()
+	dog.auto_tick = false
+	dog.npc_mode = true
+	dog.dog_name = "Cooper"
+	(dog.get_node("Visual") as Visual).auto_advance = false
+	_tree().root.add_child(dog)
+	_visual(dog).advance(0.0)
+	assert_true(dog.pose_cue_enabled, "an NPC dog never changes it")
+	dog.free()
+
+
+func test_a_lying_puppy_leans_toward_the_bed_it_rests_beside_and_only_then() -> void:
+	if not _imported():
+		return
+	var saved: Dictionary = GameState.to_dict()
+	GameState.puppy.fur_id = "retriever_golden"
+	var script := GDScript.new()
+	script.source_code = STUB_SOURCE
+	script.reload()
+	var host: Node2D = Node2D.new()
+	host.set_script(script)
+	var visual: DogVisual = DogVisual.new()
+	visual.auto_advance = false
+	host.add_child(visual)
+	_tree().root.add_child(host)
+	visual.advance(0.0)
+	var sprite: Sprite2D = visual.get_layer("dog")
+	var rest := Vector2(-8, -8)
+	assert_eq(sprite.position, rest, "standing: at its anchor")
+	host.set("pose", "lie_down")
+	host.set("rest_toward", Vector2i.DOWN)
+	visual.advance(0.0)
+	assert_eq(visual.get_pose(), "lie")
+	assert_eq(sprite.position, rest + Vector2(0, DogVisual.REST_NUDGE_PX), "lying beside the bed below: nudged toward it")
+	host.set("rest_toward", Vector2i.LEFT)
+	visual.advance(0.0)
+	assert_eq(sprite.position, rest + Vector2(-DogVisual.REST_NUDGE_PX, 0), "toward a bed on the left")
+	host.set("rest_toward", Vector2i.ZERO)
+	visual.advance(0.0)
+	assert_eq(sprite.position, rest, "lying somewhere else (no bed): no nudge")
+	host.set("pose", "sit")
+	host.set("rest_toward", Vector2i.DOWN)
+	visual.advance(0.0)
+	assert_eq(visual.get_pose(), "sit")
+	assert_eq(sprite.position, rest, "only a lying puppy leans")
+	assert_eq(visual.get_rect().position, rest, "the visual's own rect (and so Body and the grid cell) is never moved")
+	host.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
+func test_art_never_overrides_a_pose_cue_switch_another_owner_set() -> void:
+	if not _imported():
+		return
+	var saved: Dictionary = GameState.to_dict()
+	GameState.puppy.fur_id = "corgi_red"
+	var dog: DogController = DogScene.instantiate()
+	dog.auto_tick = false
+	dog.pose_cue_enabled = false  # another owner retired it before the dog entered the tree
+	(dog.get_node("Visual") as Visual).auto_advance = false
+	_tree().root.add_child(dog)
+	_visual(dog).advance(0.0)
+	assert_false(dog.pose_cue_enabled, "a placeholder fur does not turn another owner's off switch back on")
+	GameState.puppy.fur_id = "retriever_golden"
+	_visual(dog).advance(0.0)
+	assert_false(dog.pose_cue_enabled)
+	GameState.puppy.fur_id = "corgi_red"
+	_visual(dog).advance(0.0)
+	assert_false(dog.pose_cue_enabled, "and art does not restore what it did not turn off")
+	dog.free()
+	GameState.new_game()
+	GameState.from_dict(saved)
