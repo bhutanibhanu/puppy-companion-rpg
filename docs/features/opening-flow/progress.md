@@ -21,7 +21,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T2 — Reproduce the leash collection with a scripted walk
 - [x] T3 — `Main` start modes, the overlay switch and `game_started`
 - [x] T4 — `NewGame`: names, profile, puppy, the one temperament draw
-- [ ] T5 — `MenuStyle` and `MenuList`
+- [x] T5 — `MenuStyle` and `MenuList`
 - [ ] T6 — Title screen and the `OpeningFlow` skeleton
 - [ ] T7 — `CreationState` (pure selection logic)
 - [ ] T8 — Character screen (swatch preview)
@@ -105,7 +105,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Keys SHALL be read in `_input` and marked handled, so nothing underneath sees them; an echo of a held key SHALL do nothing.
   - An all-disabled list SHALL not crash and SHALL emit nothing.
 - **Tests:** the cursor and emission logic through a pure inner state class; a node test with real `InputEvent`s.
-- **Status:** todo
+- **Status:** done (10 tests green)
 
 ### T6 — Title screen and the `OpeningFlow` skeleton
 - **Goal:** In `MENU` mode the player sees New Game, Continue (greyed), Credits, Quit.
