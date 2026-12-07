@@ -80,8 +80,9 @@ func _shown_sheet(visual: Visual) -> String:
 	return visual.get_layer("dog").texture.resource_path
 
 
+## The sheet for a pose; a fur without a sheet for it (sit, uneasy) shows its idle sheet.
 func _sheet(entry: Dictionary, pose: String) -> String:
-	return entry[pose]
+	return entry.get(pose, entry["idle"])
 
 
 ## Reports a missing import once, naming the files and the procedure.
@@ -107,7 +108,8 @@ func test_sheets_json_covers_every_fur_of_breeds_json_cooper_and_a_fallback() ->
 	assert_true("PLACEHOLDER" in str(data["fallback"]["label"]))
 	for path: String in _all_paths():
 		if path.contains("/dogs/"):
-			assert_true(path.contains("PLACEHOLDER"), "every delivered dog sheet is labelled a placeholder: " + path)
+			assert_true(path.contains("PLACEHOLDER") or path.contains("/retriever_"),
+				"every delivered dog sheet is a labelled placeholder or the redrawn Retriever: " + path)
 
 
 func test_every_dog_sheet_has_the_contract_size_alpha_and_frame_count() -> void:
@@ -267,11 +269,11 @@ func test_the_pose_follows_the_dogs_state_and_reactions() -> void:
 	mover.step_finished.emit(Vector2i.RIGHT)
 	visual.advance(0.0)
 	assert_eq(visual.get_pose(), "happy")
-	# react uneasy: the uneasy pose; its sheet is the placeholder (idle frames) until T12 draws it.
+	# react uneasy: the uneasy pose; the Retriever has its own sheet (T12), a placeholder fur shows idle.
 	assert_true(dog.react("uneasy"))
 	visual.advance(0.0)
 	assert_eq(visual.get_pose(), "uneasy")
-	assert_eq(_shown_sheet(visual), _sheet(entry, "idle"), "placeholder frames until T12")
+	assert_eq(_shown_sheet(visual), _sheet(entry, "uneasy"))
 	# react curious: idle (the "?" balloon carries it).
 	assert_true(dog.react("curious"))
 	visual.advance(0.0)
@@ -281,13 +283,13 @@ func test_the_pose_follows_the_dogs_state_and_reactions() -> void:
 	visual.advance(0.0)
 	assert_eq(dog.brain.describe_key(), "follow")
 	assert_eq(visual.get_pose(), "idle")
-	# IDLE with nothing in progress ("sits nearby"): sit (idle frames until T12).
+	# IDLE with nothing in progress ("sits nearby"): sit (the Retriever's sit sheet, T12).
 	dog.brain.tick(dog.data.get_timing("idle_delay_s"), {"leader_moving": false, "settled": true})
 	assert_eq(dog.get_state(), PuppyBrain.State.IDLE)
 	visual.advance(0.0)
 	assert_eq(dog.brain.describe_key(), "idle")
 	assert_eq(visual.get_pose(), "sit")
-	assert_eq(_shown_sheet(visual), _sheet(entry, "idle"))
+	assert_eq(_shown_sheet(visual), _sheet(entry, "sit"))
 	# HELD, not stepping: sit; a held step is walking.
 	dog.hold()
 	visual.advance(0.0)

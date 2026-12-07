@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dolo32lm1ukv2"
-path="res://.godot/imported/dog_PLACEHOLDER_retriever_cream_walk.png-f1da912aa25e3cc80369c3472492c3f0.ctex"
+uid="uid://c5c1rpho1jp5b"
+path="res://.godot/imported/dog_PLACEHOLDER_fallback_happy.png-d725d1a129bae0c9090fe984191de3ea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dogs/dog_PLACEHOLDER_retriever_cream_walk.png"
-dest_files=["res://.godot/imported/dog_PLACEHOLDER_retriever_cream_walk.png-f1da912aa25e3cc80369c3472492c3f0.ctex"]
+source_file="res://assets/dogs/dog_PLACEHOLDER_fallback_happy.png"
+dest_files=["res://.godot/imported/dog_PLACEHOLDER_fallback_happy.png-d725d1a129bae0c9090fe984191de3ea.ctex"]
 
 [params]
 

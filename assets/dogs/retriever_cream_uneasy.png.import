@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cccmo6nif2fg8"
-path="res://.godot/imported/dog_PLACEHOLDER_retriever_golden_sleep.png-cd9617b3f8b5589b5dc85520eddf1daa.ctex"
+uid="uid://d4hfxpa3eead7"
+path="res://.godot/imported/retriever_cream_uneasy.png-361d695ad5bc32b7cd1f1f7fe0bbd111.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dogs/dog_PLACEHOLDER_retriever_golden_sleep.png"
-dest_files=["res://.godot/imported/dog_PLACEHOLDER_retriever_golden_sleep.png-cd9617b3f8b5589b5dc85520eddf1daa.ctex"]
+source_file="res://assets/dogs/retriever_cream_uneasy.png"
+dest_files=["res://.godot/imported/retriever_cream_uneasy.png-361d695ad5bc32b7cd1f1f7fe0bbd111.ctex"]
 
 [params]
 

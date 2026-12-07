@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wxmss4gupsv6"
-path="res://.godot/imported/dog_PLACEHOLDER_retriever_golden_happy.png-146c8a0ea9ce35a1e5fc350e56230a37.ctex"
+uid="uid://d2dayp0tvvmoe"
+path="res://.godot/imported/retriever_golden_sit.png-070c51043e3a1328dc4b06edb3a2cb27.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dogs/dog_PLACEHOLDER_retriever_golden_happy.png"
-dest_files=["res://.godot/imported/dog_PLACEHOLDER_retriever_golden_happy.png-146c8a0ea9ce35a1e5fc350e56230a37.ctex"]
+source_file="res://assets/dogs/retriever_golden_sit.png"
+dest_files=["res://.godot/imported/retriever_golden_sit.png-070c51043e3a1328dc4b06edb3a2cb27.ctex"]
 
 [params]
 

@@ -41,7 +41,7 @@ PR 2
 - [x] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - [x] T10 — Player visual: sheets, clothing layers, scene integration
 - [x] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
-- [ ] T12 — Retriever: redrawn silhouette, sit and uneasy poses
+- [x] T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - [ ] T13 — Retriever review pack (G3: owner review)
 - [ ] T14 — NPC visuals: Emma and Mrs. Wilson
 - [ ] T15 — Monogram 16 measurement with real dialogue (no change)
@@ -209,7 +209,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `CREDITS.md`, the modification record and the Credits text SHALL say exactly what was redrawn (ears, tail, body) and that outlines were redrawn; the "frames and outlines unchanged" wording SHALL be removed for the Retriever.
   - No Corgi or Beagle art is started.
 - **Tests:** `test_retriever_sheets` (frame sizes, row count, alpha, pose sheets present, all four facings non-empty and different from each other where the row is not a declared mirror).
-- **Status:** todo
+- **Status:** done, awaiting the owner's review at T13 (G3). Retriever golden and cream redrawn (walk, idle, happy, sleep, sit, uneasy), `tests/art/test_retriever_sheets.gd` (7 tests), credits and lane note updated; Corgi, Beagle, Cooper and the fallback stay labelled placeholders.
 
 ### T13 — Retriever review pack (G3: owner review)
 - **Goal:** give the owner what D1 asks for and stop.

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bygspyextp42g"
-path="res://.godot/imported/dog_PLACEHOLDER_retriever_cream_happy.png-e8b9afa5646d6513293d03015320c1cd.ctex"
+uid="uid://lqi3xwgjin5j"
+path="res://.godot/imported/dog_PLACEHOLDER_fallback_sleep.png-69e183d58bfd9ce56897f43c13dc330f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dogs/dog_PLACEHOLDER_retriever_cream_happy.png"
-dest_files=["res://.godot/imported/dog_PLACEHOLDER_retriever_cream_happy.png-e8b9afa5646d6513293d03015320c1cd.ctex"]
+source_file="res://assets/dogs/dog_PLACEHOLDER_fallback_sleep.png"
+dest_files=["res://.godot/imported/dog_PLACEHOLDER_fallback_sleep.png-69e183d58bfd9ce56897f43c13dc330f.ctex"]
 
 [params]
 

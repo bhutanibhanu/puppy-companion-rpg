@@ -271,3 +271,15 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
   spawn cell would need the same change.
 - **Emote balloons are as large as the dog (16x16 art on a 16x16 dog).** Readable, but heavy when the puppy stands directly below the player. T16 reviews balloon size and
   placement in bubbles; no puppy-lane change is requested.
+
+## T12 notes (2026-12-06): the Retriever redraw (awaiting the owner's review, gate G3)
+
+- **What was drawn:** the golden and cream Retriever, by script on the 16×16 frame grid, from the Frakassets Shiba frames: floppy ears, a feathered sweeping tail, a softer longer
+  body, and redrawn outlines. Poses: walk 6, idle 8, happy 6, sleep 12 frames (all redrawn, so the Retriever never flips back to a Shiba) and two new sheets, **sit** (6) and **uneasy** (4),
+  in four directions. The right-facing row of every sheet is the horizontal mirror of the left-facing row (declared and tested). Files: `assets/dogs/retriever_{golden,cream}_{walk,idle,happy,sleep,sit,uneasy}.png`.
+  The edit scripts stay outside the repo (scratchpad).
+- **Placeholders that remain:** Corgi (red, tricolor), Beagle (tricolor, lemon), Cooper, and the neutral fallback (the cream Shiba sheet, now stored as
+  `assets/dogs/dog_PLACEHOLDER_fallback_*.png` because the old Retriever placeholder files were replaced). Frames and outlines unchanged for those. Corgi and Beagle wait for the owner's review of the Retriever.
+- **Wiring:** only `assets/dogs/sheets.json` changed (the two furs gain `sit` and `uneasy`; the fallback points at its own files). `DogVisual` already picked `sit` and `uneasy` through the pose table and falls back to idle for a fur without them.
+  No edit to `dog_controller.gd`, `breeds.json` or any other lane's file. `tests/art/test_dog_visual.gd` was updated for the new sheets (the Retriever now has its own sit and uneasy sheet instead of idle frames).
+- **Honest status:** scripted pixel editing judged by eye. See the review pack for what reads well and what is weak. Not approved until the owner says so.
