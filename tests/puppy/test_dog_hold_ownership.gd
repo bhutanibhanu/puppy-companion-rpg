@@ -273,6 +273,76 @@ func test_leaving_the_tree_clears_the_owner() -> void:
 	_free(parts)
 
 
+# --- an internal hold ends when the dog is detached or leaves the tree (QA F2) --------------------
+
+## Gives the dog an owner: "external" through hold(), else an internal sequence's hold with a plan pose.
+func _own(dog: DogController, owner: String) -> void:
+	if owner == "external":
+		dog.hold()
+		return
+	assert_true(dog._hold_for(owner), owner)
+	dog._plan_pose = "sit"
+	dog._sync_pose()
+
+
+func test_detach_ends_an_internal_hold_in_place_and_leaves_an_external_one() -> void:
+	for owner: String in ALL_OWNERS:
+		var parts: Array = _pair()
+		var dog: DogController = parts[1]
+		var poses: Array = []
+		_own(dog, owner)
+		dog.pose_changed.connect(func(p: String) -> void: poses.append(p))
+		var cell: Vector2i = dog.get_mover().cell
+		dog.detach_from_player()
+		assert_eq(dog._hold_owner, "", owner)
+		assert_eq(dog.get_mover().cell, cell, "%s: stays where it is" % owner)
+		assert_eq(dog._held_leader, null, owner)
+		if owner == "external":
+			assert_true(dog.is_held(), "an external hold is left exactly as it was")
+			assert_eq(dog.get_state(), PuppyBrain.State.HELD)
+			assert_eq(poses, [], "no pose change")
+		else:
+			assert_false(dog.is_held(), "%s: not held" % owner)
+			assert_eq(dog.get_state(), PuppyBrain.State.FOLLOW, owner)
+			assert_eq(dog._plan_pose, "", owner)
+			assert_eq(dog.get_pose(), "stand", owner)
+			assert_eq(poses, ["stand"], "%s: pose_changed fired once" % owner)
+			assert_false(dog._release_own(owner), "nothing left to release")
+		_free(parts)
+
+
+func test_leaving_the_tree_ends_an_internal_hold_and_a_re_added_dog_is_free() -> void:
+	for owner: String in ALL_OWNERS:
+		var parts: Array = _pair()
+		var dog: DogController = parts[1]
+		var poses: Array = []
+		_own(dog, owner)
+		dog.pose_changed.connect(func(p: String) -> void: poses.append(p))
+		var seq: int = dog._seq_id
+		_tree().root.remove_child(dog)
+		assert_eq(dog._hold_owner, "", owner)
+		assert_true(dog._seq_id != seq, "%s: sequences cancelled" % owner)
+		if owner == "external":
+			assert_true(dog.is_held(), "an external hold is left as it was")
+			assert_eq(poses, [])
+			_free(parts)
+			continue
+		assert_false(dog.is_held(), "%s: not held after leaving the tree" % owner)
+		assert_eq(dog._held_leader, null, owner)
+		assert_eq(dog._plan_pose, "", owner)
+		assert_eq(poses, ["stand"], "%s: pose_changed fired once" % owner)
+		# Back in the tree: still not held, and nothing acts on the dead sequence.
+		_tree().root.add_child(dog)
+		assert_true(dog.setup_follow(_leader_mover(parts[0])), "re-bound")
+		var cell: Vector2i = dog.get_mover().cell
+		for i: int in 40:
+			dog.tick(0.25)
+		assert_false(dog.is_held(), "%s: stays free" % owner)
+		assert_eq(dog.get_pose(), "stand", owner)
+		assert_eq(dog.get_mover().cell, cell, "%s: nothing moved it" % owner)
+		_free(parts)
+
+
 # --- scene change --------------------------------------------------------------------------------
 
 func _router(host: Node2D) -> SceneRouterScript:

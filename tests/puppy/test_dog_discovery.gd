@@ -924,6 +924,54 @@ func test_the_encounter_becoming_active_releases_the_discovery_holds_only() -> v
 	_free_all(ctx)
 
 
+# --- detach and tree exit end the sequence's own hold (QA F2) ---------------------------------------------
+
+## A dog driven to the start of `phase` through the real E path, then taken off its leader by `kind`
+## ("detach" = detach_from_player(), "exit" = removed from the tree outside a router transition). Nothing may
+## stay held, owned or pending, and ten seconds of ticks (also after a re-add) pay and move nothing.
+func _check_gone(phase: int, kind: String) -> void:
+	var what: String = "%s during phase %d" % [kind, phase]
+	var ctx: Dictionary = _ctx_for(phase)
+	var dog: DogController = ctx["dog"]
+	var stats: PuppyState = ctx["stats"]
+	var poses: Array = []
+	dog.pose_changed.connect(func(p: String) -> void: poses.append(p))
+	await _drive(ctx, phase)
+	assert_eq(dog._hold_owner, "discovery", "%s: this lane held it" % what)
+	await _settle(dog)
+	var before: Dictionary = _stats(stats)
+	if kind == "detach":
+		dog.detach_from_player()
+	else:
+		_tree().root.remove_child(dog)
+	assert_false(dog.is_held(), "%s: not held" % what)
+	assert_eq(dog.brain.get_base_state(), PuppyBrain.State.FOLLOW, what)
+	assert_eq(dog._hold_owner, "", "%s: owner empty" % what)
+	assert_false(dog._discovery_busy, "%s: sequence over" % what)
+	assert_eq(dog._disc_phase, Phase.NONE, "%s: record cleared" % what)
+	assert_eq(dog._held_leader, null, "%s: leader forgotten" % what)
+	assert_eq(dog.get_pose(), "stand", what)
+	assert_eq(poses, [], "%s: a discovery never changed the pose" % what)
+	var cell: Vector2i = dog.get_mover().cell
+	if kind == "exit":
+		_tree().root.add_child(dog)
+		assert_true(dog.setup_follow(ctx["mover"], ctx["grid"], cell, R), "%s: re-set up" % what)
+	for i: int in 40:
+		dog.tick(0.25)
+		await _settle(dog)
+	assert_false(dog.is_held(), "%s: still free" % what)
+	assert_eq(dog.get_mover().cell, cell, "%s: the dead sequence moved nothing" % what)
+	assert_eq(_stats(stats), before, "%s: nothing paid" % what)
+	assert_eq(_flag(), phase == Phase.STEP_BACK, "%s: no new flag" % what)
+	_free_all(ctx)
+
+
+func test_detach_and_tree_exit_leave_no_discovery_hold_behind() -> void:
+	for phase: int in [Phase.STEP_OUT, Phase.SNIFF]:
+		for kind: String in ["detach", "exit"]:
+			await _check_gone(phase, kind)
+
+
 # --- scene change, freed dog, cancel after the reward --------------------------------------------------
 
 func test_a_scene_change_mid_sequence_leaves_nothing_held_and_no_reward() -> void:

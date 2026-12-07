@@ -91,8 +91,12 @@
 ##    never releases that hold. A hold() while already held externally stays a full no-op.
 ##  - release() additionally clears the owner, cancels any sequence and clears the plan pose.
 ##    _end_hold() (setup_follow / follow_player / attach_to_player), detach_from_player() and
-##    leaving the tree clear the owner and cancel sequences too. During a router swap the tree exit
-##    only cancels (the owner survives until scene_changed, see below).
+##    leaving the tree clear the owner and cancel sequences too. When the cleared owner is INTERNAL,
+##    detach_from_player() and a tree exit outside a router swap also end its hold in place
+##    (_end_internal_hold_in_place: brain back to FOLLOW, remembered leader and plan pose forgotten, pose
+##    re-synced; no grid, follow or placement call, so a dog that leaves the tree is never left HELD with
+##    nothing able to free it); an EXTERNAL hold is left as it is (the encounter and day flow own it).
+##    During a router swap the tree exit only cancels (the owner survives until scene_changed, see below).
 ##  - Scene change: an EXTERNAL hold is untouched (HELD in the new world, owner stays "external").
 ##    An internal owner is cancelled and its hold released with _release_own first, then the puppy is
 ##    re-placed as an unheld follower (arrival reaction included).
@@ -528,7 +532,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
 		_cancel_sequences()  # a swap: scene_changed settles the owner (see the header)
 	else:
-		_clear_hold_owner()
+		_end_internal_hold_in_place()  # no grid or follow calls: the mover may have left its grid
 	_stop_hop()  # a bound tween can't finish outside the tree: never leave Body/indicator raised
 
 
@@ -678,8 +682,8 @@ func detach_from_player() -> void:
 	if is_instance_valid(_router):
 		_router.call("remove_persistent_actor", self)
 	_router = null
+	_end_internal_hold_in_place()  # an internal hold ends here (the dog stays where it is); an external one stays
 	_held_leader = null
-	_clear_hold_owner()
 	_unwatch_player_steps()
 	follow.unbind()
 
@@ -916,6 +920,22 @@ func _cancel_sequences() -> void:
 func _clear_hold_owner() -> void:
 	_hold_owner = ""
 	_cancel_sequences()
+
+
+## Clears the owner and cancels sequences like _clear_hold_owner(), and when the owner was INTERNAL also
+## ends its hold in place: the brain goes back to FOLLOW, the remembered leader and the plan pose are
+## forgotten, pose and emote re-sync. No grid, follow or placement call (the dog may be leaving the tree,
+## or is about to be unbound). An EXTERNAL hold, or no owner, is left exactly as it is.
+func _end_internal_hold_in_place() -> void:
+	var owner: String = _hold_owner
+	_clear_hold_owner()
+	if not owner in INTERNAL_OWNERS or not brain.is_held():
+		return
+	_held_leader = null
+	_plan_pose = ""
+	brain.release()
+	_sync_emote()
+	_sync_pose()
 
 
 ## Starts a reaction of `kind` (curious / excited / uneasy) in any state and shows its emote now.
@@ -1226,6 +1246,12 @@ func _update_conditions() -> void:
 	if not _new_behavior_allowed():
 		_levels = {"stressed": false, "tired": false}
 		brain.set_conditions(false, false)
+		if not npc_mode:
+			# The needs behavior is suspended while the encounter is active: a lie down already in
+			# progress ends now (stay_close is a native idle action, left alone). A homecoming's lie_down
+			# is a plan pose, a different mechanism, and is untouched.
+			brain.end_activity("lie_down")
+			_sync_pose()
 		return
 	var puppy: PuppyState = _puppy_state()
 	_levels = PuppyNeeds.update_levels(_levels, puppy.stress, puppy.energy, needs)

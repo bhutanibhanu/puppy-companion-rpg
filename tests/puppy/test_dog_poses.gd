@@ -401,6 +401,45 @@ func test_encounter_active_never_lies_down() -> void:
 	_free([dog, leader])
 
 
+func test_an_encounter_starting_ends_a_lie_down_in_progress() -> void:
+	var parts: Array = _lying()
+	var dog: DogController = parts[2]
+	var active: Array = [false]
+	dog.encounter_probe = func() -> bool: return active[0]
+	assert_eq(dog.get_pose(), "lie_down", "lying, the player standing still")
+	assert_true(dog._pose_cue.visible, "the z cue shows")
+	var log: Array = _record(dog)
+	active[0] = true
+	dog.tick(DT)
+	assert_eq(dog.get_pose(), "stand", "up at once for the encounter")
+	assert_eq(log, [["stand", "stand"]], "pose_changed fired once, after get_pose() said stand")
+	assert_false(dog._pose_cue.visible, "PoseCue hidden")
+	assert_false(dog.brain.get_activity() == "lie_down", "the activity ended")
+	# Ten seconds of the encounter: never lies down again, no further pose change.
+	_ticks(dog, 40)
+	assert_eq(dog.get_pose(), "stand", "no new lie down while the encounter is active")
+	assert_eq(log.size(), 1, "no further pose_changed")
+	# The encounter ends: no catch-up, a fresh idle stretch (2.5 s of it) first.
+	active[0] = false
+	_ticks(dog, 8)  # 2 s
+	assert_eq(dog.get_pose(), "stand", "no immediate lie down after the encounter")
+	_ticks(dog, 8)
+	assert_eq(dog.get_pose(), "lie_down", "a still-tired puppy lies down again after a fresh stretch")
+	assert_eq(log.size(), 2, "one more pose_changed")
+	_free([dog, parts[1]])
+
+
+func test_an_encounter_leaves_a_homecoming_plan_pose_alone() -> void:
+	var parts: Array = _lying()
+	var dog: DogController = parts[2]
+	dog.brain.end_activity("lie_down")
+	dog._plan_pose = "lie_down"  # a homecoming's pose is a plan pose, not the idle activity
+	dog.encounter_probe = func() -> bool: return true
+	dog.tick(DT)
+	assert_eq(dog.get_pose(), "lie_down", "the plan pose is not the needs behavior")
+	_free([dog, parts[1]])
+
+
 func test_npc_dog_runs_none_of_it() -> void:
 	var grid: WorldGrid = WorldGrid.from_cells(BOUNDS)
 	var leader: Node2D = _leader(grid)

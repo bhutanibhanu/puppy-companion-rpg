@@ -652,6 +652,58 @@ func test_release_stands_the_dog_up_and_it_follows_again() -> void:
 	_free_all(ctx)
 
 
+## A homecoming (`posed`: after the pose, else mid-walk) interrupted by `kind` ("detach" or "exit": removed from
+## the tree outside a router transition, then re-added and re-bound). Nothing stays held, posed or walking.
+func _check_gone(kind: String, posed: bool) -> void:
+	var what: String = "%s, %s" % [kind, "posed" if posed else "mid-walk"]
+	var ctx: Dictionary = _setup({"energy": 10.0})
+	var dog: DogController = ctx["dog"]
+	dog.play_homecoming()
+	if posed:
+		await _walk(dog)
+		assert_eq(dog.get_pose(), "lie_down", "%s: posed first" % what)
+	else:
+		dog.tick(0.05)
+		await _settle(dog)
+		assert_true(dog._home_busy, "%s: still walking" % what)
+	var poses: Array = ctx["poses"]
+	var before: int = poses.size()
+	if kind == "detach":
+		dog.detach_from_player()
+	else:
+		dog.get_parent().remove_child(dog)
+	assert_false(dog.is_held(), "%s: not held" % what)
+	assert_eq(dog.brain.get_base_state(), PuppyBrain.State.FOLLOW, what)
+	assert_eq(dog._hold_owner, "", "%s: owner empty" % what)
+	assert_false(dog._home_busy, what)
+	assert_eq(dog._home_pose, "", what)
+	assert_eq(dog._plan_pose, "", what)
+	assert_eq(dog._held_leader, null, what)
+	assert_eq(dog.get_pose(), "stand", what)
+	assert_eq(dog.get_rest_toward(), Vector2i.ZERO, what)
+	assert_eq(poses.size(), before + (1 if posed else 0), "%s: pose_changed once for the stand-up (none mid-walk)" % what)
+	var cell: Vector2i = dog.get_mover().cell
+	if kind == "exit":
+		(ctx["world"] as Node).add_child(dog)
+		assert_true(dog.setup_follow(ctx["mover"] as GridMover, ctx["grid"] as WorldGrid, cell, R), "%s: re-set up" % what)
+	(ctx["stats"] as PuppyState).set_stat("energy", 100.0)  # rested: only a stale plan could pose it now
+	var count: int = poses.size()
+	for i: int in 30:
+		dog.tick(0.5)
+		await _settle(dog)
+	assert_false(dog.is_held(), "%s: still free" % what)
+	assert_eq(dog.get_pose(), "stand", what)
+	assert_eq(poses.size(), count, "%s: the dead plan never posed again" % what)
+	assert_eq(dog.get_mover().cell, cell, "%s: the dead plan moved nothing" % what)
+	_free_all(ctx)
+
+
+func test_detach_and_tree_exit_end_a_homecoming_hold() -> void:
+	for kind: String in ["detach", "exit"]:
+		for posed: bool in [false, true]:
+			await _check_gone(kind, posed)
+
+
 func test_the_tree_exit_clears_the_plan() -> void:
 	var ctx: Dictionary = _setup({"energy": 10.0})
 	var dog: DogController = ctx["dog"]
