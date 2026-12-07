@@ -284,7 +284,7 @@ Art supplies the panel and its text; opening-flow adds the menu entries and buil
   No edit to `dog_controller.gd`, `breeds.json` or any other lane's file. `tests/art/test_dog_visual.gd` was updated for the new sheets (the Retriever now has its own sit and uneasy sheet instead of idle frames).
 - **Honest status:** scripted pixel editing judged by eye. See the review pack for what reads well and what is weak. Not approved until the owner says so.
 
-## T13 review note (2026-12-06): Retriever review pack, gate G3 (owner decision pending)
+## T13 review note (2026-12-06): Retriever review pack, gate G3 (approved 2026-12-07)
 
 Review pack (not in the repo; captures are evidence, not a test): `~/dev/puppy-companion-art-work/review-g3-retriever/` (17 PNGs).
 Built from the running game with the real Main scene (probe and composer scripts stay in the scratchpad).
@@ -299,4 +299,8 @@ Built from the running game with the real Main scene (probe and composer scripts
 **What is weak or unfinished:** from behind (the up row) every pose is a rounded golden shape with little detail; at 16×16 the face is a few pixels, so the breed reads mostly from the ears and tail
 in the side views; cream fur on pale paving relies on its outline for contrast; the emote balloon is as large as the dog (T16 reviews it); Corgi, Beagle and Cooper are still the Shiba
 placeholders by design; scripted pixel editing judged by eye, not hand-drawn.
-**Owner decision needed:** approve the Retriever as is, or list changes, before any Corgi or Beagle work. Not recorded as approved.
+**G3 decision (owner, 2026-12-07):** the Retriever's overall design is **approved for the MVP**. One change was requested before final QA: the
+rear-facing sleep pose must clearly read as lying down. Done: the up row of `retriever_{golden,cream}_sleep.png` is redrawn as a low, wide loaf
+(head resting above the rump, ears flat, hind paws and tail along the ground; it first stood up like a bell). The other five poses were not touched, and
+no broader redraw was made. `test_retriever_sheets` now asserts every sleep frame in all four facings is wider than tall and no taller than 11 px.
+Corgi and Beagle stay the planned follow-up and are **not** part of PR 2.

@@ -146,6 +146,37 @@ func test_the_retriever_silhouette_is_not_the_shiba_placeholder() -> void:
 			assert_false(_alpha_mask(_frame(img, row, 0)) == _alpha_mask(_frame(shiba, row, 0)), "%s idle row %d silhouette differs from the Shiba" % [fur, row])
 
 
+## Opaque bounding box size of a frame (width, height).
+func _extent(frame: Image) -> Vector2i:
+	var x0 := 99
+	var x1 := -1
+	var y0 := 99
+	var y1 := -1
+	for y in 16:
+		for x in 16:
+			if frame.get_pixel(x, y).a > 0.5:
+				x0 = mini(x0, x)
+				x1 = maxi(x1, x)
+				y0 = mini(y0, y)
+				y1 = maxi(y1, y)
+	return Vector2i(x1 - x0 + 1, y1 - y0 + 1) if x1 >= 0 else Vector2i.ZERO
+
+
+## Owner's G3 note: the rear-facing sleep pose must read as lying down (it first stood up like a bell). Lying means
+## wider than tall in every facing and every frame, and no taller than the standing pose's body.
+func test_every_sleep_frame_is_lying_down_wider_than_tall_in_all_four_facings() -> void:
+	var furs: Dictionary = _sheets().get("furs", {})
+	for fur in FURS:
+		var img := _image(furs.get(fur, {}).get("sleep", ""))
+		if img == null:
+			continue
+		for row in 4:
+			for col in (FRAMES["sleep"] as int):
+				var size := _extent(_frame(img, row, col))
+				assert_true(size.x > size.y, "%s sleep row %d frame %d is wider than tall (%s)" % [fur, row, col, size])
+				assert_true(size.y <= 11, "%s sleep row %d frame %d stays low (%s)" % [fur, row, col, size])
+
+
 func test_golden_and_cream_are_different_furs_of_the_same_drawing() -> void:
 	var furs: Dictionary = _sheets().get("furs", {})
 	for pose: String in FRAMES:
