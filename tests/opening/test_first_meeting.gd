@@ -206,13 +206,8 @@ func test_leaving_the_house_before_the_meeting_gives_the_puppy_back() -> void:
 	assert_true(log["ok"])
 	var dog: DogController = env.puppy()
 	assert_true(dog.is_held())
-	assert_true(await _hold_to(env, &"move_down", Vector2i(5, 8)))
-	assert_true(await _hold_to(env, &"move_right", Vector2i(6, 8)))
-	Input.action_press(&"move_down")
-	var left: bool = await env.wait_until(func() -> bool:
-		return env.scene_id() == "neighborhood" and not env.router.is_transitioning())
-	Input.action_release(&"move_down")
-	assert_true(left, "the player left (no gate yet at this task)")
+	# The door gate (T15) stops a walk out before the meeting, so something else swaps the scene.
+	assert_true(await env.router.go_to("neighborhood", "from_house"), "the scene changed")
 	await env.frames(3)
 	assert_false(dog.is_held(), "the flow released its own hold on the scene change")
 	assert_true(FirstMeeting.find_on(dog) == null, "and freed the target")
