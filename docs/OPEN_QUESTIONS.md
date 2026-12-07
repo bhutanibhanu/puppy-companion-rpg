@@ -1,6 +1,6 @@
 # Open questions
 
-_Last updated: 2026-11-17_
+_Last updated: 2026-12-06_
 
 Unresolved questions. **Gameplay** questions belong to the design team (01 §8 "do not
 finalize without gameplay input"). Development works around them with reversible assumptions
@@ -44,6 +44,7 @@ where the answer now lives (a spec, `GAME_DESIGN.md`, or a `DECISIONS.md` entry)
 | OQ-D14 | **Staging can pick a spot where dog contact is physically impossible.** `Stage.find` checks that a monotone path of non-solid cells exists between Cooper's start and the puppy, but not that the dogs can stand next to each other, so a fence between the dogs can pass. The scripted contact then stops at distance 2 and the dogs never touch. Add a stage rule (a free adjacent pair along the path)? Dev has not changed it. Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (a). | design encounter-emma-cooper §4.1; D-055 | encounter | 2026-11-17 |
 | OQ-D15 | **The opening conversation menu has 5 options, and the UI binds number keys 1-4 only,** so the 5th ("A gradual greeting sounds good") needs the arrow keys and Enter. Options: a sub-menu (questions first, then decisions), fewer options, or a fifth number key in the UI facade (a core change). Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (d). | `data/encounters/emma_cooper/dialogue.json`; ui.gd `choice_1`..`choice_4` | encounter + dialogue | 2026-11-17 |
 | OQ-D16 | **The full test suite takes about 89 s against the 120 s alarm** that `CLAUDE.md` tells every run to use, so a slower machine or a few more tests can hit exit 142. Raise the alarm, or split the suite (for example by lane folder)? `CLAUDE.md` is the planning chat's file. Details: `docs/lanes/encounter.md`, "Known limits and follow-ups" (h). | CLAUDE.md "Commands"; encounter-emma-cooper last full run | integrator / planning chat | 2026-11-17 |
+| OQ-D17 | **Emma's notice bubble can show over the park-arrival panel.** `ParkArrival` defers for an input lock, an open dialogue and an active encounter (D-071), as the owner specified, but not for Emma's own non-blocking notice bubble (npc lane). A movie-mode capture showed her bubble on screen over the arrival panel when the player arrived right beside her. Defer the arrival for her bubble, suppress the bubble while a dialogue is open (npc lane), or leave it? Dev has not changed either. Details: `docs/lanes/world.md`, "world-m2 as built". | world-m2 T11 capture; D-071 | owner / npc lane | 2026-12-06 |
 
 ## Resolved
 

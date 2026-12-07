@@ -1,0 +1,17 @@
+{
+	"_note": "Test fixture for tests/world/test_discovery_sprite.gd (world-m2 T7): a tiny walled room with one object tile, marker object:discovery_test, on walkable floor.",
+	"legend": {
+		"#": {"tile": "wall"},
+		".": {"tile": "floor"},
+		"d": {"tile": "object", "marker": "object:discovery_test"},
+		"s": {"tile": "floor", "marker": "spawn:start"}
+	},
+	"rows": [
+		"#######",
+		"#.....#",
+		"#..d..#",
+		"#.....#",
+		"#s....#",
+		"#######"
+	]
+}

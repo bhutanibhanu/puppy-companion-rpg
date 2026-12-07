@@ -39,6 +39,12 @@ const SCENES: Array = [
 	]],
 	["res://scenes/world/neighborhood.tscn", "res://data/maps/neighborhood.json", [
 		["Sign", "neighborhood.sign", "object:sign"],
+		["ParkSign", "neighborhood.park_sign", "object:park_sign"],
+		["DiscoveryHedgehog", "neighborhood.discovery.hedgehog", "object:discovery_hedgehog"],
+		["DiscoveryCat", "neighborhood.discovery.cat", "object:discovery_cat"],
+		["DiscoveryDuckling", "neighborhood.discovery.duckling", "object:discovery_duckling"],
+		["DiscoveryFrog", "neighborhood.discovery.frog", "object:discovery_frog"],
+		["DiscoveryBunny", "neighborhood.discovery.bunny", "object:discovery_bunny"],
 	]],
 ]
 
@@ -95,11 +101,17 @@ func _scene(path: String) -> PackedScene:
 	return HouseScene if path == HouseScene.resource_path else NeighborhoodScene
 
 
+## True for a core Interactable and for a subclass of it (world-m2: the Discovery nodes).
+func _is_interactable(node: Node) -> bool:
+	var script: Script = node.get_script() as Script
+	return script == Interactable or (script != null and script.get_base_script() == Interactable)
+
+
 ## The world's Interactables that are its direct children, in tree order (no tree needed).
 func _interactables(world: Node) -> Array[Interactable]:
 	var out: Array[Interactable] = []
 	for child: Node in world.get_children():
-		if child.get_script() == Interactable:
+		if _is_interactable(child):
 			out.append(child as Interactable)
 	return out
 
@@ -125,6 +137,15 @@ func _front_cell(world: Node, cell: Vector2i) -> Vector2i:
 		if grid.in_bounds(n) and not grid.is_blocked(n) and not n in doors:
 			return n
 	return Vector2i(-1, -1)
+
+
+## The speaker of the start node of `id` ("" when it names none).
+func _first_data_speaker(db: DialogueDB, id: String) -> String:
+	var d: Dictionary = db.get_dialogue(id)
+	if d.is_empty():
+		return ""
+	var node: Dictionary = (d["nodes"] as Dictionary).get(d["start"], {})
+	return String(node.get("speaker", ""))
 
 
 ## The first line the director shows for `id` on a fresh state (no flags, so no variant applies):
@@ -160,6 +181,11 @@ func _setup(scene: PackedScene) -> Dictionary:
 	d.db = db
 	d.state = gs
 	_tree().root.add_child(d)
+	# The scene's Discovery and ParkArrival nodes write flags: point them at the fresh state and UI.
+	for child: Node in world.get_children():
+		if "state" in child:
+			child.set("state", gs)
+			child.set("ui", ui)
 	assert_true(ui.has_dialogue_handler(), "the director registered on the fresh UI")
 	return {"ui": ui, "world": world, "state": gs, "director": d, "db": db}
 
@@ -189,14 +215,16 @@ func test_each_scene_has_exactly_its_interactables_with_dialogue_ids_on_their_ma
 		assert_eq(got, expected, "the Interactables of %s (node, id, marker), in tree order" % s[0])
 		var in_group: int = 0
 		for node: Node in world.find_children("*", "", true, false):
-			if node.get_script() == Interactable:
+			if _is_interactable(node):
 				in_group += 1
 		assert_eq(in_group, expected.size(), "no other Interactable anywhere in %s" % s[0])
 		for it: Interactable in found:
 			var id: String = it.interaction_id
 			assert_eq(it.dialogue_id, id, "%s: dialogue_id = interaction_id" % id)
 			assert_eq(it.get_dialogue_key(), id, "%s: dialogue key" % id)
-			assert_false(it.speaker.is_empty(), "%s: a placeholder speaker" % id)
+			# World-m2 discoveries are narration (no speaker); every other prop names one.
+			if not id.begins_with("neighborhood.discovery."):
+				assert_false(it.speaker.is_empty(), "%s: a placeholder speaker" % id)
 			assert_true(it.lines.size() >= 1 and it.lines.size() <= 2, "%s: 1-2 placeholder lines" % id)
 			assert_false(it.follow_owner_cell, "%s: a fixed prop" % id)
 			var cells: Array[Vector2i] = map.get_marker_cells(it.marker)
@@ -272,7 +300,7 @@ func _run_prop(scene: PackedScene, id: String) -> void:
 	var st: Dictionary = _start(it.interact)
 	assert_true(it.is_busy(), "%s is busy" % id)
 	assert_true(d.is_running(), "%s: the director runs it" % id)
-	assert_eq(ui.get_current_line(), {"speaker": "", "text": expected_first, "id": id},
+	assert_eq(ui.get_current_line(), {"speaker": _first_data_speaker(env["db"], id), "text": expected_first, "id": id},
 			"%s: the first line comes from data/dialogue/" % id)
 	var seen: Array[String] = [_line(ui)]
 	var presses: int = 0

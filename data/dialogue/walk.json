@@ -1,0 +1,90 @@
+{
+	"_provisional": true,
+	"_note": "PROVISIONAL dev draft (world-m2), not gameplay decisions. Wording is a placeholder draft for the design team to review (spec 01 §8). Discoveries are animal-focused and never describe the puppy. No numbers, ratings or safety labels (spec 02 §7).",
+	"dialogues": [
+		{
+			"id": "neighborhood.discovery.hedgehog",
+			"_note": "Walk discovery, animal only. The Discovery node sets walk.discovered.hedgehog in code. No effects, no flags, no choices. puppy-m2 owns the puppy's reaction.",
+			"start": "first",
+			"variants": [{"if": {"flag": "walk.discovered.hedgehog"}, "start": "again"}],
+			"nodes": {
+				"first": {"text": [
+					"A round, prickly shape is tucked into the long grass beside the path.",
+					"It gives a tiny huff and stays curled up, quills bristling."
+				]},
+				"again": {"text": "The hedgehog is still curled up in the long grass."}
+			}
+		},
+		{
+			"id": "neighborhood.discovery.cat",
+			"_note": "Walk discovery, animal only. The Discovery node sets walk.discovered.cat in code. No effects, no flags, no choices. puppy-m2 owns the puppy's reaction.",
+			"start": "first",
+			"variants": [{"if": {"flag": "walk.discovered.cat"}, "start": "again"}],
+			"nodes": {
+				"first": {"text": [
+					"An orange cat is stretched out in the sun at the edge of the sidewalk.",
+					"Its eyes are half shut, and a low, lazy purr drifts up."
+				]},
+				"again": {"text": "The orange cat is still sunning itself, eyes half closed."}
+			}
+		},
+		{
+			"id": "neighborhood.discovery.duckling",
+			"_note": "Walk discovery, animal only. The Discovery node sets walk.discovered.duckling in code. No effects, no flags, no choices. puppy-m2 owns the puppy's reaction.",
+			"start": "first",
+			"variants": [{"if": {"flag": "walk.discovered.duckling"}, "start": "again"}],
+			"nodes": {
+				"first": {"text": [
+					"A little yellow duckling is paddling at the edge of the pond.",
+					"It peeps softly and leaves tiny ripples across the water."
+				]},
+				"again": {"text": "The duckling is still paddling near the pond edge."}
+			}
+		},
+		{
+			"id": "neighborhood.discovery.frog",
+			"_note": "Walk discovery, animal only. The Discovery node sets walk.discovered.frog in code. No effects, no flags, no choices. puppy-m2 owns the puppy's reaction.",
+			"start": "first",
+			"variants": [{"if": {"flag": "walk.discovered.frog"}, "start": "again"}],
+			"nodes": {
+				"first": {"text": [
+					"A green frog sits on the flat stones by the water.",
+					"Its throat swells, and a soft croak carries across the pond."
+				]},
+				"again": {"text": "The frog is still on its stone, croaking now and then."}
+			}
+		},
+		{
+			"id": "neighborhood.discovery.bunny",
+			"_note": "Walk discovery, animal only. The Discovery node sets walk.discovered.bunny in code. No effects, no flags, no choices. puppy-m2 owns the puppy's reaction.",
+			"start": "first",
+			"variants": [{"if": {"flag": "walk.discovered.bunny"}, "start": "again"}],
+			"nodes": {
+				"first": {"text": [
+					"A white bunny is nibbling clover beside the flower bed.",
+					"Its nose twitches, and its long ears turn this way and that."
+				]},
+				"again": {"text": "The white bunny is still nibbling by the flower bed."}
+			}
+		},
+		{
+			"id": "neighborhood.park_sign",
+			"_note": "The sign at the crosswalk: names the goal and the way. Lines only, no flags.",
+			"start": "read",
+			"nodes": {
+				"read": {"speaker": "Sign", "text": "PARK: cross the road here, then go through the gate."}
+			}
+		},
+		{
+			"id": "neighborhood.park_arrival",
+			"_note": "Neutral narration on arriving at the park. True whether or not the player has met Emma, and claims nothing about the puppy. The ParkArrival node sets walk.arrived_park in code. No effects, no choices.",
+			"start": "arrive",
+			"nodes": {
+				"arrive": {"text": [
+					"Soft grass stretches out ahead, and a pond glimmers beyond the trees.",
+					"A bench waits in the shade, and the gate is behind you."
+				]}
+			}
+		}
+	]
+}
