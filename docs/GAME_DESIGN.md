@@ -1,6 +1,6 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-12-03 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03)_
+_Last updated: 2026-12-07 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03), 09 (leash attachment, 2026-12-07)_
 
 **Current build:** the puppy's first outing (§15, spec 06). The implementation plan is
 [`mvp-plan.md`](mvp-plan.md).
@@ -269,6 +269,9 @@ for the MVP: none (04 §1).
 - **Preserved:** the approved customization, breed silhouettes, free-asset requirements and
   sprite contracts (06 §1). Sprite-size changes and any placeholder-art release need the owner's
   approval (06 §2.8).
+- **Leash (09, settled PD-4 Option A):** collecting the leash attaches it to the puppy at once. It shows as a short line outdoors, never
+  changes following, and is detached when the outing is confirmed finished (the homecoming plays then). `day1.has_leash` keeps meaning
+  "collected" (09 §1–3, resolves OQ-G14).
 - **Saving (07 §1):** player-facing save/load and Continue are deferred for this build, as an
   explicit scope reduction against 03 §14. Memory persists across scene changes.
 - **Still pending owner decisions** (not confirmed gameplay): see `mvp-plan.md` §0.

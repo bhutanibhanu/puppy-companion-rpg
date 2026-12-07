@@ -392,6 +392,8 @@ that, changing a point is a contract change (§6), listed in both lanes' notes.
 | S8 | Where the greeting happens | encounter design, owner approval | **Settled (Option A):** the conversation happens where Emma stands, then a staging walk of at most 8 steps to the nearest cell with room. If there is no room, the player watches from where they are or says goodbye. `area:encounter` is not used, and her route and waypoints are untouched (D-035). See `docs/lanes/encounter.md`. |
 | S9 | Behavior tags for the reflection | encounter defines; npc-m3 stores; day-flow reads | **Settled:** 13 tags (`asked_questions`, `observed_first`, `declined_politely`, `watched_from_distance`, `approached_gradually`, `noticed_discomfort`, `stepped_back`, `asked_owner`, `ended_early`, `pushed_past_discomfort`, `recovered`, `greeted`, `walked_away`), delivered as the flag `encounter.emma_cooper.tags` and the signal `EncounterDirector.encounter_completed(id, outcome, tags)`. `stepped_back` means the player gave them more room, not that the player stepped back. See `docs/lanes/encounter.md`. day-flow builds the reflection from `GameState.encounters`, NPC memory (through the npc API), `walk.discovered.*` flags and its own stats snapshot, never from encounter internals. |
 
-The leash's attached state (PD-4, pending) is a puppy-lane helper: opening-flow calls `attach()`,
-day-flow calls `detach()`, and the encounter and visuals read `is_attached()`.
+The leash's attached state (PD-4, **settled, Option A**, [spec 09](../specs/09-owner-decisions-2026-12-07.md), D-068) is a puppy-lane helper:
+opening-flow calls `Leash.attach()` after the leash is collected, day-flow calls `Leash.detach()` when the outing is confirmed finished and
+then the puppy's `play_homecoming()`, and the encounter and visuals read `Leash.is_attached()`. `leash.attached` has one writer
+(`scripts/puppy/leash.gd`); `day1.has_leash` keeps meaning "collected" and is never cleared on Day 1.
 

@@ -393,7 +393,7 @@ Options (the balloon stays as built in this PR until the owner decides): **A.** 
 - **Known, small:** a scroll step is three lines, so a half line can show at the bottom edge of the text area between steps.
 ## Requests from puppy-m2 (2026-12-03, published before implementation)
 
-Canonical text: `docs/lanes/puppy.md`, section "puppy-m2 ... published interface" (`git show feat/puppy-m2:docs/lanes/puppy.md`).
+Canonical text: `docs/lanes/puppy.md`, section "puppy-m2 ... published interface" (puppy-m2 is merged, PR #11, 2026-12-07).
 You can code against this now. All additive. No `.tscn` edit, `Body` untouched, node names kept.
 
 - **Poses:** `DogController.get_pose() -> String` (`"stand"`, `"sit"`, `"lie_down"`, constant `DogController.POSES`) and the signal
