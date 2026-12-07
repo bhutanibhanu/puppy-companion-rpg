@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T1 — Reconcile ids and prove the `AUTO` start-mode detection
 - [x] T2 — Reproduce the leash collection with a scripted walk
 - [x] T3 — `Main` start modes, the overlay switch and `game_started`
-- [ ] T4 — `NewGame`: names, profile, puppy, the one temperament draw
+- [x] T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - [ ] T5 — `MenuStyle` and `MenuList`
 - [ ] T6 — Title screen and the `OpeningFlow` skeleton
 - [ ] T7 — `CreationState` (pure selection logic)
@@ -93,7 +93,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN an unknown breed or fur is passed, no puppy SHALL be half-built: the call reports the problem and returns null.
   - The module SHALL contain no random call (a source-scan test; the randomness lives in the node layer's picker, T6).
 - **Tests:** the bullets above, each as a test. Restores `GameState` where touched.
-- **Status:** todo
+- **Status:** done (11 tests green)
 
 ### T5 — `MenuStyle` and `MenuList`
 - **Goal:** The shared look and a keyboard list that supports disabled entries.
