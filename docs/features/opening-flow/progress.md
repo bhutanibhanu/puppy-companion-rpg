@@ -22,7 +22,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T3 — `Main` start modes, the overlay switch and `game_started`
 - [x] T4 — `NewGame`: names, profile, puppy, the one temperament draw
 - [x] T5 — `MenuStyle` and `MenuList`
-- [ ] T6 — Title screen and the `OpeningFlow` skeleton
+- [x] T6 — Title screen and the `OpeningFlow` skeleton
 - [ ] T7 — `CreationState` (pure selection logic)
 - [ ] T8 — Character screen (swatch preview)
 - [ ] T9 — Puppy screen (swatch preview, no temperament)
@@ -118,7 +118,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The node layer SHALL own the `RandomNumberGenerator`-backed picker `OpeningFlow.default_picker`, injectable for tests.
   - The title layout SHALL read the viewport size, never 480×270.
 - **Tests:** entries and order, Continue skipped, Quit calls the callable, no `Settings` string anywhere in the menu scripts, boot smoke in `MENU` (headless `--quit-after` in a real run shows the title, zero `ERROR`).
-- **Status:** todo
+- **Status:** done (7 title tests (40 opening total), boot smoke in MENU: exit 0, zero ERROR, capture checked)
 
 ### T7 — `CreationState` (pure selection logic)
 - **Goal:** The character and puppy choices as plain data, testable without a screen.

@@ -80,6 +80,7 @@ const DebugOverlay := preload("res://scripts/core/debug_overlay.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
+const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
@@ -118,6 +119,7 @@ var _overlay: DebugOverlay = null
 var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
 var _encounter_director: EncounterDirector = null
+var _opening: OpeningFlow = null
 var _booted: bool = false
 
 
@@ -152,6 +154,8 @@ func _ready() -> void:
 	_install_encounters()
 
 	if mode == StartMode.MENU:
+		_install_opening()
+		_opening.show_title()
 		_booted = true
 		booted.emit(true)
 		return
@@ -259,6 +263,23 @@ func _install_encounters() -> void:
 	_encounter_director.router = get_router()
 	_encounter_director.ui = ui
 	add_child(_encounter_director)
+
+
+## The OpeningFlow child added in MENU mode (null in QUICK mode and before _ready).
+func get_opening() -> OpeningFlow:
+	return _opening if is_instance_valid(_opening) else null
+
+
+## Adds the opening lane's `OpeningFlow` (title, creation, the opening sequence), bound to this
+## Main's router and `ui`. MENU mode only. Does nothing if it is already installed. It comes after
+## the three directors, so everything it may start a dialogue or a swap with exists.
+func _install_opening() -> void:
+	if get_opening() != null:
+		return
+	_opening = OpeningFlow.new()
+	_opening.router = get_router()
+	_opening.ui = ui
+	add_child(_opening)
 
 
 ## True once the first go_to has finished (successfully or not).
