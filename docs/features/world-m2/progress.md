@@ -16,8 +16,8 @@ Plan alignment: mvp-plan @ c22f169 · serves AC-2, AC-4 · beats 2 and 3 · pend
 - [x] T9 (36f74aa) — Wire the neighborhood scene and fix the test pins
 - [x] T10 (7695b39) — Integration tests through the real dialogue director
 - [x] T11 (cf41619) — Boot smoke and movie-mode capture
-- [x] T12 — Docs sync
-- [ ] T13 — Pre-QA hygiene
+- [x] T12 (6bc8344) — Docs sync
+- [x] T13 — Pre-QA hygiene
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -208,7 +208,7 @@ Tests inject fresh `UI`, `SceneRouter` and `game_state.gd` instances and restore
   - IF puppy-m2 has merged by then, an integration test SHALL show E on a discovery gives the dog's discovery reaction and the dialogue still plays and the flag is still set once. OTHERWISE `DEV_STATUS.md` SHALL say the seam is untested end to end.
   - IF art-pass-1b has merged with art's tile resolver and R1 is missing, the lane SHALL stop and ask. OTHERWISE R1 stays an open item in the PR.
 - **Tests:** the suite and the boot smoke.
-- **Status:** todo
+- **Status:** done (2026-12-06). `git fetch origin`: no new commits on `origin/main` since c22f169 and no planning-doc change, so nothing to merge and the alignment line stands. `git diff --stat main...feat/world-m2` touches only world paths, `data/dialogue/walk.json`, `tests/core/test_interactable.gd`, `assets/discoveries/*`, `CREDITS.md`, `docs/lanes/art.md` and the sync and feature docs; nothing in `scripts/core/`, npc, encounter, puppy, dialogue or art code. Suite 1393 passed, 0 failed (exit 0); boot smoke exit 0, 0 ERROR lines. puppy-m2 has not merged, so the seam stays untested end to end (recorded in DEV_STATUS); art-pass-1b has not merged, so R1 stays an open item.
 
 ## Open questions
 
