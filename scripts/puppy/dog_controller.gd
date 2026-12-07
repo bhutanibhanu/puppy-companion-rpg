@@ -131,6 +131,31 @@
 ##    succeeded in the scene_changed handler), it reacts. An unattached dog, a dog whose
 ##    re-placement failed, a HELD dog (placed but not re-bound, see Hooks) or an NPC dog (never
 ##    attached) gets no arrival reaction.
+##
+## Needs conditions, poses and PoseCue (puppy-m2 T6, design.md §4.2, §4.3, §4.7). The player's
+## puppy only (never npc_mode, never while the encounter is active, see _new_behavior_allowed()):
+##  - Conditions: every tick() reads `_puppy_state()` (the injected `state`, else GameState.puppy),
+##    computes PuppyNeeds.update_levels(previous levels, stress, energy, needs) (hysteresis) and
+##    passes the result to brain.set_conditions(stressed, tired). The brain's lie down delay comes
+##    from `needs` once at _init (brain.set_lie_down_after). While the encounter is active (or in
+##    NPC mode) the brain gets (false, false) and the stored levels are reset, so nothing carries
+##    over when the encounter ends. This runs in every tick() path, held or not.
+##  - Poses (published to art, docs/lanes/puppy.md): `POSES` = ["stand", "sit", "lie_down"].
+##    get_pose() -> String is "lie_down" while the brain's base state is IDLE and its idle activity
+##    is "lie_down" (a reaction over it still reports lie_down), else the pose of a homecoming plan
+##    (`_plan_pose`, "" by default, validated against POSES; set by play_homecoming, T13), else
+##    "stand". An NPC dog is always "stand". `pose_changed(pose)` fires once per real change, after
+##    get_pose() already returns the new value, never for a repeat (via _sync_pose(), called at the
+##    end of tick() and wherever the controller changes the brain's state). A pose changes no grid
+##    cell and no GridMover state.
+##  - `PoseCue`: a ColorRect child built in code in _ready (no .tscn edit), covering the lower half
+##    of the body (16x8 at (-8, 0)), above Body and below FacingIndicator / Emote. Visible only
+##    while get_pose() != "stand" AND `pose_cue_enabled` (exported, default true). Art sets
+##    pose_cue_enabled = false (for example in Visual._ready) and it is never shown, never
+##    re-shown, even on a pose change; do not set its `visible` yourself, the dog drives it. The
+##    cue never touches Body's position, size or color.
+##  - `leash_line_enabled` (exported, default true): the same switch for the outdoor LeashLine
+##    (puppy-m2 T15). Declared here, used by T15.
 extends Node2D
 
 const Self := preload("res://scripts/puppy/dog_controller.gd")
@@ -142,6 +167,8 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const ContentDB := preload("res://scripts/core/content_db.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
+const NeedsData := preload("res://scripts/puppy/needs_data.gd")
+const PuppyNeeds := preload("res://scripts/puppy/puppy_needs.gd")
 
 const BALANCE_PATH: String = "res://data/balance/puppy.json"
 const DOOR_GROUP: StringName = &"doors"
@@ -155,17 +182,38 @@ const HOP_DOWN_S: float = 0.1
 const NO_CELL: Vector2i = WorldGrid.NO_CELL
 ## describe() name when the dog has none.
 const FALLBACK_NAME: String = "The puppy"
+## The pose ids published to art (see the header).
+const POSES: Array[String] = ["stand", "sit", "lie_down"]
+const POSE_STAND: String = "stand"
+const POSE_LIE_DOWN: String = "lie_down"
+## The PoseCue bar: the lower half of the 16x16 Body cell, a flat dark graybox cue.
+const POSE_CUE_NAME: String = "PoseCue"
+const POSE_CUE_POSITION: Vector2 = Vector2(-8, 0)
+const POSE_CUE_SIZE: Vector2 = Vector2(16, 8)
+const POSE_CUE_COLOR: Color = Color(0.1, 0.07, 0.05, 0.55)
 
 ## Forwards brain.state_changed: get_state() went from `old_state` to `new_state`.
 signal behavior_changed(old_state: int, new_state: int)
+## get_pose() went to `pose` (a POSES id). Once per real change, after get_pose() returns it.
+signal pose_changed(pose: String)
 
 ## When true, _process ticks the brain with the frame delta. Tests turn it off and call tick().
 @export var auto_tick: bool = true
+## While false, PoseCue is never shown and never re-shown (art's switch, see the header).
+@export var pose_cue_enabled: bool = true:
+	set(value):
+		pose_cue_enabled = value
+		_refresh_pose_cue()
+## While false, the outdoor LeashLine is never shown (puppy-m2 T15; declared here, see the header).
+@export var leash_line_enabled: bool = true
 
 ## The trail-follow logic (leader = the player's mover once attached).
 var follow: TrailFollow = TrailFollow.new()
 ## Presentational timings and emote text.
 var data: BehaviorData = BehaviorData.load_default()
+## Needs rules data (thresholds, lie down delay). Loaded once per dog; caching it across dogs is a
+## deferred follow-up, like BehaviorData above.
+var needs: NeedsData = NeedsData.load_default()
 ## The behavior FSM.
 var brain: PuppyBrain = PuppyBrain.new()
 ## The dog's name (GameState.puppy.name via refresh_color(), or configure() in NPC mode).
@@ -188,12 +236,17 @@ var _hop_offset: float = 0.0  # current hop y offset of Body and FacingIndicator
 var _sniff_back_step: bool = false  # the dog's sniff_back step is under way (end_activity on finish)
 var _held_leader: GridMover = null  # the leader when hold() unbound follow, for release()
 var _encounter_host: Node = null  # the cached ancestor with get_encounter_director() (see the header)
+var _levels: Dictionary = {"stressed": false, "tired": false}  # the last PuppyNeeds levels
+var _plan_pose: String = ""  # the pose of a homecoming plan ("" = none, T13 sets it)
+var _last_pose: String = POSE_STAND  # what pose_changed last reported
+var _pose_cue: ColorRect = null
 
 
 func _init() -> void:
 	follow.leash_max = read_leash_max(BALANCE_PATH)
 	follow.bridge_lost_trail = true
 	brain.configure({}, data)
+	brain.set_lie_down_after(needs.get_energy("lie_down_after_s"))
 	brain.state_changed.connect(_on_brain_state_changed)
 
 
@@ -204,9 +257,11 @@ func _ready() -> void:
 	mover.step_started.connect(_on_dog_step_started)
 	mover.step_finished.connect(_on_dog_step_finished)
 	_update_indicator(mover.facing)
+	_build_pose_cue()
 	if not npc_mode:
 		refresh_color()
 	_sync_emote()
+	_sync_pose()
 
 
 func _enter_tree() -> void:
@@ -449,6 +504,13 @@ static func target_cells(target: Node) -> Array[Vector2i]:
 ## Advances the brain by `dt` seconds and carries out its actions (see the header). Does nothing
 ## unless the dog stands on its leader's grid.
 func tick(dt: float) -> void:
+	_update_conditions()
+	_tick_brain(dt)
+	_sync_pose()
+
+
+## The body of tick(): the held / react path and the normal path (see the header).
+func _tick_brain(dt: float) -> void:
 	if brain.is_held() or (brain.get_state() == PuppyBrain.State.REACT and not follow.is_follower_placed()):
 		brain.tick(dt, {})  # HELD ignores ctx; an unplaced dog only runs out its reaction
 		_sync_emote()
@@ -491,6 +553,7 @@ func hold() -> void:
 	_stop_hop()  # HELD beats idle: a hop in progress ends now (owner clarification 2)
 	brain.hold()
 	_sync_emote()
+	_sync_pose()
 
 
 func is_held() -> bool:
@@ -520,6 +583,7 @@ func release() -> bool:
 			follow.place_near_leader()  # e.g. a held scene change found no free cell
 		follow.update()
 	_sync_emote()
+	_sync_pose()
 	return true
 
 
@@ -530,6 +594,7 @@ func react(kind: String) -> bool:
 	if ok:
 		_stop_hop()  # the reaction is what's visible now, and describe() says so
 	_sync_emote()
+	_sync_pose()
 	return ok
 
 
@@ -580,6 +645,62 @@ func _new_behavior_allowed() -> bool:
 	return not npc_mode and not _encounter_active()
 
 
+## Feeds the brain's conditions (see the header): the hysteresis levels from the puppy's stats
+## while new behavior is allowed, else (false, false) and the stored levels reset.
+func _update_conditions() -> void:
+	if not _new_behavior_allowed():
+		_levels = {"stressed": false, "tired": false}
+		brain.set_conditions(false, false)
+		return
+	var puppy: PuppyState = _puppy_state()
+	_levels = PuppyNeeds.update_levels(_levels, puppy.stress, puppy.energy, needs)
+	brain.set_conditions(bool(_levels["stressed"]), bool(_levels["tired"]))
+
+
+## The pose now (see the header): one of POSES.
+func get_pose() -> String:
+	if npc_mode:
+		return POSE_STAND
+	if brain.get_base_state() == PuppyBrain.State.IDLE and brain.get_activity() == "lie_down":
+		return POSE_LIE_DOWN
+	if _plan_pose in POSES:
+		return _plan_pose
+	return POSE_STAND
+
+
+## Emits pose_changed once if get_pose() differs from the last reported pose, and updates PoseCue.
+func _sync_pose() -> void:
+	var pose: String = get_pose()
+	if pose == _last_pose:
+		return
+	_last_pose = pose
+	_refresh_pose_cue()
+	pose_changed.emit(pose)
+
+
+## Builds the PoseCue child (see the header): above Body, below FacingIndicator and Emote.
+func _build_pose_cue() -> void:
+	if _pose_cue != null:
+		return
+	var cue := ColorRect.new()
+	cue.name = POSE_CUE_NAME
+	cue.position = POSE_CUE_POSITION
+	cue.size = POSE_CUE_SIZE
+	cue.color = POSE_CUE_COLOR
+	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cue.visible = false
+	add_child(cue)
+	move_child(cue, get_body().get_index() + 1)
+	_pose_cue = cue
+	_refresh_pose_cue()
+
+
+## PoseCue is visible only for a non-stand pose with pose_cue_enabled on.
+func _refresh_pose_cue() -> void:
+	if _pose_cue != null:
+		_pose_cue.visible = pose_cue_enabled and _last_pose != POSE_STAND
+
+
 func _held_step(target: Vector2i, toward: bool) -> bool:
 	var mover: GridMover = get_mover()
 	if not brain.is_held() or mover.get_grid() == null or mover.is_moving():
@@ -608,6 +729,7 @@ func _end_hold() -> void:
 	if brain.is_held():
 		brain.release()
 		_sync_emote()
+	_sync_pose()
 
 
 func _sniff_out(index: int) -> void:
@@ -727,10 +849,12 @@ func _on_scene_changed(_scene_id: String) -> void:
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
 		if brain.is_held():
 			_place_held_in_world()  # stays HELD and unbound; only release() leaves HELD
+			_sync_pose()
 			return
 		# Re-binding resets the trail.
 		if follow_player() and not npc_mode:
 			react(brain.get_reaction_emote())  # arrival reaction (placeholder, see the header)
+		_sync_pose()
 
 
 ## Notice reaction (placeholder, see the header).
