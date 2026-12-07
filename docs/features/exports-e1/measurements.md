@@ -115,3 +115,38 @@ real folder loaders (`DirAccess` over `res://data/dialogue/` and `res://data/npc
 
 The probe exits 0 only on `PROBE OK` (all stages finished, no failure) and 1 otherwise. It cannot catch an engine-level `SCRIPT ERROR` line by itself, so
 `export-check.sh` (T7) also fails on any `SCRIPT ERROR` in the probe's output.
+
+## T4: what the packer does to JSON and text, with NO include filter (2026-12-07)
+
+Both presets exported (release) from the worktree with `include_filter=""`, then the probe ran on each pack from an empty directory
+(`--expect-pack`, `MODE pack`, `PROBE OK`). The macOS pack is `Puppy Companion RPG.app/Contents/Resources/Puppy Companion RPG.pck` inside the release zip.
+
+| Measure | macOS pack | Web pack |
+|---|---|---|
+| Pack size | 1,037,076 bytes | 1,037,076 bytes (identical size) |
+| Files listed under `res://data` + `res://assets` | 37 | 37 |
+| **`.json` files** | **22 present** (source has 22) | **22 present** |
+| `.json` names and byte lengths vs source | identical (`diff` of the `FILE ... .json` lines printed nothing) | identical |
+| `.import` / `.remap` entries | 14 / 1 (`assets/proof/import_proof.tscn.remap`) | 14 / 1 |
+| Top-level folders in the pack | `.godot` (26 files), `assets` (20), `data` (17), `scenes` (8), `scripts` (116), plus `icon.svg`, `icon.svg.import`, `project.binary` | same |
+| `tests/`, `docs/`, `tools/`, `builds/` in the pack | **none** | **none** |
+| Loaders on the packaged data | every `LOADER` and `SCENE` line **identical to the source run**, all `errors=0` (dialogue ids 14, npc ids 1, scenes 2, maps 7 and 19 markers) | same |
+
+**Measured result, one sentence per preset:** the macOS pack and the Web pack each contain **all 22 JSON files unchanged without any include filter**, and
+the dialogue and NPC folder loaders read them successfully from the pack. (My earlier assumption that JSON would be omitted was wrong for 4.7.2.)
+
+**Other file types, measured in a scratch copy** (sample files added there only, Web release, `include_filter=""`, then `"*.json, *.txt"`; the repo
+tree was not touched):
+
+| Sample file | Empty filter | `*.json, *.txt` |
+|---|---|---|
+| `assets/characters/sample_sheets.json` | **present** (8 bytes) | present |
+| `assets/credits/credits.txt` (the shape art PR #12 adds) | **absent** | **present** (13 bytes) |
+| `data/sample/conf.cfg` | absent | absent (not matched, not needed) |
+| `data/sample/blob.dat`, `plain.dat2` | absent | absent |
+| `data/sample/notes.md`, root `HANDOFF.md` | absent (also `*.md` is excluded) | absent |
+| `data/sample/table.csv` | imported: `table.csv.import` and `table.b.translation` (462 bytes) are packed; the raw `.csv` is not | same |
+| `tests/sample_in_tests.json` | absent (`tests/*` excluded) | absent |
+
+So: **`.json` does not need the filter, `.txt` does** (a Godot resource type versus plain text). PR #12 reads `assets/credits/credits.txt` at runtime
+(`credits_panel.gd`, `TEXT_PATH`), so without a `*.txt` pattern the credits panel would be empty in an export, with no error at export time.

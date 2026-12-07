@@ -8,7 +8,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T1 — Install the official 4.7.2 export templates (SHA-512 verified)
 - [x] T2 — `export_presets.cfg`: macOS and Web presets, no include filter yet, and trial exports
 - [x] T3 — PCK probe script, and proof that `--main-pack` works with the editor binary
-- [ ] T4 — Measure what the packer does to JSON and text, without the include filter
+- [x] T4 — Measure what the packer does to JSON and text, without the include filter
 - [ ] T5 — Set the include filter from the measurement, re-export, re-probe
 - [ ] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - [ ] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
@@ -86,7 +86,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The record SHALL say which source files are absent from each pack and which loaders failed (counts and `get_errors()` text), and SHALL state the result as measured, in one sentence per preset.
   - The record SHALL include the packed totals (file count, bytes) for each preset, and SHALL confirm that nothing under `tests/`, `docs/` or `tools/` is in either pack.
 - **Tests:** none, a measurement. The probe from T3 is the instrument; the output is the evidence.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). **Measured, not assumed:** with no include filter both packs contain all 22 `.json` files unchanged and the dialogue/NPC folder loaders succeed on them; `.txt` (and `.cfg`, `.dat`) are absent without a pattern. Table in `measurements.md`.
 
 ### T5 — Set the include filter from the measurement, re-export, re-probe
 - **Goal:** the shipped packs contain every file the game reads, as measured. (E-5.)
