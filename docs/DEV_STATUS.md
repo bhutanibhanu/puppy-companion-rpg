@@ -73,7 +73,10 @@ PR #5. **encounter-emma-cooper** came with PR #9 (merged 2026-12-03). **world-m2
 - **npc-m2 and art-pass-1 PR 1:** merged (PR #7 and PR #8, 2026-12-03). The merged `main` has the NPC memory and
   world-phase setter, Emma's 0.30 s pace and the 8 s greeting cooldown from the bubble (PD-5 settled), and the scripted art
   import step (D-060: run `--import` once per clone or worktree; `.uid` files are tracked). art-pass-1 PR 2 (art integration,
-  `feat/art-pass-1b`) is in progress.
+  `feat/art-pass-1b`) is open as PR #12 (not merged). After the owner's second playtest it gained a generic **E cue**
+  (`[E] Interact` / `[E] Talk`, only where E acts) and silences Emma's invitation bubble once the meeting is completed
+  (D-074; the cause was reproduced with real keys, `docs/lanes/art.md` "Owner playtest 2 follow-up"; PD-1 final
+  acceptance and real 16:10 coverage stay pending, leash collection and the door gate are opening-flow's).
 - **Tests:** **1750 headless tests pass on `main`** (after PR #11, 2026-12-07; 1393 after PR #10; 1293 after PR #9, 2026-12-03, in 110 s against the 120 s alarm, thin margin, OQ-D16),
   run as three bounded directory groups because one process no longer fits the alarm (see Tests). Boot smoke exits 0 with no `ERROR` lines. The combined-lane checks
   (`tests/integration/`, the shipped-pace staging test) are on `main`.
