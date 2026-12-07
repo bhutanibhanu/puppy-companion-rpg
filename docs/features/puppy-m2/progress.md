@@ -13,10 +13,10 @@ answered at checkpoint 1. The planning chat records it in a new spec and updates
 - [x] T1 (1fac89a) — Baseline, `needs.json` and the `NeedsData` loader
 - [x] T2 (0d39afb) — `PuppyNeeds`: the pure rules
 - [x] T3 (774576e) — `BehaviorData`: `happy` / `sleepy` emotes, new describe keys, kneel texts
-- [ ] T4 — Brain: `stressed` / `tired` conditions and the `lie_down` activity
-- [ ] T5 — Controller: injectables and the encounter probe (suspension plumbing)
-- [ ] T6 — Controller: needs conditions, poses, `PoseCue` (published art interface)
-- [ ] T7 — Controller: walking Energy drain
+- [x] T4 (b0c42c3) — Brain: `stressed` / `tired` conditions and the `lie_down` activity
+- [x] T5 (8e69025) — Controller: injectables and the encounter probe (suspension plumbing)
+- [x] T6 (0c8aef6) — Controller: needs conditions, poses, `PoseCue` (published art interface)
+- [x] T7 (1ca5ebf) — Controller: walking Energy drain
 - [ ] T8 — Controller: explicit hold ownership
 - [ ] T9 — Controller: kneel to reassure, with cooldown feedback
 - [ ] T10 — Controller: discovery plan and the watch reaction
@@ -124,7 +124,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - HELD ignores both flags: no action, no state change. A running REACT overlay pauses the lie-down countdown like every other idle timer.
   - The brain stays a pure `RefCounted` (no node, no RNG, no `GameState`). Existing brain behavior with both flags false is byte-identical (the existing `test_puppy_brain.gd` passes unchanged).
 - **Tests:** each temperament under `stressed` (action and emote), clearing it, `tired` before and after the delay (just under, exactly at, over), sniff finishing first, REACT pausing the countdown, HELD, leader move standing it up, both flags, flags off equals the old behavior, determinism (same ticks, same actions).
-- **Status:** todo
+- **Status:** done (b0c42c3)
 
 ### T5 — Controller: injectables and the encounter probe (suspension plumbing)
 - **Goal:** Make the controller testable and give it the one question every new behavior asks first: is the encounter active?
@@ -137,7 +137,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `_new_behavior_allowed() -> bool` is true only for the player's own puppy (not `npc_mode`), not suspended, and is the single guard the later tasks call. NPC dogs SHALL get false.
   - Nothing else changes: the existing puppy tests pass unchanged.
 - **Tests:** probe true/false, probe wins over an ancestor, ancestor found through a fake `Main` node with `get_encounter_director`, no director, a freed director, caching, NPC dog false, the real `Main` returns its director (a small case, the full flow is T16), defaults when nothing is injected.
-- **Status:** todo
+- **Status:** done (8e69025)
 
 ### T6 — Controller: needs conditions, poses, `PoseCue` (published art interface)
 - **Goal:** The needs show on the puppy, and `get_pose()` / `pose_changed` / `PoseCue` match what was published to art.
@@ -152,7 +152,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `describe()` returns the new `idle_lie_down` text while lying.
   - The exported name `pose_cue_enabled` (default true) matches `docs/lanes/puppy.md` and `art.md` exactly.
 - **Tests:** stress crossing 50 and clearing at 40 changes the idle action and emote, tired puppy lies down after the delay and gets up when the player steps, `pose_changed` once per change, `PoseCue` visibility for each pose and with the switch off, `Body` unchanged, no grid change, NPC dog does none of this, encounter active forces the conditions off.
-- **Status:** todo
+- **Status:** done (0c8aef6)
 
 ### T7 — Controller: walking Energy drain
 - **Goal:** Energy falls on the outdoor walk, charged once per step, never during an encounter.
@@ -166,7 +166,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Energy clamps at its minimum through `PuppyState` (no negative, no error). Nothing is queued, so energy is **not** back-charged after the encounter.
   - No stat other than Energy changes. Nothing shows a number.
 - **Tests:** an outdoor run of N steps equals N times the cost, indoor run is 0, held is 0, NPC dog 0, unattached 0, encounter active (probe) is 0 and resuming charges only the new steps, clamp at the floor, the signal is disconnected after leaving the tree, `GameState` restored.
-- **Status:** todo
+- **Status:** done (1ca5ebf)
 
 ### T8 — Controller: explicit hold ownership
 - **Goal:** One owner for every hold, so a sequence can only release what it holds.
