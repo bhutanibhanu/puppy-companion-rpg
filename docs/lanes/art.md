@@ -304,3 +304,19 @@ rear-facing sleep pose must clearly read as lying down. Done: the up row of `ret
 (head resting above the rump, ears flat, hind paws and tail along the ground; it first stood up like a bell). The other five poses were not touched, and
 no broader redraw was made. `test_retriever_sheets` now asserts every sleep frame in all four facings is wider than tall and no taller than 11 px.
 Corgi and Beagle stay the planned follow-up and are **not** part of PR 2.
+
+## T14 notes (2026-12-07): NPC visuals (Emma, Mrs. Wilson)
+
+- **What:** `assets/actors/npc_visual.gd` (`NpcVisual`, extends the shared `Visual`) and `assets/characters/npcs.json` (NPC id to baked sheet prefix, plus a labelled fallback).
+  Sheets are the art package's baked `npc_emma_*` and `npc_mrs_wilson_*` (walk 64×128, idle 32×128, 16×32 frames, cyanowl, CC0, copied unchanged) and a grey
+  `npc_PLACEHOLDER_neutral_*` pair (the male_light player sheet in greyscale) that an NPC id with no sheets shows, with one `push_warning` per id. An empty id (not configured yet) shows it silently.
+- **Shared scene change (`scenes/actors/npc/npc.tscn`, additive only):** `Body` and `FacingIndicator` got `visible = false` (names, offsets, sizes and colours unchanged), a new `Visual` node
+  (script `res://assets/actors/npc_visual.gd`) sits after `FacingIndicator`, `load_steps` 4 to 5. `GridMover` and `Interactable` are untouched. Re-read against `origin/main` (npc-m2 and the encounter are in main
+  since `307ee56`); `npc.tscn` had no other change in either lane, so there was nothing to rebase.
+- **No edit** to `scripts/npc/npc_actor.gd` or any NPC test. `NpcVisual` reads `get_npc_id()` (public, already there), the sibling `GridMover` signals and `step_time`, and the hidden `Body`'s `position`.
+  `NpcActor.configure()` still writes `Body.color` from the def (the Body is just hidden); `test_npc_actor`'s Body size and offset assertions pass unchanged.
+- **Cadence:** read from the NPC's own mover at each step start, half of `step_time` per frame. Emma (npc-m2's 0.30 s per tile) advances a frame every 0.15 s, the player every 0.075 s. `NpcActor.configure()` runs after `_ready`, so `NpcVisual` checks the id every frame and swaps sheets when it changes.
+- **Mrs. Wilson** has sheets and a mapping, but no `data/npcs/mrs_wilson.json` exists yet: she is not in the game until the NPC lane (npc-m3) adds her. When it does, `id` must be `mrs_wilson` and no art change is needed.
+- **Evidence:** `~/dev/puppy-companion-art-work/review-t14-npcs/` holds `npcs_beside_player_6x.png` (the player, Mrs. Wilson and Emma side by side at actual size; the player's preset and
+  the two NPCs read as three different people) and `npcs_full_3x.png` (the running neighbourhood: the real Emma by the park bench, the puppy and the player). Mrs. Wilson and the beside-the-player Emma in the close-up are real `npc.tscn` instances placed for the capture; the real Emma in the full frame is spawned by the game.
+- **Tests:** `tests/art/test_npc_visual.gd` (14 tests: mapping, sheet contract, own sheet by id, characters differ, unknown id and unconfigured placeholder, configure after ready, cadence at 0.30, 0.15 and 0.40 s, facing rows, scene shape, Body colour still written, the Visual never writes).

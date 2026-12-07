@@ -43,7 +43,7 @@ PR 2
 - [x] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - [x] T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - [x] T13 — Retriever review pack (G3: owner review; approved 2026-12-07)
-- [ ] T14 — NPC visuals: Emma and Mrs. Wilson
+- [x] T14 — NPC visuals: Emma and Mrs. Wilson
 - [ ] T15 — Monogram 16 measurement with real dialogue (no change)
 - [ ] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - [ ] T17 — Credits panel and attribution text
@@ -231,7 +231,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `scripts/npc/npc_actor.gd` and its tests SHALL be untouched by this task; the encounter lane's talk override and control hooks and npc-m2's changes SHALL be preserved; `test_npc_actor`'s Body size and offset assertions SHALL pass unchanged.
   - The diff of `npc.tscn` SHALL be additive only (new nodes, hidden flags), rebased on top of the other lanes' versions.
 - **Tests:** `test_npc_visual` (sheet by id, cadence at two speeds, unknown id); existing npc and encounter tests on the merged result; boot smoke; a capture of Emma beside the player and Mrs. Wilson (D3: presets, Emma and Mrs. Wilson side by side at actual size).
-- **Status:** todo
+- **Status:** done 2026-12-07. `NpcVisual` + `npcs.json`, baked Emma and Mrs. Wilson sheets, labelled grey fallback, additive `npc.tscn`; 14 tests; full suite 1386 passed, boot smoke 0 ERROR; capture in `~/dev/puppy-companion-art-work/review-t14-npcs/`. Mrs. Wilson has no NPC data file yet (npc-m3), so she is mapped but not spawned.
 
 ### T15 — Monogram 16 measurement with real dialogue (no change)
 - **Goal:** measure before recommending anything about the panel.
