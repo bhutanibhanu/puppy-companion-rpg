@@ -16,6 +16,8 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const ContentDB := preload("res://scripts/core/content_db.gd")
 
 const POSES: Array[String] = ["walk", "idle", "happy", "sleep"]
+## A fur id with no sheets: it shows the labelled placeholder fallback (every real fur is drawn since art-completion).
+const UNLISTED_FUR: String = "unlisted_test_fur"
 ## pose -> [width, height] of one sheet (16x16 frames, four rows).
 const SHEET_SIZES: Dictionary = {"walk": [96, 64], "idle": [128, 64], "happy": [96, 64], "sleep": [192, 64]}
 const FRAMES: Dictionary = {"walk": 6, "idle": 8, "happy": 6, "sleep": 12}
@@ -122,8 +124,11 @@ func test_sheets_json_covers_every_fur_of_breeds_json_cooper_and_a_fallback() ->
 	assert_true("PLACEHOLDER" in str(data["fallback"]["label"]))
 	for path: String in _all_paths():
 		if path.contains("/dogs/"):
-			assert_true(path.contains("PLACEHOLDER") or path.contains("/retriever_"),
-				"every delivered dog sheet is a labelled placeholder or the redrawn Retriever: " + path)
+			var drawn: bool = false
+			for prefix in ["/retriever_", "/corgi_", "/beagle_", "/npc_cooper_"]:
+				drawn = drawn or path.contains(prefix)
+			assert_true(path.contains("PLACEHOLDER_fallback") or drawn,
+				"every dog sheet is drawn for this game, or the labelled fallback (art-completion): " + path)
 
 
 func test_every_dog_sheet_has_the_contract_size_alpha_and_frame_count() -> void:
@@ -149,7 +154,7 @@ func test_every_dog_sheet_has_the_contract_size_alpha_and_frame_count() -> void:
 						opaque += 1
 			assert_true(opaque > 0, "row %d of %s is not empty" % [row, path])
 	for path in BALLOON.values():
-		assert_eq((load(path) as Texture2D).get_size(), Vector2(16, 16), path)
+		assert_eq((load(path) as Texture2D).get_size(), Vector2(12, 12), path)  # art-completion T7 (OQ-D24): 12x12, was 16x16
 
 
 func test_each_fur_id_shows_its_sheet_from_sheets_json() -> void:
@@ -506,8 +511,10 @@ func test_pose_cue_is_retired_for_real_pose_art_and_kept_for_placeholders() -> v
 		return
 	var saved: Dictionary = GameState.to_dict()
 	assert_true(DogVisual.has_real_pose_art(DogVisual.sheets_data()["furs"]["retriever_cream"]), "the Retriever has real sit and sleep art")
-	assert_false(DogVisual.has_real_pose_art(DogVisual.sheets_data()["furs"]["corgi_red"]), "the Corgi is still a placeholder")
-	assert_false(DogVisual.has_real_pose_art(DogVisual.sheets_data()["fallback"]))
+	for fur: String in (DogVisual.sheets_data()["furs"] as Dictionary).keys():
+		assert_true(DogVisual.has_real_pose_art(DogVisual.sheets_data()["furs"][fur]), "real sit and sleep art: " + fur)
+	assert_true(DogVisual.has_real_pose_art(DogVisual.sheets_data()["npc_dogs"]["cooper"]), "Cooper too")
+	assert_false(DogVisual.has_real_pose_art(DogVisual.sheets_data()["fallback"]), "only the fallback is a placeholder")
 	GameState.puppy.fur_id = "retriever_golden"
 	var dog: DogController = _dog()
 	var visual: DogVisual = _visual(dog)
@@ -523,8 +530,8 @@ func test_pose_cue_is_retired_for_real_pose_art_and_kept_for_placeholders() -> v
 	dog.call("_sync_pose")
 	visual.advance(0.0)
 	assert_false(cue.visible, "nor for a real lie down")
-	# a placeholder fur gets the cue back, so its sit and lie down are still marked.
-	GameState.puppy.fur_id = "corgi_red"
+	# a placeholder (an unlisted fur shows the fallback) gets the cue back, so its sit and lie down are still marked.
+	GameState.puppy.fur_id = UNLISTED_FUR
 	visual.advance(0.0)
 	assert_true(dog.pose_cue_enabled, "placeholder art: the cue is on again")
 	dog.set("_plan_pose", "sit")
@@ -601,7 +608,7 @@ func test_art_never_overrides_a_pose_cue_switch_another_owner_set() -> void:
 	if not _imported():
 		return
 	var saved: Dictionary = GameState.to_dict()
-	GameState.puppy.fur_id = "corgi_red"
+	GameState.puppy.fur_id = UNLISTED_FUR
 	var dog: DogController = DogScene.instantiate()
 	dog.auto_tick = false
 	dog.pose_cue_enabled = false  # another owner retired it before the dog entered the tree
@@ -612,7 +619,7 @@ func test_art_never_overrides_a_pose_cue_switch_another_owner_set() -> void:
 	GameState.puppy.fur_id = "retriever_golden"
 	_visual(dog).advance(0.0)
 	assert_false(dog.pose_cue_enabled)
-	GameState.puppy.fur_id = "corgi_red"
+	GameState.puppy.fur_id = UNLISTED_FUR
 	_visual(dog).advance(0.0)
 	assert_false(dog.pose_cue_enabled, "and art does not restore what it did not turn off")
 	dog.free()

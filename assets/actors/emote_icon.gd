@@ -2,9 +2,10 @@
 ## It MIRRORS the label and changes nothing about it: the label keeps its text, its `visible` flag and
 ## `get_emote_text()` exactly as `dog_controller.gd` sets them (the label itself is drawn fully transparent
 ## in the scene). While the label is visible with a text:
-##   - a text listed in `assets/emotes/emotes.json` shows the 16x16 Kenney balloon;
+##   - a text listed in `assets/emotes/emotes.json` shows the 12x12 balloon (hand-drawn for this project, art-completion T7, OQ-D24);
 ##   - any other text shows the text itself (a small outlined label), so nothing is ever lost.
-## The icon rises with the hidden `Body` (the dog's hop) and is whole-pixel placed.
+## The icon rises with the hidden `Body` (the dog's hop), slides with the dog picture's sideways peek (art-completion, OQ-D31) and
+## is whole-pixel placed.
 ## The balloons carry no temperament: they repeat the glyph the label shows.
 extends Node2D
 
@@ -12,8 +13,9 @@ const Visual := preload("res://assets/actors/visual.gd")
 const UiFont := preload("res://assets/ui/ui_font.gd")
 
 const MAP_PATH: String = "res://assets/emotes/emotes.json"
-## Top-left of the 16x16 balloon relative to the actor origin: above the head, tail pointing down.
-const BALLOON_POS: Vector2 = Vector2(-8, -22)
+## Top-left of the 12x12 balloon relative to the actor origin: above the head, tail pointing down, the tail tip where the
+## 16x16 balloon's was (6 px above the origin), centred on the dog.
+const BALLOON_POS: Vector2 = Vector2(-6, -18)
 ## The fallback text sits where the original 24x12 label was.
 const TEXT_RECT: Rect2 = Rect2(-12, -24, 24, 13)
 
@@ -79,8 +81,16 @@ func sync() -> void:
 	_text.visible = not text.is_empty() and texture == null
 	if _text.visible:
 		_text.text = text
-	if is_instance_valid(_body):
-		position = (_body.position - _body_rest).round()
+	var raised: Vector2 = (_body.position - _body_rest).round() if is_instance_valid(_body) else Vector2.ZERO
+	position = raised + Vector2(_peek_offset(), 0)
+
+
+## The sideways peek of the dog's picture (art-completion, OQ-D31: `DogVisual.get_peek_offset()`), so the balloon stays over the
+## dog's head while its picture slides out from behind a person; 0 without a sibling `Visual` that peeks.
+func _peek_offset() -> int:
+	var actor: Node = get_parent()
+	var visual: Node = actor.get_node_or_null("Visual") if actor != null else null
+	return int(visual.call("get_peek_offset")) if visual != null and visual.has_method("get_peek_offset") else 0
 
 
 ## "" when nothing shows, else the label text this icon is showing (as a balloon or as text).
