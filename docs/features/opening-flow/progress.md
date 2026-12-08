@@ -2,7 +2,7 @@
 
 _Plan generated 2026-12-07 from design.md (amended at checkpoint 1) · 23 tasks · milestone mode (the owner approves this plan once; verified tasks then commit without per-task approval)_
 
-Plan alignment: mvp-plan @ c1d6593 · serves AC-1, AC-2, AC-3, AC-4 · beats 1 · pending: PD-1
+Plan alignment: mvp-plan @ 5efcb7c · serves AC-1, AC-2, AC-3, AC-4 · beats 1 · pending: none (PD-1 accepted, spec 10)
 
 ## How every task is verified
 

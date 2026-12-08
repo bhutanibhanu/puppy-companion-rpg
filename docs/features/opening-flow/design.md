@@ -1,6 +1,6 @@
 # Design: opening-flow (the opening lane, queue #6)
 
-Plan alignment: mvp-plan @ c1d6593 · serves AC-1, AC-2, AC-3, AC-4 · beats 1 (and the goal line that opens beat 2) · pending: PD-1 (house framing, only affects how the house looks, not this lane's logic)
+Plan alignment: mvp-plan @ 5efcb7c · serves AC-1, AC-2, AC-3, AC-4 · beats 1 (and the goal line that opens beat 2) · pending: none (PD-1 was accepted by the owner, spec 10, 2026-12-07; real 16:10 and fullscreen verification stays pending and is art's)
 
 **Status: checkpoint 1 approved with amendments (owner, 2026-12-07).** The amendments are folded into the sections below and summarized in §15. The questions in §14 are answered there.
 
