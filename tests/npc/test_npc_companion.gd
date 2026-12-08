@@ -1,5 +1,5 @@
-## encounter-emma-cooper T9: the TEMPORARY Cooper spawner (scripts/encounter/temp_cooper_spawner.gd,
-## design S5). A real NpcActor Emma and a real DogController on the npc-m1 fixture world
+## npc-m3 T3: the permanent companion spawner (scripts/npc/npc_companion.gd, design §3; ported from the
+## encounter lane's TempCooper test). A real NpcActor Emma and a real DogController on the npc-m1 fixture world
 ## (tests/fixtures/npc/fixture_world.tscn: a 10 x 7 map, floor rows 1-5, door:test (6,3) and
 ## spawn:test (7,4) are reserved cells). Emma and Cooper use auto_tick = false, so the test calls
 ## tick(dt) and waits for steps with a time budget. A fresh ui.gd is injected into Emma, so no UI
@@ -7,8 +7,8 @@
 ## is freed; GameState is only compared, never changed.
 extends "res://tests/test_case.gd"
 
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
-const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
+const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
+const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const NpcScene := preload("res://scenes/actors/npc/npc.tscn")
 const NpcDB := preload("res://scripts/npc/npc_db.gd")
@@ -23,6 +23,8 @@ const DT: float = 0.25
 const WAIT_MS: int = 2000
 ## Emma's start: a floor cell in row 4 with free cells on all four sides.
 const EMMA_CELL: Vector2i = Vector2i(2, 4)
+## Emma's companion as the NpcDB normalizes it (data/npcs/emma.json).
+const COMPANION: Dictionary = {"name": "Cooper", "temperament": "playful", "color": "#c8a064"}
 const R: Vector2i = Vector2i.RIGHT
 const D: Vector2i = Vector2i.DOWN
 
@@ -33,7 +35,7 @@ func _tree() -> SceneTree:
 
 func _ui() -> UIScript:
 	var ui: UIScript = UIScript.new()
-	ui.name = "TestTempCooperUI"
+	ui.name = "TestNpcCompanionUI"
 	_tree().root.add_child(ui)
 	return ui
 
@@ -64,7 +66,7 @@ func _emma(world: Node, ui: Node, cell: Vector2i = EMMA_CELL, facing: Vector2i =
 			{"marker": "waypoint:c", "wait_s": 0.5},
 		],
 	}
-	var db: NpcDB = NpcDB.from_data(data, "<test_temp_cooper>")
+	var db: NpcDB = NpcDB.from_data(data, "<test_npc_companion>")
 	assert_eq(db.get_errors(), PackedStringArray(), "the test def loads")
 	var def: Dictionary = db.get_def("emma")
 	var emma: NpcActor = NpcScene.instantiate()
@@ -98,11 +100,10 @@ func test_spawn_makes_a_configured_npc_dog_beside_emma() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var db: EncounterDB = EncounterDB.load_default()
-	var dog_data: Dictionary = db.get_dog()
-	assert_eq(TempCooper.find(world), null, "no Cooper before the spawn")
+	var dog_data: Dictionary = COMPANION
+	assert_eq(NpcCompanion.find(world), null, "no Cooper before the spawn")
 
-	var cooper: Node = TempCooper.spawn(world, emma, db)
+	var cooper: Node = NpcCompanion.spawn(world, emma, COMPANION)
 
 	assert_true(cooper is DogController, "spawn returns a DogController")
 	var dog: DogController = cooper as DogController
@@ -111,7 +112,7 @@ func test_spawn_makes_a_configured_npc_dog_beside_emma() -> void:
 		assert_eq(dog.dog_name, "Cooper", "named Cooper")
 		assert_eq(String(dog.name), "Cooper", "node named Cooper")
 		assert_eq(dog.get_parent(), world.get_node("Actors"), "under Actors")
-		assert_eq(dog.get_body().color, Color.html(str(dog_data["color"])), "the encounter's color")
+		assert_eq(dog.get_body().color, Color.html(str(dog_data["color"])), "the companion data's color")
 		assert_eq(str(dog_data["temperament"]), "playful", "the data says playful")
 		assert_eq(dog.brain.get_idle_action(), "hop", "playful flavor applied (hops when idle)")
 		var grid: WorldGrid = _grid(world)
@@ -124,7 +125,7 @@ func test_spawn_makes_a_configured_npc_dog_beside_emma() -> void:
 		assert_false(dog.is_held(), "not held")
 		# Emma's 16x32 placeholder hides the cell above her: Cooper is drawn above the y-sorted actors
 		assert_true(dog.z_index > emma.z_index, "Cooper is drawn above Emma, so her body never hides him")
-	assert_eq(TempCooper.find(world), cooper, "find returns him after the spawn")
+	assert_eq(NpcCompanion.find(world), cooper, "find returns him after the spawn")
 	_free([world, ui])
 
 
@@ -132,8 +133,8 @@ func test_second_spawn_returns_the_same_cooper() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var first: Node = TempCooper.spawn(world, emma)
-	var second: Node = TempCooper.spawn(world, emma)
+	var first: Node = NpcCompanion.spawn(world, emma, COMPANION)
+	var second: Node = NpcCompanion.spawn(world, emma, COMPANION)
 	assert_true(first != null, "first spawn worked")
 	assert_eq(second, first, "the same node")
 	assert_eq(_cooper_count(world), 1, "exactly one dog under Actors")
@@ -144,7 +145,7 @@ func test_cooper_follows_a_six_step_walk() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var dog: DogController = TempCooper.spawn(world, emma) as DogController
+	var dog: DogController = NpcCompanion.spawn(world, emma, COMPANION) as DogController
 	assert_true(dog != null, "spawned")
 	if dog == null:
 		_free([world, ui])
@@ -182,7 +183,7 @@ func test_cooper_vacates_the_grid_before_he_is_freed() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var dog: DogController = TempCooper.spawn(world, emma) as DogController
+	var dog: DogController = NpcCompanion.spawn(world, emma, COMPANION) as DogController
 	assert_true(dog != null, "spawned")
 	if dog == null:
 		_free([world, ui])
@@ -195,10 +196,10 @@ func test_cooper_vacates_the_grid_before_he_is_freed() -> void:
 	await _tree().process_frame
 	await _tree().process_frame
 	assert_eq(grid.get_occupant(cell), null, "his cell is free after the dog is freed")
-	assert_eq(TempCooper.find(world), null, "find no longer sees him")
+	assert_eq(NpcCompanion.find(world), null, "find no longer sees him")
 	assert_eq(_cooper_count(world), 0, "nothing left under Actors")
 	# A new spawn is possible again.
-	var again: Node = TempCooper.spawn(world, emma)
+	var again: Node = NpcCompanion.spawn(world, emma, COMPANION)
 	assert_true(again != null, "a later spawn works")
 	_free([world, ui])
 
@@ -207,7 +208,7 @@ func test_freeing_the_world_frees_cooper_and_vacates() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var dog: DogController = TempCooper.spawn(world, emma) as DogController
+	var dog: DogController = NpcCompanion.spawn(world, emma, COMPANION) as DogController
 	assert_true(dog != null, "spawned")
 	if dog == null:
 		_free([world, ui])
@@ -227,9 +228,9 @@ func test_spawn_never_touches_game_state() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui)
-	var cooper: Node = TempCooper.spawn(world, emma)
+	var cooper: Node = NpcCompanion.spawn(world, emma, COMPANION)
 	assert_true(cooper != null, "spawned")
-	TempCooper.spawn(world, emma)
+	NpcCompanion.spawn(world, emma, COMPANION)
 	assert_eq(GameState.to_dict(), saved, "GameState is unchanged by spawn")
 	_free([world, ui])
 	assert_eq(GameState.to_dict(), saved, "and after the world is freed")
@@ -251,12 +252,12 @@ func test_no_free_cell_errors_and_spawns_nothing() -> void:
 	grid.set_solid_cells(solid)
 	var actors_before: int = world.get_node("Actors").get_child_count()
 
-	var cooper: Node = TempCooper.spawn(world, emma)
+	var cooper: Node = NpcCompanion.spawn(world, emma, COMPANION)
 
 	assert_eq(cooper, null, "no Cooper")
 	assert_eq(_cooper_count(world), 0, "no dog under Actors")
 	assert_eq(world.get_node("Actors").get_child_count(), actors_before, "Actors unchanged")
-	assert_eq(TempCooper.find(world), null, "find sees none")
+	assert_eq(NpcCompanion.find(world), null, "find sees none")
 	for blocker: Node in blockers:
 		grid.vacate(blocker)
 		blocker.free()
@@ -269,7 +270,7 @@ func test_a_reserved_cell_is_not_used() -> void:
 	var world: Node2D = _world()
 	var ui: UIScript = _ui()
 	var emma: NpcActor = _emma(world, ui, Vector2i(6, 4), R)
-	var dog: Node = TempCooper.spawn(world, emma)
+	var dog: Node = NpcCompanion.spawn(world, emma, COMPANION)
 	assert_true(dog != null, "spawned")
 	if dog != null:
 		var cell: Vector2i = _grid(world).get_cell(dog)
@@ -279,11 +280,105 @@ func test_a_reserved_cell_is_not_used() -> void:
 
 func test_bad_arguments_error() -> void:
 	var world: Node2D = _world()
-	assert_eq(TempCooper.spawn(null, null), null, "no world")
-	assert_eq(TempCooper.spawn(world, null), null, "no Emma")
+	assert_eq(NpcCompanion.spawn(null, null, COMPANION), null, "no world")
+	assert_eq(NpcCompanion.spawn(world, null, COMPANION), null, "no Emma")
 	var stranger: Node = Node.new()
-	assert_eq(TempCooper.spawn(world, stranger), null, "Emma must be an NpcActor")
+	assert_eq(NpcCompanion.spawn(world, stranger, COMPANION), null, "Emma must be an NpcActor")
 	assert_eq(_cooper_count(world), 0, "nothing spawned")
-	assert_eq(TempCooper.find(null), null, "find on null")
+	assert_eq(NpcCompanion.find(null), null, "find on null")
 	stranger.free()
 	_free([world])
+
+
+# --- The NpcActor exposes him (get_companion) -----------------------------------------------------------
+
+func test_the_owner_exposes_her_companion_until_he_is_freed() -> void:
+	var world: Node2D = _world()
+	var ui: UIScript = _ui()
+	var emma: NpcActor = _emma(world, ui)
+	assert_eq(emma.get_companion(), null, "no companion before the spawn")
+	var dog: Node = NpcCompanion.spawn(world, emma, COMPANION)
+	assert_true(dog != null, "spawned")
+	assert_eq(emma.get_companion(), dog, "get_companion returns him")
+	assert_eq(NpcCompanion.spawn(world, emma, COMPANION), dog, "a second spawn returns the same dog")
+	assert_eq(emma.get_companion(), dog, "and she still points at him")
+	dog.queue_free()
+	assert_eq(emma.get_companion(), null, "queued for deletion: no longer exposed")
+	await _tree().process_frame
+	await _tree().process_frame
+	assert_eq(emma.get_companion(), null, "freed: still null, no error")
+	_free([world, ui])
+
+
+func test_an_invalid_companion_dictionary_spawns_nothing() -> void:
+	var world: Node2D = _world()
+	var ui: UIScript = _ui()
+	var emma: NpcActor = _emma(world, ui)
+	for bad: Dictionary in [{}, {"name": "Cooper"}, {"name": "", "temperament": "playful", "color": "#c8a064"},
+			{"name": "Cooper", "temperament": "playful", "color": "not a color"}]:
+		assert_eq(NpcCompanion.spawn(world, emma, bad), null, "rejected: %s" % [bad])
+	assert_eq(_cooper_count(world), 0, "nothing spawned")
+	assert_eq(emma.get_companion(), null, "and Emma exposes none")
+	_free([world, ui])
+
+
+# --- The director spawns the companion from the NPC's data ------------------------------------------------
+
+func test_the_directors_spawn_for_gives_emma_a_bound_cooper_once() -> void:
+	var world: Node2D = _world()
+	var ui: UIScript = _ui()
+	var data: Dictionary = {
+		"id": "emma", "name": "Emma", "scene": "npc_fixture", "color": "#cc6688",
+		"dialogue_id": "npc.emma", "lines": ["Hi."], "notice_bubble": "Hi!",
+		"companion": COMPANION,
+		"route": [{"marker": "waypoint:a", "wait_s": 0.5}, {"marker": "waypoint:c", "wait_s": 0.5}],
+	}
+	var db: NpcDB = NpcDB.from_data(data, "<test_npc_companion_director>")
+	assert_eq(db.get_errors(), PackedStringArray(), "the def loads")
+	var director: NpcDirector = NpcDirector.new()
+	director.db = db
+	director.ui = ui
+	_tree().root.add_child(director)
+	var spawned: Array = director.spawn_for("npc_fixture", world)
+	assert_eq(spawned.size(), 1, "Emma spawned")
+	if spawned.size() == 1:
+		var emma: NpcActor = spawned[0]
+		var cooper: Node = emma.get_companion()
+		assert_true(cooper is DogController, "she exposes a DogController")
+		assert_eq(NpcCompanion.find(world, "Cooper"), cooper, "he is under Actors")
+		if cooper != null:
+			assert_eq((cooper as DogController).follow.get_leader(), emma.get_mover(), "bound to her mover")
+			assert_true(_grid(world).has_actor(cooper), "on the grid")
+		assert_eq(director.spawn_for("npc_fixture", world), [], "a repeat spawn_for adds nothing")
+		assert_eq(_cooper_count(world), 1, "still one Cooper")
+	assert_eq(director.get_errors(), PackedStringArray(), "no director errors")
+	director.free()
+	_free([world, ui])
+
+
+# --- His personality cues are his own, not leftovers ---------------------------------------------------------
+
+func test_a_playful_cooper_shows_an_excited_idle_cue_on_his_own() -> void:
+	# The "!" over Cooper in a play session is his playful idle behavior (flavor reaction emote "excited"), with no
+	# encounter involved: this world has none. It is the expected cue and must not be "fixed".
+	var world: Node2D = _world()
+	var ui: UIScript = _ui()
+	var emma: NpcActor = _emma(world, ui)
+	var dog: DogController = NpcCompanion.spawn(world, emma, COMPANION) as DogController
+	assert_true(dog != null, "spawned")
+	if dog == null:
+		_free([world, ui])
+		return
+	dog.auto_tick = false
+	var seen: Array[String] = []
+	for i: int in 240:
+		dog.tick(0.25)
+		var kind: String = dog.brain.get_emote_kind()
+		if not kind.is_empty() and not seen.has(kind):
+			seen.append(kind)
+		await _tree().process_frame
+	assert_true(seen.has("excited"), "his idle shows the excited cue: %s" % [seen])
+	assert_false(seen.has("uneasy"), "and never an uneasy one while calm: %s" % [seen])
+	assert_false(dog.get_node("Emote").has_theme_stylebox_override("normal"), "with the normal emote look, no encounter backing")
+	assert_false(dog.is_held(), "and not held")
+	_free([world, ui])

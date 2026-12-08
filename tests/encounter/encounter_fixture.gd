@@ -5,7 +5,7 @@
 ## It builds what test_main_boot.gd builds, never a mock: a Main with a FRESH SceneRouter (tiny fade
 ## and step times) and a FRESH UI instance injected, the real PlayerController from the router,
 ## the real puppy DogController from Main.get_puppy(), the real neighborhood world, Emma spawned
-## by Main's NpcDirector (data/npcs/emma.json) and Cooper spawned by TempCooper on that world.
+## by Main's NpcDirector (data/npcs/emma.json) and Cooper, her companion, spawned by the same director (npc-m3, S6).
 ## The SceneRouter and UI autoloads stay idle. `build` is a coroutine: `var f: Dictionary =
 ## await EncounterFixture.build(self)`; end the test with `await EncounterFixture.dispose(f)`.
 ##
@@ -14,7 +14,7 @@
 ##     emma_cell     Vector2i  default (14, 16) = waypoint:park_bench, where she spawns.
 ##     player_cell   Vector2i  default (13, 16), west of Emma, facing her.
 ##     puppy_cell    Vector2i  default (12, 16), behind the player, bound as its follower.
-##     cooper_cell   Vector2i  default: where TempCooper put him, (14, 17), south of Emma.
+##     cooper_cell   Vector2i  default: where the NpcDirector put him, (14, 17), south of Emma (beside her again when `emma_cell` moved her).
 ##     step_time     float     default 0.02: every mover's step time (player, puppy, Emma, Cooper).
 ##     dogs_tick     bool      default false: the puppy and Cooper do NOT tick their own brain
 ##                             (no idle sniff wandering; reactions don't run out). true = the
@@ -29,7 +29,7 @@
 ##   cooper, saved_state}. ok is false (and the fields built so far are returned, a test fails
 ##   with assert_true) when the world could not be built; dispose() still cleans up. The player,
 ##   puppy, Emma and Cooper are placed with GridMover.place (a snap), settled, and the puppy's
-##   trail is reset. Cooper is a bound follower of Emma (TempCooper), not held.
+##   trail is reset. Cooper is a bound follower of Emma (her companion), not held.
 ##
 ## dispose(fixture): a coroutine. Frees Main (the world, player, puppy, Emma, Cooper), the router
 ## and the UI, waits a frame, and restores GameState exactly (new_game() + from_dict(saved), which
@@ -57,7 +57,7 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const DEFAULT_EMMA_CELL: Vector2i = Vector2i(14, 16)
 const DEFAULT_PLAYER_CELL: Vector2i = Vector2i(13, 16)
@@ -137,10 +137,16 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	var puppy_cell: Vector2i = options.get("puppy_cell", DEFAULT_PUPPY_CELL)
 	if emma.get_mover().cell != emma_cell:
 		test_case.call("assert_true", emma.get_mover().place(emma_cell), "fixture: Emma placed on %s" % [emma_cell])
-	var cooper: DogController = TempCooper.spawn(world, emma) as DogController
+	var cooper: DogController = emma.get_companion() as DogController
 	if cooper == null:
-		test_case.call("assert_true", false, "fixture: TempCooper spawned Cooper")
+		test_case.call("assert_true", false, "fixture: the NpcDirector spawned Cooper with Emma")
 		return f
+	if WorldGrid.manhattan(cooper.get_mover().cell, emma_cell) != 1:
+		# Emma was snapped away from her spawn cell: stand him beside her again, as the old spawner did.
+		for cell: Vector2i in WorldGrid.neighbors4(emma_cell):
+			if not grid_of(f).is_blocked(cell, cooper) and not cell in NpcActor.reserved_cells(world):
+				cooper.get_mover().place(cell, emma.get_mover().facing)
+				break
 	cooper.auto_tick = bool(options.get("dogs_tick", false))
 	cooper.get_mover().step_time = step
 	f["cooper"] = cooper
@@ -153,6 +159,10 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	cooper.follow.reset()
 	f["ok"] = true
 	return f
+
+
+static func grid_of(f: Dictionary) -> WorldGrid:
+	return f["grid"]
 
 
 ## The park-arrival moment (world-m2) plays its modal line on the `UI` autoload unless a facade is injected, and

@@ -152,7 +152,7 @@ The full contract is in the file header. In short:
 - The Q lines are built by `scripts/encounter/encounter_observe.gd` (a static, pure `observe(db, view)`), from the
   cue table in `encounter.json` and what the dogs show at that moment. `DogController.describe()` is never used.
 
-### S5: the temporary Cooper, and CooperKeeper
+### S5: the temporary Cooper, and CooperKeeper (SUPERSEDED by npc-m3, see "npc-m3 changes to this lane" at the end)
 
 `scripts/encounter/temp_cooper_spawner.gd` (`spawn(world, emma, db)`, `find(world)`), marked TEMPORARY. An
 NPC-mode `DogController` named `Cooper` under the world's `Actors`, spawned once per world beside Emma after the
@@ -323,3 +323,26 @@ All numbers to adjust are in `data/encounters/emma_cooper/tuning.json`. The test
 
 D-047..D-059 and A-022..A-025 in `docs/DECISIONS.md` (`active` since PR #9). Gameplay questions for
 the design team: OQ-G17..OQ-G20 in `docs/OPEN_QUESTIONS.md`. Development questions from this lane: OQ-D14..OQ-D16.
+
+## npc-m3 changes to this lane (listed contract change, 2026-12-08)
+
+npc-m3 (S6, S7) changed these encounter paths. Plan alignment: mvp-plan @ 275bf29.
+
+- **Deleted:** `scripts/encounter/temp_cooper_spawner.gd`, `scripts/encounter/cooper_keeper.gd` and their `.uid` files, and
+  `tests/encounter/test_temp_cooper.gd` (ported to `tests/npc/test_npc_companion.gd`). Cooper is now Emma's permanent companion
+  (`data/npcs/emma.json` `companion`), spawned by the NpcDirector through `scripts/npc/npc_companion.gd`. The keeper's
+  rollback repair is `scripts/npc/companion_keeper.gd`, with the same behaviour and tests (`tests/encounter/test_rollback.gd`
+  still pins it).
+- **`scripts/encounter/encounter_director.gd`:** no longer spawns Cooper. `_build` takes him from Emma's actor
+  (`get_companion()`); with no companion it reports one error ("Emma has no companion (Cooper); no encounter in this world")
+  and builds nothing. `_rebuild_after_swap` waits for the same companion. A completed encounter builds nothing and leaves
+  Cooper alone (he is Emma's), and a setup failure never frees him. The `dog` section of `encounter.json` is kept and
+  `tests/npc/test_npc_db_companion.gd` pins it equal to Emma's `companion`.
+- **Tests migrated** (assertions kept, spawner calls swapped): `encounter_fixture.gd`, `test_director.gd`, `test_rollback.gd`,
+  `test_cleanup.gd`, `test_encounter_test_scene.gd`. `test_director.gd` now asserts Cooper stays after completion (including
+  after a real swap and re-entry). `test_completion.gd` compares `GameState` without `npcs` after a repeat talk (the NPC wiring
+  records `met` there), and four files' `NORMAL_LINE` follows Emma's new fallback line.
+- **Unchanged:** the controller, the talk override, S1, S2, S3, S4, S9, the 13 tags, D-074 (a completed encounter silences the
+  invitation bubble; npc-m3 sets a separate short "Hi again!" through `set_notice_bubble`, one frame after the scene change).
+- **What npc-m3 reads from you:** `encounter_completed(id, outcome, tags)`, `get_db().get_encounter_id()` / `get_npc_id()`,
+  `GameState.get_encounter`, and the flag `encounter.emma_cooper.tags`. It writes none of your data.

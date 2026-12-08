@@ -82,6 +82,18 @@
 ##                                      default []
 ##                                    familiarity: Dictionary {subject id: level}, optional,
 ##                                      default {}; ids and levels as for raise_familiarity
+##                                    resolves: Array of snake_case Strings, optional (npc-m3, D-111). Concern
+##                                      ids this SAME interaction closes, recorded atomically with it: each is
+##                                      stored as {resolved, acknowledged false} in the one store, so the
+##                                      recovery line is due once. Each id must be this interaction's own
+##                                      `concern` (opened and closed together: a stressful encounter the
+##                                      player already recovered from) or a concern that is open on the record
+##                                      right now; any other id (unknown, already resolved) rejects the whole
+##                                      call, writing nothing. Concerns that are not named are never touched
+##                                      (unlike a calm or positive tone, which resolves every open one).
+##                                      The outcome and tone are recorded as sent, and the interaction counts
+##                                      once. Omitted or [] changes nothing: a call without it behaves as in
+##                                      npc-m2.
 ##                                    concern: String, optional. Omitted or "" means "no
 ##                                      concern" and is valid (owner clarification); any other
 ##                                      value that is not a snake_case String is rejected. A
@@ -229,7 +241,7 @@ const FAMILIARITY_LEVELS: Array[String] = ["unfamiliar", "met", "comfortable"]
 
 ## The keys record_interaction accepts; any other key rejects the call.
 const INTERACTION_KEYS: Array[String] = [
-	"event_id", "outcome", "tone", "tags", "concern", "familiarity"]
+	"event_id", "outcome", "tone", "tags", "concern", "familiarity", "resolves"]
 
 var _state: Object = null
 var _events: Object = null
@@ -384,7 +396,14 @@ func record_interaction(id: String, interaction: Dictionary) -> bool:
 	var familiarity: Dictionary = interaction.get("familiarity", {})
 	for subject: String in familiarity:
 		Self.raise_familiarity_in(record, subject, familiarity[subject])
-	Self.apply_concern_rules(record, interaction["tone"], interaction.get("concern", ""))
+	var own_concern: String = interaction.get("concern", "")
+	var resolves: Array = interaction.get("resolves", [])
+	var problem: String = Self.check_resolves(record, own_concern, resolves)
+	if not problem.is_empty():
+		_reject(id, "resolves", problem)  # nothing is stored yet: the record is a copy
+		return false
+	Self.apply_concern_rules(record, interaction["tone"], own_concern)
+	Self.apply_resolves(record, resolves)
 	_commit(id, record, added)
 	return true
 
@@ -440,6 +459,28 @@ static func apply_concern_rules(record: Dictionary, tone: String, concern: Strin
 	for key: String in concerns:
 		if concerns[key]["status"] == CONCERN_OPEN:
 			concerns[key] = {"status": CONCERN_RESOLVED, "acknowledged": false}
+
+
+## The reason a `resolves` list cannot be applied to `record` (BEFORE apply_concern_rules), or "" when
+## it can. Each id must be `own_concern` (opened by the same interaction) or currently open on the record.
+static func check_resolves(record: Dictionary, own_concern: String, resolves: Array) -> String:
+	var concerns: Dictionary = record["concerns"]
+	for concern: Variant in resolves:
+		var key: String = str(concern)
+		if key == own_concern and not own_concern.is_empty():
+			continue
+		if concerns.has(key) and concerns[key]["status"] == CONCERN_OPEN:
+			continue
+		return "concern '%s' is neither opened by this interaction nor open now" % key
+	return ""
+
+
+## Closes the named concerns on a record being built (after apply_concern_rules): each becomes
+## {resolved, acknowledged false}. The caller already ran check_resolves. Touches only `concerns`.
+static func apply_resolves(record: Dictionary, resolves: Array) -> void:
+	var concerns: Dictionary = record["concerns"]
+	for concern: Variant in resolves:
+		concerns[str(concern)] = {"status": CONCERN_RESOLVED, "acknowledged": false}
 
 
 ## A fresh default record (what an unknown NPC reads as).
@@ -631,6 +672,14 @@ func _validate_interaction(id: String, interaction: Dictionary) -> bool:
 			if not level is String or not level in FAMILIARITY_LEVELS:
 				return _reject(id, "familiarity", "level for '%s' must be one of %s, got %s" % [
 						subject, ", ".join(FAMILIARITY_LEVELS), _show(level)])
+	if interaction.has("resolves"):
+		var resolves: Variant = interaction["resolves"]
+		if not resolves is Array:
+			return _reject(id, "resolves", "must be an Array of snake_case concern ids, got %s" % _show(resolves))
+		for concern_id: Variant in resolves:
+			if not is_valid_id(concern_id):
+				return _reject(id, "resolves", "each concern id must match %s, got %s" % [
+						ID_PATTERN, _show(concern_id)])
 	if interaction.has("concern"):
 		var concern: Variant = interaction["concern"]
 		# Omitted or "" means "no concern" (owner clarification); anything else must be an id.

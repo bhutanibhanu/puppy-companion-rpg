@@ -148,6 +148,11 @@
 ## encounter lane sets it to "" once the encounter is completed, so Emma does not repeat the
 ## encounter's opening line to a player she has already met.
 ##
+## Companion (npc-m3 T3, S6; additive: nothing above changes for an NPC without one). NpcCompanion.spawn
+## (scripts/npc/npc_companion.gd) calls set_companion(dog) with the NPC-mode DogController it spawned from the
+## def's `companion` data (Emma's Cooper). get_companion() returns him, or null when there is none or he was
+## freed or queued for deletion. The actor only holds a reference: the world owns and frees the dog.
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -198,6 +203,8 @@ var _controlled: bool = false
 var _talk_override: Callable = Callable()
 # Notice bubble override: null = the def's text, else the String to use (also "").
 var _notice_override: Variant = null
+# The companion dog (T3): a plain reference, never owned.
+var _companion: Node = null
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -324,6 +331,18 @@ func get_notice_bubble() -> String:
 func set_notice_bubble(text: String) -> void:
 	_notice_override = text
 	routine.set_notice_bubble(text)
+
+
+## Records the companion dog NpcCompanion.spawn made (see the header).
+func set_companion(dog: Node) -> void:
+	_companion = dog
+
+
+## The companion dog, or null when there is none, he was freed, or he is queued for deletion.
+func get_companion() -> Node:
+	if _companion != null and is_instance_valid(_companion) and not _companion.is_queued_for_deletion():
+		return _companion
+	return null
 
 
 ## The nearest cell to `from` that `actor` may stand on (see the header).

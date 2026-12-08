@@ -17,7 +17,7 @@ const ID: String = "emma_cooper"
 const DECLINE: String = "No thanks, let's give them space"
 const WATCH: String = "Let's just watch from a distance"
 const GREET: String = "A gradual greeting sounds good"
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const BOOT_BUDGET_S: float = 12.0
 
 
