@@ -34,6 +34,10 @@ const STEP: float = 0.02
 const WAIT_MS: int = 3000
 const VIEW: Vector2 = Vector2(480, 270)
 const HOUSE_PX: Rect2 = Rect2(0, 0, 224, 160)
+## The house in data/scenes.json carries the PD-1 framing trial (art-pass-1 T19): zoom 2 and a frame margin of
+## [16, 32, 16, 16] px, so its camera rect is the room grown by the margin and the view is half the base size.
+const HOUSE_FRAMED_PX: Rect2 = Rect2(-16, -32, 256, 208)
+const HOUSE_ZOOM: int = 2
 const NEIGHBORHOOD_PX: Rect2 = Rect2(0, 0, 640, 384)  # a 40x24 map for the pure camera-math cases
 ## The real data/maps/neighborhood.json in pixels (48x28 since world-m1).
 const NEIGHBORHOOD_MAP_PX: Rect2 = Rect2(0, 0, 768, 448)
@@ -501,7 +505,8 @@ func test_failed_player_setup_restores_previous_world() -> void:
 	assert_eq(old_door.get_parent(), old_world)
 	assert_true(old_door.is_in_group(Door.DOOR_GROUP))
 	assert_eq(camera.get_target(), player)
-	assert_eq(camera.map_rect, HOUSE_PX)
+	assert_eq(camera.map_rect, HOUSE_FRAMED_PX, "the old (framed) house's camera rect is restored")
+	assert_eq(camera.zoom, Vector2(HOUSE_ZOOM, HOUSE_ZOOM), "and its zoom")
 	assert_eq(_host.get_child_count(), 1, "failed new world freed")
 	assert_false(GameState.is_input_locked(), "scene_transition lock released")
 	assert_false(GameState.get_input_lock_reasons().has("scene_transition"))
@@ -713,12 +718,15 @@ func test_camera_follows_player_and_engine_matches_the_math() -> void:
 	assert_eq(camera.get_parent(), player, "camera rides on the player")
 	assert_true(camera.is_current(), "camera is current")
 	assert_false(camera.position_smoothing_enabled, "no smoothing, so swaps never pan")
-	assert_eq(camera.get_view_size(), VIEW, "view is the 480x270 base viewport")
-	assert_eq(camera.map_rect, HOUSE_PX)
+	assert_eq(camera.get_view_size(), VIEW / float(HOUSE_ZOOM), "the framed house is seen at zoom 2: half the 480x270 base viewport")
+	assert_eq(camera.map_rect, HOUSE_FRAMED_PX)
 	await _frames(2)
-	assert_eq(camera.get_screen_center_position(), Vector2(112, 80), "house centered")
+	assert_eq(camera.get_screen_center_position(),
+			FollowCamera.compute_position(player.global_position, HOUSE_FRAMED_PX, VIEW / float(HOUSE_ZOOM)), "the framed house follows the player inside its camera rect")
 
 	assert_true(await _go(router, "neighborhood", "from_house"))
+	assert_eq(camera.zoom, Vector2.ONE, "outdoors the zoom is back to 1")
+	assert_eq(camera.get_view_size(), VIEW, "and the view is the 480x270 base viewport")
 	assert_eq(camera.get_parent(), player, "same camera after the swap")
 	assert_true(camera.is_current())
 	assert_eq(camera.map_rect, NEIGHBORHOOD_MAP_PX, "map rect updated on swap")

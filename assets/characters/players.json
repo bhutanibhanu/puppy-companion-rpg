@@ -1,0 +1,18 @@
+{
+	"_note": "Art-owned (art-pass-1 T10). Maps the player preset ids of data/player/presets.json (which stays unchanged, its skin_color is unused now: the sheet's skin is chosen) to layer sheets. Layers are drawn bottom to top; a layer with a `tint` is modulated by that profile colour (top_color, bottom_color), the others are never tinted. Sheet files are <prefix>_<layer>_<pose>.png: walk 64x128 (4 frames), idle 32x128 (2 frames), 16x32 frames, rows down, left, right, up.",
+	"layers": [
+		{"id": "body"},
+		{"id": "bottom", "tint": "bottom_color"},
+		{"id": "shoes"},
+		{"id": "top", "tint": "top_color"},
+		{"id": "hair"}
+	],
+	"poses": ["walk", "idle"],
+	"presets": {
+		"male_light": "res://assets/characters/player_male_light",
+		"male_dark": "res://assets/characters/player_male_dark",
+		"female_light": "res://assets/characters/player_female_light",
+		"female_dark": "res://assets/characters/player_female_dark"
+	},
+	"fallback": "male_light"
+}

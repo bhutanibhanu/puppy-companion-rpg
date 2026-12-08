@@ -57,6 +57,12 @@
 ##    by being its child; see that script for why), retargeted to the map on every swap.
 ##  - Fade: a CanvasLayer (layer FADE_LAYER) + full-rect black ColorRect under the router, so it
 ##    survives swaps. mouse_filter ignore. Created on first go_to.
+##  - Framing (art-pass-1 T19, the PD-1 trial; docs/lanes/art.md): a scene entry may carry two optional keys.
+##    `zoom` (an integer 1 to 3, default 1) is the camera zoom while that scene is current; `frame` ({"margin":
+##    [left, top, right, bottom] px, "backdrop": an image path, "room_origin": [x, y] px}) grows the camera rect
+##    by the margins and hangs the backdrop image behind the world (positioned so `room_origin` of the image
+##    sits on the world's origin). Neither changes a door, spawn, marker, cell or collision. A bad value is
+##    recorded in get_errors() and ignored (the scene then behaves as if the key were absent).
 ## Idle at boot: no registry, world, player, camera or overlay exists until first used.
 ## Doors are scripts/world/door.gd nodes under the world; each holds a reference to this router
 ## (not the global), so a fresh router instance in tests drives its own doors.
@@ -77,6 +83,12 @@ const FACINGS: Dictionary[String, Vector2i] = {
 }
 ## Above the dialogue UI and debug overlay.
 const FADE_LAYER: int = 100
+## Allowed per-scene camera zoom (integers only, as CameraFraming.is_valid_zoom).
+const ZOOM_MIN: int = 1
+const ZOOM_MAX: int = 3
+## Largest frame margin in pixels, and the name of the backdrop sprite under a world.
+const FRAME_MAX_MARGIN: int = 64
+const BACKDROP_NAME: String = "FrameBackdrop"
 
 ## Seconds for each of the fade-out and the fade-in. Tests use a tiny value.
 var fade_time: float = 0.25
@@ -162,6 +174,18 @@ func get_spawn_ids(scene_id: String) -> PackedStringArray:
 func has_spawn(scene_id: String, spawn_id: String) -> bool:
 	_ensure_registry()
 	return _registry.has(scene_id) and _registry[scene_id]["spawns"].has(spawn_id)
+
+
+## The camera zoom of `scene_id` (an int 1 to 3; 1 for an unknown scene or an unset or rejected `zoom`).
+func get_scene_zoom(scene_id: String) -> int:
+	_ensure_registry()
+	return int(_registry[scene_id]["zoom"]) if _registry.has(scene_id) else 1
+
+
+## The valid `frame` of `scene_id` as {margin, backdrop, room_origin} (see _normalize_frame), or {}.
+func get_scene_frame(scene_id: String) -> Dictionary:
+	_ensure_registry()
+	return (_registry[scene_id]["frame"] as Dictionary).duplicate(true) if _registry.has(scene_id) else {}
 
 
 ## The arrival facing for a spawn (Vector2i.ZERO if unknown or invalid).
@@ -303,6 +327,7 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 		_transitioning = false
 		return false
 	Events.scene_changed.emit(scene_id)
+	_reapply_zoom(scene_id)  # a CameraFocus released by scene_changed must not leave the previous scene's zoom
 	await _fade_to(0.0)
 	GameState.pop_input_lock(LOCK_REASON)
 	_transitioning = false
@@ -342,8 +367,7 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> b
 				_restore_placement(_persistent[i], actor_places[i], old.call("get_grid"))
 			if is_instance_valid(_camera):
 				_camera.follow(player)
-				var old_2d: Node2D = old as Node2D
-				_camera.set_map_rect(old_2d.get_global_transform() * (old.call("get_map_pixel_rect") as Rect2))
+				_apply_framing(_scene_id, old, _camera)
 		return false
 	for actor: Node in _persistent:
 		if actor.get_parent() != null:
@@ -355,8 +379,54 @@ func _swap(world: Node, scene_id: String, cell: Vector2i, facing: Vector2i) -> b
 	_scene_id = scene_id
 	var camera: FollowCamera = get_camera()
 	camera.follow(player)
+	_apply_framing(scene_id, world, camera)
+	return true
+
+
+## The scene's zoom, its framed camera rect and its backdrop (see the header, "Framing"). Every swap now sets the
+## camera zoom of the scene it enters (before art-pass-1 T19 a swap left the zoom alone); with no `zoom` and no
+## `frame` that is zoom 1 and the map's own rect. A frame is applied whole or not at all: if its backdrop cannot be
+## drawn, the margin is not applied either (an error is recorded, the camera rect stays the map's).
+func _apply_framing(scene_id: String, world: Node, camera: FollowCamera) -> void:
 	var world_2d: Node2D = world as Node2D
-	camera.set_map_rect(world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2))
+	var rect: Rect2 = world_2d.get_global_transform() * (world.call("get_map_pixel_rect") as Rect2)
+	var frame: Dictionary = get_scene_frame(scene_id)
+	if not frame.is_empty() and _attach_backdrop(world, frame):
+		var m: Array = frame["margin"]
+		rect = Rect2(rect.position - Vector2(m[0], m[1]), rect.size + Vector2(m[0] + m[2], m[1] + m[3]))
+	var zoom: int = get_scene_zoom(scene_id)
+	camera.zoom = Vector2(zoom, zoom)
+	camera.set_map_rect(rect)  # recomputes the limits for the zoomed view
+
+
+## Puts the current scene's zoom back on the camera (and recomputes the limits) when something changed it.
+func _reapply_zoom(scene_id: String) -> void:
+	if not is_instance_valid(_camera):
+		return
+	var zoom: int = get_scene_zoom(scene_id)
+	if _camera.zoom != Vector2(zoom, zoom):
+		_camera.zoom = Vector2(zoom, zoom)
+		_camera.refresh()
+
+
+## Hangs the frame's backdrop image behind `world` (once), its `room_origin` on the world's origin. True when the
+## world has the backdrop afterwards, false (with an error) when the image cannot be loaded.
+func _attach_backdrop(world: Node, frame: Dictionary) -> bool:
+	var path: String = frame["backdrop"]
+	if world.get_node_or_null(BACKDROP_NAME) != null:
+		return true
+	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	if texture == null:
+		_error("frame backdrop %s cannot be loaded (run the import step once, docs/lanes/art.md)" % path)
+		return false
+	var sprite := Sprite2D.new()
+	sprite.name = BACKDROP_NAME
+	sprite.texture = texture
+	sprite.centered = false
+	sprite.position = -Vector2(frame["room_origin"])
+	sprite.z_index = -100
+	world.add_child(sprite)
+	world.move_child(sprite, 0)
 	return true
 
 
@@ -504,7 +574,21 @@ func _ensure_registry() -> void:
 ## Coerces a raw scene entry into {path, spawns, doors}, reporting shape problems.
 func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dictionary:
 	var where: String = "registry %s: scene \"%s\"" % [path, scene_id]
-	var out: Dictionary = {"path": "", "spawns": {}, "doors": []}
+	var out: Dictionary = {"path": "", "spawns": {}, "doors": [], "zoom": 1, "frame": {}}
+	if entry.has("zoom"):
+		var zoom: Variant = _int_in_range(entry["zoom"], ZOOM_MIN, ZOOM_MAX)
+		if zoom == null:
+			_error("%s: \"zoom\" must be an integer from %d to %d, got %s; ignored (1)" % [where, ZOOM_MIN, ZOOM_MAX, str(entry["zoom"])])
+		else:
+			out["zoom"] = zoom
+	if entry.has("frame"):
+		var frame: Dictionary = _normalize_frame(entry["frame"])
+		if frame.is_empty():
+			_error("%s: \"frame\" must be {\"margin\": [left, top, right, bottom] (integers 0 to %d), \"backdrop\": a non-empty path, \"room_origin\": [x, y]}; ignored" % [where, FRAME_MAX_MARGIN])
+		elif not ResourceLoader.exists(frame["backdrop"]):
+			_error("%s: frame backdrop %s does not exist; the whole frame is ignored" % [where, frame["backdrop"]])
+		else:
+			out["frame"] = frame
 	if entry.get("path") is String:
 		out["path"] = entry["path"]
 	else:
@@ -540,6 +624,44 @@ func _normalize_entry(path: String, scene_id: String, entry: Dictionary) -> Dict
 	else:
 		_error("%s: \"doors\" must be an array" % where)
 	return out
+
+
+## `value` as an int when it is a whole number within [low, high] (JSON numbers arrive as floats), else null.
+static func _int_in_range(value: Variant, low: int, high: int) -> Variant:
+	if value is int or (value is float and is_finite(value) and value == floorf(value)):
+		var n: int = int(value)
+		if n >= low and n <= high:
+			return n
+	return null
+
+
+## A valid `frame` entry as {margin: Array[int] of 4, backdrop: String, room_origin: Vector2i}, or {} when invalid.
+static func _normalize_frame(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var raw_margin: Variant = (value as Dictionary).get("margin")
+	if not raw_margin is Array or (raw_margin as Array).size() != 4:
+		return {}
+	var margin: Array[int] = []
+	for m: Variant in raw_margin:
+		var n: Variant = _int_in_range(m, 0, FRAME_MAX_MARGIN)
+		if n == null:
+			return {}
+		margin.append(n)
+	var backdrop: Variant = (value as Dictionary).get("backdrop", "")
+	if not backdrop is String or (backdrop as String).is_empty():
+		return {}
+	var origin := Vector2i.ZERO
+	if (value as Dictionary).has("room_origin"):
+		var raw_origin: Variant = value["room_origin"]
+		if not raw_origin is Array or (raw_origin as Array).size() != 2:
+			return {}
+		var ox: Variant = _int_in_range(raw_origin[0], 0, 4096)
+		var oy: Variant = _int_in_range(raw_origin[1], 0, 4096)
+		if ox == null or oy == null:
+			return {}
+		origin = Vector2i(ox, oy)
+	return {"margin": margin, "backdrop": backdrop, "room_origin": origin}
 
 
 ## A JSON value's type for error messages ("number", "bool", "null", "array", "object").

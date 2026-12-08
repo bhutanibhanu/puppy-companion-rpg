@@ -152,6 +152,11 @@
 ## (get_replan_count() > 0), get_leg_avoid(),
 ## is_waiting_to_retry(), get_wait_left(), get_routine(), is_on_cooldown(),
 ## get_cooldown_left(), is_greeting_armed(), get_notice_bubble(), static face_toward(from, to).
+##
+## set_notice_bubble(text) -> void (art-pass-1 follow-up, additive): replaces the notice bubble text for
+## the running routine; "" keeps NOTICING (she still turns to the player) but shows no bubble. Nothing
+## else changes: the cooldown, the arming and the states are as before. The encounter lane uses it so
+## a finished meeting is not greeted again with the encounter's own opening line.
 extends RefCounted
 
 const Self := preload("res://scripts/npc/npc_routine.gd")
@@ -432,6 +437,10 @@ func is_greeting_armed() -> bool:
 
 func get_notice_bubble() -> String:
 	return _notice_bubble
+
+
+func set_notice_bubble(text: String) -> void:
+	_notice_bubble = text
 
 
 # --- Player-aware handlers (T4) ----------------------------------------------------------------
