@@ -531,3 +531,13 @@ With none of these used, every behavior is exactly as in npc-m4.
   `tests/npc/test_mrs_wilson_integration.gd` (her route: 2 -> 4 stops and the stop cells).
 - `tests/encounter/test_post_encounter_notice.gd::_run` (encounter lane's test): also ticks the director's gate by the same dt as Emma's compressed manual clock
   (test harness only; without it the gate's real-time grace window outlasts the compressed run).
+
+### npc-m5: route tuning found by the T5 meeting scenarios (measured, thresholds not lowered)
+
+- First route (each of porch_plants 6 s, front_yard 6 s, north_sidewalk 3 s, flower_beds 4 s, once per lap, ~31 s): the scripted house-to-park walk (modelled
+  down the front path, east on the north sidewalk, across the west crosswalk, 12 steps, 0.15 s each) found her within reach (<= 5 steps to a cell beside her) in
+  3 of 4 outbound timings but only 1 of 4 return timings (the plan requires >= 3 of 4 each), because ~46 % of every lap was the east walk beyond x = 16.
+- Fix (data only, no new marker, the four markers unchanged): her route now potters porch_plants <-> front_yard four times (3 s dwells, the same four cells) before the east
+  walk (north_sidewalk 2 s, flower_beds 3 s). Result: outbound 3 of 4, return 4 of 4, revisit 10 of 10 windows; she moves 48 % of the time (> 35 %), longest stay 3.4 s.
+  The route has 10 entries on 4 distinct cells. Labelled: this is her unperturbed timeline from a simulation; real play adds notices and talks. OQ-G62: the owner's feel check
+  (is the porch/front-yard pottering too repetitive?). Her stop order is data, one line to change.

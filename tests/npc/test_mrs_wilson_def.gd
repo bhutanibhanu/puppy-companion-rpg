@@ -46,17 +46,19 @@ func test_her_def_loads_beside_emma() -> void:
 	assert_false(def.has("companion"), "no dog")
 	assert_eq(def["routine"]["notice_radius"], 2, "the confirmed notice distance")
 	assert_eq(def["routine"]["cooldown_s"], 8.0, "the PD-5 cooldown")
-	assert_eq(def["route"].size(), 4)
+	assert_eq(def["route"].size(), 10, "npc-m5: four porch/front-yard round trips, then the east walk")
 	assert_eq(def["route"][0]["marker"], "waypoint:porch_plants")
 	assert_eq(def["route"][0]["activity"], "stand")
 	assert_eq(def["route"][0]["face"], "up", "facing the plants")
 	assert_eq(def["route"][1]["marker"], "waypoint:front_yard")
 	assert_eq(def["route"][1]["activity"], "look_around")
-	assert_eq(def["route"][2]["marker"], "waypoint:north_sidewalk")
-	assert_eq(def["route"][2]["activity"], "look_around")
-	assert_eq(def["route"][3]["marker"], "waypoint:flower_beds")
-	assert_eq(def["route"][3]["activity"], "stand")
-	assert_eq(def["route"][3]["face"], "up", "facing the flower beds")
+	for i: int in 8:
+		assert_eq(def["route"][i]["marker"], "waypoint:porch_plants" if i % 2 == 0 else "waypoint:front_yard", "stop %d" % i)
+	assert_eq(def["route"][8]["marker"], "waypoint:north_sidewalk")
+	assert_eq(def["route"][8]["activity"], "look_around")
+	assert_eq(def["route"][9]["marker"], "waypoint:flower_beds")
+	assert_eq(def["route"][9]["activity"], "stand")
+	assert_eq(def["route"][9]["face"], "up", "facing the flower beds")
 
 
 func test_her_art_is_mapped_by_her_id() -> void:
@@ -76,7 +78,7 @@ func test_her_route_resolves_on_the_real_map() -> void:
 	for wp: Dictionary in route["waypoints"]:
 		cells.append(wp["cell"])
 		assert_eq(wp["source"], "marker", "marker-contract map")
-	assert_eq(cells, [PLANTS, FRONT_YARD, NORTH_SIDEWALK, FLOWER_BEDS])
+	assert_eq(cells, [PLANTS, FRONT_YARD, PLANTS, FRONT_YARD, PLANTS, FRONT_YARD, PLANTS, FRONT_YARD, NORTH_SIDEWALK, FLOWER_BEDS])
 	var grid: WorldGrid = world.call("get_grid")
 	for cell: Vector2i in cells:
 		assert_false(grid.is_solid(cell), "%s is walkable" % [cell])

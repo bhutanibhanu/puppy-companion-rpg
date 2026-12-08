@@ -16,7 +16,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 - [x] T2 (this commit) — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
 - [x] T3 (this commit) — Actor and director wiring, and the real-wiring regressions of R9a condition 2
 - [x] T4 (this commit) — Four additive markers, the two new routes, and the named test edits
-- [ ] T5 — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
+- [x] T5 (this commit) — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
 - [ ] T6 — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
 - [ ] T7 — Evidence: scripted movie-mode captures and a position log with both routines active
 - [ ] T8 — Docs and sync (lane notes, world table, lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS, group list), full checks
@@ -131,6 +131,12 @@ T4 -> T5; T6 needs T3 and T4 (Emma's new stops); T7 needs T3-T6; T8 last.
   timings with a within-5-cells moment, and a finite revisit opportunity (within 5 cells of the crosswalk corridor) in every 60 s window of the
   first ten minutes. If this fails, stop orders, dwells or coordinates are tuned (and any replacement/additional marker identified in
   `docs/lanes/npc.md` and the PR) until it passes; no guarantee is claimed for every player timing.
+- **As built (T5):** added helper `tests/npc/route_sim.gd` (one shared clock, fixed dt 0.05 s, GridMover step tweens advanced with `Tween.custom_step`
+  by the same dt: no frames, 600 simulated seconds in about a second; labelled SIMULATION). Results: Emma moves 71 % of the time, Mrs. Wilson 48 %,
+  longest stays 4.4 s and 3.4 s, closest the pair ever ended a tick 3 cells, no teleport, two polite-blocker runs pass. Meeting scenarios found the first
+  Wilson route too far east (outbound 3/4 but return 1/4); the route was tuned in data (porch/front yard four times, then the east walk; no marker change)
+  to outbound 3/4, return 4/4, revisit 10/10 (thresholds not lowered; recorded in docs/lanes/npc.md; OQ-G62). One live key-driven approach and talk runs with
+  her real routine active. Wilson's route now has 10 entries on 4 distinct cells; the T4 tests that pinned 4 entries were updated accordingly.
 
 ### T6 — Encounter coexistence and staging availability
 - **Goal:** other actors do not block staging; Emma's new stops all have staging room; nobody is pushed (design §3.3).
