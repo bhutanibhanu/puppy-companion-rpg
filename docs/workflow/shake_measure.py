@@ -12,8 +12,8 @@ Inputs
   video   every frame is decoded once, as it is stored (`ffmpeg -fps_mode passthrough`: no resampling, so no invented duplicate
           frames), and its timestamp is read per decoded frame with `ffprobe -show_frames`. If the two counts differ the tool
           stops (exit 2) and prints both: it never reports a frame without its own timestamp.
-  frames  a movie-mode folder (`--write-movie <dir>/f.png`): PNGs in name order, decoded by ffmpeg (through a list file
-          `.shake_measure_list.txt` written into that folder); time = index / --fps.
+  frames  a movie-mode folder (`--write-movie <dir>/f.png`): PNGs in name order, decoded by ffmpeg's image2 glob reader (the
+          decoded count must equal the file count); time = index / --fps.
 --rect    the ROI in source pixels. Choose stable textured background inside the game picture, away from actors, speech
           bubbles and recording UI (the macOS capture bar, the mouse pointer).
 --scale   the measured size of one game pixel in source pixels: 6 for the owner's 3024x1964 recordings at 6x, 1 for logical
@@ -45,6 +45,7 @@ import hashlib
 import os
 import subprocess
 import sys
+import tempfile
 
 MIN_TEXTURE = 0.5
 MIN_MARGIN = 0.5
@@ -300,10 +301,12 @@ def _probe_size(path):
 
 
 def _decode(args, width, height):
-    """Yields the decoded grey frames from ffmpeg one at a time (no resampling: -fps_mode passthrough)."""
-    p = subprocess.Popen(["ffmpeg", "-v", "error"] + args + ["-fps_mode", "passthrough", "-vf", "format=gray",
-                                                              "-f", "rawvideo", "-"], stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE)
+    """Yields the decoded grey frames from ffmpeg one at a time (no resampling: -fps_mode passthrough). ffmpeg's stderr goes
+    to a temporary file (a pipe could fill up and deadlock both processes) and its stdin is closed."""
+    errf = tempfile.TemporaryFile()
+    p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error"] + args + ["-fps_mode", "passthrough", "-vf", "format=gray",
+                                                                          "-f", "rawvideo", "-"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=errf)
     size = width * height
     try:
         while True:
@@ -313,13 +316,14 @@ def _decode(args, width, height):
             if len(buf) != size:
                 raise Refusal(2, "a decoded frame is short (%d of %d bytes)" % (len(buf), size))
             yield buf
-        err = p.stderr.read()
         if p.wait() != 0:
-            raise Refusal(2, "ffmpeg decode failed: %s" % err.decode(errors="replace")[-300:])
+            errf.seek(0)
+            raise Refusal(2, "ffmpeg decode failed: %s" % errf.read().decode(errors="replace")[-300:])
     finally:
         if p.poll() is None:
             p.kill()
             p.wait()
+        errf.close()
 
 
 def _check_rect(rect, width, height):
@@ -363,16 +367,13 @@ def load_frames(folder, fps, rect):
         if _png_size(f) != (width, height):
             raise Refusal(2, "%s is %dx%d, the first frame is %dx%d" % ((f,) + _png_size(f) + (width, height)))
     _check_rect(rect, width, height)
-    # One ffmpeg process over the sorted list (concat demuxer), each file one frame.
-    listing = os.path.join(folder, ".shake_measure_list.txt")
-    try:
-        with open(listing, "w") as fh:
-            for f in files:
-                fh.write("file '%s'\n" % os.path.abspath(f).replace("'", "'\\''"))
-    except OSError as e:
-        raise Refusal(2, "cannot write the frame list in %s: %s" % (folder, e))
+    # One ffmpeg process over the folder's PNGs in name order (image2 glob; the frame count is checked against the files).
+    if any(ch in folder for ch in "*?[]"):
+        raise Refusal(64, "the folder path must not contain glob characters: %s" % folder)
     times = [k / float(fps) for k in range(len(files))]
-    return _decode(["-f", "concat", "-safe", "0", "-i", listing], width, height), times, width, height, files
+    pattern = os.path.join(folder, "*.png")
+    return _decode(["-f", "image2", "-pattern_type", "glob", "-framerate", str(fps), "-i", pattern], width, height), \
+        times, width, height, files
 
 
 # ---------------------------------------------------------------- self-test
@@ -396,6 +397,18 @@ def _crop(img, iw, x, y, w, h):
     for r in range(h):
         out[r * w:(r + 1) * w] = img[(y + r) * iw + x:(y + r) * iw + x + w]
     return bytes(out)
+
+
+def _write_grey_png(path, pixels, w, h):
+    import struct
+    import zlib
+    raw = b"".join(b"\x00" + pixels[r * w:(r + 1) * w] for r in range(h))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(path, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+                 + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
 def self_test():
@@ -470,6 +483,26 @@ def self_test():
     # 9. both axes at once
     r = run([(0, 0), (2, -1), (0, 0)])
     check("both axes", len(r["pops"]) == 1 and r["pops"][0]["peak_dx"] == 2 and r["pops"][0]["peak_dy"] == -1)
+    # 10. the PNG-folder path end to end (ffmpeg decode, name order, count check): a 1-frame pop in a written sequence
+    import shutil
+    if shutil.which("ffmpeg"):
+        tmp = tempfile.mkdtemp(prefix="shake_measure_selftest_")
+        try:
+            offs = [(0, 0), (0, 0), (0, 1), (0, 0), (0, 0)]
+            for k, o in enumerate(offs):
+                _write_grey_png(os.path.join(tmp, "f%08d.png" % k), frame(o[0], o[1], k), W, H)
+            frs, ts, fw, fh, files = load_frames(tmp, 30, rect)
+            r = analyse(frs, ts, fw, rect)
+            check("png folder: 5 frames, 1 pop", r["decoded"] == 5 and len(r["pops"]) == 1 and r["pops"][0]["peak_dy"] == 1
+                  and abs(r["pops"][0]["duration"] - 1 / 30.0) < 1e-9)
+        except Refusal as e:
+            failures.append("png folder refused: %s" % e)
+        finally:
+            for f in glob.glob(os.path.join(tmp, "*")):
+                os.remove(f)
+            os.rmdir(tmp)
+    else:
+        failures.append("ffmpeg not on PATH (needed for the PNG-folder check)")
     for f in failures:
         print("SELF-TEST FAIL:", f)
     print("self-test:", "OK" if not failures else "FAILED (%d)" % len(failures))

@@ -6,7 +6,7 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 ## Task list
 - [x] T1 (fd70cf1) — Measurement tool `docs/workflow/shake_measure.py` with correct decoded-frame/PTS handling
 - [x] T2 (see git log) — Re-measure the owner's two recordings with the tool
-- [ ] T3 — Reusable instrumentation probe `docs/workflow/camera_probe.gd` (per-frame engine log + movie frames)
+- [x] T3 (see git log) — Reusable instrumentation probe `docs/workflow/camera_probe.gd` (per-frame engine log + movie frames)
 - [ ] T4 — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
 - [ ] T5 — Root cause note from the logged values (stop if unexplained)
 - [ ] T6 — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180

@@ -65,3 +65,13 @@ actors, speech bubbles, the pointer and the macOS capture bar. It refuses (exit 
 timestamp count differ, and (exit 3) when the region is too flat or a match is ambiguous, instead of reporting "no shake".
 Run `python3 -I docs/workflow/shake_measure.py --self-test` after editing it. Never resample a recording (`-r`, `fps=`) before
 measuring: resampling invents duplicate frames and breaks the timing.
+
+To link frames to the engine state that drew them, run `docs/workflow/camera_probe.gd` (a `-s` probe, not headless) with the
+movie writer: `-- --window fullscreen|WxH|fit --timeline <name> --log <scratch>/x.csv`. It logs one CSV row per drawn frame
+(window mode and size, visible rect, stretch transform, camera limits and center, the raw canvas origin and the origin after the
+viewport's pixel snap), and the movie frame for a row is `f<process_frame>.png`. Wrap it in `caffeinate -d -u`: when the display
+idles, macOS stops drawing the window and the movie repeats old frames (the log's end line counts these "undrawn iterations";
+discard any run where the measured phase has some). `fullscreen` is the real macOS fullscreen (the probe fails with exit 3 if
+macOS does not apply it); `fit` only emulates WindowFit's size, because WindowFit skips movie runs, so label such results as
+emulated. Movie frames stay 480×270 (the first frame's size): a taller view is center-cropped without resampling, any other
+size is resampled, so measure only same-size runs.
