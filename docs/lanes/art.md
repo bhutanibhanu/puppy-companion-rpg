@@ -750,3 +750,26 @@ the dog's cell centre) and was not needed.
 | Dog sheets by fur id and `npc_cooper` | `assets/dogs/sheets.json` | six poses each; `fallback` four poses and a warning |
 | Balloon size and position | `assets/emotes/*.png`, `EmoteIcon.BALLOON_POS` | 12×12, `(-6, -18)` |
 | `ArtTileset.PROPS_CELLS` `cell:X,Y` mode | `assets/tiles/art_tileset.gd` | a 16 px cell of a larger prop; the tables are cells 10–15 |
+
+## art-quality (2026-12-08, `feat/art-quality`, spec 11 lane 3)
+
+Plan: `docs/features/art-quality/design.md` and `progress.md` (Phase A approved with reviewer R9c; Phase B, the
+cast-wide rollout, waits for the owner's sample sign-off). Evidence: `docs/features/art-quality/findings.md`.
+
+### T1 (2026-12-08): rendering vs source-art causes
+
+The game is not blurred: owner screenshots and a fresh capture through the normal menus show whole-multiple pixel
+runs, and the rendered puppy matches its sheet pixel for pixel. Confirmed faults: the creation preview clipped its
+picture (rendering, T2), the walk cycle and idle cadence (animation, T4), and low-contrast edges on some human
+presets (source art, T5). All the numbers are in `findings.md`.
+
+### T2 (2026-12-08): the creation preview framing (D-200)
+
+**Listed change in an opening-lane file, for opening's record:** `scripts/menus/preview.gd` now places the stage
+in the frame's content area (`MARGIN_X` 8, `MARGIN_Y` 6, `CONTENT` 64×132, matching `MenuStyle.panel_style()`).
+The character is centred with its frame on the content bottom edge (1 art pixel higher than before). The dog is
+centred across the content area. The swatch fallback uses the same box. Nothing else changed: no API, tint,
+preset or fur selection, or fallback behaviour. The creation screens are untouched. Test:
+`tests/art/test_preview_framing.gd` checks the opaque extents of every preset, idle frame, layer and fur, plus
+the swatch, against the laid-out panel content rect. Capture through the real menus (before vs after, the
+character and the Beagle): `docs/features/art-quality/captures/t2/`.

@@ -34,7 +34,7 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
   (`captures/before/`) + the committed tools (`tools/`).
 - **Tests:** none new (evidence task); the suite is untouched.
 
-### T2. Fix the creation-preview framing (rendering fault) — [ ]
+### T2. Fix the creation-preview framing (rendering fault) — [x] (D-200; `tests/art/test_preview_framing.gd`; capture `captures/t2/`, real menus, frame_check OK)
 - **Do:** `scripts/menus/preview.gd` (opening, listed change): place the stage at the centre of the frame's content area (or keep the
   holder full-rect and offset by the stylebox margins) so the 4× character and dog are fully inside the frame, feet on the same baseline as
   today. No API change. `docs/lanes/art.md` and `docs/lanes/opening.md`-style note in the art notes listing the change for opening.
