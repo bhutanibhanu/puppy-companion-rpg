@@ -357,7 +357,8 @@ func test_the_card_gets_the_title_and_four_lines_and_the_lock_is_still_held_whil
 	assert_eq(r.cards.size(), 1, "show_card ran once")
 	assert_eq(r.requested.size(), 1, "the signal fired once")
 	var card: Dictionary = r.cards[0]
-	assert_eq(card["title"], DayData.load_default().get_card()["title"], "the title comes from the card data")
+	assert_eq(card["title"], "Biscuit's first walk", "the title comes from the card data with {puppy} expanded")
+	assert_false(String(card["title"]).contains("{"), "no raw slot reaches the card")
 	assert_eq(card["lines"].size(), 4, "four lines")
 	for line: String in card["lines"]:
 		assert_false(line.is_empty(), "a line is never empty")

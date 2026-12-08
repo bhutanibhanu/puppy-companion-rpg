@@ -438,7 +438,7 @@ func _run_finish() -> void:
 	var sources: Dictionary = ReflectionSources.collect(s, _memory(), _npc_db(), _puppy_state(), home, _data() as DayData)
 	var lines: Array[String] = ReflectionRules.build(sources, _data() as DayData)
 	_record_playtime(s, sources)
-	var title: String = str(_data().get_card().get("title", ""))
+	var title: String = ReflectionRules.expand(str(_data().get_card().get("title", "")), sources, _data() as DayData)
 	if show_card.is_valid():
 		show_card.call(title, lines)
 	end_card_requested.emit(title, lines)
