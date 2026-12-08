@@ -7,7 +7,7 @@ Run before each commit: the affected test groups (CLAUDE.md Commands), and the b
 code change. One commit per task, one progress line per task. Merge `origin/main` at each phase boundary.
 
 ## Task list
-- [ ] T1 — NpcDB keys `companion` and `repeat_notice_bubble`, and Emma's data
+- [x] T1 — NpcDB keys `companion` and `repeat_notice_bubble`, and Emma's data
 - [ ] T2 — `NpcMemory.record_interaction` `resolves` extension
 - [ ] T3 — `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawns Cooper
 - [ ] T4 — `companion_keeper.gd` (the rollback repair, moved)
@@ -34,7 +34,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `emma.json` has `companion` Cooper / playful / `#c8a064` and `repeat_notice_bubble` "Hi again!". The data folder `data/npcs/dialogue/` is NOT read by `NpcDB.load_default` (pinned).
   - Emma's temperament exists in `data/puppy/temperaments.json`, and her companion equals the encounter data's `dog` section (the D6 guard).
 - **Tests:** loader validation, defaults, the equality and temperament cross-checks, the folder pin.
-- **Status:** todo
+- **Status:** done
 
 ### T2 — `NpcMemory.record_interaction` `resolves` extension
 - **Goal:** record a recovered, stressful encounter atomically as one interaction that resolves its own concern.
