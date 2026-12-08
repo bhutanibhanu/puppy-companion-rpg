@@ -57,3 +57,40 @@ D-090 onward, A-040 onward, OQ-D40 onward (opening-flow now uses D-083 to D-089,
 - **Still pending:** CI (OQ-D5, deferred), signing and the real bundle id (OQ-D40), the real 16:10 and fullscreen check, and the final-build verification after the remaining gameplay lanes merge (rerun `docs/workflow/export-check.sh` and the Web and macOS play checks in `docs/workflow/exports.md`). The denied cleanup of the scratch template download (1.2 GiB `.tpz`, 1.9 GiB unpacked) in the lane session's scratchpad is left for a separate, explicit step.
 - **QA follow-ups (non-blocking, from both reviewers):** the Web server start check in `export-check.sh` could confirm that its own process bound the port (a `kill -0` check exists, a race window remains, and it fails closed); `stat -f %z` and `shasum` assume macOS; the Web debug build was not run in a browser; the `art` stage of the probe hardcodes the Frakassets credit text and the Monogram path (a credits wording change gives a false failure, not a false pass); `tests/encounter/` takes 96 to 98 s, 22 to 24 s under the alarm, so split it before it crosses.
 
+
+## camera-fix (2026-12-08, branch `feat/camera-fix`, spec 11 lane 1)
+
+Full text: `docs/features/camera-fix/design.md`, cause: `root-cause.md`, evidence: `evidence/before.md`, `evidence/after.md`,
+`evidence/matrix.md`, `evidence/owner-clips.md`. Decision: D-180 (`planned (camera-fix)`). Open: OQ-D120.
+
+### Contract changes
+
+One, in shared core (lanes.md §6), additive:
+
+- **`scripts/core/follow_camera.gd`:** new `const SNAP_BIAS := 1.0 / 64.0` and `static func compute_snap_offset(viewport_px: Vector2,
+  zoom_v: Vector2) -> Vector2`; the camera now **owns its Camera2D `offset`**: `SNAP_BIAS / zoom` on each viewport axis whose pixel
+  size is odd, 0 on even axes, set in `refresh()`, on viewport resize and on tree entry. Why: with pixel snapping Godot rounds the
+  canvas origin up on an odd axis, and the bottom/right clamp's float32 error made the picture jump one pixel for a frame (the
+  fullscreen south-edge shake, 480×301). Every existing name and meaning is unchanged; `get_screen_center_position()` on an odd
+  axis is now `compute_position() + compute_snap_offset()` (1/64 px, never visible). Lanes affected: none (no caller sets `offset`;
+  `scene_router.gd` and `camera_focus.gd` keep calling `follow` / `zoom` / `refresh()`). lanes.md §8 camera row, §10 FollowCamera
+  row and technical-design §3 updated.
+- **Listed test expectation change (R9b-6):** `tests/core/test_display_fill.gd:151` (a 480×311 view, odd height) expects
+  `compute_position() + compute_snap_offset()`; exact, not loosened. New: `tests/core/test_camera_edge_stability.gd` (red on the
+  unfixed code at odd sizes, green after).
+
+No `project.godot`, stretch, filter or snap setting change; no autoload, no `class_name`; no other lane's paths.
+
+### Tools left for the next chats (docs/workflow)
+
+- `shake_measure.py`: per-decoded-frame jump measurement with real timestamps (video or movie folders), refuses mismatches and
+  ambiguous regions. `camera_probe.gd`: scripted walks with a per-frame engine log linked to movie frames (`--window fullscreen |
+  WxH | fit | keep`). See seeing-the-game.md, "Measuring camera jumps".
+- A real screen recording works from this session: `screencapture -x -v -V <s> out.mov` (Screen Recording permission was already
+  granted); cut a segment losslessly (`ffmpeg -i in.mov -ss A -to B -fps_mode passthrough -an -c:v ffv1 seg.mkv`) before
+  measuring, because desktop and transition frames are refused as ambiguous. Recordings show the whole desktop: keep them in scratch,
+  never in the repo.
+
+### After the merge
+
+- Flip D-180 to `active`. REMINDERS R3 (main checkout, untracked) is the coordinator's to close.

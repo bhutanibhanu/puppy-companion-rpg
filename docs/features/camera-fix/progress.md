@@ -12,7 +12,7 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T6 (see git log) — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180
 - [x] T7 (see git log) — AFTER: the identical probe timeline and configuration on the fixed code
 - [x] T8 (see git log) — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
-- [ ] T9 — Docs, contract-change listing, status, full gates
+- [x] T9 (see git log) — Docs, contract-change listing, status, full gates
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -215,4 +215,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   boot smoke zero `ERROR`; `--check-groups-only` OK; `git status` clean. REMINDERS R3 (main checkout, untracked) is left for the
   coordinator to close after the merge (noted in the status file).
 - **Tests:** full gates.
-- **Status:** todo
+- **Status:** done. Contract change listed in `docs/lanes/integrator.md` (camera-fix section); lanes.md §8 and §10 rows and
+  technical-design §3.2 row updated; D-180 planned; OQ-D120 (unverified cases); DEV_STATUS row and section. `origin/main` moved
+  (npc-m5, PR #21) and was merged (e20d500; DECISIONS rows conflict only), suite green on the merge. REMINDERS R3 (main checkout,
+  untracked) is left for the coordinator to close after the merge.
