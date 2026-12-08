@@ -153,6 +153,17 @@
 ## def's `companion` data (Emma's Cooper). get_companion() returns him, or null when there is none or he was
 ## freed or queued for deletion. The actor only holds a reference: the world owns and frees the dog.
 ##
+## Conversation gate (npc-m5 T3, D-191; additive: with `gate` null nothing here changes). `gate` is the director's NpcConversationGate
+## (scripts/npc/npc_conversation_gate.gd). With one, tick() adds the ctx key "greeting_authorizer" (a Callable that runs
+## gate.claim(npc id) at the instant the routine would greet), and the greeting bubble itself is emitted only after gate.confirm(npc id)
+## answered true IMMEDIATELY before UI.bubble: a signal callback (the facing change, anything) that opened a conversation or an external hold
+## after the claim makes confirm false, so the bubble is dropped, the routine's notice is revoked (routine.revoke_greeting) and the gate's grant is
+## revoked (gate.revoke); nothing is consumed. greeting_snapshot() -> {id, near, dist, candidate, busy} is what the gate reads (see its header):
+## {} when the NPC is not in a tree, not placed, or has no id. hush(): for a non-speaker (not busy, not controlled) ends a notice that is showing
+## (routine.end_notice) and removes its own greeting bubble, ONLY when UI.get_bubble(self) is still the very Control it created for that greeting
+## (a newer bubble on the same actor is another instance and is never touched; one that timed out is gone and nothing happens). The speaker is
+## never hushed. get_greeting_bubble() is that remembered Control (null when none or freed).
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -191,6 +202,9 @@ var ui: Node = null:
 ## The routine FSM. Replaced by a fresh one on every successful place_on().
 var routine: NpcRoutine = NpcRoutine.new()
 
+## The director's conversation gate (null = no gating, the behavior before npc-m5). Set by NpcDirector.spawn_for.
+var gate: RefCounted = null
+
 var _def: Dictionary = {}
 var _waypoints: Array[Dictionary] = []
 var _avoid: Array[Vector2i] = []
@@ -205,6 +219,8 @@ var _talk_override: Callable = Callable()
 var _notice_override: Variant = null
 # The companion dog (T3): a plain reference, never owned.
 var _companion: Node = null
+# The Control UI.bubble made for this actor's last greeting (npc-m5): hush() removes only this instance.
+var _greeting_bubble: Control = null
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -391,6 +407,8 @@ func tick(dt: float) -> void:
 		"player_cell": get_player_cell(),
 		"interacting": _controlled or get_interactable().is_busy(),
 	}
+	if gate != null:
+		ctx[NpcRoutine.KEY_AUTHORIZER] = Callable(self, "_claim_greeting")
 	if _controlled:
 		routine.tick(dt, ctx)  # timers only: every action is discarded (T7)
 		return
@@ -400,7 +418,69 @@ func tick(dt: float) -> void:
 		elif action.has("face"):
 			_turn(action["face"])
 		elif action.has("bubble"):
-			_ui().call("bubble", self, str(action["bubble"]))
+			_show_greeting(str(action["bubble"]))
+
+
+## The routine's authorizer: the gate's synchronous claim for this NPC. An unusable gate or NPC is a HOLD, never a grant.
+func _claim_greeting() -> int:
+	var npc_id: String = get_npc_id()
+	if gate == null or npc_id.is_empty():
+		return NpcRoutine.Greet.HOLD
+	return int(gate.call("claim", npc_id))
+
+
+## Shows the greeting bubble the routine asked for. With a gate, only after a live confirm made right now (see the header).
+func _show_greeting(text: String) -> void:
+	if gate != null:
+		var npc_id: String = get_npc_id()
+		if not bool(gate.call("confirm", npc_id)):
+			routine.revoke_greeting()
+			gate.call("revoke", npc_id)
+			return
+	var ui_node: Node = _ui()
+	ui_node.call("bubble", self, text)
+	_greeting_bubble = ui_node.call("get_bubble", self) as Control if ui_node.has_method("get_bubble") else null
+
+
+## The snapshot the gate reads (see the header).
+func greeting_snapshot() -> Dictionary:
+	var npc_id: String = get_npc_id()
+	var mover: GridMover = get_mover()
+	if npc_id.is_empty() or not is_inside_tree() or mover.get_grid() == null or routine.get_waypoint_count() == 0:
+		return {}
+	var player: Vector2i = get_player_cell()
+	var cell: Vector2i = mover.cell
+	var busy: bool = _controlled or get_interactable().is_busy()
+	var dist: int = WorldGrid.manhattan(cell, player) if player != NO_CELL else 1000000
+	return {
+		"id": npc_id,
+		"near": routine.is_player_near(cell, player),
+		"dist": dist,
+		"candidate": not busy and not mover.is_moving() and routine.wants_greeting(cell, player),
+		"busy": busy,
+	}
+
+
+## Ends a showing notice and removes this actor's own greeting bubble (see the header). Never for the speaker.
+func hush() -> void:
+	if _controlled or get_interactable().is_busy():
+		return
+	routine.end_notice()
+	var mine: Control = get_greeting_bubble()
+	_greeting_bubble = null
+	if mine == null:
+		return
+	var ui_node: Node = _ui()
+	if ui_node.has_method("get_bubble") and ui_node.call("get_bubble", self) == mine:
+		remove_child(mine)
+		mine.queue_free()
+
+
+## The Control UI.bubble made for this actor's last greeting, or null (none, freed or queued for deletion).
+func get_greeting_bubble() -> Control:
+	if _greeting_bubble != null and is_instance_valid(_greeting_bubble) and not _greeting_bubble.is_queued_for_deletion():
+		return _greeting_bubble
+	return null
 
 
 # --- Encounter control (T7) ---------------------------------------------------------------------

@@ -14,7 +14,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 ## Task list
 - [x] T1 (this commit) — Routine: the `greeting_authorizer`, `Greet` verdicts, `wants_greeting`, `is_player_near`, `end_notice` (pure FSM, no gate yet)
 - [x] T2 (this commit) — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
-- [ ] T3 — Actor and director wiring, and the real-wiring regressions of R9a condition 2
+- [x] T3 (this commit) — Actor and director wiring, and the real-wiring regressions of R9a condition 2
 - [ ] T4 — Four additive markers, the two new routes, and the named test edits
 - [ ] T5 — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
 - [ ] T6 — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
@@ -85,6 +85,14 @@ T4 -> T5; T6 needs T3 and T4 (Emma's new stops); T7 needs T3-T6; T8 last.
      director resets the gate: no stale grace, hold or `spent`), the dialogue director's ui put back, no input lock left, the gate reachable
      from `get_conversation_gate()`, the director disconnects its three signals on exit and frees nothing.
   The bounded groups pass (name-verified).
+- **As built (T3):** no `spy_ui.gd` helper: the actor-level file uses a SpyUI subclass (as test_npc_actor.gd does) and the real-Main file polls
+  `ui.get_bubble` through ticks and frames. Added `tests/day/test_gate_session_reset.gd` (real return to the title and a second New Game through
+  the real screens, group 5) for R9a2 condition 4. One existing test needed a harness edit: `tests/encounter/test_post_encounter_notice.gd::_run`
+  compresses Emma's clock 4x with manual ticks, so it now ticks the director's gate by the same amount (without it the gate's real-time 1.5 s
+  grace outlasts the compressed 3 s window; no product behavior changed). Esc mid-talk is not a separate case: the pause menu is neither a dialogue,
+  a choice nor a conversation lock, and the gate has no pause rule. Semantics found while testing: an approach made during a conversation is NOT
+  marked spent (spent only marks NPCs that were near during the post-grant spacing); after the conversation and the grace window a player who
+  stays near an armed NPC is greeted once (no backlog: one greeter), a player who left gets nothing late.
 
 ### T4 — Markers and routes
 - **Goal:** the distinct, west-weighted routes of design §3.1.

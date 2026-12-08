@@ -80,6 +80,11 @@ var _was_active: bool = false
 var _undo: Dictionary = {}
 
 
+## Replaces the UI facade the gate reads (the director forwards its own `ui` here whenever it is set; null = the `UI` autoload).
+func set_ui(ui: Object) -> void:
+	_ui = ui
+
+
 ## Configures the gate (see the header). Always true; a bad time value falls back with a warning.
 func setup(ui: Object, npcs_provider: Callable, locks_reader: Callable = Callable(),
 		grace_s: Variant = DEFAULT_GRACE_S, spacing_s: Variant = DEFAULT_SPACING_S) -> bool:
