@@ -21,7 +21,7 @@ const SceneRouterScript := preload("res://scripts/core/scene_router.gd")
 const UIScript := preload("res://scripts/core/ui.gd")
 const PlayerScene := preload("res://scenes/actors/player/player.tscn")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
+const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
 
 const ID: String = "emma_cooper"
 const FLAG: String = "encounter.emma_cooper.tags"
@@ -195,7 +195,7 @@ func test_boot_reaches_the_neighborhood_with_the_party_beside_emma() -> void:
 	var director: Node = f["director"]
 	assert_true(director.get_controller() != null, "Main's director built the encounter")
 	assert_eq(_cooper_count(world), 1, "one Cooper")
-	var cooper: Node = TempCooper.find(world)
+	var cooper: Node = NpcCompanion.find(world, "Cooper")
 	var emma_cell: Vector2i = emma.get_mover().cell
 	var player_cell: Vector2i = f["player"].get_mover().cell
 	assert_eq(WorldGrid.manhattan(player_cell, emma_cell), 1, "the player stands beside Emma")
@@ -292,7 +292,7 @@ func test_restart_after_a_declined_encounter_lets_e_start_it_again() -> void:
 	assert_true(GameState.get_flag(FLAG) != null, "the tags flag is set")
 	assert_true(await EncounterFixture.wait_until(self, func() -> bool: return not f["main_node"].get_encounter_director().is_active(), 3.0))
 	assert_has(scene.get_text(), "done: DECLINED")
-	var cooper_before: Node = TempCooper.find(f["router"].get_world())
+	var cooper_before: Node = NpcCompanion.find(f["router"].get_world(), "Cooper")
 	# F8
 	assert_true(await scene.restart_encounter(), "restarted")
 	assert_false(GameState.is_encounter_completed(ID), "the record is gone")
@@ -302,7 +302,7 @@ func test_restart_after_a_declined_encounter_lets_e_start_it_again() -> void:
 	assert_false(second.is_torn_down())
 	assert_eq(director.get_children().size(), 1, "the old controller was freed")
 	assert_eq(_cooper_count(f["router"].get_world()), 1, "one Cooper")
-	assert_eq(TempCooper.find(f["router"].get_world()), cooper_before, "the same Cooper")
+	assert_eq(NpcCompanion.find(f["router"].get_world(), "Cooper"), cooper_before, "the same Cooper")
 	assert_false(f["emma"].is_controlled(), "Emma is free")
 	assert_true(f["emma"].has_talk_override(), "Emma's override is back")
 	var emma_cell: Vector2i = f["emma"].get_mover().cell
