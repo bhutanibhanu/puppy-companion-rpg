@@ -117,6 +117,9 @@ var start_mode: StartMode = StartMode.AUTO
 var ui: Node = null
 ## The user args (after `--`). Tests assign before _ready.
 var user_args: PackedStringArray = OS.get_cmdline_user_args()
+## Where the audio levels are kept (audio-m1). Empty = the default `user://settings.cfg`. Tests set a temp
+## path BEFORE Main enters the tree, so no test writes the player's real settings file.
+var audio_settings_path: String = ""
 
 var _world: Node2D = null
 var _puppy: DogController = null
@@ -287,6 +290,8 @@ func _install_audio() -> void:
 	if get_audio_director() != null:
 		return
 	_audio_director = AudioDirector.new()
+	if audio_settings_path != "":
+		_audio_director.settings_path = audio_settings_path
 	add_child(_audio_director)
 	_audio_director.bind_main(self)
 
@@ -310,6 +315,7 @@ func _install_opening() -> void:
 	_opening.game_started.connect(func(ok: bool) -> void: game_started.emit(ok))
 	if get_audio_director() != null:
 		get_audio_director().bind_opening(_opening)  # audio-m1: title_shown resets the audio session
+		_opening.audio = get_audio_director()  # audio-m1 T9: what the Settings screen changes
 	add_child(_opening)
 
 

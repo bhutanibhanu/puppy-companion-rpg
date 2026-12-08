@@ -37,6 +37,8 @@ var opening: FakeOpening = null
 var encounters: FakeEncounters = null
 ## The manual clock (seconds) the director reads.
 var now: float = 100.0
+## A private settings file for this helper (never the real user://settings.cfg); removed by free_all().
+var settings_path: String = "user://audio_env_%d.cfg" % Time.get_ticks_usec()
 ## What the encounter probe answers.
 var encounter_active: bool = false
 
@@ -52,6 +54,7 @@ static func tree() -> SceneTree:
 ## `bind` also creates and binds the fakes (main, opening, encounters).
 func make(real_events: bool = false, armed: bool = true, bind: bool = false) -> AudioDirector:
 	director = AudioDirector.new()
+	director.settings_path = settings_path
 	if real_events:
 		events = Events
 	else:
@@ -113,6 +116,8 @@ func free_all() -> void:
 	if _owns_events and is_instance_valid(events):
 		tree().root.remove_child(events)
 		events.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	director = null
 	events = null
 	main = null

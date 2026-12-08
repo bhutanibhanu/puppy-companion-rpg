@@ -25,6 +25,11 @@
 ## never cuts a step short, and a burst of steps cannot exceed the step pool: the oldest step voice is
 ## retaken.
 ##
+## Levels (T9): when it enters the tree it reads the saved Music and SFX levels from `settings_path`
+## (user://settings.cfg; missing = defaults, a bad value is reported and defaulted, never fatal) and applies them to the
+## buses, writing nothing. `get_level(channel)` / `set_level(channel, level)` are what the Settings screen
+## (`volume_panel.gd`) uses: a change goes to the bus at once and is saved.
+##
 ## Everything is injectable: `events` (default the Events autoload), `state` (default GameState),
 ## `catalog`, `rng` (RandomNumberGenerator, a seeded one in tests, never inside the rules, D-014),
 ## `clock` (a Callable returning seconds), `encounter_probe` (a Callable returning bool).
@@ -60,6 +65,10 @@ var clock: Callable = Callable()
 var encounter_probe: Callable = Callable()
 ## Prints one line for each music start (the Web check reads it). Off in tests and on desktop.
 var verbose: bool = false
+## Where the Music and SFX levels are kept (a settings file, not a save game). Tests inject a temp path.
+var settings_path: String = AudioLevels.SETTINGS_PATH
+## The two levels. null = read from `settings_path` when the node enters the tree, then applied to the buses.
+var levels: AudioLevels = null
 
 var _armed: bool = false
 var _scene_id: String = ""
@@ -101,6 +110,10 @@ func _ready() -> void:
 	if state == null:
 		state = GameState
 	verbose = verbose or OS.has_feature("web")
+	if levels == null:
+		levels = AudioLevels.new()
+		levels.load_from(settings_path)  # a missing file is a first run (the defaults); a bad one is reported, never fatal
+	levels.apply_all()  # reading and applying never write the file: only a change made by the player does
 	_build_players()
 	_connect(events.scene_changed, _on_scene_changed)
 	_connect(events.player_moved, _on_player_moved)
@@ -192,6 +205,23 @@ func _disconnect(sig: Signal, callable: Callable) -> void:
 
 
 # --- public API -------------------------------------------------------------------------------------
+
+## The level (0 to 10) of a channel, "music" or "sfx" (`AudioLevels.CHANNELS`). -1 for an unknown channel.
+func get_level(channel: String) -> int:
+	if levels == null or not AudioLevels.CHANNELS.has(channel):
+		return -1
+	return levels.get_level(channel)
+
+
+## Sets a channel's level (clamped), puts it on its bus and saves it to `settings_path`. Returns the new
+## level, or -1 for an unknown channel (nothing changes). A save that fails is reported by AudioLevels
+## (push_error, `levels.get_errors()`); the level still applies for this run.
+func set_level(channel: String, level: int) -> int:
+	if levels == null or not levels.set_level(channel, level):
+		return -1
+	levels.apply_channel(channel)
+	levels.save_to(settings_path)
+	return levels.get_level(channel)
 
 ## True between a successful `game_started` and the next `title_shown` or `reset_session()`.
 func is_armed() -> bool:

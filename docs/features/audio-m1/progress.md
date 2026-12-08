@@ -13,7 +13,7 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-12, AC-13 · beats 1–5 · pend
 - [x] T6 — Wiring: `Main._install_audio()` and `get_audio_director()`, `MenuList.moved`, `OpeningFlow.title_shown` and `bind_opening`, tests (listed changes)
 - [x] T7 (4c24685, 26fd227; `export-check.sh` PASS, measurements in `measurements.md`) — Exports for the first half: `tests/audio/` in `GROUPS_LIST`, the probe's `audio` stage, `export-check.sh` run, `export_presets.cfg` decision from the pack
 - [ ] T8 — Phase boundary: fetch and merge `origin/main`, re-read changed planning docs, keep every lane's `main.gd` and `GROUPS_LIST` edits, suite and boot smoke
-- [ ] T9 — **Settings last:** `VolumePanel`, persistence wiring, the Settings entry on the title and the pause menu, `OpeningFlow.open_settings`, with tests
+- [x] T9 (T8 was a no-op: `origin/main` stayed at `275bf29`) — **Settings last:** `VolumePanel`, persistence wiring, the Settings entry on the title and the pause menu, `OpeningFlow.open_settings`, with tests
 - [ ] T10 — Measured audio checks: clipping (files and an offline worst-case mix), loop and playback state, volume controls
 - [ ] T11 — Web and macOS verification: the browser run (AudioContext state, console, bus read-back, pack size), the final `export-check.sh`, a movie-mode capture of the Settings panel
 - [ ] T12 — Sync docs: DECISIONS, OPEN_QUESTIONS, assumptions, `DEV_STATUS.md`, `technical-design.md` row, `docs/lanes/audio.md` (contract changes, day-flow note, follow-ups including the `.playwright-mcp/` cleanup)
