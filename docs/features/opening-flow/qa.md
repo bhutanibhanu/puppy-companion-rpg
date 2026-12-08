@@ -60,3 +60,11 @@ The fix touches only `scripts/menus/` (no `scripts/core/`, no seam, no saved dat
 - **Left as follow-ups (non-blocking, recorded):** a test for tree exit during the goal wait; the static font cache cannot be flipped in a test (the no-art branch is covered by reading); the `opening` failure-path lock is covered by the existing failed-swap test asserting an empty lock set.
 
 **Overall: SHIP from both reviewers after one fix round (of at most two).**
+
+## Verification pass after exports (2026-12-08), done by the lane in place of the owner's playtest
+
+Scope: PR #14 (exports-e1) merged into the lane (`4bc4e1f`, conflicts only in the two sync docs, both sides kept, `export_presets.cfg` and the `project.godot` setting untouched), then the NORMAL game played through real keyboard events and captured (`visual-check.md` section 3), and the reported leak investigated.
+Findings, all fixed and tested: typing in the name field failed after arrow-key navigation (a key-up ended the LineEdit's editing; the regression test fails on the old code and passes on the fix), the bottom dialogue box covered the player (the player is now the dialogue `source`), `tests/opening/` was missing from the export check's suite groups (it would have failed `tests/core/test_export_presets.gd` on `main`), and the fixture leak (a self-capturing lambda in the test environment, not production code).
+Review of these fixes (the QA rule: targeted, the changed diff only): the Sonnet verifier read `4bc4e1f..9e70d74`: **SHIP, no blockers**. Its non-blocking points were taken: a test that W/S navigation to the name row also types, and the fixture's header comment. No Codex re-run: nothing in `scripts/core/`, no seam, no saved data and no other lane's code changed.
+Evidence: the nine groups verified by discovery count (2090 discovered = 2090 passed, 0 failed); `docs/workflow/export-check.sh` from a fresh clone of the lane (`92b46df`): PASS (suite groups, boot smoke, macOS and Web exports, PCK probes, the exported app's headless boots, the scripted play check).
+Not fixed here, relayed: the following puppy is hidden behind a player who walks down (puppy and art lanes).
