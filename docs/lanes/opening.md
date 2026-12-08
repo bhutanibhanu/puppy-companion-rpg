@@ -164,3 +164,7 @@ now replaces `quit` in every test, and the verifier would have flagged that run 
 
 - **For puppy and art (not fixed here):** the following puppy is hidden behind a player who walks down (the trail puts it on the cell above the player's feet, covered by the 16×32 sprite, and the leash line with it). Evidence: `visual-check.md` section 3. Options for the owners: the follow cell prefers a side cell when the leader walks down (puppy), or dogs draw above an overlapping human (art). Not decided here.
 - **For the integrator:** `docs/workflow/export-check.sh` `GROUPS_LIST` now includes `tests/opening/` (a one-token change, as `docs/lanes/integrator.md` prescribes for a lane that adds a test directory).
+
+### Owner decision on the hidden following puppy (2026-12-08)
+
+The owner accepted it as a **tracked dependency, not a blocker for merging opening-flow**. It must be fixed before the final release by the puppy and art lanes (OQ-D31). **This lane does not change puppy positioning or rendering.**
