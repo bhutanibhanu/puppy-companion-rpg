@@ -1,0 +1,16 @@
+{
+	"_note": "prompt has an empty string, homecoming is not an object, card title has an unknown slot and quit is missing, one threshold is 0, npcs is missing; discoveries is fine; reflection is fine.",
+	"prompt": {"question": "Custom question?", "yes": "", "not_yet": "Later"},
+	"homecoming": "not an object",
+	"card": {"title": "{dog} walks", "continue": "Go on", "thanks": "Thanks", "back": "Back"},
+	"thresholds": {"bond": 1.5, "confidence": 1.5, "social_comfort": 1.5, "energy": 1.5, "stress": 0},
+	"discoveries": [
+		{"id": "hedgehog", "name": "a hedgehog", "hint": "Custom hint."}
+	],
+	"reflection": {
+		"did": [{"when": {}, "text": "Custom did."}],
+		"responded": [{"when": {}, "text": "Custom responded."}],
+		"changed": [{"when": {}, "text": "Custom changed."}],
+		"next": [{"when": {}, "text": "Custom next."}]
+	}
+}

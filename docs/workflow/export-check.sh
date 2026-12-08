@@ -62,6 +62,7 @@ GROUPS_LIST=(
   "tests/encounter/test_branches.gd tests/encounter/test_controller_actions.gd tests/encounter/test_controller_greeting.gd"
   "tests/encounter/test_cleanup.gd tests/encounter/test_completion.gd tests/encounter/test_controller_core.gd tests/encounter/test_controller_staging.gd tests/encounter/test_director.gd tests/encounter/test_encounter_camera.gd tests/encounter/test_encounter_db.gd tests/encounter/test_encounter_talk.gd tests/encounter/test_encounter_test_scene.gd tests/encounter/test_fixture_helpers.gd tests/encounter/test_npc_control.gd tests/encounter/test_npc_talk_override.gd tests/encounter/test_observation.gd tests/encounter/test_post_encounter_notice.gd tests/encounter/test_rollback.gd tests/encounter/test_rules_outcomes.gd tests/encounter/test_rules_zones_tiers.gd tests/encounter/test_session.gd tests/encounter/test_stage.gd tests/encounter/test_talk_after_encounter.gd"
   "tests/opening/"
+  "tests/day/"
 )
 
 mkdir -p "$SCRATCH" || usage

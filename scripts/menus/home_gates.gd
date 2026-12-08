@@ -21,6 +21,10 @@
 ## The lock is popped on every path: the step back finished, refused (the cell above is blocked, then the
 ## player is placed there if possible, else left), the dialogue returning without a result, a scene change
 ## during the hint, and leaving the tree.
+##
+## `reset()` (day-flow T16, additive): a clean start for a new game after a return to the title. It bumps the serial
+## (a hint or step-back that resumes later does nothing, as after a scene change), releases the lock if one is held
+## (popped once, only if pushed), clears the block and the step-back cell and re-arms. It emits no signal.
 ## Reference it as `const HomeGates := preload("res://scripts/menus/home_gates.gd")` (D-017).
 extends Node
 
@@ -152,6 +156,15 @@ func _step_back(door_cell: Vector2i, serial: int) -> void:
 				return
 		await get_tree().process_frame
 	mover.call("place", back)
+
+
+## A clean state for a new game: see the header. Safe at any time and repeatedly; never emits `hint_started` or `blocked`.
+func reset() -> void:
+	_serial += 1
+	_release()
+	_active = false
+	_back_cell = NO_CELL
+	_armed = true
 
 
 func _release() -> void:

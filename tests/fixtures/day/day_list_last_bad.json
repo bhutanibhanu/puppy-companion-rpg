@@ -1,0 +1,18 @@
+{
+	"_note": "did: the only empty-when rule is bad (unknown slot), so the list ends with a non-empty-when rule and the fallback is appended after it.",
+	"prompt": {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"},
+	"homecoming": {"bed": "{puppy} to bed.", "beside": "{puppy} beside.", "sit": "{puppy} sits.", "none": "{puppy} home."},
+	"card": {"title": "{puppy}'s walk", "continue": "Continue", "thanks": "Thanks", "back": "Back", "quit": "Quit"},
+	"thresholds": {"bond": 3.0, "confidence": 3.0, "social_comfort": 3.0, "energy": 3.0, "stress": 3.0},
+	"discoveries": [],
+	"npcs": [],
+	"reflection": {
+		"did": [
+			{"when": {"park": true}, "text": "Park rule."},
+			{"when": {}, "text": "Bad slot {nope}."}
+		],
+		"responded": [{"when": {}, "text": "Custom responded."}],
+		"changed": [{"when": {}, "text": "Custom changed."}],
+		"next": [{"when": {}, "text": "Custom next."}]
+	}
+}

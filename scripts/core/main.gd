@@ -59,9 +59,30 @@
 ##     director's `encounter_completed`), so it comes right after _install_encounters() and before
 ##     _install_opening() (which hands the opening flow to it). Idempotent. `get_audio_director()`.
 ##  9. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+## MENU only, day-flow T12 (design §9): `_install_day()` runs straight after `_install_encounters()`
+## (QUICK never installs it, so `get_day_flow()` is null there). It adds the day lane's `DayFlow` child
+## (scripts/day/day_flow.gd: the first exit, the end-of-walk prompt, the confirmed sequence and the end card),
+## bound to this Main's router, `ui`, `get_puppy` and encounter director, and connects `game_started` to its
+## `on_game_started` once (the playtime clock). Its `show_card` builds an `EndCard` child of Main. Idempotent.
 ##
-## Install order, exactly: `WindowFit.fit` -> `_install_dialogue()` -> `_install_npcs()` ->
-## `_install_encounters()` -> `_install_audio()` -> first `go_to`. opening-flow: keep this order when you replace
+## Return to the title (day-flow T17, design §10, MENU mode only, additive): `await return_to_title()` ends the game as a
+## fresh session. `request_return_to_title()` is its synchronous front door (the end card's "Back to the menu" needs an
+## answer at once): it runs the same checks and, when they pass, starts the return without awaiting it and returns true.
+## Both refuse (false, NOTHING changed, no signal) in QUICK mode, with no game running (no `game_started(true)` since the
+## last title), with a dialogue or choice open on the UI, with the pause menu open, while the router transitions, or while a
+## return already runs. Otherwise: `returning_to_title` (the session is still intact: audio may fade out), the input lock
+## `returning`, then `router.reset_session(callable)`, whose callable runs while the screen is black and in this order:
+## DayFlow.reset(), the OLD puppy detached, taken out of the tree and freed and a NEW one built by `_make_puppy()` (the same
+## code `_ready()` uses) and attached to the router, the debug overlay's puppy re-pointed, `returning` popped, then
+## `GameState.new_game()` (it clears every lock), then `OpeningFlow.reset_for_title(new puppy)` (which shows the title).
+## After the fade-in `returned_to_title` is emitted (the title is up, GameState fresh, no world, the puppy a new node).
+## It never touches AudioServer, a bus, a setting or a node this script did not make, and connects nothing on Events.
+## Holders of the puppy: the directors and DayFlow ask `get_puppy()` each time; OpeningFlow gets the new node from
+## reset_for_title; the overlay is re-pointed here.
+##
+## Install order, exactly (`_install_day()` only adds a call after the third install): `WindowFit.fit` ->
+## `_install_dialogue()` -> `_install_npcs()` -> `_install_encounters()` -> (MENU only) `_install_day()` ->
+## `_install_audio()` -> first `go_to`. opening-flow: keep this order when you replace
 ## _ready() (the encounter director must connect Events.scene_changed after the NpcDirector, and
 ## both before the first go_to; contract change, docs/lanes/encounter.md).
 ##
@@ -85,6 +106,8 @@ const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")
+const DayFlow := preload("res://scripts/day/day_flow.gd")
+const EndCard := preload("res://scripts/day/end_card.gd")
 const AudioDirector := preload("res://scripts/audio/audio_director.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
@@ -107,6 +130,14 @@ signal booted(ok: bool)
 ## Emitted after a game's first go_to finishes (`ok` is its result): the world is loaded and the
 ## player can act. QUICK fires it right after `booted`. MENU fires it after New Game's go_to.
 signal game_started(ok: bool)
+## Emitted once at the start of a return to the title (day-flow T17), the session still intact. audio-m1 may fade out.
+signal returning_to_title
+## Emitted once at the end of a return, after the fade-in: the title is up, GameState is fresh, the world, the player's
+## placement and the old puppy are gone (the puppy is a new node).
+signal returned_to_title
+
+## The input lock held for the whole of a return to the title (popped before GameState.new_game()).
+const LOCK_RETURNING: String = "returning"
 
 ## The router to drive. null = the `SceneRouter` autoload. Set before _ready (tests).
 var router: SceneRouterScript = null
@@ -128,8 +159,13 @@ var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
 var _encounter_director: EncounterDirector = null
 var _opening: OpeningFlow = null
+var _day: DayFlow = null
 var _audio_director: AudioDirector = null
 var _booted: bool = false
+## True from a `game_started(true)` until a completed return (see return_to_title).
+var _game_running: bool = false
+## True while a return to the title runs.
+var _returning: bool = false
 
 
 func _ready() -> void:
@@ -146,9 +182,8 @@ func _ready() -> void:
 	add_child(_world)
 	r.set_world_parent(_world)
 
-	_puppy = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as DogController
-	if mode == StartMode.QUICK:
-		_puppy.refresh_color(db)  # MENU: the opening flow does it once the puppy has been created
+	game_started.connect(_on_game_started)  # the "a game is running" marker of return_to_title (one connection, ever)
+	_puppy = _make_puppy(mode == StartMode.QUICK, db)
 	_puppy.attach_to_player(r)
 
 	if wants_overlay(mode, user_args):
@@ -161,6 +196,8 @@ func _ready() -> void:
 	_install_dialogue()
 	_install_npcs()
 	_install_encounters()
+	if mode == StartMode.MENU:
+		_install_day()
 	_install_audio()
 
 	if mode == StartMode.MENU:
@@ -176,6 +213,15 @@ func _ready() -> void:
 	_booted = true
 	booted.emit(ok)
 	game_started.emit(ok)
+
+
+## A new puppy node, outside the tree and not attached (day-flow T17: `_ready()`'s own lines, extracted unchanged).
+## `quick` (QUICK mode) refreshes its colors from `db`; MENU leaves that to the opening flow once the puppy has been created.
+func _make_puppy(quick: bool, db: ContentDB) -> DogController:
+	var puppy: DogController = (load(PUPPY_SCENE_PATH) as PackedScene).instantiate() as DogController
+	if quick:
+		puppy.refresh_color(db)  # MENU: the opening flow does it once the puppy has been created
+	return puppy
 
 
 ## The mode `_ready` runs for `requested` (see the header): AUTO becomes MENU only for the project's
@@ -275,6 +321,45 @@ func _install_encounters() -> void:
 	add_child(_encounter_director)
 
 
+## The DayFlow child added by _install_day() in MENU mode (null in QUICK mode, before _ready and once freed).
+func get_day_flow() -> DayFlow:
+	return _day if is_instance_valid(_day) else null
+
+
+## Adds the day lane's `DayFlow` child (day-flow T12), bound to get_router(), `ui` (null = the UI autoload),
+## `get_puppy` (a Callable, so DayFlow never caches the dog) and the encounter director, with a `show_card` that
+## builds an `EndCard` under this Main. `game_started` is connected to `on_game_started` once. MENU mode only
+## (called from _ready() right after _install_encounters()). Does nothing if it is already installed.
+func _install_day() -> void:
+	if get_day_flow() != null:
+		return
+	_day = DayFlow.new()
+	_day.name = "DayFlow"
+	_day.router = get_router()
+	_day.ui = ui
+	_day.puppy_getter = get_puppy
+	_day.encounter_director = get_encounter_director()
+	_day.show_card = _show_end_card
+	if not game_started.is_connected(_day.on_game_started):
+		game_started.connect(_day.on_game_started)
+	add_child(_day)
+
+
+## DayFlow's card hand-off: a fresh `EndCard` child of this Main, returned so DayFlow can free it on a reset. "Quit"
+## quits the tree; "Back to the menu" calls `request_return_to_title()` (true = the return started, the card frees itself).
+func _show_end_card(title: String, lines: Array[String]) -> EndCard:
+	var card: EndCard = EndCard.new()
+	var options: Dictionary = {
+		"quit": func() -> void: get_tree().quit(),
+		"return_to_title": func() -> bool: return request_return_to_title(),
+	}
+	if ui != null:
+		options["ui"] = ui
+	add_child(card)
+	card.show(title, lines, options)
+	return card
+
+
 ## The AudioDirector child added by _install_audio() (null before it ran).
 func get_audio_director() -> AudioDirector:
 	return _audio_director if is_instance_valid(_audio_director) else null
@@ -317,6 +402,81 @@ func _install_opening() -> void:
 		get_audio_director().bind_opening(_opening)  # audio-m1: title_shown resets the audio session
 		_opening.audio = get_audio_director()  # audio-m1 T9: what the Settings screen changes
 	add_child(_opening)
+
+
+func _on_game_started(ok: bool) -> void:
+	if ok:
+		_game_running = true
+
+
+## True while a return to the title runs.
+func is_returning_to_title() -> bool:
+	return _returning
+
+
+## True when a return to the title may start now (see the header): MENU mode, a game running, no return running, no
+## dialogue or choice open on the UI, the pause menu closed and the router idle. Pure: changes nothing.
+func can_return_to_title() -> bool:
+	if _opening == null or not is_instance_valid(_opening) or not _game_running or _returning:
+		return false
+	var u: Node = ui if ui != null and is_instance_valid(ui) else UI
+	if u.call("is_dialogue_open") == true or u.call("is_choice_open") == true:
+		return false
+	var pause: Node = _opening.get_pause_menu()
+	if pause != null and pause.is_open():
+		return false
+	return not get_router().is_transitioning()
+
+
+## The synchronous front door of return_to_title(): runs the same checks and, when they pass, starts the return WITHOUT
+## awaiting it and returns true (accepted: `returning_to_title` was already emitted). False = refused, nothing changed.
+func request_return_to_title() -> bool:
+	if not can_return_to_title():
+		return false
+	return_to_title()  # runs synchronously up to its first await (the checks, the signal, the lock, the fade start)
+	return true
+
+
+## Ends the game and shows the title again as a fresh session (see the header). A coroutine: `await return_to_title()`.
+## Returns true once `returned_to_title` was emitted, false (nothing changed) when refused.
+func return_to_title() -> bool:
+	if not can_return_to_title():
+		return false
+	_returning = true
+	returning_to_title.emit()
+	GameState.push_input_lock(LOCK_RETURNING)
+	var ok: bool = await get_router().reset_session(_reset_for_return)
+	if not ok:
+		if GameState.get_input_lock_reasons().has(LOCK_RETURNING):
+			GameState.pop_input_lock(LOCK_RETURNING)
+		_returning = false
+		return false
+	_game_running = false
+	_returning = false
+	returned_to_title.emit()
+	return true
+
+
+## What runs while the screen is black (see the header), synchronously and in this order.
+func _reset_for_return() -> void:
+	if get_day_flow() != null:
+		get_day_flow().reset()
+	var r: SceneRouterScript = get_router()
+	var old: DogController = get_puppy()
+	if old != null:
+		old.detach_from_player()
+		if old.get_parent() != null:
+			old.get_parent().remove_child(old)  # its GridMover vacates the grid before it is freed (D-020, D-021)
+		old.free()
+	_puppy = _make_puppy(false, null)
+	_puppy.attach_to_player(r)
+	if is_instance_valid(_overlay):
+		_overlay.puppy = _puppy
+	if GameState.get_input_lock_reasons().has(LOCK_RETURNING):
+		GameState.pop_input_lock(LOCK_RETURNING)  # before new_game(), which clears every lock
+	GameState.new_game()
+	if get_opening() != null:
+		get_opening().reset_for_title(_puppy)
 
 
 ## True once the first go_to has finished (successfully or not).

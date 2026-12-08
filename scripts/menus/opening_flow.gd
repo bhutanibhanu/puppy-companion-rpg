@@ -9,6 +9,12 @@
 ## `get_tree().quit()`; tests pass a recorder so the tree is never quit), `picker` (the temperament
 ## random source, `Callable(count) -> int`; default `default_picker`, a RandomNumberGenerator the node
 ## owns. The randomness lives HERE, in the node layer, never in NewGame (D-014, spec 08)).
+##
+## `reset_for_title(new_dog)` (day-flow T16, additive): the return to the title as a fresh session. It clears every
+## per-game field and the screens and panels, pops the locks this flow holds (once each), releases a hold this flow
+## took on the old puppy, disables the pause menu, resets the gates, takes the new puppy and shows the title. It
+## bumps a session counter, so a `begin_game` or goal coroutine still waiting from the old game does nothing when it
+## resumes. It never touches the audio director, the buses or the volume settings.
 ## Reference it as `const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")` (D-017).
 extends Node
 
@@ -31,6 +37,9 @@ const Leash := preload("res://scripts/puppy/leash.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
+## The reasons the Credits and Settings panels take themselves (assets/credits/credits_panel.gd, volume_panel.gd).
+const LOCK_CREDITS: String = "credits"
+const LOCK_SETTINGS: String = "settings"
 ## Held between the end of a home dialogue and the goal line, so nothing (the pause menu, a step) slips in.
 const LOCK_GOAL: String = "opening_goal"
 ## The dialogue that collects the leash (data/dialogue/house.json). Its end clips the leash onto the puppy.
@@ -84,6 +93,8 @@ var _beginning: bool = false
 var _goal_running: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
+## Bumped by reset_for_title: a coroutine of an older game that resumes with a stale value does nothing.
+var _session: int = 0
 
 
 func _init() -> void:
@@ -244,6 +255,50 @@ func show_title() -> void:
 	title_shown.emit()
 
 
+## Returns this flow to a clean title for a NEW game (day-flow T16): the caller (Main.return_to_title) has already
+## replaced the puppy with `new_dog` (null is tolerated) and called GameState.new_game(). It clears `_beginning`,
+## `_own_hold`, `_goal_running`, the creation state, the profile and the screens; closes an open Credits or Settings
+## panel through the panel's own close (so its lock is popped once); closes the pause menu if it is somehow open and
+## disables it (begin_game enables it again); pops `opening` and `opening_goal` if held (never a lock that is not
+## held); frees the first-meeting target and releases the hold THIS flow took on the OLD puppy, only if that puppy is
+## still valid; resets the gates; takes `new_dog`; and shows the title (which emits `title_shown`). Safe at any time
+## after `_ready` and repeatedly. It does not call GameState.new_game(), emits no `game_started`, and touches no
+## audio node, bus or setting. A begin_game or goal coroutine of the old game finds a stale session and does nothing.
+func reset_for_title(new_dog: Node) -> void:
+	_session += 1
+	_close_panel_for_reset(_credits, LOCK_CREDITS, _on_credits_closed)
+	_close_panel_for_reset(_settings, LOCK_SETTINGS, _on_settings_closed)
+	var pause: PauseMenu = get_pause_menu()
+	if pause != null:
+		pause.close()  # pops its own `pause` lock and restores the pause state, if it was open
+		pause.enabled = false
+	_end_meeting()  # the target on the OLD dog and the hold this flow took (a freed old dog is skipped)
+	_release_goal_lock()
+	_release_opening_lock()
+	_beginning = false
+	_own_hold = false
+	_goal_running = false
+	_creation = null
+	_profile = null
+	_clear_screen()
+	var gates: HomeGates = get_gates()
+	if gates != null:
+		gates.reset()
+	dog = new_dog
+	show_title()
+
+
+## Closes `panel` (a Credits or Settings panel, or a stale reference) through its own close, so `closed` runs
+## `handler`. The panel pops its lock when it closes: if something cleared the lock already (GameState.new_game),
+## it is pushed back first so the pop is exactly one and never of a lock that is not held.
+func _close_panel_for_reset(panel: Node, lock: String, handler: Callable) -> void:
+	if is_instance_valid(panel):
+		if bool(panel.call("is_open")) and not GameState.get_input_lock_reasons().has(lock):
+			GameState.push_input_lock(lock)
+		panel.call("close")  # emits `closed`, which runs the handler
+	handler.call()  # idempotent: frees a panel that was not open, clears a stale reference
+
+
 ## Hides the title (another screen takes over). The title keeps its state.
 func hide_title() -> void:
 	if get_title() == null:
@@ -312,6 +367,7 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	if _beginning:
 		return
 	_beginning = true
+	var session: int = _session
 	if _pause != null:
 		_pause.enabled = false
 	hide_title()
@@ -322,6 +378,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	if dog != null and dog.has_method("refresh_color"):
 		dog.call("refresh_color", content)
 	var ok: bool = await _router().call("go_to", HOUSE_SCENE, HOUSE_SPAWN)
+	if session != _session:
+		return  # reset_for_title ran meanwhile: that game is over, nothing of it is this flow's any more
 	if not ok:
 		push_error("OpeningFlow: could not enter %s/%s: %s" % [HOUSE_SCENE, HOUSE_SPAWN, _router().call("get_errors")])
 		_release_opening_lock()
@@ -333,6 +391,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", _player())
 	if not is_inside_tree():
 		return  # Main was freed during the intro: the world, the dog and this flow are gone, nothing to hand back
+	if session != _session:
+		return  # reset_for_title ran during the intro: it already popped the lock and cleared the flags
 	_release_opening_lock()
 	_beginning = false
 	if _pause != null:
@@ -404,18 +464,23 @@ func _check_goal() -> void:
 	if _goal_running or not HomeProgress.goal_ready():
 		return
 	_goal_running = true
+	var session: int = _session
 	GameState.push_input_lock(LOCK_GOAL)
 	await get_tree().process_frame
 	var guard: int = 0
-	while is_inside_tree() and bool(_ui().call("is_dialogue_open")) and guard < 60:
+	while is_inside_tree() and session == _session and bool(_ui().call("is_dialogue_open")) and guard < 60:
 		await get_tree().process_frame
 		guard += 1
+	if session != _session:
+		return  # reset_for_title ran meanwhile: it popped the lock and cleared the flag, the line never plays
 	# Mark it given only when it is about to play: a dialogue that stays open past the wait leaves the flag
 	# unset, so the next home dialogue's end tries again instead of losing the line for good.
 	var can_play: bool = is_inside_tree() and not bool(_ui().call("is_dialogue_open"))
 	if can_play:
 		GameState.set_flag(HomeProgress.GOAL_GIVEN_FLAG, true)
 		await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", _player())
+		if session != _session:
+			return  # reset_for_title ran during the line: a new game may hold this lock now, never pop it
 	_release_goal_lock()
 
 
