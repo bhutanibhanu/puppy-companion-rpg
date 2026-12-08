@@ -16,7 +16,7 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 - [x] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
 - [x] T8 — Emma's dialogue file and content tests
 - [x] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
-- [ ] T10 — Movie-mode capture and `visual-check.md`
+- [x] T10 — Movie-mode capture and `visual-check.md`
 - [ ] T11 — Docs: lanes.md, technical-design, lane notes, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -138,7 +138,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:**
   - A movie-mode probe SHALL show Emma and Cooper walking together, the "Hi again!" bubble, and the repeat dialogue after a declined run and an overwhelmed run; `visual-check.md` records what was seen and anything odd (for the owner's manual check).
 - **Tests:** none, it is the visual check.
-- **Status:** todo
+- **Status:** done
 
 ### T11 — Docs
 - **Goal:** the sync docs and contracts say what is built.
