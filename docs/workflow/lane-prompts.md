@@ -459,6 +459,23 @@ I approve design.md and progress.md, then you run uninterrupted with QA per CLAU
 - **Tracked before the final release:** OQ-D31, the following puppy hidden behind a player who walks down (puppy and art).
 - **Running the suite:** `python3 -I docs/features/opening-flow/verify_groups.py [group ...]` accepts a group only when its passed count equals the discovered `func test_` count ("0 passed, 0 failed" is invalid).
 
+## 2026-12-08 addendum and opening prompt: audio-m1 (menus now merged) and day-flow
+
+opening-flow is merged (PR #15), so audio-m1's menus exist: the Settings entry and the volume sliders go on the title and the pause menu together as a listed change in `scripts/menus/` (OQ-D30), and code that
+must run in both start modes waits for `game_started`, not `booted`. Send this addendum with the audio-m1 prompt above: `opening-flow is merged. Add the Settings entry and the volume sliders to the title and the pause menu as a listed change in scripts/menus/ (OQ-D30); wait for game_started, not booted; the pause menu holds the input lock "pause".`
+day-flow starts from the main checkout like the others (`git pull --ff-only origin main` first); at most three lane chats at once (npc-m3, audio-m1, day-flow).
+
+### day-flow (day lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: day-flow (day lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline day-flow: it creates ../puppy-companion-rpg-day-flow on feat/day-flow. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #10, §3 beats 4 and 5, §4 "Return and reflection", §5, §0, AC-9, AC-10 and AC-14), specs 06, 07, 08, 09, 10, 03 (§12), docs/workflow/lanes.md (the day row, §11 S9 and the leash paragraph), docs/GAME_DESIGN.md, docs/lanes/opening.md (read "For day-flow"), puppy.md ("play_homecoming" and the leash), npc.md (the memory API, WorldPhase), encounter.md ("tags are neutral facts, not scores") and world.md (walk.discovered.* and walk.arrived_park). Start design.md with the plan alignment line and repeat it in the PR.
+Scope (mvp-plan §3 beats 4 and 5, §4): the end-of-walk prompt when the player enters the house after the walk ("Done with the walk for today? Yes / Not yet"); when the outing is confirmed finished, call `Leash.detach()` and the puppy's `play_homecoming()` (spec 09), save the puppy's stats snapshot on leaving home, then show the end card: four specific lines from authored templates (what you did, how the puppy responded, what changed or became familiar, something to try next time), then "Thanks for playing". The world phase is written only through npc-m2's `WorldPhase.set_phase()` (03 §12). Build the reflection only from `GameState.encounters`, the flag `encounter.emma_cooper.tags`, NPC memory through its API, `walk.discovered.*` and `walk.arrived_park` flags, and your own stats snapshot: never from encounter internals. Tags are neutral facts, not scores (encounter.md). Handle a missing source gracefully (Mrs. Wilson, npc-m4, may not exist yet). Wording is handcrafted with personality and no stats shown; I review it in the PR. Measure natural playtime when the complete outing exists (06 §2.9).
+Interfaces: wait for `game_started`, not `booted`. `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `leash.attached` and `opening.goal_given` stay set for the whole outing, so do not clear them. The pause menu holds the lock "pause" and pauses the tree: nothing of yours runs through a pause. Never call `GameState.new_game()` while a dialogue or the pause menu is open. npc-m3 (running in parallel) changes Emma's data, her memory writes and her dialogue: read her through the npc API, build against fixtures where it has not merged, and merge main at every phase boundary; npc-m3 merges first.
+**Return to the title (OQ-D29):** "back to the menu" needs a core teardown (the router's persistent player and camera, the persistent puppy, the directors' per-world state and `GameState`) that has no API yet. In design.md, propose it as a listed contract change to scene_router.gd and main.gd (lanes.md §6) for my approval, as your LAST task. If I do not approve it, the end card offers Quit only. Do not build it unapproved.
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline day-flow.
+```
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the
