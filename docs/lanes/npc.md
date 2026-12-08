@@ -476,3 +476,37 @@ is "you politely said no" (a good outcome); "try next time" can offer the unchos
 - OQ-D100: a porch waypoint for the "sit on the porch" step (world lane, later). OQ-G60: the comfort numbers and the short-lived temperament
   emote (the puppy lane's recognition heart replaces it after a moment). OQ-G61: asking for and remembering the puppy's name.
 - The four npc-m1 cleanup items (npc-m2 backlog) stay open.
+
+## npc-m5: the conversation gate (PUBLISHED at plan time, 2026-12-08; for home-actions / L4)
+
+Plan alignment: mvp-plan @ 88919da · serves AC-8, AC-10, AC-11 · polish pass lane 2 (spec 11). Design: `docs/features/npc-m5/design.md`.
+Decision ids D-190..D-193, A-125..A-129; questions OQ-D125, OQ-G62. **Status: planned, not built.** The names below are final unless the
+coordination reviewer's plan answer changes them; a change after merge is a contract change (lanes.md §6).
+
+**What it is.** `NpcConversationGate` (`scripts/npc/npc_conversation_gate.gd`, RefCounted, no autoload, no RNG). One per
+`NpcDirector`; reach it with `Main.get_npc_director().get_conversation_gate()` (null before `_ready`). It decides one thing:
+may an ambient NPC greeting bubble start now?
+
+**Query (read-only, use this from other lanes):** `is_conversation_active() -> bool`, `get_phase() -> int`
+(`OPEN`, `BLOCKED`, `GRACE`, `SPACING`), `get_holds() -> PackedStringArray`.
+
+**What counts as a conversation** (all read from existing core queries; nothing in `scripts/core/` changes):
+1. `is_dialogue_open()` on the UI facade the NPCs use (any dialogue or choice menu).
+2. An input-lock reason in `{"dialogue", "choice", "encounter"}` (`GameState.get_input_lock_reasons()`). `scene_transition`,
+   `returning` and pause are NOT conversations.
+3. A live NPC with `Interactable.is_busy()` or `NpcActor.is_controlled()` (the whole Emma encounter, not only its locked moments).
+4. An external hold: `hold(owner: String)` / `release(owner: String)`, a SET of owners (same idea as input locks, D-018: a double hold is
+   one, one release frees it, releasing an unheld owner warns and changes nothing). **L4 use:** call `hold("home_actions")` for the
+   duration of an outdoor choreography that is not a dialogue (a social approach, the leash sequence outdoors) so no NPC greeting pops
+   up mid-sequence, and `release` it in the same place that pops the input lock; `reset()` (called on every scene change) clears all
+   holds, so a cancelled or interrupted sequence cannot leave the gate stuck. Nothing else about NPC behavior changes.
+
+**Behavior L4 can rely on:** while active, no NPC greeting bubble starts and a suppressed greeting is NOT consumed (no cooldown, still
+armed); a notice bubble already showing on a non-speaker is removed. After a conversation: a 1.5 s grace window, then at most ONE
+greeting (the nearest eligible NPC); the other eligible NPCs forfeit it (spent, no cooldown) and greet again only after the player
+leaves their radius and comes back, so there is no stale backlog. NPCs keep walking throughout (no freeze). Never gated: the speaker's
+own dialogue, the E cue, puppy/Cooper reaction bubbles (they do not go through the NPC routine), the encounter's own lines.
+
+**Additive changes to existing npc contracts:** `NpcRoutine.tick` accepts optional ctx keys `greeting` (`GREET_ALLOW` default,
+`GREET_HOLD`, `GREET_FORFEIT`) and `quiet`; `wants_greeting(cell, player)` and `end_notice()` are new. `NpcActor.gate` (null = old
+behavior). `NpcDirector.get_conversation_gate()`. With none of these used, every behavior is exactly as in npc-m4.
