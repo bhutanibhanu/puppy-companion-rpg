@@ -127,3 +127,38 @@ tests must stay green unchanged unless the change is listed. No other lane's pat
 
 NPC routes, art, home actions, reflection (the other spec 11 lanes); encounter zoom (OQ-D7); `project.godot`; the indoor framing
 decision itself (spec 10).
+
+## 8. Plan approval R9b (2026-12-08, coordination reviewer): binding conditions
+
+Recorded verbatim in substance from `reply-coord-R9b-plan-camera-fix-1415.json`; they amend sections 3–5 and `progress.md`.
+
+1. Sequence stays reproduce → instrument → supported root cause → minimal fix → identical before/after. H1/H2/H3 stay
+   hypotheses. **No whole-pixel compensation just because the view is odd-sized**: fix only the demonstrated mechanism. If the
+   evidence contradicts all hypotheses or needs other product paths/settings, report the bounded finding (NEEDS_DECISION).
+2. **Frame ↔ state alignment:** each captured frame is matched to the transform/state that actually rendered it (log at the
+   render boundary, `RenderingServer.frame_pre_draw`, with a sequence number that maps to the movie frame index), not a
+   process-frame row taken before the tween/camera update. Transforms logged with enough precision (`%.6f`) and their coordinate
+   space stated. At zoom 2/3 the rendered pixel grid is assessed through the complete zoom/stretch transform (canvas origin in
+   viewport pixels), not by requiring integral world coordinates. Stability is asserted only on the clamped axis; free-axis
+   following/no-lag and map/indoor framing are preserved.
+3. **Tool:** refuses frame/PTS mismatches **and** uninformative or ambiguous regions (flat strip, tied best shifts, low
+   confidence) instead of reporting zero shake; ROIs are stable textured background inside the game picture, away from actors,
+   bubbles and recording UI; both-axis synthetic checks; exact repeats are not independent observations but their PTS span counts
+   in a pop's duration. Owner 6× recordings use `--scale 6`; logical movie frames use scale 1 (never 6). Raw evidence and source
+   timing are referenced.
+4. **WindowFit in movie mode:** `WindowFit.fit()` skips `--write-movie` runs, so a default movie capture does not prove the normal
+   5× fit. Log actual sizes; for the default-window matrix case either inspect a normal non-movie launch or configure the
+   equivalent size and label it an **emulation**. BEFORE/AFTER use identical configuration, timeline and frame rate, logging
+   native dimensions, drawable view, zoom and stretch.
+5. If movie mode cannot reach the native below-notch fullscreen configuration, bounded diagnosis may continue at the closest
+   precisely logged configuration that reproduces the mechanism, but it is **not** silently A2/A4. Try another capture/log method
+   at native fullscreen first; if still impossible, report exactly what is reproduced, fixed and unverified. The lane does not
+   claim the recorded fullscreen bug closed on emulation alone. No owner display sign-off is implied.
+6. Scope: `follow_camera.gd`; `window_fit.gd` only if proved necessary; named core tests; diagnostic/docs paths. No
+   `project.godot`, base resolution, scaling/filter/snap settings, standalone camera, smoothing, NPC or art edits. Named callers'
+   checks preserved; any genuinely necessary test expectation change is listed, never a weakened assertion. Regression checks
+   fail on the unfixed mechanism where possible; actual-frame evidence carries the rendered claim where headless can't.
+7. Lease, 120 s per-process budget, usage checkpoints and both QA reviewers stay. **The full name-verified bounded suite runs
+   before every commit** (CLAUDE.md); new tests + group 1 are for iteration only. All exact-method-verified groups, boot and the
+   capture matrix before `/ship`; the exact integrated candidate goes to pre-merge approval. Matrix rows not exercised are
+   recorded honestly; a simulated resize is not a mouse-drag claim.

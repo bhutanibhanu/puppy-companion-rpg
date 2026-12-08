@@ -1,7 +1,7 @@
 # Progress: camera-fix
 
-_Plan written 2026-12-08 from design.md · 9 tasks · milestone mode after the coordination plan answer (R-plan): each task is
-committed once verified (CLAUDE.md "Pipeline in this project"). Nothing is built before that answer._
+_Plan written 2026-12-08 from design.md · 9 tasks · approved by the coordination reviewer (R9b, 2026-12-08) with the binding
+conditions in design.md §8, folded into the tasks below · milestone mode: each task is committed once verified._
 
 ## Task list
 - [ ] T1 — Measurement tool `docs/workflow/shake_measure.py` with correct decoded-frame/PTS handling
@@ -23,8 +23,8 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   (exit 75 `LEASE_BUSY` = wait and retry, never a failure). `guard-check.sh` before each task and every 30 minutes.
 - **Suite:** the five CLAUDE.md groups, one leased process each, each log checked with
   `python3 -I docs/workflow/suite_groups.py verify . <i> <log>` (name-verified; "0 passed" or a count mismatch is a failure).
-  Before each code commit: the new/changed tests plus group 1 (`tests/core/`, `tests/world/`, `tests/art/` live there); the
-  whole five groups + boot smoke before the fix commit (T6, core change) and at T9/ship.
+  **Before every commit: all five groups, name-verified** (CLAUDE.md; R9b condition 7, no waiver). New tests + group 1 are
+  for iteration only. Boot smoke when scenes or boot code change, before the fix commit (T6) and before `/ship`.
   `docs/workflow/export-check.sh --check-groups-only` after any test file is added.
 - **Captures:** read `docs/workflow/seeing-the-game.md` first; no `--headless` with `--write-movie`; a new folder per attempt
   under `/Users/ray/dev/puppy-companion-camera-fix-scratch/` (outside the repo, never `rm -rf`); `frame_check.gd` must say OK
@@ -61,7 +61,12 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
     position) with their duration from PTS; plus a summary (decoded frames, duplicates, distinct frames, events per axis, pops,
     a net-pan total so a real camera pan is visible as a pan, not as pops).
   - `--self-test` builds synthetic gray frames in memory (a still sequence, a 1-px pop for one frame, a 1-px pop for two
-    frames, a steady pan, duplicates, a mismatched PTS list) and exits 0 only if each is classified correctly.
+    frames, both axes, a steady pan, duplicates, a mismatched PTS list, a flat/uninformative strip, a periodic strip with tied
+    shifts) and exits 0 only if each is classified correctly.
+  - (R9b-3) Refuses (non-zero exit, named reason) frame/PTS mismatches and uninformative or ambiguous ROIs (low texture, tied
+    best shifts, low confidence margin) instead of reporting zero; each event carries a confidence margin. Duplicates are not
+    independent observations, but their PTS span counts in a pop's duration. `--scale` is the measured scale of the source
+    (6 for the owner's recordings, 1 for movie frames; never 6 on logical captures).
 - **Tests:** `python3 -I docs/workflow/shake_measure.py --self-test` → exit 0 (recorded in the commit message). No Godot run.
 - **Status:** todo
 
@@ -95,8 +100,14 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
     `root.size`, `root.get_visible_rect().size`, `root.get_final_transform()`, `root.get_stretch_transform()`,
     `root.content_scale_factor`, camera current?, zoom, limits, camera global position, `get_screen_center_position()`,
     canvas-transform origin (`%.6f`) and its renderer snap `floor(o + 0.5)`, player position and cell, scene id.
-  - Runs windowed at the default size first as a sanity check: frame_check OK, the log shows 480×270 at 5×, the frames show
-    the neighborhood with the player moving.
+  - (R9b-2) Frame ↔ state alignment: rows are written at the render boundary (`RenderingServer.frame_pre_draw`, after the
+    tween and camera updates of that frame) with a sequence number equal to the movie frame index; the header states each
+    value's coordinate space (window px, viewport px, world px). A short check run proves the mapping (a known input frame and
+    the first moved frame agree between log and PNGs).
+  - (R9b-4) `WindowFit.fit()` skips movie runs, so the probe's `default` sets the window to the size the fit would choose and
+    the log labels it **emulation**; a normal non-movie launch is inspected separately where that matrix case needs it.
+  - Sanity run at the emulated default size: frame_check OK, the log shows the actual sizes and scale, the frames show the
+    neighborhood with the player moving.
 - **Tests:** a run per above (leased, not headless); frame_check OK; frames looked at. No suite test for a probe.
 - **Status:** todo
 
@@ -111,7 +122,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The tool on the movie frames finds the one-game-pixel jumps (or finds none, which is reported as such and escalated:
     the reproduction would then not match the recording).
   - Each measured jump frame is matched to its log row (canvas origin, snapped origin, camera position, limits).
-  - If movie mode cannot reach fullscreen or the recorded view size: stop (NEEDS_DECISION) with the logged sizes.
+  - (R9b-5) If movie mode cannot reach native below-notch fullscreen: try another capture/log method at native fullscreen
+    first; bounded diagnosis may continue at the closest precisely logged configuration that reproduces the mechanism, but it is
+    labelled and never counted as A2/A4. If native remains impossible, report exactly what is reproduced, fixed and unverified.
 - **Tests:** frame_check OK; jump frames opened and looked at.
 - **Status:** todo
 
@@ -142,6 +155,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
     (budgeted awaits): the snapped canvas origin on a clamped axis never changes; on the free axis the player's snapped screen
     position stays fixed (no lag, D-023) and the view pans by the player's whole-pixel movement; at zoom 2 (the house rule)
     the same holds.
+  - (R9b-1/2/6) Only the demonstrated mechanism is fixed (no odd-size compensation without proof); at zoom 2/3 stability is
+    judged on the rendered grid (canvas origin in viewport px through the whole zoom transform); assertions only on the clamped
+    axis; any necessary change to an existing test expectation is listed, never weakened.
   - Fix: the smallest change at the cause; public API names and meanings unchanged (a new static helper allowed);
     smoothing stays off; no `_process` positioning; integer scaling and nearest filtering untouched.
   - All existing camera tests (`tests/core/test_display_fill.gd`, `test_scene_router.gd`, `test_session_reset.gd`,
@@ -167,7 +183,8 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T6
 - **Files:** `docs/features/camera-fix/evidence/matrix.md`.
 - **Acceptance:** one row per case with the command, the logged view size/scale, the tool result and the log-origin result:
-  north, west and east edges (fullscreen); stops and reversals at the south edge (from T7); default window (5×, 480×270);
+  north, west and east edges (fullscreen); stops and reversals at the south edge (from T7); default window (5×, 480×270,
+  labelled emulation in movie mode, plus a normal non-movie launch whose logged window size shows the real fit, R9b-4);
   a 16:10 window (e.g. 2880×1800 → 480×300); a dragged odd size (window set by the probe, e.g. 2500×1501); a fullscreen toggle
   mid-walk in the neighborhood (limits follow the resize, no jump outside the resize frame itself); house → neighborhood →
   house through the doors with a walk at the house's edges at 2× (framing unchanged: compare to a before frame).
