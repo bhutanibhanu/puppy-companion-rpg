@@ -1,0 +1,22 @@
+{
+	"_note": "discoveries: entries 1 (bad id), 2 (duplicate id), 3 (missing hint), 4 (not an object) are bad; entries 0 and 5 are good. npcs: entries 1 (not snake_case), 2 (duplicate), 3 (not a string) are bad.",
+	"prompt": {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"},
+	"homecoming": {"bed": "{puppy} to bed.", "beside": "{puppy} beside.", "sit": "{puppy} sits.", "none": "{puppy} home."},
+	"card": {"title": "{puppy}'s walk", "continue": "Continue", "thanks": "Thanks", "back": "Back", "quit": "Quit"},
+	"thresholds": {"bond": 3.0, "confidence": 3.0, "social_comfort": 3.0, "energy": 3.0, "stress": 3.0},
+	"discoveries": [
+		{"id": "hedgehog", "name": "a hedgehog", "hint": "Hint one."},
+		{"id": "Bad Id", "name": "x", "hint": "y"},
+		{"id": "hedgehog", "name": "a duplicate", "hint": "dup"},
+		{"id": "cat", "name": "a cat"},
+		"junk",
+		{"id": "frog", "name": "a frog", "hint": "Hint two."}
+	],
+	"npcs": ["emma", "Mrs Wilson", "emma", 3, "mrs_wilson"],
+	"reflection": {
+		"did": [{"when": {}, "text": "Custom did."}],
+		"responded": [{"when": {}, "text": "Custom responded."}],
+		"changed": [{"when": {}, "text": "Custom changed."}],
+		"next": [{"when": {}, "text": "Custom next."}]
+	}
+}

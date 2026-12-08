@@ -1,0 +1,26 @@
+{
+	"_note": "did: two good rules (indices 0 and 6) and a final catch-all (7) among six bad rules (1 unknown when key, 2 bad when value, 3 unknown slot, 4 empty text, 5 not an object, 8 bad delta stat). responded: does not end in an empty when. changed: list missing. next: not a list.",
+	"prompt": {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"},
+	"homecoming": {"bed": "{puppy} to bed.", "beside": "{puppy} beside.", "sit": "{puppy} sits.", "none": "{puppy} home."},
+	"card": {"title": "{puppy}'s walk", "continue": "Continue", "thanks": "Thanks", "back": "Back", "quit": "Quit"},
+	"thresholds": {"bond": 3.0, "confidence": 3.0, "social_comfort": 3.0, "energy": 3.0, "stress": 3.0},
+	"discoveries": [],
+	"npcs": [],
+	"reflection": {
+		"did": [
+			{"when": {"outcome": "DECLINED"}, "text": "Good rule one for {puppy}."},
+			{"when": {"temperament": "curious"}, "text": "Unknown when key."},
+			{"when": {"discoveries": "many"}, "text": "Bad when value."},
+			{"when": {}, "text": "Unknown slot {pet} here."},
+			{"when": {"park": true}, "text": ""},
+			"not a rule",
+			{"when": {"park": true}, "text": "Good rule two with {found}."},
+			{"when": {}, "text": "Final catch-all."},
+			{"when": {"delta": {"mood": "up"}}, "text": "Bad delta stat."}
+		],
+		"responded": [
+			{"when": {"home": "bed"}, "text": "Only a bed rule."}
+		],
+		"next": "not a list"
+	}
+}

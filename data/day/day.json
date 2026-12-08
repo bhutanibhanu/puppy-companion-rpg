@@ -1,0 +1,52 @@
+{
+	"_note": "Day lane wording and rules (day-flow, loaded by scripts/day/day_data.gd, D-027). Provisional, handwritten, for owner review. Any key starting with an underscore is a comment. Text slots: {puppy}, {found}, {missing_hint} in reflection rules; homecoming lines and the card title allow {puppy}; the prompt and the other card texts allow none.",
+	"prompt": {
+		"question": "Done with the walk for today?",
+		"yes": "Yes",
+		"not_yet": "Not yet"
+	},
+	"homecoming": {
+		"bed": "{puppy} wanders over to its bed and settles in to rest.",
+		"beside": "{puppy} curls up near you.",
+		"sit": "{puppy} sits down beside you, happy to be home.",
+		"none": "{puppy} is home with you."
+	},
+	"card": {
+		"title": "{puppy}'s first walk",
+		"continue": "Continue",
+		"thanks": "Thanks for playing",
+		"back": "Back to the menu",
+		"quit": "Quit"
+	},
+	"thresholds": {
+		"_note": "A stat change of at least this much (up or down) counts as up or down on the card, anything smaller counts as the same.",
+		"bond": 3.0,
+		"confidence": 3.0,
+		"social_comfort": 3.0,
+		"energy": 3.0,
+		"stress": 3.0
+	},
+	"discoveries": [
+		{"id": "hedgehog", "name": "a hedgehog", "hint": "Something prickly is curled up in a front yard, just west of the path."},
+		{"id": "cat", "name": "a cat", "hint": "Someone is watching the street from the crosswalk."},
+		{"id": "duckling", "name": "a duckling", "hint": "Something small is paddling on the east side of the pond."},
+		{"id": "frog", "name": "a frog", "hint": "Something is sitting very still on the west side of the pond."},
+		{"id": "bunny", "name": "a bunny", "hint": "Something soft is tucked beside the flower bed near the east path."}
+	],
+	"npcs": ["emma", "mrs_wilson"],
+	"reflection": {
+		"_note": "Fallback rules only for now (one per line, empty when). The authored wording and the specific rules are task T6. A list must always end with an empty-when rule.",
+		"did": [
+			{"when": {}, "text": "You took {puppy} out for a walk around the neighborhood."}
+		],
+		"responded": [
+			{"when": {}, "text": "{puppy} came home with you."}
+		],
+		"changed": [
+			{"when": {}, "text": "A calm first walk is a fine start."}
+		],
+		"next": [
+			{"when": {}, "text": "Next time, try a different route and see what changes."}
+		]
+	}
+}
