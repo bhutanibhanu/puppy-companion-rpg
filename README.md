@@ -37,8 +37,10 @@ Headless runs are wrapped in `perl -e 'alarm 120; exec @ARGV'` because headless 
 hung in this environment, and macOS has no `timeout` (exit 142 = timed out).
 
 ```sh
-# Full suite (exit 0 = all passed). Add `-- <path-substring>` to run only matching files.
-perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+# The whole suite is about 125 s, over the 120 s alarm, so run it in bounded groups (exit 0 = all passed in each; 142 = timeout).
+# Add `-- <path-substring> ...` to choose files. Groups (see CLAUDE.md Commands): tests/puppy/, tests/encounter/, tests/npc/,
+# and tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/. Example for one group:
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd -- tests/puppy/
 # Boot smoke: exit 0 and no ERROR lines
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
 ```

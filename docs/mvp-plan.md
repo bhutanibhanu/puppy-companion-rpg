@@ -202,7 +202,7 @@ its opening prompt (`docs/workflow/lane-prompts.md`). **art-pass-1 jumps the que
 | 2 | `npc-m2` | npc | §4 NPC memory, Emma's speed, cooldown check (PD-5), serialization tests (07 §1) | step 0 | AC-8, AC-11 |
 | ★ | `art-pass-1` | art | §6 art per spec 05, the house backdrop and the 2× indoor trial per PD-1, E2. **Delivered** (PR #8 import proof, PR #12 art integration, merged 2026-12-07). Follow-ups tracked, not blocking: Corgi and Beagle silhouettes (OQ-D25), the table visuals (OQ-D23), the balloon size (OQ-D24), the real 16:10 check (OQ-D26) and the export check (exports-e1). | PD-6 and PD-1 settled. | AC-11, AC-12, AC-13 |
 | — | `camera-fix` | integrator | **Deferred** (07 §2). Reopens only if the southern shake (R3) recurs in playtesting. | the shake recurs | AC-11 |
-| 4 | `exports-e1` | integrator | Export templates installed (the folder is empty today), `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build | Slice A | AC-13 |
+| 4 | `exports-e1` | integrator | Export templates installed, `export_presets.cfg` (macOS + single-threaded web, OQ-D3), a Slice A build. **Delivered** (PR #14): E1 and E2 pass as development builds. The final build is re-verified after the remaining gameplay lanes merge (R8); signing and the bundle id are OQ-D40; CI is deferred (OQ-D5). | Slice A | AC-13 |
 | 5 | `puppy-m2` | puppy | §4 Puppy behavior, the leash helper (PD-4, settled) | npc-m2 (familiarity); PD-4 at design | AC-2, AC-9 |
 | 6 | `opening-flow` | opening | Beat 1. Leash `attach()` is its last task. Draws the temperament once (spec 08) and addresses the hidden-puppy first spawn (OQ-D22). **Ready**: puppy-m2 is merged and PD-4 is settled. | puppy-m2 (merged) | AC-1, AC-2, AC-3, AC-4 |
 | 7 | `npc-m3` | npc | Emma & Cooper integration (S6–S7) | encounter, npc-m2 | AC-8 |
@@ -338,6 +338,7 @@ The PR description repeats the line.
 ## 12. Done so far (details in DEV_STATUS)
 
 foundation (PR #1), dialogue-m1 (PR #2), puppy-m1 (PR #3), world-m1 (PR #4), npc-m1 (PR #5),
-display-fill (PR #6), npc-m2 (PR #7), art-pass-1 PR 1, the import proof (PR #8) and encounter-emma-cooper (PR #9,
-Slice A) are merged. art-pass-1 PR 2 is in progress. Before 2026-11-16 this file held a 15-milestone list for a
+display-fill (PR #6), npc-m2 (PR #7), art-pass-1 PR 1, the import proof (PR #8), encounter-emma-cooper (PR #9,
+Slice A), world-m2 (PR #10), puppy-m2 (PR #11), art-pass-1 PR 2, the art integration (PR #12) and exports-e1 (PR #14, the
+E1 and E2 development-build checks) are merged. opening-flow (PR #15) is in review. Before 2026-11-16 this file held a 15-milestone list for a
 15–20-minute first day. §7 replaces it. npc-m5 (background residents) is future work.
