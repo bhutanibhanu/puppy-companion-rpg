@@ -381,14 +381,15 @@ func test_main_installs_the_npc_director_while_it_lives() -> void:
 	assert_eq(main.get_children().filter(func(n: Node) -> bool: return n.get_script() == NpcDirector).size(), 1,
 			"one director")
 
-	# Outside: exactly one Emma, spawned by Main's director into the neighborhood's Actors.
+	# Outside: exactly one Emma and (npc-m4) one Mrs. Wilson, spawned by Main's director into the neighborhood's Actors.
 	assert_true(await router.go_to("neighborhood", "from_house"), "went outside")
 	_inject_ui(router, ui)
 	var npcs: Array = director.call("get_npcs")
-	assert_eq(npcs.size(), 1, "one NPC outside")
-	var emma: Node = npcs[0]
-	assert_eq(emma.call("get_npc_id"), "emma")
-	assert_eq(emma.get_parent(), router.get_world().get_node("Actors"))
+	var ids: Array = npcs.map(func(n: Node) -> String: return str(n.call("get_npc_id")))
+	ids.sort()
+	assert_eq(ids, ["emma", "mrs_wilson"], "Emma and Mrs. Wilson outside, one each")
+	for npc: Node in npcs:
+		assert_eq(npc.get_parent(), router.get_world().get_node("Actors"))
 	assert_true(main.get_puppy().is_inside_tree(), "the puppy came outside too")
 	Events.scene_changed.disconnect(on_scene_changed)
 
