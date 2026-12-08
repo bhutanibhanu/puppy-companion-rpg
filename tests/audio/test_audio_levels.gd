@@ -5,19 +5,16 @@ const AudioLevels := preload("res://scripts/audio/audio_levels.gd")
 
 var _paths: Array[String] = []
 
-
 func _temp_path(tag: String) -> String:
 	var path: String = "user://audio_levels_test_%s_%d.cfg" % [tag, Time.get_ticks_usec()]
 	_paths.append(path)
 	return path
 
-
-func after_each() -> void:
+func _cleanup() -> void:
 	for path: String in _paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_paths.clear()
-
 
 func _restore_buses(music_db: float, sfx_db: float, music_mute: bool, sfx_mute: bool) -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), music_db)
@@ -25,13 +22,11 @@ func _restore_buses(music_db: float, sfx_db: float, music_mute: bool, sfx_mute: 
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), music_mute)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), sfx_mute)
 
-
 func test_db_for_the_designed_levels() -> void:
 	assert_eq(AudioLevels.db_for(0), AudioLevels.MUTE_DB)
 	assert_true(absf(AudioLevels.db_for(10)) < 0.0001, "level 10 is 0 dB")
 	assert_true(absf(AudioLevels.db_for(7) - (-6.2)) < 0.05, "level 7 is about -6.2 dB: %f" % AudioLevels.db_for(7))
 	assert_true(absf(AudioLevels.db_for(1) - (-40.0)) < 0.001, "level 1 is -40 dB: %f" % AudioLevels.db_for(1))
-
 
 func test_db_for_is_monotonic_and_clamps() -> void:
 	var last: float = AudioLevels.db_for(0)
@@ -42,7 +37,6 @@ func test_db_for_is_monotonic_and_clamps() -> void:
 	assert_eq(AudioLevels.db_for(-5), AudioLevels.db_for(0))
 	assert_eq(AudioLevels.db_for(99), AudioLevels.db_for(10))
 
-
 func test_defaults_and_unknown_channels() -> void:
 	var levels := AudioLevels.new()
 	assert_eq(levels.get_level("music"), AudioLevels.DEFAULT_LEVEL)
@@ -51,7 +45,6 @@ func test_defaults_and_unknown_channels() -> void:
 	assert_eq(levels.step("master", 1), -1)
 	assert_eq(AudioLevels.bus_for("master"), "")
 	assert_false(levels.apply_channel("master"))
-
 
 func test_step_and_set_clamp_to_the_range() -> void:
 	var levels := AudioLevels.new()
@@ -63,7 +56,6 @@ func test_step_and_set_clamp_to_the_range() -> void:
 	assert_eq(levels.step("sfx", -1), 0)
 	assert_eq(levels.step("sfx", 1), 1)
 	assert_eq(levels.get_level("music"), 10, "the other channel is untouched")
-
 
 func test_apply_moves_only_the_named_bus() -> void:
 	var music: int = AudioServer.get_bus_index("Music")
@@ -87,12 +79,10 @@ func test_apply_moves_only_the_named_bus() -> void:
 	assert_false(AudioServer.is_bus_mute(music), "a level above 0 unmutes")
 	_restore_buses(saved_music, saved_sfx, saved_mm, saved_sm)
 
-
 func test_apply_to_a_missing_bus_reports_and_changes_nothing() -> void:
 	var before: float = AudioServer.get_bus_volume_db(0)
 	assert_false(AudioLevels.apply("NoSuchBus", 5))
 	assert_eq(AudioServer.get_bus_volume_db(0), before)
-
 
 func test_apply_all_sets_both_buses_from_the_levels() -> void:
 	var music: int = AudioServer.get_bus_index("Music")
@@ -109,7 +99,6 @@ func test_apply_all_sets_both_buses_from_the_levels() -> void:
 	assert_true(absf(AudioServer.get_bus_volume_db(sfx) - AudioLevels.db_for(9)) < 0.0001)
 	_restore_buses(saved_music, saved_sfx, saved_mm, saved_sm)
 
-
 func test_save_and_load_round_trip() -> void:
 	var path: String = _temp_path("round")
 	var levels := AudioLevels.new()
@@ -121,7 +110,7 @@ func test_save_and_load_round_trip() -> void:
 	assert_eq(loaded.get_level("music"), 3)
 	assert_eq(loaded.get_level("sfx"), 10)
 	assert_eq(loaded.get_errors().size(), 0)
-
+	_cleanup()
 
 func test_a_missing_file_gives_the_defaults_without_an_error() -> void:
 	var levels := AudioLevels.new()
@@ -129,7 +118,7 @@ func test_a_missing_file_gives_the_defaults_without_an_error() -> void:
 	assert_true(levels.load_from(_temp_path("missing")))
 	assert_eq(levels.get_level("music"), AudioLevels.DEFAULT_LEVEL)
 	assert_eq(levels.get_errors().size(), 0)
-
+	_cleanup()
 
 func test_an_empty_file_gives_the_defaults_and_a_message() -> void:
 	var path: String = _temp_path("empty")
@@ -141,7 +130,7 @@ func test_an_empty_file_gives_the_defaults_and_a_message() -> void:
 	assert_eq(levels.get_level("sfx"), AudioLevels.DEFAULT_LEVEL)
 	assert_eq(levels.get_errors().size(), 1)
 	assert_has(levels.get_errors()[0], path)
-
+	_cleanup()
 
 func test_a_corrupt_file_gives_the_defaults_and_a_message() -> void:
 	var path: String = _temp_path("corrupt")
@@ -152,7 +141,7 @@ func test_a_corrupt_file_gives_the_defaults_and_a_message() -> void:
 	assert_false(levels.load_from(path))
 	assert_eq(levels.get_level("music"), AudioLevels.DEFAULT_LEVEL)
 	assert_true(levels.get_errors().size() >= 1)
-
+	_cleanup()
 
 func test_a_bad_value_is_skipped_alone() -> void:
 	var path: String = _temp_path("badvalue")
@@ -166,7 +155,7 @@ func test_a_bad_value_is_skipped_alone() -> void:
 	assert_eq(levels.get_level("sfx"), 4, "the good one is read")
 	assert_eq(levels.get_errors().size(), 1)
 	assert_has(levels.get_errors()[0], "music_level")
-
+	_cleanup()
 
 func test_a_non_integer_value_is_rejected() -> void:
 	var path: String = _temp_path("string")
@@ -177,7 +166,7 @@ func test_a_non_integer_value_is_rejected() -> void:
 	assert_false(levels.load_from(path))
 	assert_eq(levels.get_level("music"), AudioLevels.DEFAULT_LEVEL)
 	assert_eq(levels.get_errors().size(), 1)
-
+	_cleanup()
 
 func test_save_to_an_unwritable_path_reports() -> void:
 	var levels := AudioLevels.new()
