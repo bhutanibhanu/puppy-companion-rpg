@@ -108,8 +108,10 @@ func test_shipped_file_exposes_every_part() -> void:
 	assert_eq(names, ["a hedgehog", "a cat", "a duckling", "a frog", "a bunny"] as Array[String])
 	assert_eq(data.get_npc_ids(), ["emma", "mrs_wilson"] as Array[String])
 	for line: String in DayData.LINES:
-		assert_eq(data.get_rules(line).size(), 1, line + " holds only its fallback rule for now")
-		assert_eq(data.get_rules(line)[0]["text"], DayData.FALLBACK_TEXTS[line])
+		var rules: Array[Dictionary] = data.get_rules(line)
+		assert_true(rules.size() > 1, line + " holds the authored rules (T6) before its fallback")
+		assert_eq(rules[-1]["when"], {}, line + " ends in an empty-when rule")
+		assert_false(String(rules[-1]["text"]).is_empty(), line + " fallback has text")
 
 
 func test_shipped_hints_have_no_digits() -> void:
@@ -240,11 +242,11 @@ func test_underscore_keys_are_comments_everywhere() -> void:
 	raw["prompt"]["_why"] = 5
 	raw["discoveries"][0]["_x"] = true
 	raw["reflection"]["_y"] = []
-	raw["reflection"]["did"][0]["_z"] = "note"
-	raw["reflection"]["did"][0]["when"]["_w"] = "note"
+	raw["reflection"]["did"][-1]["_z"] = "note"
+	raw["reflection"]["did"][-1]["when"]["_w"] = "note"
 	var data: DayData = DayData.from_data(raw)
 	assert_eq(data.get_errors().size(), 0, str(data.get_errors()))
-	assert_eq(data.get_rules("did")[0]["when"], {}, "a comment key inside when is dropped, so the rule still counts as empty")
+	assert_eq(data.get_rules("did")[-1]["when"], {}, "a comment key inside when is dropped, so the rule still counts as empty")
 
 
 func test_bad_discovery_and_npc_entries_skip_only_themselves() -> void:
@@ -456,12 +458,15 @@ func test_accessors_return_copies() -> void:
 	npcs.append("zed")
 	assert_eq(data.get_npc_ids(), ["emma", "mrs_wilson"] as Array[String])
 	var rules: Array[Dictionary] = data.get_rules("did")
+	var count: int = rules.size()
+	var first_text: String = rules[0]["text"]
+	var first_when: Dictionary = rules[0]["when"].duplicate(true)
 	rules[0]["text"] = "changed"
 	rules[0]["when"]["park"] = true
 	rules.clear()
-	assert_eq(data.get_rules("did").size(), 1)
-	assert_eq(data.get_rules("did")[0]["text"], DayData.FALLBACK_TEXTS["did"])
-	assert_eq(data.get_rules("did")[0]["when"], {})
+	assert_eq(data.get_rules("did").size(), count)
+	assert_eq(data.get_rules("did")[0]["text"], first_text)
+	assert_eq(data.get_rules("did")[0]["when"], first_when)
 	var errors: PackedStringArray = data.get_errors()
 	errors.append("x")
 	assert_eq(data.get_errors().size(), 0)
@@ -481,9 +486,11 @@ func test_accessors_return_copies_of_the_builtin_fallbacks_too() -> void:
 func test_loaded_rules_do_not_alias_the_source_dictionary() -> void:
 	var raw: Dictionary = _shipped()
 	var data: DayData = DayData.from_data(raw)
+	var before: String = data.get_rules("did")[0]["text"]
 	raw["reflection"]["did"][0]["text"] = "mutated after load"
 	raw["discoveries"][0]["name"] = "mutated after load"
-	assert_eq(data.get_rules("did")[0]["text"], DayData.FALLBACK_TEXTS["did"])
+	assert_eq(data.get_rules("did")[0]["text"], before)
+	assert_true(before != "mutated after load")
 	assert_eq(data.get_discoveries()[0]["name"], "a hedgehog")
 
 
