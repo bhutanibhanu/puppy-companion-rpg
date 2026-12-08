@@ -340,10 +340,15 @@ func test_walk_cadence_is_read_from_the_dogs_mover() -> void:
 	var mover: GridMover = dog.get_mover()
 	mover.step_time = 0.30
 	mover.step_started.emit(Vector2i.ZERO, Vector2i.RIGHT)
-	visual.advance(0.149)
+	assert_eq(visual.get_frame_count(), 6, "the dog's six-frame walk")
+	# art-quality T4 (D-201): one walk cycle spans two steps, so six frames over two 0.30 s steps = 0.10 s each
+	# (it was two frames per step, 0.15 s, so the cycle spanned three steps).
+	visual.advance(0.099)
 	assert_eq(visual.get_col(), 0)
 	visual.advance(0.002)
-	assert_eq(visual.get_col(), 1, "a 0.30 s step: a frame every 0.15 s")
+	assert_eq(visual.get_col(), 1, "a 0.30 s step: a frame every 0.10 s")
+	visual.advance(0.2)
+	assert_eq(visual.get_col(), 3, "half the cycle at the end of the first step")
 	dog.free()
 
 

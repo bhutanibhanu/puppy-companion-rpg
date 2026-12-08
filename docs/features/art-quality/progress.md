@@ -56,7 +56,7 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
   status file names it for the coordinator to relay.
 - **Tests:** none (doc).
 
-### T4. The walk cycle rule and per-frame holds in `visual.gd` — [ ]
+### T4. The walk cycle rule and per-frame holds in `visual.gd` — [x] (D-201; also the scene-change signal-order fix found in T1: the walk stops only when the mover is not moving)
 - **Do:** replace `FRAMES_PER_STEP` with "one walk cycle spans two steps" (`frame_s = 2 * step_time / frame_count`, read at each
   `step_started` as now); allow `frame_times[pose]` to be an Array of per-frame seconds; header comment and `docs/visual-direction.md` §3 updated.
   D-201 row (`planned (art-quality)`).

@@ -774,6 +774,17 @@ preset or fur selection, or fallback behaviour. The creation screens are untouch
 the swatch, against the laid-out panel content rect. Capture through the real menus (before vs after, the
 character and the Beagle): `docs/features/art-quality/captures/t2/`.
 
+### T4 (2026-12-08): the walk cycle rule and per-frame holds (D-201)
+
+`assets/actors/visual.gd`: one walk cycle spans two steps at any frame count, so a walk frame shows
+`2 * step_time / frames` seconds. 4-frame sheets are unchanged (`step_time / 2`). **Every 6-frame dog walk is now
+`step_time / 3`** (was `/ 2`, a cycle over three steps): all breeds, both furs each, Cooper and the fallback. An
+8-frame walk is `step_time / 4`. `frame_times[pose]` may be an array of per-frame holds, validated with a 0.2 s
+fallback and a bounded loop for a large `dt`. The outdoor "glide in the idle pose" bug is fixed: after a scene change
+the player controller's `step_finished` handler ran before the Visual's and started the next step inside the signal.
+The Visual now stops the walk only when the mover is not moving. Tests: `tests/art/test_visual.gd` (8 new) and
+`test_dog_visual.gd` (the dog cadence at 0.30 s is now 0.10 s per frame). `docs/visual-direction.md` §3 updated.
+
 ### For home-actions (art-quality proposal, 2026-12-08)
 
 **Status: proposal, awaiting L4's agreement. The final sheet format is published after it** (R8 condition 5, R9c 6).
