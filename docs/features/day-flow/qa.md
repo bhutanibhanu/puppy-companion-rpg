@@ -33,3 +33,11 @@ Non-blocking: handoff file count (fixed, see above); `suite_groups.py` compares 
 Targeted: the day group 369 passed (was 366, +2 phase tests, +1 null-puppy test), then all five groups again: 1763, 62, 350, 159, 369 = 2703, boot smoke 0 `ERROR`. Codex re-reads only the fix diff
 (below, appended when it answers). Both fixes are inside the day lane (`scripts/day/`, `data/day/`, `tests/day/`), none touches `scripts/core/`, a lanes.md seam, saved data or another lane's paths, so
 the verifier is not re-run on the whole diff.
+
+### Codex, fix diff only: SHIP, no blockers
+The next-tick recheck closes blocker 1 in the real order; the existing phase guard prevents lowering or a second change; the unsupported emotion is gone from the shipped data and the built-in fallback, with
+the literal assertions updated. Non-blocking, left as follow-ups: the reset test (`test_reset_drops_a_pending_phase_recheck`) would also pass on the old code (it has no pending recheck to clear), and the
+null-puppy test (`test_no_puppy_at_all_gives_an_empty_name_and_no_deltas`) goes through `collect`'s own puppy handling and an incomplete snapshot, so it does not isolate the new guard.
+
+### Result after round 1
+Sonnet verifier SHIP (whole lane diff), Codex SHIP (fix diff, after NO_SHIP on two blockers that are fixed). One fix round used of two. Phase set to `approved`.
