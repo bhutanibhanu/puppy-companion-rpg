@@ -11,7 +11,7 @@
 ## swap runs in the real order: Emma's tree_exiting tears the controller down (`scene_changed`, the
 ## router is transitioning), Cooper (a plain DogController) is released from the grid, the old world
 ## comes back, Emma re-registers herself (D-038), the router re-places the player and the puppy, and the
-## CooperKeeper puts Cooper back beside Emma one frame later. Recording that Cooper stayed off the grid
+## CompanionKeeper puts Cooper back beside Emma one frame later. Recording that Cooper stayed off the grid
 ## is a FAILURE here, not a result.
 ##
 ## Acceptance (progress.md T20, the rollback and the router-swap lines) -> test:
@@ -22,7 +22,7 @@
 ##   Emma back on the grid on her routine, not controlled, not stuck interacting
 ##        -> _assert_restored (grid, is_controlled, Interactable busy) + Flow.assert_routine_runs
 ##   Cooper back on the grid as her bound follower, not held
-##        -> _assert_restored (has_actor, follow leader, is_held), test_cooper_keeper_*
+##        -> _assert_restored (has_actor, follow leader, is_held), test_companion_keeper_*
 ##   puppy placed and released, following the player; no "encounter" lock; swap partner restored
 ##        -> _assert_restored
 ##   the player able to move and to talk to Emma normally; camera back on the player at zoom 1
@@ -35,8 +35,8 @@ const EncounterDirector := preload("res://scripts/encounter/encounter_director.g
 const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
 const EncounterFixture := preload("res://tests/encounter/encounter_fixture.gd")
 const Flow := preload("res://tests/encounter/encounter_flow.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
-const CooperKeeper := preload("res://scripts/encounter/cooper_keeper.gd")
+const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
+const CompanionKeeper := preload("res://scripts/npc/companion_keeper.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
@@ -124,9 +124,9 @@ func _assert_restored(f: Dictionary, d: EncounterDirector, reasons: Array[String
 	assert_true(cooper.follow.is_follower_placed(), label + ": ... and placed")
 	assert_true(WorldGrid.manhattan(grid.get_cell(cooper), grid.get_cell(emma)) <= cooper.follow.leash_max,
 			label + ": ... within his leash of Emma")
-	assert_eq(TempCooper.find(f["world"]), cooper, label + ": still exactly one Cooper")
+	assert_eq(NpcCompanion.find(f["world"], "Cooper"), cooper, label + ": still exactly one Cooper")
 	assert_eq(_cooper_count(f["world"]), 1, label + ": one Cooper node")
-	assert_eq(cooper.get_node(CooperKeeper.NODE_NAME).get_errors(), PackedStringArray(), label + ": no keeper error")
+	assert_eq(cooper.get_node(CompanionKeeper.NODE_NAME).get_errors(), PackedStringArray(), label + ": no keeper error")
 	# The puppy: placed, released, following the player. The player's swap partner is back.
 	assert_true(puppy.get_mover().get_grid() == grid and grid.has_actor(puppy), label + ": the puppy is on the grid")
 	assert_false(puppy.is_held(), label + ": the puppy is not held")
@@ -251,16 +251,16 @@ func test_a_successful_swap_mid_encounter_restores_everything_and_records_nothin
 	await Flow.end(f, d)
 
 
-# --- The CooperKeeper on its own -------------------------------------------------------------------------------
+# --- The CompanionKeeper on its own -------------------------------------------------------------------------------
 
-func test_cooper_keeper_is_idempotent_and_never_errors_when_emma_or_cooper_is_freed() -> void:
+func test_companion_keeper_is_idempotent_and_never_errors_when_emma_or_cooper_is_freed() -> void:
 	var f: Dictionary = await EncounterFixture.build(self)
 	assert_true(f["ok"], "fixture built")
 	var cooper: Node = f["cooper"]
-	var keeper: Node = cooper.get_node_or_null(CooperKeeper.NODE_NAME)
-	assert_true(keeper != null, "TempCooper.spawn attached a keeper")
-	assert_true(CooperKeeper.attach(cooper, f["emma"]) == keeper, "attach again returns the same keeper")
-	assert_eq(cooper.get_children().filter(func(n: Node) -> bool: return n.get_script() == CooperKeeper).size(), 1,
+	var keeper: Node = cooper.get_node_or_null(CompanionKeeper.NODE_NAME)
+	assert_true(keeper != null, "NpcCompanion.spawn attached a keeper")
+	assert_true(CompanionKeeper.attach(cooper, f["emma"]) == keeper, "attach again returns the same keeper")
+	assert_eq(cooper.get_children().filter(func(n: Node) -> bool: return n.get_script() == CompanionKeeper).size(), 1,
 			"one keeper")
 	# Re-entering while already on a grid changes nothing.
 	var grid: WorldGrid = f["grid"]

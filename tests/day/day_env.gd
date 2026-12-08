@@ -23,7 +23,6 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const GridMover := preload("res://scripts/core/grid_mover.gd")
 const GridPath := preload("res://scripts/npc/grid_path.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
 const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
 
 const HOUSE_ABOVE_DOOR: Vector2i = Vector2i(6, 8)
@@ -370,7 +369,7 @@ func fixture() -> Dictionary:
 	return {
 		"ui": env.ui, "router": env.router, "world": world, "grid": world.call("get_grid"),
 		"player": env.player, "player_mover": env.player.get_mover(), "puppy": puppy(),
-		"emma": emma(), "cooper": TempCooper.find(world),
+		"emma": emma(), "cooper": emma().get_companion(),  # npc-m3: Cooper is Emma's companion
 	}
 
 

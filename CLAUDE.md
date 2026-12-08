@@ -184,10 +184,14 @@ so a lane can stop at any point. Resume with `cd ../puppy-companion-rpg-<slug> &
 then `/pipeline`. Use `/checkpoint` only when stopping mid-task with uncommitted work.
 Cross-lane "later" items go in `REMINDERS.md` via `/reminder` (untracked, main checkout).
 
-**Seeing the game:** headless runs render nothing. To look at frames, use movie mode:
-`--write-movie <scratch>/f.png --fixed-fps 30 --max-fps 30`, with an `extends SceneTree`
-probe script for scripted input via `Input.parse_input_event`. `--max-fps` keeps real-time
-speed.
+**Seeing the game (read [`docs/workflow/seeing-the-game.md`](docs/workflow/seeing-the-game.md)
+before any capture; black windows have cost the owner time repeatedly):** headless runs render
+nothing. Copy the template `docs/workflow/capture_probe.gd`, run it **without `--headless`**
+(`--write-movie <scratch>/capN/f.png --fixed-fps 30 --max-fps 30 --quit-after N`, a new folder
+per attempt, never `rm -rf`), and check the frames with `docs/workflow/frame_check.gd` before
+using or reporting them. Never `preload()` a game scene at the top of a `-s` probe (autoloads
+aren't registered yet, so the window stays empty), and ignore the first 20 frames (the
+SceneRouter fade). If frames are still empty after two tries, stop and report it.
 
 ## Sync docs (GitHub ↔ design conversation)
 

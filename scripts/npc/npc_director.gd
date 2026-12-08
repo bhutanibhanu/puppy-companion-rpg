@@ -17,6 +17,10 @@
 ##           instance (setting the same one again adds nothing). They are not push_error'ed
 ##           again: NpcDB already did.
 ##
+## Memory wiring (npc-m3, D-112): _ready adds an NpcMemoryWiring child (scripts/npc/npc_memory_wiring.gd) that registers
+## the `npc` rules, fills the dialogue director's DB, records `met`, syncs the encounter to Emma's memory and sets her
+## "Hi again!" bubble. It is safe when this director is standalone or injected (see that header).
+##
 ## Signals: _enter_tree connects Events.scene_changed, _exit_tree disconnects it.
 ## _on_scene_changed(scene_id): acts only while get_router().is_transitioning() (SceneRouter emits
 ##   scene_changed during its own transition, after placing the player and before the fade-in),
@@ -49,6 +53,9 @@
 ##     set its ui, add it to the world's Actors, place_on(grid, cell, facing). Facing = the
 ##     waypoint's "face" (up/down/left/right) when set, else DOWN. place_on fails -> the instance
 ##     is freed (the one case the director frees an NPC), error, skipped.
+##  5b. After step 6, a def with a `companion` (npc-m3, S6) gets him: NpcCompanion.spawn puts the NPC-mode dog beside her as
+##     her bound follower (one per world) and tells her actor (NpcActor.get_companion()). A failed companion
+##     spawn is one error here and she stays spawned without him.
 ##  6. watch(the player's GridMover) when `world` is the router's current world (its player
 ##     exists then; get_player() is never called otherwise, so no player is created). Otherwise
 ##     the NPC watches nothing.
@@ -73,6 +80,8 @@ extends Node
 const NpcDB := preload("res://scripts/npc/npc_db.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const GridPath := preload("res://scripts/npc/grid_path.gd")
+const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
+const NpcMemoryWiring := preload("res://scripts/npc/npc_memory_wiring.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NPC_SCENE_PATH: String = "res://scenes/actors/npc/npc.tscn"
@@ -94,6 +103,10 @@ var db: NpcDB = null:
 var _npcs: Array = []  # every NPC spawned (pruned of freed ones by get_npcs())
 var _errors: PackedStringArray = []
 var _forwarded_dbs: Dictionary[int, bool] = {}  # instance ids of the NpcDBs already forwarded
+
+
+func _ready() -> void:
+	NpcMemoryWiring.attach(self)  # npc-m3: the dialogue DB, `met`, the encounter's memory record, "Hi again!"
 
 
 func _enter_tree() -> void:
@@ -167,6 +180,12 @@ func spawn_for(scene_id: String, world: Node) -> Array:
 			continue
 		if watched != null:
 			npc.watch(watched)
+		var companion: Variant = def.get("companion")
+		if companion is Dictionary and not (companion as Dictionary).is_empty():
+			# S6: her dog, beside her, bound as her follower. A failure leaves her spawned without him.
+			if NpcCompanion.spawn(world, npc, companion) == null:
+				_error(npc_id, scene_id, "companion '%s' could not be spawned (see the log); spawned without him"
+						% str((companion as Dictionary).get("name", "?")))
 		_npcs.append(npc)
 		spawned.append(npc)
 	return spawned

@@ -540,3 +540,12 @@ follow the code and `DECISIONS.md` where they differ:
   generated `placeholder_tiles.png` and its tool.
 - Commands use the full binary path and the perl alarm wrapper. The world camera already has
   map limits (D-023), so world-m1 adds only the focus/zoom helper.
+
+## 2026-12-08 overnight: npc-m4 (Mrs. Wilson), launched by the overnight coordinator
+
+Scope and binding conditions approved in coordination review R3 (`/Users/ray/dev/puppy-companion-coordination/req-R3-npc-m4-scope.md`,
+`reply-coord-R3-npc-m4-scope-0215.json`); the worker prompt is `/Users/ray/dev/puppy-companion-coordination/workers/npc-m4.prompt`.
+Summary: Mrs. Wilson (`mrs_wilson`), a brief petting scene on the route (slow approach / sniff first / politely decline, declining is a
+valid boundary), one completed introduction per outing under a stable event id, at most +1 Bond and +1 Confidence once for genuinely
+comfortable petting, a remembered repeat line, her outcome ids published for day-flow's reflection, npc lane paths only. Reserved ids
+D-160..D-179, A-100..A-119, OQ-D100..OQ-D119, OQ-G60 onward.

@@ -16,7 +16,7 @@ const GameStateScript := preload("res://scripts/core/game_state.gd")
 const ID: String = "emma_cooper"
 const FLAG: String = "encounter.emma_cooper.tags"
 const DECLINE: String = "No thanks, let's give them space"
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const STATS: Array[String] = ["bond", "confidence", "social_comfort", "energy", "stress"]
 
 ## The outcome table of design §6.4 (provisional numbers).
@@ -328,12 +328,15 @@ func test_emma_talks_normally_after_completion_and_no_stat_changes() -> void:
 	assert_true(c.is_torn_down())
 	assert_false(f["emma"].has_talk_override(), "the talk override is cleared")
 	var snapshot: Dictionary = GameState.to_dict()
+	snapshot.erase("npcs")  # npc-m3: the NpcDirector's wiring records `met` in Emma's memory when a talk ends
 	EncounterFixture.press_e(f)
 	assert_true(ui.is_dialogue_open(), "E opened her dialogue")
 	assert_eq(ui.get_current_line().get("text"), NORMAL_LINE, "her normal line")
 	await EncounterFixture.drive_ui(self, ui, [], func() -> bool: return not ui.is_dialogue_open())
 	assert_false(ui.is_dialogue_open(), "the normal talk closed")
-	assert_eq(GameState.to_dict(), snapshot, "the repeat talk changed nothing")
+	var after: Dictionary = GameState.to_dict()
+	after.erase("npcs")
+	assert_eq(after, snapshot, "the repeat talk changed nothing but her memory (no stat, flag or encounter)")
 	assert_false(f["emma"].is_controlled(), "Emma is free")
 	_assert_no_lock()
 	await _end(f, c)

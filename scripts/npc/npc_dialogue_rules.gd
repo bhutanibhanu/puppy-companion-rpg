@@ -52,6 +52,7 @@
 ##                                 apply time. A rejected interaction writes nothing, records the
 ##                                 reason in memory.get_errors(), and the applier reports
 ##                                 applied = false.
+##                                 The dictionary may carry NpcMemory's optional `resolves` (npc-m3, D-111).
 ## The body must be a Dictionary with `npc` (a valid id) plus EXACTLY ONE of acknowledge / met /
 ## interaction. A missing selector, two selectors, a malformed `npc`, a wrong-typed value or an
 ## unknown key fails validation with a message naming the field.

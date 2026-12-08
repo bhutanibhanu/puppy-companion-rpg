@@ -26,11 +26,11 @@
 ##
 ## build_for_current_world() -> bool: true when a live controller exists afterwards. world = the
 ## router's world, Emma = npc_director.get_npc(db.get_npc_id()). Already completed
-## (state.is_encounter_completed) builds NOTHING: no controller, no override, no Cooper. Emma
+## (state.is_encounter_completed) builds NOTHING: no controller, no override (Cooper stays: he is Emma's). Emma
 ## missing retries ONCE on the next process frame (the world must still be the same and the director
 ## still in the tree), so the install order of the NpcDirector does not matter; the call itself
-## returns false then. Otherwise it spawns Cooper (TempCooper, one per world; a null result is an
-## error and builds nothing), creates an EncounterController as a child of THIS director (never under
+## returns false then. Otherwise it takes Cooper from Emma (`emma.get_companion()`: the NPC lane spawns
+## and binds him with her, npc-m3 S6; none is an error and builds nothing), creates an EncounterController as a child of THIS director (never under
 ## the world), calls setup, forwards its `completed` and watches its `teardown_done`. A live
 ## controller makes a second call a no-op (true).
 ## Cancellation: a controller that tears down with reason "cancelled" while the encounter is not
@@ -39,7 +39,7 @@
 ## "world_detached" while the encounter is not completed (T20) waits, polling process frames within
 ## SWAP_WAIT_S, until the router is no longer transitioning. When the router's world is then the
 ## SAME world as at teardown and Emma is valid, in the tree and placed (and Cooper is back on the grid:
-## the CooperKeeper puts him back), it replaces the controller, so the encounter is available again
+## the npc lane's CompanionKeeper puts him back), it replaces the controller, so the encounter is available again
 ## after a FAILED swap that the router rolled back. A swap that succeeded changed the world (the old
 ## one is freed), so nothing is rebuilt there (scene_changed builds for the neighborhood itself).
 ## "completed", "world_freed" and "controller_freed" rebuild nothing.
@@ -61,7 +61,6 @@ extends Node
 const Self := preload("res://scripts/encounter/encounter_director.gd")
 const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
 const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
 const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 
 ## The scene Emma lives in (data/npcs/emma.json "scene"; the encounter data has no scene key).
@@ -192,10 +191,9 @@ func _build(world: Node, emma: Node, encounter: EncounterDB) -> bool:
 	if puppy_node == null:
 		_error("no puppy to build the encounter with")
 		return false
-	var cooper_existed: bool = TempCooper.find(world) != null
-	var cooper: Node = TempCooper.spawn(world, emma, encounter)
+	var cooper: Node = _companion_of(emma)
 	if cooper == null:
-		_error("Cooper could not be spawned; no encounter in this world")
+		_error("Emma has no companion (Cooper); no encounter in this world")
 		return false
 	var r: Node = get_router()
 	var controller: EncounterController = EncounterController.new()
@@ -209,9 +207,7 @@ func _build(world: Node, emma: Node, encounter: EncounterDB) -> bool:
 	if not controller.setup(args):
 		_error("the controller setup failed")
 		remove_child(controller)
-		controller.free()
-		if not cooper_existed and is_instance_valid(cooper):
-			cooper.free()  # this build spawned him: free() vacates the grid, no dog without a controller
+		controller.free()  # Cooper is Emma's, not ours: he stays where he is
 		return false
 	controller.completed.connect(_on_controller_completed)
 	controller.teardown_done.connect(_on_controller_teardown.bind(controller))
@@ -248,6 +244,13 @@ func _find_emma(npc_id: String) -> Node:
 	if emma is Node and is_instance_valid(emma) and not (emma as Node).is_queued_for_deletion():
 		return emma
 	return null
+
+
+## Emma's companion dog (Cooper), or null.
+func _companion_of(emma: Node) -> Node:
+	if emma == null or not is_instance_valid(emma) or not emma.has_method("get_companion"):
+		return null
+	return emma.call("get_companion")
 
 
 func _npc_director() -> Node:
@@ -346,9 +349,9 @@ func _rebuild_after_swap(old: EncounterController) -> void:
 		return
 	if _state().call("is_encounter_completed", get_db().get_encounter_id()):
 		return
-	# The keeper (CooperKeeper) re-registers Cooper a frame after the world re-enters the tree.
+	# The npc lane's CompanionKeeper re-registers Cooper a frame after the world re-enters the tree.
 	var cooper_ready: Callable = func() -> bool:
-		var dog: Node = TempCooper.find(world)
+		var dog: Node = _companion_of(emma)
 		return dog != null and dog.call("get_mover").get_grid() != null
 	while not cooper_ready.call() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
