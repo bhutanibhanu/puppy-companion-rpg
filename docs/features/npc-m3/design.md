@@ -2,7 +2,7 @@
 
 Plan alignment: mvp-plan @ 275bf29 · serves AC-8, AC-7, AC-11 · beats 3 · pending: PD-2 (item 4 only: Emma's repeat meeting reduced to one line; see §9, D2)
 
-_Lane: npc (queue #7). Branch `feat/npc-m3`. Written 2026-12-07 on `main` at `275bf29` (`origin/main`, fetched). Required reading
+_**Approved by the owner 2026-12-07 with the amendments in §9a** (the recovered-outcome approach changed: §4). Lane: npc (queue #7). Branch `feat/npc-m3`. Written 2026-12-07 on `main` at `275bf29` (`origin/main`, fetched). Required reading
 done: CLAUDE.md, mvp-plan (all), specs 02 (§8–§11), 03, 06–10, lanes.md (§3, §4, §6, §10, §11), GAME_DESIGN, `docs/lanes/npc.md`,
 `encounter.md`, `dialogue.md`, and the code listed in §2. Scoping used the owner's brief instead of a `/grill` interview: scope,
 non-goals and the stop conditions are already fixed there, so the open points are in §9 for the checkpoint._
@@ -22,7 +22,7 @@ yet (`DECISIONS.md` on both ends at D-098).
 
 **Not in scope (kept, per the brief):** the encounter's control and talk-override API (S3, S4); Emma's 0.30 s pace and notice
 radius 2; the 8 s cooldown from the greeting bubble (PD-5, D-046); D-074 (a completed encounter silences the *invitation* bubble).
-I do not write the world phase (day-flow, through `WorldPhase`), the puppy's temperament, or any stat. I do not edit menus,
+I do not write the world phase (day-flow, through `WorldPhase`; `LATER_WALK` on encounter completion is day-flow's, and I add no phase-based route change in this slice), the puppy's temperament, or any stat. I do not edit menus,
 `main.gd`, `scripts/core/`, `project.godot`, the leash, the dialogue lane's `data/dialogue/` or `scripts/dialogue/`, or Main's
 install order. Mrs. Wilson is npc-m4.
 
@@ -105,19 +105,27 @@ and the tag array from `encounter_completed` (or, in the sync path below, `GameS
 | `CALM_OBSERVATION` | calm | none | met / met | watched from a distance, stayed comfortable |
 | `SUCCESSFUL_INTERVENTION` | calm | none | met / met | uneasy, the player acted in time |
 | `DECLINED` | calm | **never** | unchanged | a boundary: no progress, no penalty, never a concern (A-025) |
-| `OVERWHELMED` | stressful | `puppy_overwhelmed` | met / met | genuine distress; never `comfortable` (A-020) |
+| `OVERWHELMED` | stressful | `puppy_overwhelmed` (also in `resolves` when `recovered`) | met / met | genuine distress; never `comfortable` (A-020) |
 
-- **`OVERWHELMED` + `recovered`:** npc-m2 resolves a concern only on a *later* calm or positive interaction. To honour "resolved
-  by `recovered`" (encounter.md) the mapping writes two records in the one completion: first the stressful one that opens the
-  concern, then a calm record (`event_id` `emma_cooper.recovered`, same `OVERWHELMED` outcome, tone calm) that resolves it. Emma's
-  first repeat line is then the **recovery** line (plan §4 priority 2), once. Without `recovered` the concern stays open and the
-  first repeat line is the **check-in** (priority 1). Both are tested.
+- **`OVERWHELMED` + `recovered` (amended by the owner): ONE interaction per encounter.** No second, calm record: that would
+  count two interactions for one encounter and a calm record resolves *every* open concern, including unrelated ones. Instead
+  npc-m2's `record_interaction` gets the smallest NPC-owned extension (documented in the `npc_memory.gd` header, `npc.md`
+  and D-111): an optional key **`resolves: Array[String]`** (snake_case concern ids). The named concerns are set to
+  `{status: resolved, acknowledged: false}` **in the same single store** as the rest of the interaction. Rules: each named
+  concern must be the interaction's own `concern` or one already open, otherwise the whole call is rejected (all-or-nothing,
+  nothing written); unnamed concerns are never touched; a boundary tag is still never a concern; tone stays whatever the caller
+  sends. The mapping sends `{outcome: "OVERWHELMED", tone: "stressful", concern: "puppy_overwhelmed", resolves:
+  ["puppy_overwhelmed"]}` when the tags hold `recovered`, so `last_outcome` stays the actual outcome, `interactions` goes up by
+  one, and Emma's first repeat line is the **recovery** line (plan §4 priority 2), once. Without `recovered` the concern stays open
+  and the first repeat line is the **check-in** (priority 1). Existing calls (no `resolves`) behave exactly as before.
+  Tests: the extension on its own (opened and resolved together, resolving an already-open concern, an unknown or unrelated
+  concern rejected, others untouched, replay no-op, JSON round trip), then the mapping and the two dialogue variants.
 - **Tags:** the encounter's 13 tags are valid memory tags as they are. I add two boundary tags from spec 03 §4 so the
   "boundary is never a concern" vocabulary is real: `greeting_declined_politely` when the tags hold `declined_politely`, and
   `requested_more_space` when they hold `stepped_back` (the player *asked for* more room; the player did not step back).
   `learned_*` tags are not written: Emma never asks the names in this encounter, so her lines never use `{puppy}` or `{player}`.
 - **`event_id` = the encounter id** `emma_cooper`. A replay is a rejected no-op in npc-m2, so a re-sent signal, a re-run of the
-  sync, or a second visit cannot record twice.
+  sync, a second visit or a state restored by `from_dict` cannot record twice (tested for every path).
 
 **When it runs.** One entry point, `NpcEncounterMemory.sync(memory, state, npc_id, encounter_id)`: if the encounter is completed
 in `state` and Emma's record does not list it in `completed`, record it from the stored outcome and the stored tags flag. It runs
@@ -133,6 +141,11 @@ A new Node, `scripts/npc/npc_memory_wiring.gd`, is created as a child of `NpcDir
 It owns one `NpcMemory` (injectable, default `NpcMemory.new()`), and everything below. Injectables for tests: `memory`, `state`,
 `dialogue_director`, `encounter_director`, `npc_db`.
 
+0. **Safe standalone, safe to tear down.** Every outside object is looked up defensively: a standalone or test-injected
+   `NpcDirector` (parent without `get_dialogue_director`, no parent, an injected or freed director) never errors and never
+   overwrites a DB someone else assigned. Every connection (`Events.dialogue_ended`, `Events.scene_changed`, the encounter
+   director's `encounter_completed`) is made once, is disconnected in `_exit_tree`, and is also dropped if the encounter director
+   it was made on is freed; a test frees the wiring, the encounter director and Main and checks no connection is left.
 1. **Rules and DB.** Build a `DialogueRules`, `NpcDialogueRules.register(rules, memory)`, build one `DialogueDB` from every
    `data/dialogue/*.json` **plus** `data/npcs/dialogue/*.json`, loaded with those rules (`load_files`, sorted). Assign it to
    `get_parent().get_parent().get_dialogue_director().db` while that is still null, i.e. before the director's own lazy default
@@ -152,8 +165,8 @@ D-074 stays: a completed encounter silences the invitation bubble. On top of it,
 Emma's notice bubble to a short `repeat_notice_bubble` string from her data (`"Hi again!"`), through the existing
 `NpcActor.set_notice_bubble`. Ordering: the encounter director silences her on `scene_changed` after the `NpcDirector` ran, so the
 wiring applies the bubble one process frame later and a test pins that it wins. It is data, one key (`repeat_notice_bubble`, an
-optional `NpcDB` String), and removing the key removes the bubble. The cooldown, notice radius and "one greeting per approach"
-are untouched.
+optional `NpcDB` String), and removing the key removes the bubble. The first-meeting invitation never replays (only the short string is ever used after completion). The cooldown, notice radius,
+"one greeting per approach" and the contextual E cue are untouched.
 
 ### 5.3 Emma's dialogue (the part you review)
 
@@ -195,6 +208,7 @@ mentions distress, kindly, with the recovery acknowledged. No pronoun for the pu
 | `scripts/encounter/encounter_director.gd` | `_build` and `_rebuild_after_swap` use `emma.get_companion()`; spawner and keeper preloads and header text removed | S6 | encounter |
 | `scripts/encounter/encounter_test.gd` | Cooper found through Emma's companion instead of an `Actors` scan (only if the scan breaks; otherwise untouched) | S6 | encounter |
 | `tests/encounter/` | `test_temp_cooper.gd` deleted (ported to `tests/npc/`); fixture, `test_director`, `test_rollback`, `test_cleanup`, `test_encounter_test_scene` updated | S6 | encounter |
+| `scripts/npc/npc_memory.gd` (npc-owned; saved memory data) | New optional `resolves` key on `record_interaction` (§4); additive, existing calls unchanged; header, `npc.md`, tests in `tests/npc/` | Record recovery atomically with the encounter | npc, day-flow and puppy-m2 read memory only through the unchanged reads |
 | `docs/workflow/lanes.md` §10, §11 (S5, S6), `docs/technical-design.md` §3, `docs/lanes/encounter.md` | API rows and the two "TEMPORARY" rows replaced, S5 marked superseded | lanes.md §6 step 4 | integrator, encounter |
 | `docs/lanes/npc.md`, `DECISIONS.md`, `OPEN_QUESTIONS.md`, `DEV_STATUS.md` | this lane's rows | CLAUDE.md sync rules | — |
 
@@ -217,8 +231,11 @@ New, in `tests/npc/` (the encounter group is near the alarm; `tests/npc/` has ro
   conversation), placeholder fallback included; the bubble wins over the silence; no duplicates on scene re-entry.
 - `test_emma_dialogue_content.gd`: the real file against the real rules; every variant is reachable and plays to its end; panel
   length within the dialogue box limits; no `{puppy}`/`{player}`; no numbers; the `DECLINED` path says nothing about distress.
-- `test_npc_companion_integration.gd` (the AC-8 check): the real boot path (Main, real encounter director, fresh UI). Complete the
-  encounter for each outcome, press E on Emma, and read the line the UI shows; re-enter the neighborhood and read it again;
+- `test_npc_companion_integration.gd` (the AC-8 check): the real boot path (Main, real encounter director, fresh UI), **Emma's routine
+  active** (not parked), and **real key events** (`move_*`, `interact`, the choice keys) through the player controller and the UI, not
+  calls to the Interactable. Complete the encounter for each outcome including recovered and unrecovered overwhelmed, walk up to Emma,
+  press E, and read the line the UI shows; check Cooper is still there, on the grid and following, right after completion and after
+  leaving and re-entering the neighborhood (and after a forced rollback); re-enter and read the line again;
   check one record, `completed` once, no stat change from the repeat talk, and a `to_dict` / `from_dict` round trip.
 
 Existing suites stay green: the encounter group (with its Cooper tests now on Emma's companion), `tests/npc/`, and
@@ -230,43 +247,44 @@ movie-mode run (Emma and Cooper walking, the E dialogue after each of a decline 
 ## 8. Decisions and assumptions I will record (reversible)
 
 Ids reconciled 2026-12-07: `main`, `feat/day-flow` and `feat/audio-m1` all end at D-098, A-041, OQ-D40, OQ-G21 and none has a design
-yet, so I claim **D-110 onward, A-050 onward, OQ-D50 onward, OQ-G25 onward** (high on purpose, as earlier lanes did). Whoever merges
-second renumbers (lanes.md §7). Planned rows:
+yet, so I use **D-110 to D-119, A-050 to A-059, OQ-D50 to OQ-D59, plus OQ-G25** (the owner reserved the first three for this lane on 2026-12-07; day-flow moves its
+conflicting ranges). Planned rows:
 
 - **D-110** Cooper is Emma's `companion` data, spawned by `NpcDirector`, exposed as `NpcActor.get_companion()`; the encounter's
   spawner and keeper are removed and the keeper's job moved to the npc lane.
-- **D-111** S7 mapping and the one sync entry point (idempotent by encounter id, signal plus scene-entry heal).
+- **D-111** S7 mapping, the one sync entry point (idempotent by encounter id, signal plus scene-entry heal), and the `resolves` extension to `NpcMemory.record_interaction` (one interaction per encounter, recovery recorded atomically).
 - **D-112** Production dialogue wiring lives in `NpcMemoryWiring` under `NpcDirector`: one DB from both dialogue folders, assigned
   eagerly before the director's lazy load; `met` from `dialogue_ended("npc.<id>")`.
 - **A-050** familiarity per outcome (§4 table) is provisional, gameplay-adjacent, for the design team (spec 06 §3 layer 2).
-- **A-051** `OVERWHELMED` + `recovered` writes two records so the concern is resolved at once.
+- **A-051** `OVERWHELMED` + `recovered` is one record whose `resolves` closes `puppy_overwhelmed` at once; the actual outcome and tone are kept.
 - **A-052** Emma's wording, the follow-up menu and `"Hi again!"` are dev drafts for the owner and design team (spec 01 §8).
 - **A-053** the encounter's `dog` section stays and is cross-checked against `companion`.
 - **OQ-G25** (design team): should a calm repeat conversation resolve an *acknowledged* open concern? Built: no. In this outing no
   later calm interaction with Emma exists, so after the check-in the concern stays open and her later lines use the outcome
   variant. The API supports resolution for a future encounter.
 
-## 9. Decisions I need from you at this checkpoint
+## 9. Decisions (settled by the owner 2026-12-07; the open list is closed)
 
-- **D1 · "Hi again!" bubble.** Recommended: **on**, one short neutral string in her data, removable by deleting the key. It
-  re-introduces a bubble you approved silencing (D-074), but you described it as one call away once the wording exists. Off = the
-  repeat visit is silent and only E speaks.
-- **D2 · Repeat meeting, full or cut (PD-2 item 4).** Recommended: **full** (nine openers, the follow-up menu, five replies;
-  about 30 strings, all data). I do not see schedule risk that justifies the cut, and the cut is a clean deletion if you take it
-  now or later. I will not trim it silently.
-- **D3 · Emma's file lives in `data/npcs/dialogue/emma.json`, not `data/dialogue/`.** Information, not a question: the second
-  placement would make ten existing test files log errors (§2). Say so if you would rather have it in the dialogue lane's folder
-  and accept a listed change to those tests.
-- **D4 · Familiarity table (§4).** Provisional numbers (A-050). `comfortable` after one good greeting is what makes the puppy's
-  recognition emote show; say if that is too generous.
-- **D5 · Eager dialogue DB at boot** instead of the director's lazy load, because I cannot edit Main. Cost: about six small
-  JSON files read when the game starts. The alternative is a one-line `main.gd` hook, which you told me not to touch.
-- **D6 · Cooper's data in two places** (the encounter's `dog` and Emma's `companion`), guarded by a test. The alternative is
-  removing `dog` from the encounter loader, a larger encounter change.
+D1 yes: the "Hi again!" bubble after completion. D2 full repeat conversation. D3 and D5 approved: the separate NPC dialogue folder
+and the eager wiring, handled safely for standalone or injected directors with cleanup on teardown. D4 approved provisionally.
+D6 approved: permanent Cooper, the data in two places guarded by an equality test, and rollback repair, grid occupancy, following
+and encounter cleanup all preserved. The wording drafts in §5.3 are approved: nothing blames the player, nothing treats declining as
+a failure. PD-2 item 4 is **not taken**.
+
+## 9a. Amendments applied
+
+1. Recovered outcome: one interaction per encounter, with the NPC-owned `resolves` extension (§4, D-111), not a second calm record.
+2. The wiring node is safe with standalone or injected directors and disconnects everything on teardown (§5.1 item 0).
+3. Idempotence is tested for duplicate signals, scene-entry sync and serialization.
+4. No phase-based route changes; day-flow owns the world phase (§1).
+5. Reserved ids D-110..D-119, A-050..A-059, OQ-D50..OQ-D59 (§8).
+6. Verification is keyboard-driven with Emma's routine running (§7). Shared-change QA rules apply: `NpcMemory.record_interaction`
+   is saved memory data and the encounter paths are another lane's, so a fix touching either gets both reviewers on the whole
+   diff (CLAUDE.md QA rule). The PR is opened, not merged.
 
 ## 10. Build sketch (the plan goes in `progress.md` after you approve this)
 
-1. `NpcDB` keys (`companion`, `repeat_notice_bubble`) and data. 2. `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawn.
+1. `NpcDB` keys (`companion`, `repeat_notice_bubble`) and data. 1b. `NpcMemory` `resolves` extension. 2. `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawn.
 3. `companion_keeper.gd` and its tests. 4. Encounter side: director, fixture and test migration, delete the two files; the full
 encounter group stays green. 5. S7 mapping and `sync`. 6. `NpcMemoryWiring`: DB, `met`, signal, bubble. 7. Emma's dialogue file
 and content tests. 8. The AC-8 integration test, the movie-mode capture and `visual-check.md`. 9. Docs (lanes.md, technical-design,
