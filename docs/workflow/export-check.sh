@@ -7,15 +7,18 @@
 # Steps, each timed: clone, import, suite (bounded directory groups), boot smoke, export (debug and release, macOS and Web),
 # the PCK probe on both release packs, the exported macOS app's headless boot (debug and release), and a scripted play check
 # in an exported macOS build (real key events: movement and one interaction, via a scratch harness build).
+# The Web build is fetched over HTTP from a local server and its files are checked (status, size, wasm type), but it is NOT run in a browser here.
 # NOT scripted: the Web build's key check in a browser, and OS-level keystrokes into a macOS GUI window (see docs/workflow/exports.md).
 #
 # Rules this script keeps:
-#   * It writes only inside <scratch dir>/ (a fresh clone, logs and unpacked builds). It never stages, commits or pushes.
+#   * Repo-side, it writes only inside <scratch dir>/ (a fresh clone, logs, unpacked builds) and never stages, commits or pushes. Godot itself
+#     also writes its usual per-user files (editor settings, user:// logs) outside the scratch directory.
 #   * Every Godot run is wrapped in `perl -e 'alarm 120; exec @ARGV'`. Exit 142 is a failure, never a pass. The alarm can
 #     only be lowered (ALARM_SECONDS, for demonstrations), never raised above 120.
 #   * It stops at the first failure and prints one summary line: `PASS` or `FAIL <step>`.
 #   * It never reads, writes or prints a credentials file. The clone has none, and no step needs one.
-#   * It leaves no Godot process running: a trap kills only the children this shell started.
+#   * Every Godot run is synchronous and alarm-bounded; the only background process is the local web server of the Web fetch check,
+#     which a trap stops on exit, Ctrl-C or TERM.
 #
 # These are DEVELOPMENT builds (unsigned macOS, single-threaded Web). Passing here is not release approval.
 
@@ -31,6 +34,7 @@ usage() { echo "usage: $0 [--skip-suite] <repo path or URL> <scratch dir> [branc
 [ -n "$REPO" ] && [ -n "$SCRATCH" ] || usage
 case "$ALARM" in ''|*[!0-9]*) echo "ALARM_SECONDS must be a whole number" >&2; exit 2;; esac
 if [ "$ALARM" -gt 120 ]; then echo "ALARM_SECONDS may not exceed 120 (owner rule: no alarm increase)" >&2; exit 2; fi
+if [ "$ALARM" -lt 1 ]; then echo "ALARM_SECONDS must be at least 1 (perl alarm 0 would mean no alarm at all)" >&2; exit 2; fi
 [ -x "$GODOT" ] || { echo "Godot not found at $GODOT (set GODOT=...)" >&2; exit 2; }
 
 # Test directory groups, one Godot process each (E-9). Every tests/<dir> that holds test files must be in exactly one group.
@@ -49,9 +53,11 @@ LOGS="$SCRATCH/logs"; mkdir -p "$LOGS"
 CLONE="$SCRATCH/clone"
 WORK="$SCRATCH/work"; mkdir -p "$WORK"
 
-CHILD_PIDS=""
-cleanup() { for p in $CHILD_PIDS; do kill "$p" 2>/dev/null; done; }
-trap cleanup EXIT INT TERM
+SERVER_PID=""
+cleanup() { if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; SERVER_PID=""; fi; }
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 SUMMARY=""
 T0=$(date +%s)
@@ -85,7 +91,7 @@ step_ok() { record "ok   $1 (${2}s) $3"; note "ok   $1 (${2}s) $3"; }
 S=$(now)
 if [ -n "$BRANCH" ]; then git clone --quiet --branch "$BRANCH" "$REPO" "$CLONE" > "$LOGS/clone.log" 2>&1; else git clone --quiet "$REPO" "$CLONE" > "$LOGS/clone.log" 2>&1; fi
 RC=$?
-[ "$RC" -eq 0 ] || { cat "$LOGS/clone.log"; fail "clone"; }
+[ "$RC" -eq 0 ] || fail "clone (see $LOGS/clone.log; not printed, a URL may carry credentials)"
 if [ -d "$CLONE/.godot" ]; then fail "clone (a fresh clone must not contain .godot/)"; fi
 step_ok "clone" $(( $(now) - S )) "$(git -C "$CLONE" rev-parse --short HEAD) $(git -C "$CLONE" rev-parse --abbrev-ref HEAD)"
 
@@ -127,6 +133,7 @@ else
     [ "$RC" -eq 0 ] || { tail -5 "$LOGS/suite-$i.log"; fail "suite group $i [$g] (exit $RC)"; }
     P=$(echo "$LINE" | awk '{print $1}'); F=$(echo "$LINE" | awk '{print $3}')
     [ -n "$LINE" ] && [ "$F" = "0" ] || fail "suite group $i [$g] (no 'N passed, 0 failed' line: '$LINE')"
+    [ "$P" -gt 0 ] || fail "suite group $i [$g] (ran zero tests: a group that matches nothing is a failure, not a pass)"
     TOTAL=$(( TOTAL + P ))
     step_ok "suite group $i" "$SECS" "[$g] $LINE"
   done
@@ -144,6 +151,7 @@ export_one() { # <mode debug|release> <preset> <out>
   mkdir -p "$(dirname "$3")"
   godot_run "$LOGS/export-$2-$1.log" --headless --path . --export-"$1" "$2" "$3"
   [ "$RC" -eq 0 ] && [ -e "$3" ] || { grep -E "ERROR|error" "$LOGS/export-$2-$1.log" | head -5; fail "export $2 $1 (exit $RC)"; }
+  if grep -q "ERROR" "$LOGS/export-$2-$1.log"; then grep "ERROR" "$LOGS/export-$2-$1.log" | head -5; fail "export $2 $1 (ERROR lines in the export log)"; fi
   step_ok "export $2 $1" "$SECS" "$(du -sh "$(dirname "$3")" | awk '{print $1}') in $(dirname "$3")"
 }
 export_one release macOS "builds/macos/PuppyCompanionRPG-dev.zip"
@@ -153,7 +161,13 @@ export_one debug   Web   "builds/web-debug/index.html"
 
 # --- 6. PCK probe on both release packs, from an empty directory, no source fallback ---
 PROBE="$CLONE/docs/workflow/export_probe.gd"
-REQUIRED="res://data/scenes.json,res://data/dialogue,res://data/npcs,res://data/npcs/emma.json,res://data/puppy/needs.json,res://data/encounters/emma_cooper/dialogue.json,res://data/maps/house.json,res://data/maps/neighborhood.json,res://scenes/world/house.tscn,res://scenes/world/neighborhood.tscn"
+# Every runtime file of the source tree must be in each pack (owner ruling: the packed files, not a fixed list): all of data/, assets/,
+# scenes/ and scripts/ plus icon.svg, except Godot's own .import and .uid files, hidden files and .md files (the exclude filter drops those).
+# Resources are checked with ResourceLoader.exists, plain data files with the file itself; json and txt must also match byte for byte.
+REQUIRED_FILES=$(find data assets scenes scripts -type f ! -name '*.import' ! -name '*.uid' ! -name '.*' ! -name '*.md' | sort)
+REQUIRED="res://icon.svg,res://data/dialogue,res://data/npcs"
+for f in $REQUIRED_FILES; do REQUIRED="$REQUIRED,res://$f"; done
+N_REQUIRED=$(echo "$REQUIRED_FILES" | wc -l | tr -d ' ')
 
 probe_pack() { # <label> <pck>
   local label="$1" pck="$2" empty out
@@ -167,7 +181,16 @@ probe_pack() { # <label> <pck>
     grep -E "^(FAIL|PROBE|MODE)|SCRIPT ERROR" "$out" | head -8
     fail "probe $label (exit $RC)"
   fi
-  step_ok "probe $label" "$SECS" "MODE pack, $(grep '^COUNT files' "$out"), PROBE OK"
+  local missing=0 f size
+  for f in $REQUIRED_FILES; do
+    case "$f" in
+      *.json|*.txt)
+        size=$(stat -f %z "$f")
+        if ! grep -qx "FILE res://$f $size" "$out"; then echo "  pack $label: res://$f is missing or differs from the source ($size bytes)"; missing=1; fi ;;
+    esac
+  done
+  [ "$missing" -eq 0 ] || fail "probe $label (a plain data file is missing from the pack or differs from the source)"
+  step_ok "probe $label" "$SECS" "MODE pack, $(grep '^COUNT files' "$out"), PROBE OK, $N_REQUIRED source files present, json/txt byte-identical"
 }
 
 # the same probe on the source tree, to diff the loader results against
@@ -188,6 +211,28 @@ done
 record "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
 note "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
 
+# --- 6b. the Web build is served locally and every file is fetched (status, size, wasm type). It is NOT run in a browser here. ---
+WEB_PORT=$(( 18000 + RANDOM % 2000 ))
+python3 -I -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$CLONE/builds/web" > "$LOGS/web-server.log" 2>&1 &
+SERVER_PID=$!
+up=0
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  if curl -s -o /dev/null "http://127.0.0.1:$WEB_PORT/index.html"; then up=1; break; fi
+  sleep 0.5
+done
+[ "$up" -eq 1 ] || fail "web fetch (the local server did not start on port $WEB_PORT)"
+s=$(now); n=0
+for f in "$CLONE"/builds/web/*; do
+  name=$(basename "$f"); expect=$(stat -f %z "$f")
+  got=$(curl -s -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "http://127.0.0.1:$WEB_PORT/$name")
+  code=${got%% *}; rest=${got#* }; size=${rest%% *}; ctype=${rest#* }
+  [ "$code" = "200" ] && [ "$size" = "$expect" ] || fail "web fetch ($name: status $code, $size of $expect bytes)"
+  if [ "$name" = "index.wasm" ] && [ "$ctype" != "application/wasm" ]; then fail "web fetch (index.wasm served as '$ctype', not application/wasm)"; fi
+  n=$(( n + 1 ))
+done
+kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; SERVER_PID=""
+step_ok "web fetch (local server, not a browser run)" $(( $(now) - s )) "$n files: HTTP 200, sizes equal, index.wasm is application/wasm"
+
 # --- 7. the exported macOS app boots headless (debug and release); skipped with a clear note off Apple hardware ---
 if [ "$(uname -s)" != "Darwin" ]; then
   record "SKIPPED exported macOS app boot (not macOS)"
@@ -197,7 +242,7 @@ else
     APP_BIN=$(find "$APP_DIR" -path '*.app/Contents/MacOS/*' -type f | head -1)
     [ -n "$APP_BIN" ] || fail "run macOS $mode (no app binary found)"
     s=$(now)
-    perl -e 'alarm shift; exec @ARGV' "$ALARM" "$APP_BIN" --headless --quit-after 300 > "$LOGS/run-macos-$mode.log" 2>&1
+    ( cd "$WORK" && perl -e 'alarm shift; exec @ARGV' "$ALARM" "$APP_BIN" --headless --quit-after 300 ) > "$LOGS/run-macos-$mode.log" 2>&1
     RC=$?
     SECS=$(( $(now) - s ))
     ERRS=$(grep -c -E "ERROR" "$LOGS/run-macos-$mode.log")
@@ -229,15 +274,16 @@ if [ "$(uname -s)" = "Darwin" ]; then
   [ -n "$PLAY_BIN" ] || fail "play check (no app binary)"
   s=$(now)
   ( cd "$WORK" && perl -e 'alarm shift; exec @ARGV' "$ALARM" "$PLAY_BIN" --headless ) > "$LOGS/play-run.log" 2>&1
-  RC=$?
-  SECS=$(( $(now) - s ))
+  PLAY_RC=$?
+  PLAY_SECS=$(( $(now) - s ))
+  [ "$PLAY_RC" -eq 0 ] || { grep -E "^(STEP|CHECK|PLAY)|ERROR" "$LOGS/play-run.log" | head -20; fail "play check (the exported process exited $PLAY_RC)"; }
   # the exported route must equal the source-tree route, line for line
   godot_run "$LOGS/play-source.log" --headless --path . -s docs/workflow/export_play_probe.gd
   [ "$RC" -eq 0 ] || fail "play check (source route, exit $RC)"
   ERRS=$(grep -c "ERROR" "$LOGS/play-run.log")
   if ! grep -q "^PLAY OK" "$LOGS/play-run.log" || [ "$ERRS" -ne 0 ]; then grep -E "^(STEP|CHECK|PLAY)|ERROR" "$LOGS/play-run.log" | head -20; fail "play check (exported build, $ERRS ERROR lines)"; fi
   if ! diff <(grep -E '^(STEP|PLAY)' "$LOGS/play-source.log") <(grep -E '^(STEP|PLAY)' "$LOGS/play-run.log") > "$LOGS/play-diff.txt"; then head "$LOGS/play-diff.txt"; fail "play check (exported route differs from source)"; fi
-  step_ok "play check, exported macOS build" "$SECS" "S x3, D x2, E opens 'house.leash', Enter x2 closes it: PLAY OK, same STEP lines as the source tree"
+  step_ok "play check, exported macOS build (release)" "$PLAY_SECS" "S x3, D x2, E opens 'house.leash', Enter x2 closes it: PLAY OK, same STEP lines as the source tree"
 else
   record "SKIPPED play check (not macOS)"
 fi
@@ -247,5 +293,5 @@ echo
 echo "$SUMMARY"
 note "total $(( $(now) - T0 ))s; logs in $LOGS; builds in $CLONE/builds"
 echo "NOT COVERED HERE: the Web build's key check in a browser, OS-level keystrokes into a macOS GUI window (docs/workflow/exports.md), and E2 (real art)."
-if [ "$SKIP_SUITE" -eq 1 ]; then echo "PASS (suite skipped)"; else echo "PASS"; fi
+if [ "$SKIP_SUITE" -eq 1 ]; then echo "PASS (suite skipped: NOT a full check, do not quote this as a pass)"; else echo "PASS"; fi
 exit 0

@@ -9,7 +9,7 @@ Full text: `docs/features/exports-e1/design.md`, evidence: `docs/features/export
 
 ### Contract changes
 
-One, listed per lanes.md §6, **owner-approved at T2 (2026-12-07)**:
+One, an **owner exception**, approved when asked at T2 (2026-12-07). lanes.md §6 and ADR-0004 say a lane never edits `project.godot` and that editing it is never part of a contract change, so §6 is not the mechanism here: the owner's answer is. It is listed here, in D-092 and in the PR so the planning chat can see it:
 
 - **`project.godot`, `[rendering]`: added `textures/vram_compression/import_etc2_astc=true`.** Why: Godot refuses an arm64 or universal macOS export without it ("Cannot export for universal or arm64 if ETC2 ASTC
   texture format is disabled"), and the owner's Mac is arm64 with no Rosetta, so an x86_64-only build could not be run or verified. Effect measured in a scratch copy: one changed line, no `.import` file

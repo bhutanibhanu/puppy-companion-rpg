@@ -74,7 +74,7 @@ docs/workflow/export-check.sh <repo path or URL> <new scratch dir> [branch]
 ```
 
 It runs: clone, import, the suite in four bounded groups (each its own process under the 120 s alarm; `tests/encounter/` alone is about 90 s; exit 142 is a failure; a `tests/<dir>/` in no group fails the run),
-boot smoke, both exports in release and debug, the PCK probe on both release packs, the exported macOS app's headless boot, and a play check in an exported macOS build. It prints each step's seconds
+boot smoke (every group must run a nonzero number of tests), both exports in release and debug, the PCK probe on both release packs (every runtime file of the source tree must be in the pack, and the `.json` and `.txt` files byte-identical), the Web files fetched from a local server (status, size, wasm type; **not run in a browser**), the exported macOS app's headless boot, and a play check in the exported macOS release build. It prints each step's seconds
 and `PASS` or `FAIL <step>`. Measured 2026-12-07 at 173 s total; step table in `docs/features/exports-e1/measurements.md` (T9). `--skip-suite` is for development and prints that the run is not a full check.
 
 **What each layer proves**

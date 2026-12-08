@@ -7,20 +7,27 @@ extends "res://tests/test_case.gd"
 const PRESETS_PATH: String = "res://export_presets.cfg"
 const GITIGNORE_PATH: String = "res://.gitignore"
 
-## Extensions Godot packs by itself (resources, import data, scripts). Any OTHER extension found under data/ or assets/ is a
-## file the game would read as plain data, so it must match the include filter (json is listed on purpose: it is packed today
-## because Godot treats it as a resource, T4 measured, and the pattern guards against that changing).
+## Extensions Godot packs by itself (resources, import data, scripts), plus two marker files that are never read. Any OTHER extension
+## found under data/ or assets/ is a file the game would read as plain data, so it must match the include filter. `json` is deliberately
+## NOT in this list: it is packed today because Godot treats it as a resource (measured, T4), and requiring the pattern guards against
+## that changing. `csv` is not in it either: the raw file is not packed (only the converted `.translation`, measured), so a raw CSV
+## the game opens needs a pattern.
 const SELF_PACKED_EXTENSIONS: PackedStringArray = [
 	"png", "jpg", "jpeg", "webp", "svg", "tscn", "tres", "res", "gd", "uid", "import", "remap",
-	"ttf", "otf", "woff", "woff2", "ogg", "wav", "mp3", "csv", "gdshader", "gdignore", "gitkeep",
+	"ttf", "otf", "woff", "woff2", "ogg", "wav", "mp3", "gdshader", "gdignore", "gitkeep",
 ]
+
+## Plain-data types the game reads with FileAccess. A file of one of these types must never be dropped by the exclude filter.
+const PLAIN_DATA_EXTENSIONS: PackedStringArray = ["json", "txt", "csv", "cfg", "dat", "ini", "xml", "yaml", "yml"]
+
+const EXPORT_CHECK_PATH: String = "res://docs/workflow/export-check.sh"
 
 const DEV_ONLY_FOLDERS: PackedStringArray = ["tests/*", "docs/*", "tools/*", "builds/*"]
 
 ## Option keys that hold credentials or identities. Each must be empty, false or 0 in the committed file.
 const CREDENTIAL_WORDS: PackedStringArray = [
 	"password", "secret", "token", "api_key", "api_uuid", "private_key", "identity", "team_id", "certificate",
-	"provisioning_profile", "apple_id_name", "key_id",
+	"provisioning_profile", "apple_id_name", "key_id", "encryption_key",
 ]
 
 
@@ -129,9 +136,11 @@ func test_include_filter_covers_every_plain_data_file_the_game_ships() -> void:
 			var ext: String = path.get_extension().to_lower()
 			if SELF_PACKED_EXTENSIONS.has(ext):
 				continue
-			# Excluded paths are not shipped, so they need no pattern.
-			if _matches_any(path, _filter_patterns(cfg.get_value(section, "exclude_filter", ""))):
+			var excluded: bool = _matches_any(path, _filter_patterns(cfg.get_value(section, "exclude_filter", "")))
+			# A documentation-like file the exclude filter drops (for example a .md) is fine; a plain-data file it drops is not.
+			if excluded and not PLAIN_DATA_EXTENSIONS.has(ext):
 				continue
+			assert_false(excluded, "%s exclude_filter drops %s, a plain-data file the game may read" % [section, path])
 			assert_true(_matches_any(path, patterns), "%s include_filter covers %s (extension '.%s' is not packed by Godot itself; add a pattern)" % [section, path, ext])
 
 
@@ -167,8 +176,6 @@ func test_no_credential_like_option_holds_a_value() -> void:
 	var cfg: ConfigFile = _load()
 	var checked: int = 0
 	for section: String in cfg.get_sections():
-		if not section.ends_with(".options"):
-			continue
 		for key: String in cfg.get_section_keys(section):
 			var lowered: String = key.to_lower()
 			var sensitive: bool = false
@@ -194,3 +201,38 @@ func test_credentials_files_are_absent_and_builds_are_ignored_but_gdignored() ->
 	assert_true(lines.has("builds/*"), ".gitignore ignores builds/*")
 	assert_true(lines.has("!builds/.gdignore"), ".gitignore keeps builds/.gdignore")
 	assert_true(lines.has("export_credentials.cfg"), ".gitignore ignores export_credentials.cfg")
+
+
+## export-check.sh runs the suite in explicit groups (E-9). A tests/<dir>/ with test files that is in no group would silently never run in the
+## chain (the script fails on it, but only after a 3-minute run), so this pins the two lists together here, early.
+func test_every_test_directory_is_in_exactly_one_export_check_suite_group() -> void:
+	var script: String = FileAccess.get_file_as_string(EXPORT_CHECK_PATH)
+	assert_true(script != "", "export-check.sh is readable")
+	var start: int = script.find("GROUPS_LIST=(")
+	var end: int = script.find("\n)", start)
+	assert_true(start >= 0 and end > start, "found the GROUPS_LIST block in export-check.sh")
+	var block: String = script.substr(start, end - start)
+	var regex := RegEx.new()
+	regex.compile("tests/[A-Za-z0-9_]+/")
+	var counts: Dictionary = {}
+	for hit: RegExMatch in regex.search_all(block):
+		var dir_name: String = hit.get_string()
+		counts[dir_name] = int(counts.get(dir_name, 0)) + 1
+	var dirs: PackedStringArray = DirAccess.get_directories_at("res://tests")
+	var with_tests: int = 0
+	for dir_name: String in dirs:
+		var files: PackedStringArray = []
+		_files_under("res://tests/" + dir_name, files)
+		var has_tests: bool = false
+		for file: String in files:
+			if file.get_file().begins_with("test_") and file.get_extension() == "gd":
+				has_tests = true
+				break
+		if not has_tests:
+			continue
+		with_tests += 1
+		var key: String = "tests/%s/" % dir_name
+		assert_eq(int(counts.get(key, 0)), 1, "%s is in exactly one suite group of export-check.sh" % key)
+	assert_true(with_tests >= 7, "found the test directories (%d)" % with_tests)
+	for key: String in counts:
+		assert_true(DirAccess.dir_exists_absolute("res://" + key.trim_suffix("/")), "suite group entry %s exists" % key)

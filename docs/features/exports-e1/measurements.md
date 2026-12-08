@@ -38,7 +38,7 @@ ETC2 ASTC texture format is disabled. Enable it in the Project Settings (Renderi
 This Mac is `arm64` (Apple M5 Pro) and has no Rosetta (`arch -x86_64 /usr/bin/true` fails: "Bad CPU type"), so an x86_64-only build could not be run
 here. In a throwaway copy in the scratchpad (not in the repo) I added `textures/vram_compression/import_etc2_astc=true` under `[rendering]` of
 `project.godot`: the import ran with exit 0, a diff of the whole copy against the worktree showed **one changed line (that one) and no `.import` change**, and the macOS export then
-succeeded. **The owner approved this one-line change** (asked at T2, "Approve the one-line edit"). It is a listed contract change (lanes.md §6): the line
+succeeded. **The owner approved this one-line change** (asked at T2, "Approve the one-line edit"). It is an owner exception to the "lanes never edit project.godot" rule (lanes.md §6, ADR-0004): the line
 is in `project.godot`, no autoload or input change; the `tests/core` project-config tests and the full suite stay green (below).
 
 **Finding 2, exports inside the project folder get imported.** After the first Web export, Godot wrote `index.png.import`, `index.icon.png.import` and
@@ -296,3 +296,27 @@ After the chain: `git status` in the worktree shows nothing (no stray `.uid`, no
 The 1.19 GiB template download and install, done once in T1: 41 s download, 9 s unpack, 1 s copy.
 
 Compared with the earlier T7 run (153 s, 4 steps fewer): the extra 20 s is the new play-check step.
+
+## QA fix round 1 (2026-12-07)
+
+Initial QA (one round, both reviewers on the whole lane diff): the Sonnet verifier said SHIP with no blockers and ten non-blocking items; Codex said NO_SHIP with four blockers. All were inside this lane and none needed a design decision. Fixed:
+
+| Finding | Source | Fix |
+|---|---|---|
+| The play check's exit code was overwritten by the next Godot run, so an exported process printing `PLAY OK` and then crashing could pass; its seconds were also the source run's | Codex B4, verifier | `PLAY_RC` and `PLAY_SECS` are captured at once and `PLAY_RC` must be 0 |
+| The pack was compared with the source only through a fixed `--require-present` list and the loader lines, so a missing runtime file outside it could pass | Codex B2 | the required list is now built from the source tree (every file under `data/`, `assets/`, `scenes/`, `scripts/` plus `icon.svg`, minus `.import`, `.uid`, hidden and `.md`); resources by `ResourceLoader.exists`, plain data by the file; every `.json` and `.txt` must also match byte for byte (`FILE res://<path> <size>`) |
+| The Web build from the fresh clone was exported but never launched or fetched | Codex B1 | a local server serves `builds/web` and every file is fetched (HTTP 200, size equal, `index.wasm` is `application/wasm`); **it is still not run in a browser by the script**, and the script says so. The browser run (T8) stays a by-hand or tool check |
+| The guard test whitelisted `csv` (the raw file is not packed) and skipped files the exclude filter drops | Codex B3, verifier | `csv` removed from the self-packed list; a plain-data file (`json`, `txt`, `csv`, `cfg`, ...) that the exclude filter drops now fails; the credential scan covers every section, not only `.options`, and `encryption_key` is a credential word; shown to fail on a raw `data/zz_demo.csv` |
+| "`ALARM_SECONDS=0`" would disable the alarm | verifier | the script refuses an alarm below 1 as well as above 120 |
+| The trap that "kills only its own children" killed nothing (`CHILD_PIDS` was never filled), and the handler did not exit | Codex, verifier | the claim is gone; the one background process, the Web server, is tracked and stopped by the trap on exit, INT and TERM |
+| "writes only inside the scratch directory" was too strong (Godot writes editor settings and `user://` logs) | verifier | header says repo-side writes only |
+| A failed clone printed the clone log (a URL could carry credentials) | Codex | the log is not printed; the failure names the log file |
+| The exported-app boot ran from the clone (which holds `project.godot` and `.godot/`) | verifier | it runs from the work directory, like the play check |
+| An export that exited 0 with `ERROR` lines passed | verifier | an `ERROR` line in an export log fails the step |
+| Nothing pinned the suite group list against `tests/` | verifier | `test_every_test_directory_is_in_exactly_one_export_check_suite_group` (12 tests now); shown to fail on a new `tests/zzz_demo/` |
+| Groups could run zero tests | owner, 2026-12-07 | a group must report more than zero passed tests |
+| The docs said "release and debug" for the scripted play check; only release is scripted | verifier | DEV_STATUS, DECISIONS D-096 and `exports.md` now say the debug run was by hand in T8 |
+| The `project.godot` line was called a "listed contract change, lanes.md §6", but §6 and ADR-0004 say that file is never part of one | verifier | D-092, `integrator.md` and T2's measurement text now say it is an owner exception |
+
+Not changed (non-blocking, left as follow-ups): the Web debug build in a browser; the `*.txt` pattern is exercised with a synthetic path until E2; `--skip-suite` is labelled "NOT a full check" in its output.
+Full grouped suite after the fixes: **1762 passed, 0 failed** (core 182, art 8, dialogue 107, encounter 414 at 89 s, integration 2, npc 400, puppy 487, world 162).
