@@ -1,4 +1,4 @@
-## World M1 T5 (DECISIONS D-035): the 8 `waypoint:` markers the npc lane routes NPCs through
+## World M1 T5 (DECISIONS D-035; npc-m5 D-190 added four): the 12 `waypoint:` markers the npc lane routes NPCs through
 ## (spec 03 §2). Loads the real neighborhood map and checks the names, the guarantees (one
 ## walkable cell, reachable from every spawn, outside area:encounter, off and not beside a door or
 ## spawn cell, not a chokepoint), each placement rule, and that the waypoint table in
@@ -16,10 +16,18 @@ const LANE_NOTES_PATH: String = "res://docs/lanes/world.md"
 const LANE_TABLE_HEADING: String = "### Waypoints (npc lane contract)"
 const PREFIX: String = "waypoint:"
 
-## The names agreed with npc-m1 (owner-relayed 2026-11-10). Exactly these, no others.
+## The names agreed with npc-m1 (owner-relayed 2026-11-10) plus the four npc-m5 added (D-190: the north and south roaming routes). Exactly these, no others.
 const NAMES: Array[String] = ["waypoint:park_bench", "waypoint:park_entrance", "waypoint:porch_plants",
 	"waypoint:path_loop_1", "waypoint:path_loop_2", "waypoint:path_loop_3", "waypoint:path_loop_4",
-	"waypoint:sidewalk_park"]
+	"waypoint:sidewalk_park", "waypoint:front_yard", "waypoint:north_sidewalk", "waypoint:flower_beds",
+	"waypoint:sidewalk_east"]
+## The four npc-m5 markers: name -> [cell, tile it keeps]. Each is one cell on its old tile (grass or sidewalk).
+const NPC_M5_MARKERS: Dictionary = {
+	"waypoint:front_yard": [Vector2i(10, 7), "grass"],
+	"waypoint:north_sidewalk": [Vector2i(22, 9), "sidewalk"],
+	"waypoint:flower_beds": [Vector2i(27, 8), "grass"],
+	"waypoint:sidewalk_east": [Vector2i(25, 12), "sidewalk"],
+}
 ## Loop corners in clockwise order: NW, NE, SE, SW.
 const LOOP: Array[String] = ["waypoint:path_loop_1", "waypoint:path_loop_2", "waypoint:path_loop_3",
 	"waypoint:path_loop_4"]
@@ -153,7 +161,7 @@ func _lane_table() -> Dictionary:
 
 # --- Names ---------------------------------------------------------------------------------------
 
-func test_exactly_the_eight_agreed_waypoints_each_one_cell() -> void:
+func test_exactly_the_twelve_agreed_waypoints_each_one_cell() -> void:
 	var map: AsciiMap = _map()
 	assert_eq(map.get_errors(), PackedStringArray(), "the neighborhood map is valid")
 	var found: Array[String] = []
@@ -163,7 +171,7 @@ func test_exactly_the_eight_agreed_waypoints_each_one_cell() -> void:
 	found.sort()
 	var expected: Array[String] = NAMES.duplicate()
 	expected.sort()
-	assert_eq(found, expected, "exactly the 8 agreed waypoint names")
+	assert_eq(found, expected, "exactly the 12 agreed waypoint names")
 	for name in NAMES:
 		assert_eq(map.get_marker_cells(name).size(), 1, "%s marks exactly one cell" % name)
 
@@ -292,6 +300,17 @@ func test_sidewalk_park_is_a_sidewalk_cell_near_the_gate() -> void:
 	assert_false(_park(map).has_point(cell), "%s is outside the park" % [cell])
 
 
+func test_the_four_npc_m5_markers_sit_on_their_cells_and_keep_their_tiles() -> void:
+	var map: AsciiMap = _map()
+	for name: String in NPC_M5_MARKERS:
+		var spec: Array = NPC_M5_MARKERS[name]
+		var cell: Vector2i = map.get_marker_cell(name)
+		assert_eq(cell, spec[0], "%s is at %s" % [name, spec[0]])
+		assert_eq(map.get_tile_id(cell), spec[1], "%s keeps its old %s tile" % [name, spec[1]])
+		assert_true(map.is_walkable(cell), "%s is walkable" % name)
+		assert_false(cell in map.get_marker_cells("area:encounter"), "%s is outside area:encounter" % name)
+
+
 # --- Scene and lane-notes contract ---------------------------------------------------------------
 
 func test_scene_get_marker_cell_returns_the_waypoints() -> void:
@@ -313,7 +332,7 @@ func test_lane_notes_waypoint_table_matches_the_map() -> void:
 	var header: String = table["_header"]
 	assert_true(header.contains("Marker") and header.contains("Cell"),
 			"the waypoint table has a Marker | Cell header: '%s'" % header)
-	assert_eq(table["_count"], NAMES.size(), "the table lists 8 waypoint rows")
+	assert_eq(table["_count"], NAMES.size(), "the table lists 12 waypoint rows")
 	var listed: Array[String] = []
 	for key: String in table:
 		if not key.begins_with("_"):
@@ -321,6 +340,6 @@ func test_lane_notes_waypoint_table_matches_the_map() -> void:
 	listed.sort()
 	var expected: Array[String] = NAMES.duplicate()
 	expected.sort()
-	assert_eq(listed, expected, "the table lists exactly the 8 names")
+	assert_eq(listed, expected, "the table lists exactly the 12 names")
 	for name in NAMES:
 		assert_eq(table.get(name, AsciiMap.NO_CELL), map.get_marker_cell(name), "docs/lanes/world.md cell for %s" % name)

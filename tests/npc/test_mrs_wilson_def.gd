@@ -13,7 +13,10 @@ const WorldGrid := preload("res://scripts/core/world_grid.gd")
 const HOOD_PATH: String = "res://scenes/world/neighborhood.tscn"
 const ART_MAP: String = "res://assets/characters/npcs.json"
 const PLANTS: Vector2i = Vector2i(14, 7)  # waypoint:porch_plants
-const SIDEWALK: Vector2i = Vector2i(12, 12)  # waypoint:sidewalk_park
+## npc-m5 (D-190): her north-side route, west to east, after the porch plants.
+const FRONT_YARD: Vector2i = Vector2i(10, 7)  # waypoint:front_yard
+const NORTH_SIDEWALK: Vector2i = Vector2i(22, 9)  # waypoint:north_sidewalk
+const FLOWER_BEDS: Vector2i = Vector2i(27, 8)  # waypoint:flower_beds
 const GATE: Array[Vector2i] = [Vector2i(10, 13), Vector2i(11, 13)]  # area:park_arrival
 
 
@@ -43,12 +46,17 @@ func test_her_def_loads_beside_emma() -> void:
 	assert_false(def.has("companion"), "no dog")
 	assert_eq(def["routine"]["notice_radius"], 2, "the confirmed notice distance")
 	assert_eq(def["routine"]["cooldown_s"], 8.0, "the PD-5 cooldown")
-	assert_eq(def["route"].size(), 2)
+	assert_eq(def["route"].size(), 4)
 	assert_eq(def["route"][0]["marker"], "waypoint:porch_plants")
 	assert_eq(def["route"][0]["activity"], "stand")
 	assert_eq(def["route"][0]["face"], "up", "facing the plants")
-	assert_eq(def["route"][1]["marker"], "waypoint:sidewalk_park")
+	assert_eq(def["route"][1]["marker"], "waypoint:front_yard")
 	assert_eq(def["route"][1]["activity"], "look_around")
+	assert_eq(def["route"][2]["marker"], "waypoint:north_sidewalk")
+	assert_eq(def["route"][2]["activity"], "look_around")
+	assert_eq(def["route"][3]["marker"], "waypoint:flower_beds")
+	assert_eq(def["route"][3]["activity"], "stand")
+	assert_eq(def["route"][3]["face"], "up", "facing the flower beds")
 
 
 func test_her_art_is_mapped_by_her_id() -> void:
@@ -68,7 +76,7 @@ func test_her_route_resolves_on_the_real_map() -> void:
 	for wp: Dictionary in route["waypoints"]:
 		cells.append(wp["cell"])
 		assert_eq(wp["source"], "marker", "marker-contract map")
-	assert_eq(cells, [PLANTS, SIDEWALK])
+	assert_eq(cells, [PLANTS, FRONT_YARD, NORTH_SIDEWALK, FLOWER_BEDS])
 	var grid: WorldGrid = world.call("get_grid")
 	for cell: Vector2i in cells:
 		assert_false(grid.is_solid(cell), "%s is walkable" % [cell])

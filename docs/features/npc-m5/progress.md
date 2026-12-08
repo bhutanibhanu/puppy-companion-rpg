@@ -15,7 +15,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 - [x] T1 (this commit) — Routine: the `greeting_authorizer`, `Greet` verdicts, `wants_greeting`, `is_player_near`, `end_notice` (pure FSM, no gate yet)
 - [x] T2 (this commit) — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
 - [x] T3 (this commit) — Actor and director wiring, and the real-wiring regressions of R9a condition 2
-- [ ] T4 — Four additive markers, the two new routes, and the named test edits
+- [x] T4 (this commit) — Four additive markers, the two new routes, and the named test edits
 - [ ] T5 — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
 - [ ] T6 — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
 - [ ] T7 — Evidence: scripted movie-mode captures and a position log with both routines active
@@ -109,6 +109,9 @@ T4 -> T5; T6 needs T3 and T4 (Emma's new stops); T7 needs T3-T6; T8 last.
   both defs load with no error; both routes resolve on the real map; the cat (11,8), (10,8), (12,8), (11,9), (9,9) and the signs stay accessible; every
   existing world and npc test passes except the named assertions, which keep their substantive checks (reachability, the talk, reward and re-entry).
   Any other failing test: stop and ask.
+- **As built (T4):** besides the listed edits, two count literals in world-lane tests were authorized by the coordinator (test_walk_map.gd:147 8 -> 12,
+  test_walk_route.gd:160 5 -> 8; recorded in docs/lanes/npc.md), `tests/npc/test_npc_db.gd` Emma's route pins were updated (the plan's "Emma-route assertion in
+  tests/npc"), and new `tests/npc/test_npc_m5_map_diff.gd` + `tests/fixtures/npc/neighborhood_before_npc_m5.json` (the map as on main) prove the map differs only by the four markers.
 
 ### T5 — Separation tests, long simulation, encounterability scenarios
 - **Goal:** prove distinct coverage, continuous movement, and that she is naturally met (design §4.1).

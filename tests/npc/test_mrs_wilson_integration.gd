@@ -23,7 +23,8 @@ const ID: String = "mrs_wilson"
 const EVENT: String = "mrs_wilson_petting"
 const TALK_BUDGET_MS: int = 10000
 const PLANTS: Vector2i = Vector2i(14, 7)
-const SIDEWALK: Vector2i = Vector2i(12, 12)
+## npc-m5 (D-190): her other three stops (front yard, north sidewalk, flower beds).
+const OTHER_STOPS: Array[Vector2i] = [Vector2i(10, 7), Vector2i(22, 9), Vector2i(27, 8)]
 const DOOR: Vector2i = Vector2i(5, 5)
 const GATE: Vector2i = Vector2i(10, 13)
 const FROM_HOUSE: Vector2i = Vector2i(5, 6)
@@ -420,11 +421,12 @@ func test_the_gate_and_the_door_stay_reachable_and_the_neighbors_coexist() -> vo
 	var grid: WorldGrid = f["grid"]
 	assert_true(f["emma"] != null and f["emma"].get_companion() != null, "Emma and Cooper are outside with her")
 	assert_eq(_cell_of(grid, f["wilson"]), PLANTS, "she stands at her plants")
-	for stand: Vector2i in [PLANTS, SIDEWALK]:
+	for stand: Vector2i in [PLANTS] + OTHER_STOPS:
 		for target: Vector2i in [DOOR, GATE, Vector2i(11, 13)]:
 			var path: Array[Vector2i] = GridPath.find_path(grid, FROM_HOUSE, target, [stand] as Array[Vector2i])
 			assert_false(path.is_empty() and target != FROM_HOUSE, "%s is reachable from the house door with her on %s" % [target, stand])
-	assert_true(grid.in_bounds(SIDEWALK) and not grid.is_solid(SIDEWALK), "her second stop is on the open sidewalk")
+	for stop: Vector2i in OTHER_STOPS:
+		assert_true(grid.in_bounds(stop) and not grid.is_solid(stop), "her stop %s is on open ground" % [stop])
 	# Both neighbors keep walking their routes together for a while without an error or an overlap.
 	f["wilson"].auto_tick = true
 	f["emma"].auto_tick = true

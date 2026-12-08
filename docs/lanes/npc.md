@@ -515,3 +515,19 @@ the NPC routine), the encounter's lines.
 `NpcRoutine.Greet.GRANT/HOLD/FORFEIT`, called once at the instant NOTICING would begin; no key = today's behavior); new `wants_greeting`,
 `is_player_near`, `end_notice`. `NpcActor.gate` (null = old behavior), `greeting_snapshot()`, `hush()`. `NpcDirector.get_conversation_gate()`.
 With none of these used, every behavior is exactly as in npc-m4.
+
+### npc-m5: listed cross-lane changes (the only edits outside the npc lane's own paths; each one is named in the approved plan or was authorized)
+
+- `data/maps/neighborhood.json` (world lane's file): four additive waypoint markers, four legend entries (`Y`, `N`, `L`, `e`) and four row characters,
+  each on its old tile; nothing else in the map changed: `front_yard` (10,7) grass, `north_sidewalk` (22,9) sidewalk, `flower_beds` (27,8) grass,
+  `sidewalk_east` (25,12) sidewalk. `docs/lanes/world.md` (waypoint table, 8 -> 12 names) and `tests/world/test_waypoints.gd` (the name list and the
+  count wording 8 -> 12, plus one test that pins the four new cells and tiles) follow.
+- Two count literals in world-lane tests, authorized by the coordinator (R9a: assertions change only for the named intentional route/count contracts):
+  - `tests/world/test_walk_map.gd:147`, `assert_eq(waypoints.size(), 8, "the 8 waypoints are still there")` -> `assert_eq(waypoints.size(), 12, "the 12 waypoints are still there")`.
+    Why: npc-m5 adds four waypoint markers (D-190). The checks around it (props off and not beside any door, spawn or waypoint) loop over all waypoints and are unchanged.
+  - `tests/world/test_walk_route.gd:160`, `assert_eq(cells.size(), 5, "Emma's route has five stops")` -> `assert_eq(cells.size(), 8, "Emma's route has eight stops")`.
+    Why: Emma's route now has eight stops (D-190). The per-leg same-length check around it loops over all her legs and is unchanged.
+- npc-lane tests that pinned the old routes: `tests/npc/test_npc_db.gd` (Emma's route: 5 -> 8 stops, markers and cells), `tests/npc/test_mrs_wilson_def.gd` and
+  `tests/npc/test_mrs_wilson_integration.gd` (her route: 2 -> 4 stops and the stop cells).
+- `tests/encounter/test_post_encounter_notice.gd::_run` (encounter lane's test): also ticks the director's gate by the same dt as Emma's compressed manual clock
+  (test harness only; without it the gate's real-time grace window outlasts the compressed run).
