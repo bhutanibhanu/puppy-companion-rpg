@@ -71,3 +71,30 @@ Frames kept in `captures/` (the numbers are the file prefixes):
   seen here is the same rule the real game uses. A real playthrough with the autoload UI was not run.
 - The movie driver renders slowly (about 100 ms a frame when it writes PNGs), so the probe's real-time budgets only held with the `.avi` writer; an early run with PNG output
   failed the opening for that reason (a probe artifact, not a game defect).
+
+## Final capture (T20, 2026-12-08): the whole ending, "Back to the menu" and the returned title
+
+**How:** the same method as above, rerun at the end of the lane on the merged tree (HEAD after T19), following `docs/workflow/seeing-the-game.md`: a windowed
+run (not headless) in movie mode (`--write-movie ... --fixed-fps 30 --max-fps 30`, a scratch probe that `load()`s its script at runtime), the viewport saved as PNG at
+named moments into a new folder, then `docs/workflow/frame_check.gd`, which printed `frame_check: OK 9 frames` (exit 0; every frame has between 6 and 64 colours,
+none empty). The frames are in `captures/final/`. This run uses **Main's own end card** (`Main._show_end_card`: the real Quit and the real "Back to the menu"
+callback, Quit not pressed), with real keys all the way from the title: New Game, the character and puppy screens, the opening, out of the door, no encounter,
+back in, "Yes", E on the narration, Enter on Continue, Enter on "Back to the menu", Enter on New Game. The one test-setup step is Emma's routine parked (as every
+encounter fixture does). Temperament pick 0 was injected, as in the tests.
+
+| Frame | What it shows |
+|---|---|
+| `00_title_first.png` | The title: "Puppy Companion RPG", New Game (cursor), Continue greyed, Settings, Credits, Quit. |
+| `01_house_after_intro.png`, `02_walk_outside.png` | The house after the intro, and the player outside on the walk. |
+| `03_prompt.png` | "Done with the walk for today?" with "1. Yes" (cursor) and "2. Not yet". The puppy stands beside the player with a "?" emote, visible. |
+| `04_narration.png` | The line "Biscuit sits down beside you, happy to be home." in the box at the top, the puppy sitting beside the player, nothing hidden. |
+| `05_card_beat1.png` | Card beat 1: the yellow title "Biscuit's first walk", four lines inside the panel (nothing cut off), "> Continue". Text printed by the probe: "You and Biscuit took a quiet, easy walk around the neighborhood." / "Biscuit came home and sat down beside you, happy to be home." / "A calm first walk is a fine start." / "Next time, look for Emma and Cooper and say hello." |
+| `06_card_beat2.png` | Beat 2: "Thanks for playing", "> Back to the menu" (cursor, so Quit is not the default) and "Quit". |
+| `07_title_returned.png` | After Enter on "Back to the menu": `returned_to_title` fired once, the card is gone, no input lock is held, and the title is up with New Game under the cursor and Continue still greyed. |
+| `08_new_game_first_screen_again.png` | Enter on New Game from that title: the character screen again ("Who are you?"). The name field shows the greyed default "Sam" (the placeholder), which is also the name typed in game 1, so this frame alone does not prove a clean session; the whole-cycle tests do (`tests/day/test_return_cycle.gd`). |
+
+What the probe printed at the end of the run: `returned 1 card still false locks []` and the playtime line `DayFlow playtime: play=0m08s wall=0m02s outcome=none`.
+**That 8 seconds is a scripted run with held keys and parked actors. It is not a natural playtime and is not quoted as one** (OQ-D60 stays pending).
+
+Seen, nothing changed: no new defect. The movie's `.avi` was not written (the probe's output folder did not exist, so the writer logged `ERR_UNCONFIGURED` per frame;
+the game and the PNG snapshots are unaffected). OQ-D31 was again not exercised (no outdoor walk with the camera on the following puppy).
