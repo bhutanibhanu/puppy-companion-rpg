@@ -46,7 +46,7 @@ perl -e 'alarm 120; exec @ARGV' $GODOT --headless --path . --export-release Web 
 | `Web` | single-threaded (`variant/thread_support=false`), no extensions, no PWA |
 
 `project.godot` carries one export-related setting, `textures/vram_compression/import_etc2_astc=true`: Godot refuses to export for arm64 or universal macOS without it, and this Mac is arm64 with
-no Rosetta (owner-approved contract change, exports-e1 T2; it changed no `.import` file).
+no Rosetta (an owner exception to "lanes never edit `project.godot`", exports-e1 T2; it changed no `.import` file).
 
 ## 3. What an export needs (read this when you add a data file)
 
@@ -74,7 +74,7 @@ docs/workflow/export-check.sh <repo path or URL> <new scratch dir> [branch]
 ```
 
 It runs: clone, import, the suite in four bounded groups (each its own process under the 120 s alarm; `tests/encounter/` alone is about 90 s; exit 142 is a failure; a `tests/<dir>/` in no group fails the run),
-boot smoke (every group must run a nonzero number of tests), both exports in release and debug, the PCK probe on both release packs (every runtime file of the source tree must be in the pack, and the `.json` and `.txt` files byte-identical), the Web files fetched from a local server (status, size, wasm type; **not run in a browser**), the exported macOS app's headless boot, and a play check in the exported macOS release build. It prints each step's seconds
+boot smoke (every group must run a nonzero number of tests), both exports in release and debug, the PCK probe on both release packs (every runtime file of the source tree must be in the pack, and the `.json` and `.txt` files SHA-256-identical), the Web files fetched from a local server (status, size, wasm type; **not run in a browser**), the exported macOS app's headless boot, and a play check in the exported macOS release build. It prints each step's seconds
 and `PASS` or `FAIL <step>`. Measured 2026-12-07 at 173 s total; step table in `docs/features/exports-e1/measurements.md` (T9). `--skip-suite` is for development and prints that the run is not a full check.
 
 **What each layer proves**

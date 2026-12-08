@@ -131,6 +131,9 @@ func _list_files(opts: Dictionary) -> void:
 			var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 			var size: int = f.get_length() if f != null else -1
 			print("FILE ", path, " ", size)
+			# Plain data the game reads with FileAccess (json, txt) also gets a SHA-256, so a pack can be compared with the source byte for byte.
+			if path.get_extension() in ["json", "txt"]:
+				print("SHA256 ", path, " ", FileAccess.get_sha256(path))
 			total += 1
 			var ext: String = path.get_extension()
 			by_ext[ext] = int(by_ext.get(ext, 0)) + 1

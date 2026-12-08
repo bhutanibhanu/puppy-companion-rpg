@@ -163,11 +163,12 @@ export_one debug   Web   "builds/web-debug/index.html"
 PROBE="$CLONE/docs/workflow/export_probe.gd"
 # Every runtime file of the source tree must be in each pack (owner ruling: the packed files, not a fixed list): all of data/, assets/,
 # scenes/ and scripts/ plus icon.svg, except Godot's own .import and .uid files, hidden files and .md files (the exclude filter drops those).
-# Resources are checked with ResourceLoader.exists, plain data files with the file itself; json and txt must also match byte for byte.
+# Resources are checked with ResourceLoader.exists, plain data files with the file itself; json and txt must also match the source SHA-256.
 REQUIRED_FILES=$(find data assets scenes scripts -type f ! -name '*.import' ! -name '*.uid' ! -name '.*' ! -name '*.md' | sort)
 REQUIRED="res://icon.svg,res://data/dialogue,res://data/npcs"
 for f in $REQUIRED_FILES; do REQUIRED="$REQUIRED,res://$f"; done
 N_REQUIRED=$(echo "$REQUIRED_FILES" | wc -l | tr -d ' ')
+[ "$N_REQUIRED" -gt 50 ] || fail "probe (the source file list is implausibly short: $N_REQUIRED files; wrong working directory?)"
 
 probe_pack() { # <label> <pck>
   local label="$1" pck="$2" empty out
@@ -182,15 +183,16 @@ probe_pack() { # <label> <pck>
     fail "probe $label (exit $RC)"
   fi
   local missing=0 f size
+  local want
   for f in $REQUIRED_FILES; do
     case "$f" in
-      *.json|*.txt)
-        size=$(stat -f %z "$f")
-        if ! grep -qx "FILE res://$f $size" "$out"; then echo "  pack $label: res://$f is missing or differs from the source ($size bytes)"; missing=1; fi ;;
+      data/*.json|data/*.txt|assets/*.json|assets/*.txt)
+        want=$(shasum -a 256 "$f" | awk '{print $1}')
+        if ! grep -qx "SHA256 res://$f $want" "$out"; then echo "  pack $label: res://$f is missing or its SHA-256 differs from the source ($want)"; missing=1; fi ;;
     esac
   done
   [ "$missing" -eq 0 ] || fail "probe $label (a plain data file is missing from the pack or differs from the source)"
-  step_ok "probe $label" "$SECS" "MODE pack, $(grep '^COUNT files' "$out"), PROBE OK, $N_REQUIRED source files present, json/txt byte-identical"
+  step_ok "probe $label" "$SECS" "MODE pack, $(grep '^COUNT files' "$out"), PROBE OK, $N_REQUIRED source files present, json/txt SHA-256-identical"
 }
 
 # the same probe on the source tree, to diff the loader results against
@@ -217,14 +219,15 @@ python3 -I -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$CLONE/build
 SERVER_PID=$!
 up=0
 for i in 1 2 3 4 5 6 7 8 9 10; do
-  if curl -s -o /dev/null "http://127.0.0.1:$WEB_PORT/index.html"; then up=1; break; fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi   # our own server exited (for example, the port was taken)
+  if curl -s --max-time 5 -o /dev/null "http://127.0.0.1:$WEB_PORT/index.html"; then up=1; break; fi
   sleep 0.5
 done
 [ "$up" -eq 1 ] || fail "web fetch (the local server did not start on port $WEB_PORT)"
 s=$(now); n=0
 for f in "$CLONE"/builds/web/*; do
   name=$(basename "$f"); expect=$(stat -f %z "$f")
-  got=$(curl -s -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "http://127.0.0.1:$WEB_PORT/$name")
+  got=$(curl -s --max-time 30 -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "http://127.0.0.1:$WEB_PORT/$name")
   code=${got%% *}; rest=${got#* }; size=${rest%% *}; ctype=${rest#* }
   [ "$code" = "200" ] && [ "$size" = "$expect" ] || fail "web fetch ($name: status $code, $size of $expect bytes)"
   if [ "$name" = "index.wasm" ] && [ "$ctype" != "application/wasm" ]; then fail "web fetch (index.wasm served as '$ctype', not application/wasm)"; fi
@@ -292,6 +295,6 @@ fi
 echo
 echo "$SUMMARY"
 note "total $(( $(now) - T0 ))s; logs in $LOGS; builds in $CLONE/builds"
-echo "NOT COVERED HERE: the Web build's key check in a browser, OS-level keystrokes into a macOS GUI window (docs/workflow/exports.md), and E2 (real art)."
+echo "NOT COVERED HERE: the Web build running in a browser (keys, rendering), OS-level keystrokes into a macOS GUI window, and a look at the exported builds' pictures (docs/workflow/exports.md). The probe's art stage does check that the real art loads from the packs."
 if [ "$SKIP_SUITE" -eq 1 ]; then echo "PASS (suite skipped: NOT a full check, do not quote this as a pass)"; else echo "PASS"; fi
 exit 0

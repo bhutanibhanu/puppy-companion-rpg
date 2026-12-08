@@ -370,3 +370,12 @@ Packed art data: `assets/dogs/sheets.json` (3,746 B), `assets/emotes/emotes.json
 
 **Still unverified:** OS-level keystrokes into the macOS app's GUI window and a visible on-screen window (the movie capture renders frames, but the window itself was not looked at); the Web build beyond Chromium; performance;
 16:10 and fullscreen (PD-1's own caveat). **Not E2 scope:** audio (none yet), the opening menus and the other gameplay lanes. These builds need the chain again after those lanes merge.
+
+## QA fix round 2 (2026-12-07)
+
+Targeted re-verification of fix round 1 and the E2 additions (the Sonnet verifier: SHIP, no blockers; Codex: all seven earlier findings FIXED, one new blocker). Codex's blocker was right: **the "byte-identical" claim for `.json` and `.txt` was only a size comparison**
+(`FILE <path> <size>`), so a same-length change would have passed, and the claim was repeated in this file, the handoff and `exports.md`. Fixed: `export_probe.gd` prints `SHA256 <path> <hash>` (from `FileAccess.get_sha256`) for every packed `.json` and `.txt`, and
+`export-check.sh` compares each source file's `shasum -a 256` with it. Checked on the E2 pack: **27 of 27** plain-data files (26 `.json`, 1 `.txt`) match; a one-letter change to `data/scenes.json` keeps the size (1836 bytes) and changes the hash. The E1 and E2 chain runs recorded above were made
+before this fix, so where they say "byte-identical" they mean the sizes matched; **the chain was re-run after the fix** (section "E2, re-run after fix round 2").
+Also fixed from the two reviews: the Web server start check confirms our own process is still alive (`kill -0`) and `curl` has timeouts; the source file list must have more than 50 entries (a wrong working directory cannot shrink the check); the closing "NOT COVERED" line no longer says
+real art is untested; stale "11 tests", "E2 pending" and "contract change" wording in DEV_STATUS, D-095 and `exports.md`.
