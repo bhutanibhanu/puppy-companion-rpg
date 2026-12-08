@@ -161,3 +161,25 @@ T4 -> T5; T6 needs T3 and T4 (Emma's new stops); T7 needs T3-T6; T8 last.
 - **Acceptance:** `export-check.sh --check-groups-only` passes; every bounded group `N passed, 0 failed` with N equal to the discovered `func test_`
   count and each group inside the 120 s alarm (if one is not, the groups and the documented command are rebalanced together and listed);
   boot smoke 0 `ERROR` lines; the edits outside the npc lane are exactly those in design §5; then both QA reviewers per CLAUDE.md.
+
+## R9a2 binding conditions (plan approved 2026-12-08 at bf0ea73; `reply-coord-R9a2-plan-npc-m5-1440.json`)
+
+1. **Claim.** Dialogue OR choice open blocks; locks, any busy/controlled NPC and external holds are read live; no cached ALLOW; nearest uses all
+   current valid candidates; a grant immediately spends other nearby approaches (moving/ineligible included). No gate = today's standalone behavior,
+   but a gate-backed request from an unknown, freed, off-grid or ineligible actor NEVER silently grants. The "no await = nothing runs between claim and
+   emission" statement is too broad (signals run callbacks synchronously): the no-greeting-during-dialogue invariant must hold if the face/notice
+   callbacks cause a re-entrant conversation or hold before `UI.bubble` (same actor/gate implementation, focused checks, no new core API, no scheduler).
+   The actor-order, between-tick, delayed-eligibility and bubble-identity regressions stay.
+2. **Routes.** The four markers, the west-weighted route and the no-crossing split are approved. The >= 3/4 outbound/return scenarios, the 5-cell short
+   approach and the 60 s revisit are PROVISIONAL probes: measure and report the actual results, never lower to pass, never park/teleport her. A short
+   approach must be a walkable path to an adjacent, faced interaction cell (not Manhattan through an obstacle). At least one actual key-driven
+   approach/talk with routines active. Viewport claims use the real camera bounds, or the fixed-cell estimate is labelled as such. Report material
+   route redesign and changed coordinates in the PR.
+3. **Staging.** Keep path avoidance and the Emma-stop sweep, real-controller coverage of the new stops and a moving bystander, with valid same-world/grid
+   actors and physically valid player/puppy/Cooper placements. A genuinely blocked approach keeps the polite no-room result; no weakening of movement,
+   collision or outcomes. Map changes limited to the declared markers; list tuned coordinates and named contract-test changes.
+4. **Lifecycle and tests.** Identity-owned hush and the L4 hold/release contract stay. Verify repeated conversations, scene re-entry, director teardown
+   and return-to-title/second New Game leave no stale holds, `spent` entries or grace state (existing lifecycle observations or owner cleanup, no new
+   core API). Long simulations advance mover/tween and routine clocks consistently, stay under the 120 s cap, and are labelled simulations (not five
+   minutes of natural play). Shared lease, exact method-identity verification, the new encounter file in the synchronized group list, suite before every
+   commit. Normal captures keep both moving routines and production UI plus the declared fixture coverage.
