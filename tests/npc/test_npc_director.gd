@@ -500,7 +500,8 @@ func test_the_real_neighborhood_spawns_one_emma_on_every_entry() -> void:
 		assert_eq(pm.cell, HOOD_FROM_HOUSE, "%s: the player is on spawn:from_house" % label)
 		var found: Array = _npcs_in(hood, "emma")
 		assert_eq(found.size(), 1, "%s: exactly one Emma" % label)
-		assert_eq(director.get_npcs().size(), 1, "%s: the director has one" % label)
+		assert_eq(director.get_npcs().size(), 2, "%s: the director has Emma and (npc-m4) Mrs. Wilson" % label)
+		assert_eq(_npcs_in(hood, "mrs_wilson").size(), 1, "%s: exactly one Mrs. Wilson" % label)
 		if found.size() != 1:
 			break
 		var emma: NpcActor = found[0]

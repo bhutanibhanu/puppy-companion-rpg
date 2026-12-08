@@ -417,3 +417,62 @@ check PASS. D-110 to D-112 are `active`; A-050 to A-053 stay recorded as provisi
 - The leftover-emote check right after completion depends on timing (the closing line must be consumed first).
 - Earlier QA notes in `docs/features/npc-m3/qa.md`: retry noise for an unrecordable encounter; debug F8 does not clear Emma's
   `completed`; `concern_open` acknowledges only `puppy_overwhelmed`.
+
+## npc-m4: Mrs. Wilson's petting scene (2026-12-08)
+
+Plan alignment: mvp-plan @ e38cbf6 · serves AC-10 · beats 2 · pending: none. Design: `docs/features/npc-m4/design.md`. Decision ids
+D-160..D-162, A-100..A-104; questions OQ-D100, OQ-G60, OQ-G61. Scope and binding conditions: coordination request R3 and its reply.
+
+### What shipped
+
+- **`data/npcs/mrs_wilson.json`** (id `mrs_wilson`, dialogue id `npc.mrs_wilson`): street route porch plants (6 s, facing them) then the sidewalk
+  by the park gate (4 s, look around), Emma's pace and notice numbers, her art by id (art T14). No map change (D-162).
+- **`data/npcs/dialogue/mrs_wilson.json`**: the question with three choices (let her approach slowly, ask her to let the puppy sniff first,
+  politely decline), Esc as "no answer yet", temperament narration lines, her replies, and one short remembered line afterwards.
+  Provisional wording (`_provisional`).
+- **`data/npcs/petting/mrs_wilson.json` + `scripts/npc/npc_petting.gd`** (D-160): the rule table and the dialogue effect `npc_petting`.
+- **`NpcMemoryWiring`** (D-161, additive): registers the effect, makes the player's puppy `react(emote)` once on a new record, and gives
+  an NPC whose petting event is completed her `repeat_notice_bubble` ("Hello again, you two!") at once and after each scene change.
+- **Tests (`tests/npc/`)**: `test_mrs_wilson_def`, `test_npc_petting`, `test_npc_petting_wiring`, `test_mrs_wilson_dialogue`,
+  `test_mrs_wilson_integration` (the real boot path with real keys). Visual check: `docs/features/npc-m4/visual-check.md`.
+- **Listed edits outside the npc paths:** one assertion in `tests/core/test_main_boot.gd` (it counted Emma as the only NPC outside; it now
+  expects Emma and Mrs. Wilson, the same kind of edit as npc-m3's `8912623`), two npc fixtures' counts in `tests/npc/`, and the sync docs.
+  Nothing in `scripts/core/`, `main.gd`, `project.godot`, the puppy, encounter, dialogue or world lanes.
+
+### Rules (all provisional, A-002; data in `data/npcs/petting/mrs_wilson.json`)
+
+- Comfortable when **Stress < 50 and Confidence >= 40** ("approach slowly") or **>= 30** ("sniff first"). **Temperament is not an input**
+  (spec 08 §2): it only picks the puppy's emote (curious `curious`, cautious `happy`, playful `excited`, anything else `happy`; uneasy is
+  always `uneasy`; a decline shows none).
+- The scene completes **once per new game**: stable event id **`mrs_wilson_petting`** in her record's `completed`. It does not reset on a new
+  visit, a scene change or a new actor. A replay, Esc-then-retry or an interruption records and rewards nothing twice.
+- A comfortable petting gives **+1 Bond and +1 Confidence once**. Nothing else gives a stat. The loader refuses more or another stat.
+- Never a concern. Declining, an avoided touch and Esc are respected outcomes (spec 03 §5, §9).
+- Esc at the question records nothing (she is `met`); the next talk asks again. After any recorded answer she does not ask again.
+
+### Published for day-flow: her memory record (read through `NpcMemory` only)
+
+`GameState.npcs["mrs_wilson"]` is absent until she has been met (absent = never met). Read with `NpcMemory.get_record("mrs_wilson")`,
+`has_met`, `get_last_outcome`, `has_tag`, `get_familiarity("mrs_wilson", "mrs_wilson")`. Do not write it.
+
+**Completed event:** `completed` contains `mrs_wilson_petting` exactly when the scene was answered (one record, `interactions` 1). `met` and
+`has_met` are true once any conversation with her ended, answered or not. Meeting her without answering (Esc) leaves `completed` empty.
+
+| `last_outcome.id` | tone | What the player did | How the puppy responded | Tags | Puppy familiarity with her |
+|---|---|---|---|---|---|
+| `petted_slowly` | positive | let her approach slowly | enjoyed it (comfortable) | `puppy_enjoyed_petting`, `asked_to_go_slowly` | `comfortable` |
+| `petted_after_sniff` | positive | asked her to let the puppy sniff first | enjoyed it | `puppy_enjoyed_petting`, `let_puppy_sniff_first` | `comfortable` |
+| `puppy_avoided_petting` | calm | chose slow or sniff first | held back, no contact (a respected boundary) | `puppy_avoided_petting` plus `asked_to_go_slowly` or `let_puppy_sniff_first` | `met` |
+| `declined_politely` | calm | politely declined | none | `petting_declined_politely` | unchanged (unfamiliar) |
+
+Always present with an answer: relationship `acquaintance`, tag `met_player` (from the wiring's `met`). No `concern`s, ever. No
+`learned_puppy_name` / `learned_player_name` tag: she does not ask for names (OQ-G61). Stats: only the comfortable rows moved Bond and
+Confidence by +1, once, so a reflection should not quote a number (spec 02 §12). A suggested reading: the two `positive` rows are "the puppy
+enjoyed being petted", `puppy_avoided_petting` is "it preferred not to be touched and you respected that" (a good outcome), `declined_politely`
+is "you politely said no" (a good outcome); "try next time" can offer the unchosen option.
+
+### Backlog / open
+
+- OQ-D100: a porch waypoint for the "sit on the porch" step (world lane, later). OQ-G60: the comfort numbers and the short-lived temperament
+  emote (the puppy lane's recognition heart replaces it after a moment). OQ-G61: asking for and remembering the puppy's name.
+- The four npc-m1 cleanup items (npc-m2 backlog) stay open.

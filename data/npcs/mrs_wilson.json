@@ -1,0 +1,19 @@
+{
+	"_provisional": true,
+	"_note": "Mrs. Wilson, the friendly neighbor with no dog (npc-m4, design §2 and §6; spec 03 §2, §9). Her conversation is data/npcs/dialogue/mrs_wilson.json (dialogue id npc.mrs_wilson); `lines` is only the fallback if that dialogue fails to load. Her petting scene's rules are data/npcs/petting/mrs_wilson.json. Her art is assets/characters/npc_mrs_wilson_* (art T14, mapped by this id). Route reduced to the street map's two markers near her house (D-162): watering the porch plants, then a short walk to the sidewalk by the park gate and back; there is no porch marker for the 'sitting on the porch' step (OQ-D100). Bubbles, pace and routine numbers are provisional (A-016, A-021, A-104). The repeat bubble is applied once her petting scene is completed (D-161).",
+	"id": "mrs_wilson",
+	"name": "Mrs. Wilson",
+	"scene": "neighborhood",
+	"color": "#8a6fb0",
+	"dialogue_id": "npc.mrs_wilson",
+	"lines": ["Oh, hello there! Lovely day for a walk, isn't it?"],
+	"notice_bubble": "Oh! Hello there, little one.",
+	"repeat_notice_bubble": "Hello again, you two!",
+	"step_time_s": 0.30,
+	"route": [
+		{"marker": "waypoint:porch_plants", "wait_s": 6.0, "activity": "stand", "face": "up"},
+		{"marker": "waypoint:sidewalk_park", "wait_s": 4.0, "activity": "look_around"}
+	],
+	"routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
+				"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
+}
