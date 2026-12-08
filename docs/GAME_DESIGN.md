@@ -1,6 +1,6 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-12-07 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03), 09 (leash attachment, 2026-12-07)_
+_Last updated: 2026-12-07 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03), 09 (leash attachment, 2026-12-07), 10 (house framing accepted, 2026-12-07)_
 
 **Current build:** the puppy's first outing (§15, spec 06). The implementation plan is
 [`mvp-plan.md`](mvp-plan.md).
@@ -296,8 +296,8 @@ for the MVP: none (04 §1).
   later. The puppy must stay visible on every surface, judged at actual size.
 - **People (05 §4.2, §4.3):** Cooper stays 16×16 for the first slice. Shoulder-length hair, with
   characters distinct through hair shapes, clothing and recolorable colors.
-- **House framing (05 §4.4):** a 2× integer indoor zoom with a designed backdrop is approved as a
-  **trial**. Final acceptance is the in-game play check (PD-1, still pending).
+- **House framing (05 §4.4, 10):** a 2× integer indoor zoom with a designed backdrop is **accepted** (owner playtest
+  2026-12-07, PD-1 settled). Real 16:10 and fullscreen verification is still pending (10 §2).
 - **UI (05 §4.5, §7):** Monogram at size 16 for the integration trial, a 464×72 dialogue panel that
   anchors to the top when the target is in the lower half of the view.
 - **Credits (05 §4.7):** an accessible Credits menu with attribution, source, licence link and
