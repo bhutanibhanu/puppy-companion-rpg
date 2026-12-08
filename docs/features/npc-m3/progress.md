@@ -15,7 +15,7 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 - [x] T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
 - [x] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
 - [x] T8 — Emma's dialogue file and content tests
-- [ ] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
+- [x] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
 - [ ] T10 — Movie-mode capture and `visual-check.md`
 - [ ] T11 — Docs: lanes.md, technical-design, lane notes, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
 
@@ -129,7 +129,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Cooper SHALL be on the grid and following right after completion and after leaving and re-entering the neighborhood, and a forced rollback SHALL leave him on the grid; re-entering SHALL show the repeat line again.
   - There SHALL be exactly one `emma_cooper` record, no stat change from any repeat talk, and a `to_dict`/`from_dict` round trip SHALL keep the same variant.
 - **Tests:** this is the test; budgeted awaits, fresh router and UI, GameState restored.
-- **Status:** todo
+- **Status:** done
 
 ### T10 — Movie-mode capture and `visual-check.md`
 - **Goal:** see it in the real game (CLAUDE.md "Seeing the game").
