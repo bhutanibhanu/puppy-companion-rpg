@@ -9,8 +9,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T4 — `ReflectionSources`: tolerant collection of the published sources (see git log)
 - [x] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks) (see git log)
 - [x] T6 — The authored wording and its fact-guard content tests (see git log)
-- [>] T7 — `PlaytimeClock`
-- [ ] T8 — `DayFlow` core: first exit, snapshot, phases
+- [x] T7 — `PlaytimeClock` (see git log)
+- [>] T8 — `DayFlow` core: first exit, snapshot, phases
 - [ ] T9 — `DayFlow`: the end-of-walk prompt
 - [ ] T10 — `DayFlow`: the confirmed sequence (detach, homecoming, verified `home`, narration)
 - [ ] T11 — `EndCard`: two beats
