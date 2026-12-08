@@ -670,7 +670,7 @@ the dog's cell centre) and was not needed.
 
 - `assets/actors/dog_visual.gd`: a dog whose cell is behind (above) a taller actor's picture slides its picture `PEEK_PX` = 12 px sideways,
   eased at 96 px/s, away from that actor's centre (east when centred), and back when the overlap ends. Taller = a sibling with a `Visual`
-  whose `frame_size.y` is larger; behind = that sibling is lower on screen or has a higher `z_index`; overlap ≥ 25% of the dog's frame,
+  whose `frame_size.y` is larger; behind = that sibling draws after the dog (a higher `z_index`, or the same `z_index` and lower on screen); overlap ≥ 25% of the dog's frame,
   from the movers' target cells. New public reads: `get_peek_offset()`, `get_covering_actor()`, static `stands_in_front()` and
   `settled_position()`, and the switch `peek_enabled` / `peek_px`. Only the layer sprite moves (it adds to the bed-rest nudge):
   `Visual.position`, `get_rect()` (the bubble anchor), `Body`, the grid, occupancy, facing, the trail, the leash line and every `z_index`
