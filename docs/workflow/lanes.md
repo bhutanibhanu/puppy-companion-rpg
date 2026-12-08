@@ -180,6 +180,8 @@ has no `timeout`. Exit 142 = killed by the alarm.
 | Some tests | the same, plus `-- <path-substring> ...` (e.g. `-- test_world_grid`) | Only files whose path contains a filter. |
 | Boot smoke | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300` | Exit 0, zero `ERROR` lines. |
 | Play | `/Applications/Godot.app/Contents/MacOS/Godot --path .` (or open the folder in the editor and press F5) | The house, debug quick-start. |
+| Export | `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-release macOS builds/macos/PuppyCompanionRPG-dev.zip` (and `Web builds/web/index.html`). Needs the 4.7.2 export templates and a prior import. | Exit 0, the file exists. A development build: unsigned, not notarized (`docs/workflow/exports.md`). |
+| Check a build | `docs/workflow/export-check.sh <repo> <new scratch dir> [branch]` (a fresh clone: import, the suite in bounded groups, boot smoke, exports, the packed-file probe, an exported-app boot and play check) | `PASS`, about 3 minutes. Any file type the game reads at runtime must be in `include_filter` in `export_presets.cfg` (`tests/core/test_export_presets.gd` checks it). |
 
 ## 10. Core API summary
 
