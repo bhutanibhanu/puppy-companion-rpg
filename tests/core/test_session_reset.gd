@@ -321,6 +321,27 @@ func test_go_to_after_a_reset_is_a_first_go_to() -> void:
 	await _cleanup(router)
 
 
+func test_while_black_may_start_a_new_game_and_the_router_still_finishes_cleanly() -> void:
+	# Main.return_to_title calls GameState.new_game() inside the callable; it clears every lock, the router's own
+	# included, so the router must pop only what is still held (never a lock that is not held).
+	var saved: Dictionary = GameState.to_dict()
+	var router: SceneRouterScript = _router()
+	assert_true(await _go(router, "house", "start"), "game starts")
+	var held_inside: Array = []
+	var ok: bool = await _reset(router, func() -> void:
+		GameState.new_game()
+		held_inside.append(GameState.get_input_lock_reasons().duplicate()))
+	assert_true(ok, "the reset finished and returned true")
+	assert_eq(held_inside.size(), 1, "the callable ran once")
+	assert_false(router.is_transitioning(), "the router is idle again")
+	assert_eq(router.get_fade_alpha(), 0.0, "faded back in")
+	assert_false(GameState.get_input_lock_reasons().has(SceneRouterScript.LOCK_REASON), "no transition lock is left")
+	assert_eq(router.get_errors(), PackedStringArray(), "no router error recorded")
+	await _cleanup(router)
+	GameState.new_game()
+	GameState.from_dict(saved)
+
+
 func test_two_resets_in_a_row_and_a_second_game_keep_working() -> void:
 	var router: SceneRouterScript = _router()
 	for game: int in 2:

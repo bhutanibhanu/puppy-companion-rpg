@@ -349,7 +349,8 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 ##  3. put the camera back at zoom 1 with no map rect (default limits) and refresh it (D-023), and clear
 ##     the player's held directions;
 ##  4. call `while_black` once, synchronously, with the screen black (an invalid Callable is skipped);
-##  5. fade back, pop the lock, return true.
+##  5. fade back, pop the lock (only if it is still held: `while_black` may have called GameState.new_game(), which
+##     clears every lock), return true.
 ## Never touches GameState beyond popping its own lock, and never emits Events.scene_changed (a reset is not
 ## a scene change). The registry, errors, world parent, player, persistent actors and fade layer stay. After it
 ## the next go_to takes the existing no-world path, as the first go_to.
@@ -376,7 +377,10 @@ func reset_session(while_black: Callable = Callable()) -> bool:
 	if while_black.is_valid():
 		while_black.call()
 	await _fade_to(0.0)
-	GameState.pop_input_lock(LOCK_REASON)
+	# `while_black` may have started a new game (GameState.new_game() clears every lock, ours included): pop only
+	# what is still held, so the pop never warns about a lock that is not held.
+	if GameState.get_input_lock_reasons().has(LOCK_REASON):
+		GameState.pop_input_lock(LOCK_REASON)
 	_transitioning = false
 	return true
 
