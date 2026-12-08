@@ -7,8 +7,8 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T1 (fd70cf1) — Measurement tool `docs/workflow/shake_measure.py` with correct decoded-frame/PTS handling
 - [x] T2 (see git log) — Re-measure the owner's two recordings with the tool
 - [x] T3 (see git log) — Reusable instrumentation probe `docs/workflow/camera_probe.gd` (per-frame engine log + movie frames)
-- [ ] T4 — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
-- [ ] T5 — Root cause note from the logged values (stop if unexplained)
+- [x] T4 (see git log) — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
+- [x] T5 (see git log) — Root cause note from the logged values (stop if unexplained)
 - [ ] T6 — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180
 - [ ] T7 — AFTER: the identical probe timeline and configuration on the fixed code
 - [ ] T8 — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
