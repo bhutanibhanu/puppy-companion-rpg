@@ -9,8 +9,8 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-12, AC-13 · beats 1–5 · pend
 - [x] T2 (c423a2c) — Import the 15 audio files (`assets/audio/`), `.ogg.import` with loop on the music, `CREDITS.md` rows, `credits.txt` paragraph, credits tests
 - [x] T3 (3bad2e8) — `default_bus_layout.tres` and `AudioLevels` (pure level to dB, apply, persistence), with tests
 - [x] T4 (1a506d5) — `data/audio/audio.json`, `AudioCatalog` (D-027 loader), `MusicRules`, `SfxRules` (guards), with tests (the loop seam moved to T10: GDScript cannot decode PCM from an Ogg stream, so it is measured with ffmpeg)
-- [ ] T5 — `AudioDirector`: music and crossfade, cue and step voices, guards, session reset, play log, with tests
-- [ ] T6 — Wiring: `Main._install_audio()` and `get_audio_director()`, `MenuList.moved`, `OpeningFlow.title_shown` and `bind_opening`, tests (listed changes)
+- [x] T5 (f13e238) — `AudioDirector`: music and crossfade, cue and step voices, guards, session reset, play log, with tests
+- [x] T6 — Wiring: `Main._install_audio()` and `get_audio_director()`, `MenuList.moved`, `OpeningFlow.title_shown` and `bind_opening`, tests (listed changes)
 - [ ] T7 — Exports for the first half: `tests/audio/` in `GROUPS_LIST`, the probe's `audio` stage, `export-check.sh` run, `export_presets.cfg` decision from the pack
 - [ ] T8 — Phase boundary: fetch and merge `origin/main`, re-read changed planning docs, keep every lane's `main.gd` and `GROUPS_LIST` edits, suite and boot smoke
 - [ ] T9 — **Settings last:** `VolumePanel`, persistence wiring, the Settings entry on the title and the pause menu, `OpeningFlow.open_settings`, with tests

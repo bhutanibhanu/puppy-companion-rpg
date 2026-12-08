@@ -298,3 +298,19 @@ func test_it_is_silent_on_the_console_on_desktop() -> void:
 	var d := env.make()
 	assert_false(d.verbose, "the log line is for the Web check only")
 	env.free_all()
+
+
+func test_leaving_the_tree_stops_every_player_and_lets_go_of_the_streams() -> void:
+	var env := Env.new()
+	var d := env.make()
+	env.events.scene_changed.emit("house")
+	assert_true(d.get_music_player().playing, "the home music plays")
+	var players: Array[AudioStreamPlayer] = [d.get_music_player()]
+	players.append_array(d.get_cue_voices())
+	players.append_array(d.get_step_voices())
+	Env.tree().root.remove_child(d)
+	for player: AudioStreamPlayer in players:
+		assert_false(player.playing, "%s stopped" % player.name)
+		assert_true(player.stream == null, "%s let go of its stream" % player.name)
+	Env.tree().root.add_child(d)  # free_all removes it again
+	env.free_all()

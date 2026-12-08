@@ -123,6 +123,21 @@ func _exit_tree() -> void:
 		_disconnect(Signal(_encounters, &"encounter_completed"), _on_encounter_completed)
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
+	_release_audio()
+
+
+## Stops every player and lets go of every stream, so nothing still plays (or is still referenced) when
+## the engine quits: a stream left playing at exit is reported as a leaked resource (an ERROR line in
+## the boot smoke).
+func _release_audio() -> void:
+	var all_players: Array[AudioStreamPlayer] = [_music_a, _music_b]
+	all_players.append_array(_cue_voices)
+	all_players.append_array(_step_voices)
+	for player: AudioStreamPlayer in all_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	_streams.clear()
 
 
 # --- wiring -----------------------------------------------------------------------------------------

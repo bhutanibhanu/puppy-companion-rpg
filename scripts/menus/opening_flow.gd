@@ -43,6 +43,9 @@ signal new_game_requested
 signal credits_requested
 ## The character screen was confirmed (the profile NewGame built). The puppy screen follows.
 signal character_chosen(profile: PlayerProfile)
+## The title screen is up (shown or shown again, after a game ended or creation was left). audio-m1 uses
+## it to reset its session and bring the home music back. Additive.
+signal title_shown
 ## A game's first go_to finished and the opening intro is over: the player can act (`ok` false when the
 ## swap failed). Main re-emits it as its own `game_started`.
 signal game_started(ok: bool)
@@ -185,6 +188,7 @@ func show_title() -> void:
 	if get_title() != null:
 		_title_layer.visible = true
 		_title.set_active(true)
+		title_shown.emit()
 		return
 	var made: Dictionary = MenuStyle.make_layer("TitleLayer")
 	_title_layer = made["layer"]
@@ -196,6 +200,7 @@ func show_title() -> void:
 		open_credits("title"))
 	_title.quit_chosen.connect(_quit)
 	add_child(_title_layer)
+	title_shown.emit()
 
 
 ## Hides the title (another screen takes over). The title keeps its state.
