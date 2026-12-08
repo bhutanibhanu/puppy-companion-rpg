@@ -476,6 +476,20 @@ Interfaces: wait for `game_started`, not `booted`. `day1.met_puppy`, `day1.fed_p
 I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline day-flow.
 ```
 
+**Addendum 2026-12-08 (owner instruction, planning chat): split the encounter test group.** Sent to the running day-flow chat; it is a listed integrator change inside day-flow's PR and shared review, not another lane or PR. day-flow already edits `docs/workflow/export-check.sh` (its `main.gd` and return-to-title work), so it owns this too:
+
+```
+Add one listed integrator change to your lane: split the tests/encounter group, which took 117 s of the 120 s alarm on merged main (96 s earlier). Requirements:
+1. Split tests/encounter into smaller bounded Godot runs in GROUPS_LIST of docs/workflow/export-check.sh. Measure each run on your branch, not under heavy load only, and keep each well under the alarm.
+2. Every discovered tests/**/test_*.gd file runs exactly once: no omissions and no overlapping filters. run_tests.gd filters by path substring (path.contains), so list full paths ending in .gd (tests/encounter/test_x.gd) or whole directories, never a bare prefix. The check must fail on an unassigned file, on a file matched by two groups, and on a listed file that no longer exists.
+3. Require nonzero counts: every group must print "N passed, 0 failed" with N > 0. Compare the PASS lines (or per-file method counts) of all groups against one discovery of the test methods: each exactly once, the total equal to the discovered count.
+4. Preserve failure and timeout exit codes: a failing group fails the check, and exit 142 (the alarm) is reported as a timeout, never as a pass.
+5. Keep the 120 s alarm: the script's ALARM_SECONDS cap at 120 stays.
+6. Update the documented commands to match in the same PR: the CLAUDE.md Commands row for the test suite (and its "about 100 s, run it alone" note), README.md Tests, docs/workflow/exports.md if it names the groups. The list in CLAUDE.md must equal GROUPS_LIST.
+7. Coordinate with npc-m3 (#16): it moves tests/encounter/test_temp_cooper.gd to tests/npc/test_npc_companion.gd (rename), deletes its .uid, adds six more test files to tests/npc/, and edits eight files in tests/encounter (seven tests and the fixture). Merge order is npc-m3 first. Do not name test_temp_cooper.gd in a group. Rebase onto main after npc-m3 merges, re-discover, and re-measure: tests/encounter will have 23 test files and tests/npc 20 (counts from npc-m3's branch today; re-count after the merge).
+List this in your PR's listed integrator changes and have both reviewers read it. Tell me the final group list and each group's measured seconds.
+```
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the

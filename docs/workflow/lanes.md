@@ -365,7 +365,7 @@ the map; `docs/lanes/world.md` mirrors it, and a test checks that mirror.
 | `world_phase.gd` (RefCounted, npc-m2, D-045) | `WorldPhase.new(state, events).set_phase(phase) -> bool` (valid `GameState.WORLD_PHASES` String that differs from the current one; emits `world_phase_changed` once; same phase = silent false; invalid = error, false), `get_errors`. |
 | `npc_dialogue_rules.gd` (RefCounted, static, npc-m2, D-044) | `register(rules: DialogueRules, memory: NpcMemory) -> bool` (atomic): condition `npc` (`{npc, variant[, outcome, tone]}`, `{npc, tag}`, `{npc, relationship}`) and effect `npc_event` (`{npc, acknowledge}`, `{npc, met: true}`, `{npc, interaction: {...}}`). Production wiring is npc-m3's. |
 
-### Encounter (`scripts/encounter/`, encounter lane, encounter-emma-cooper; on `feat/encounter-emma-cooper` until it merges)
+### Encounter (`scripts/encounter/`, encounter lane, encounter-emma-cooper, merged in PR #9)
 
 Full contract: each script's header, and `docs/lanes/encounter.md` (published interface, as built, known limits).
 
