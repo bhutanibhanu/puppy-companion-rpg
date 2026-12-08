@@ -10,8 +10,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks) (see git log)
 - [x] T6 — The authored wording and its fact-guard content tests (see git log)
 - [x] T7 — `PlaytimeClock` (see git log)
-- [>] T8 — `DayFlow` core: first exit, snapshot, phases
-- [ ] T9 — `DayFlow`: the end-of-walk prompt
+- [x] T8 — `DayFlow` core: first exit, snapshot, phases (see git log)
+- [>] T9 — `DayFlow`: the end-of-walk prompt
 - [ ] T10 — `DayFlow`: the confirmed sequence (detach, homecoming, verified `home`, narration)
 - [ ] T11 — `EndCard`: two beats
 - [ ] T12 — `Main._install_day()` (MENU only) and the boot checks
