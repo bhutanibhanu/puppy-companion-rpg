@@ -267,3 +267,32 @@ prove that macOS delivers a person's keystrokes to the app's window, or that the
 
 **Mistakes of mine while doing this, all in scratch:** (1) I first tried `-s` on the exported binaries and lost two 120 s alarm windows before concluding the flag is ignored there; (2) a stray text file written to a mistyped
 `/tmp` path was deleted at once (it held no data); (3) the Playwright server resolves relative screenshot paths in its own directory, so the first clip failed with ENOENT (the key presses had already happened, and the next run used absolute paths).
+
+## T9: the timed fresh-clone chain (2026-12-07)
+
+`docs/workflow/export-check.sh /Users/ray/dev/puppy-companion-rpg-exports-e1 <new scratch dir> feat/exports-e1`: a clone of the **committed branch** (at `96ee7dd`, the T8 commit; E-7) into a new
+empty scratch directory, Godot 4.7.2 on macOS (Apple M5 Pro), **development builds**, every Godot run under the 120 s alarm. Result: **`PASS`, 173 s total.**
+
+| Step | Seconds | Result |
+|---|---|---|
+| 1 clone | 2 | fresh clone, no `.godot/` |
+| 2 import | 2 | exit 0 |
+| 3 suite, `tests/puppy/` | 15 | 487 passed, 0 failed |
+| 3 suite, `tests/encounter/` | 90 | 414 passed, 0 failed (30 s under the alarm) |
+| 3 suite, `tests/npc/` | 10 | 400 passed, 0 failed |
+| 3 suite, `tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/` | 10 | 460 passed, 0 failed |
+| 3 suite total | 125 | **1761 passed, 0 failed**, equal to the worktree's count (1750 on `main` + 11 new tests) |
+| 4 boot smoke | 2 | exit 0, 0 `ERROR` lines |
+| 5 export macOS release / debug | 6 / 5 | exit 0; zips 60,377,882 / 65,052,226 bytes |
+| 5 export Web release / debug | 1 / 2 | exit 0; `builds/web` 39,944 KiB (`index.wasm` 39,514,754 B, `index.pck` 1,037,076 B, `index.js` 279,815 B, icons, `index.html` 5,451 B), debug 38,404 KiB |
+| 6 PCK probe, macOS pack / Web pack | 0 / 0 | `MODE pack`, 37 files each, `PROBE OK`; `LOADER` and `SCENE` lines identical to the source tree |
+| 7 exported macOS app, headless, release / debug | 3 / 3 | exit 0, 0 `ERROR` lines |
+| 8 play check in an exported macOS build (scratch harness, real key events) | 5 (export and import about 15 more) | `PLAY OK`, same `STEP` lines as the source tree |
+| **Total** | **173** | `PASS` |
+
+**Not in this run (by design, see T8):** the Web build's real-browser key check (done separately in T8) and OS-level keystrokes into a macOS GUI window (unverified). **E2 (real art) not run.**
+
+After the chain: `git status` in the worktree shows nothing (no stray `.uid`, no `builds/` content tracked); the Playwright screenshots from T8 were moved out of the worktree and are not committed.
+The 1.19 GiB template download and install, done once in T1: 41 s download, 9 s unpack, 1 s copy.
+
+Compared with the earlier T7 run (153 s, 4 steps fewer): the extra 20 s is the new play-check step.

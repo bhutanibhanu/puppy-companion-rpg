@@ -13,7 +13,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - [x] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - [x] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
-- [ ] T9 — The timed fresh-clone chain, end to end
+- [x] T9 — The timed fresh-clone chain, end to end
 - [ ] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
 - [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - [!] T12 — E2: the same chain with real art (**blocked until art PR #12 merges**)
@@ -152,7 +152,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the chain finishes, `git status` in the worktree SHALL be clean (no stray `.uid`, no `builds/`), and the pack sizes and export durations SHALL be recorded.
   - The result SHALL be labelled a **development-build** check.
 - **Tests:** none, an end-to-end verification.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). `PASS` in 173 s from a fresh clone of the committed branch: 1761 passed (equal to the worktree), boot smoke clean, both presets exported, both packs probed, exported macOS app boots, scripted play check passes. Development-build check. Worktree clean afterward.
 
 ### T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
 - **Goal:** anyone (and the E2 repeat) can install, export and check a build from the docs. (§4.)
