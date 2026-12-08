@@ -36,13 +36,23 @@
 ## made once and disconnected in `_exit_tree`; a connection on an encounter director that leaves the tree or is
 ## freed is dropped, and the next scene change finds it again.
 ##
-## Queries: get_memory() -> NpcMemory, get_db() -> DialogueDB (built on first use), get_errors() -> PackedStringArray.
+##  5. Petting scenes (npc-m4, D-160, D-161). build_db() also loads NpcPetting (data/npcs/petting/) and registers its
+##     `npc_petting` effect on the same rules, before the DB loads, with this node's presenter: when a petting choice is
+##     recorded for the first time, the presenter calls react(emote) on the player's puppy (Main.get_puppy(), or the
+##     injected `puppy`; nothing when there is none or the emote is "") and gives that NPC her `repeat_notice_bubble`
+##     at once. One process frame after a scene change, every NPC whose petting event is in her memory's `completed`
+##     gets her `repeat_notice_bubble` too (no key = no change). Emma's encounter path (items 3-4) is unchanged.
+##     Extra injectables: `petting` (an NpcPetting; null = NpcPetting.load_default()) and `puppy` (a DogController).
+##
+## Queries: get_memory() -> NpcMemory, get_db() -> DialogueDB (built on first use), get_petting() -> NpcPetting,
+## get_errors() -> PackedStringArray (the dialogue DB's and the petting rules' load errors).
 extends Node
 
 const Self := preload("res://scripts/npc/npc_memory_wiring.gd")
 const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
 const NpcDialogueRules := preload("res://scripts/npc/npc_dialogue_rules.gd")
 const NpcEncounterMemory := preload("res://scripts/npc/npc_encounter_memory.gd")
+const NpcPetting := preload("res://scripts/npc/npc_petting.gd")
 const DialogueRules := preload("res://scripts/dialogue/dialogue_rules.gd")
 const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 
@@ -56,6 +66,8 @@ var state: Object = null
 var dialogue_director: Node = null
 var encounter_director: Node = null
 var npc_db: Object = null
+var petting: NpcPetting = null
+var puppy: Node = null
 
 var _rules: DialogueRules = null
 var _db: DialogueDB = null
@@ -103,13 +115,24 @@ func get_db() -> DialogueDB:
 	if _db == null:
 		_rules = DialogueRules.new()
 		NpcDialogueRules.register(_rules, get_memory())
+		NpcPetting.register(_rules, get_memory(), get_petting(), _present_petting)
 		_db = DialogueDB.load_files(_dialogue_files(), _rules)
 	return _db
 
 
-## The dialogue DB's load errors (empty before it is built). The DB push_errors them itself (D-027).
+## The petting rules (data/npcs/petting/), loaded on first use.
+func get_petting() -> NpcPetting:
+	if petting == null:
+		petting = NpcPetting.load_default()
+	return petting
+
+
+## The dialogue DB's and the petting rules' load errors (empty before they load). Both push_error them (D-027).
 func get_errors() -> PackedStringArray:
-	return _db.get_errors() if _db != null else PackedStringArray()
+	var out: PackedStringArray = _db.get_errors() if _db != null else PackedStringArray()
+	if petting != null:
+		out.append_array(petting.get_errors())
+	return out
 
 
 # --- Item 1: rules and DB ------------------------------------------------------------------------------------
@@ -191,6 +214,7 @@ func _apply_repeat_bubble_later(serial: int) -> void:
 func _apply_repeat_bubble(serial: int) -> void:
 	if serial != _serial or not is_inside_tree():
 		return
+	_apply_petting_bubbles()
 	var ids: Dictionary = _encounter_ids()
 	var director: Node = _npc_director()
 	var known: Object = _npc_db()
@@ -205,6 +229,48 @@ func _apply_repeat_bubble(serial: int) -> void:
 	if is_instance_valid(npc) and npc is Node and not (npc as Node).is_queued_for_deletion() \
 			and (npc as Node).has_method("set_notice_bubble"):
 		(npc as Node).call("set_notice_bubble", bubble)
+
+
+# --- Item 5: petting scenes -------------------------------------------------------------------------------------
+
+## The presenter NpcPetting calls once, right after a NEW petting record: the puppy's emote, then her repeat bubble.
+func _present_petting(result: Dictionary) -> void:
+	var emote: String = str(result.get("emote", ""))
+	var dog: Node = _puppy()
+	if dog != null and not emote.is_empty() and dog.has_method("react"):
+		dog.call("react", emote)
+	_apply_petting_bubbles()
+
+
+## Every NPC whose petting event is completed shows her repeat_notice_bubble (if her def has one).
+func _apply_petting_bubbles() -> void:
+	var director: Node = _npc_director()
+	var known: Object = _npc_db()
+	if director == null or known == null:
+		return
+	for npc_id: String in get_petting().list_ids():
+		if not known.call("has", npc_id):
+			continue
+		var completed: Array = get_memory().get_record(npc_id).get("completed", [])
+		if not get_petting().get_event_id(npc_id) in completed:
+			continue
+		var bubble: String = str(known.call("get_def", npc_id).get("repeat_notice_bubble", ""))
+		var npc: Variant = director.call("get_npc", npc_id)
+		if bubble.is_empty() or not is_instance_valid(npc) or not npc is Node or (npc as Node).is_queued_for_deletion() \
+				or not (npc as Node).has_method("set_notice_bubble"):
+			continue
+		(npc as Node).call("set_notice_bubble", bubble)
+
+
+## The player's puppy: the injected one, else Main's, else null.
+func _puppy() -> Node:
+	if puppy != null:
+		return puppy if is_instance_valid(puppy) else null
+	var main: Node = _main()
+	if main == null or not main.has_method("get_puppy"):
+		return null
+	var found: Variant = main.call("get_puppy")
+	return found if found is Node and is_instance_valid(found) else null
 
 
 ## {encounter, npc} from the encounter director's data, or {} when there is no encounter director or it cannot
