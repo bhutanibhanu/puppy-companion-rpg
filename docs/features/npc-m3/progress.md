@@ -14,7 +14,7 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 - [x] T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
 - [x] T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
 - [x] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
-- [ ] T8 — Emma's dialogue file and content tests
+- [x] T8 — Emma's dialogue file and content tests
 - [ ] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
 - [ ] T10 — Movie-mode capture and `visual-check.md`
 - [ ] T11 — Docs: lanes.md, technical-design, lane notes, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
@@ -118,7 +118,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The check-in and recovery nodes SHALL acknowledge `puppy_overwhelmed` on entering, so each plays once.
   - Panels SHALL fit the dialogue box, contain no `{puppy}`/`{player}` tokens, digits or ratings, and the declined path SHALL contain no distress wording.
 - **Tests:** driven through `DialogueRunner` on a fresh state with a real `NpcMemory`.
-- **Status:** todo
+- **Status:** done
 
 ### T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
 - **Goal:** prove the whole thing in the real boot path with real keys.

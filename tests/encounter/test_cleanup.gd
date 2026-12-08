@@ -33,7 +33,7 @@ const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NO_LOCKS: PackedStringArray = []
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const ROLLBACK_REGISTRY: String = "res://tests/encounter/rollback_scenes.json"
 
 

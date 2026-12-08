@@ -5,7 +5,7 @@
 	"scene": "neighborhood",
 	"color": "#c0607a",
 	"dialogue_id": "npc.emma",
-	"lines": ["Oh, hi there! Lovely day for a walk."],
+	"lines": ["Oh, hello there! Cooper and I are just out for a walk."],
 	"notice_bubble": "Aww, is that your puppy? He's adorable!",
 	"repeat_notice_bubble": "Hi again!",
 	"companion": {"name": "Cooper", "temperament": "playful", "color": "#c8a064"},

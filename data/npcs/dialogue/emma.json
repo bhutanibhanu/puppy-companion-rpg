@@ -1,0 +1,100 @@
+{
+	"_provisional": true,
+	"_note": "Emma's own conversation (npc-m3 T8, design §5.3; dialogue id npc.emma, the id her data's dialogue_id names). PROVISIONAL handcrafted wording for the owner to review in the PR (spec 01 §8). It lives in data/npcs/dialogue/ (not data/dialogue/): NpcMemoryWiring loads both folders into one DialogueDB with the `npc` condition and `npc_event` effect registered; the default DialogueDB.load_default does not read this folder, so it never sees forms it cannot validate. Exactly one `variant` condition is true for Emma at a time (npc-m2 select_variant: concern_open > concern_resolved > outcome > met > first_meeting), so the entries below do not rank one another, except that the catch-all outcome entry must stay after the five outcome-specific ones. The default `start` is the first meeting. The check-in and the recovery acknowledge the puppy_overwhelmed concern on entering, so each plays once. Tone rules (specs 02, 03, the encounter tag note): no numbers, ratings or safety labels; nothing blames the player; declining, watching, giving room and asking Emma to hold Cooper read as reasonable choices; only the overwhelmed path mentions distress, kindly. No pronoun for the player's puppy and no {puppy} or {player} token (no learned_* tag exists). PD-2 item 4 (cut the repeat meeting to one line) would delete the `menu` node and its targets and keep one panel per variant.",
+	"dialogues": [
+		{
+			"id": "npc.emma",
+			"start": "first_meeting",
+			"variants": [
+				{"if": {"npc": "emma", "variant": "concern_open"}, "start": "check_in"},
+				{"if": {"npc": "emma", "variant": "concern_resolved"}, "start": "recovery"},
+				{"if": {"npc": "emma", "variant": "outcome", "outcome": "POSITIVE_GREETING"}, "start": "outcome_positive"},
+				{"if": {"npc": "emma", "variant": "outcome", "outcome": "CALM_OBSERVATION"}, "start": "outcome_calm"},
+				{"if": {"npc": "emma", "variant": "outcome", "outcome": "SUCCESSFUL_INTERVENTION"}, "start": "outcome_intervention"},
+				{"if": {"npc": "emma", "variant": "outcome", "outcome": "DECLINED"}, "start": "outcome_declined"},
+				{"if": {"npc": "emma", "variant": "outcome", "outcome": "OVERWHELMED"}, "start": "outcome_overwhelmed"},
+				{"if": {"npc": "emma", "variant": "outcome"}, "start": "generic"},
+				{"if": {"npc": "emma", "variant": "met"}, "start": "generic"}
+			],
+			"nodes": {
+				"first_meeting": {"speaker": "Emma", "text": [
+					"Oh, hello! Is that your puppy? What a sweetheart.",
+					"This is Cooper. He's friendly, I promise. Just a little excitable!"
+				]},
+				"generic": {"speaker": "Emma", "text": "Oh, hi again! Nice day for a walk."},
+
+				"check_in": {"speaker": "Emma",
+					"text": [
+						"Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up.",
+						"I'm keeping him closer from now on. Is your pup doing okay?"
+					],
+					"effects": [{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}],
+					"next": "menu"},
+				"recovery": {"speaker": "Emma",
+					"text": [
+						"There you two are! Thank you for giving Cooper room earlier.",
+						"I keep telling him to slow down. He's trying, I promise."
+					],
+					"effects": [{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}],
+					"next": "menu"},
+				"outcome_positive": {"speaker": "Emma",
+					"text": [
+						"There's our little friend! Cooper, look who's here!",
+						"He's been wagging since you two said hello."
+					],
+					"next": "menu"},
+				"outcome_calm": {"speaker": "Emma",
+					"text": [
+						"Hi again! Thanks for letting the dogs take their time earlier.",
+						"Cooper settled down so nicely just watching. I should try that more."
+					],
+					"next": "menu"},
+				"outcome_intervention": {"speaker": "Emma",
+					"text": [
+						"Hey, you two! You noticed when it got to be too much, and you said something. Thank you.",
+						"I'll slow him down sooner next time."
+					],
+					"next": "menu"},
+				"outcome_declined": {"speaker": "Emma",
+					"text": [
+						"Hey, it's you two again! Don't worry, I'll keep Cooper over here.",
+						"No pressure at all. Take all the time you need."
+					],
+					"next": "menu"},
+				"outcome_overwhelmed": {"speaker": "Emma",
+					"text": "Hi again. Cooper's calmer now, but I'm still keeping him close.",
+					"next": "menu"},
+
+				"menu": {"speaker": "Emma", "text": "Anything you wanted to ask?",
+					"choices": [
+						{"text": "How's Cooper doing?", "next": "cooper_reply"},
+						{"text": "Just saying hi.", "next": "goodbye"}
+					],
+					"cancel_next": "goodbye"},
+				"cooper_reply": {"next": [
+					{"to": "cooper_pushed", "if": {"npc": "emma", "tag": "pushed_past_discomfort"}},
+					{"to": "cooper_greeted", "if": {"npc": "emma", "tag": "greeted"}},
+					{"to": "cooper_declined", "if": {"npc": "emma", "tag": "declined_politely"}},
+					{"to": "cooper_watched", "if": {"npc": "emma", "tag": "watched_from_distance"}},
+					{"to": "cooper_default"}
+				]},
+				"cooper_pushed": {"speaker": "Emma",
+					"text": "He's calmer now. He gets carried away when he's excited, so I'm keeping a closer eye on him.",
+					"next": "goodbye"},
+				"cooper_greeted": {"speaker": "Emma",
+					"text": "He's great! He's been wagging all morning. He loves making new friends.",
+					"next": "goodbye"},
+				"cooper_declined": {"speaker": "Emma",
+					"text": "He's doing great, just a bit bouncy, as usual. He's happy as long as he's out walking.",
+					"next": "goodbye"},
+				"cooper_watched": {"speaker": "Emma",
+					"text": "He's doing great. He loved watching you two. He's a curious one.",
+					"next": "goodbye"},
+				"cooper_default": {"speaker": "Emma",
+					"text": "He's doing great! Still a little excitable, but that's Cooper.",
+					"next": "goodbye"},
+				"goodbye": {"speaker": "Emma", "text": "Always nice to see you two. Enjoy the walk!"}
+			}
+		}
+	]
+}

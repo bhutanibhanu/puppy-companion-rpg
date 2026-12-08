@@ -16,7 +16,7 @@ const GameStateScript := preload("res://scripts/core/game_state.gd")
 const ID: String = "emma_cooper"
 const FLAG: String = "encounter.emma_cooper.tags"
 const DECLINE: String = "No thanks, let's give them space"
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const STATS: Array[String] = ["bond", "confidence", "social_comfort", "energy", "stress"]
 
 ## The outcome table of design §6.4 (provisional numbers).
