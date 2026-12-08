@@ -115,13 +115,15 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["dialogue_id"], "npc.emma")
 	assert_eq(emma["lines"], ["Oh, hello there! Cooper and I are just out for a walk."] as Array[String])
 	assert_eq(emma["notice_bubble"], "Aww, is that your puppy? He's adorable!")
-	assert_eq(emma["route"].size(), 5)
+	assert_eq(emma["route"].size(), 8)
 	# Markers only: the graybox cell fallbacks were dropped once world-m1's markers merged (A-015).
 	assert_eq(emma["route"][0], {"marker": "waypoint:park_bench", "cell": WorldGrid.NO_CELL,
 			"wait_s": 4.0, "activity": "sit", "face": "down"})
-	assert_eq(emma["route"][1], {"marker": "waypoint:path_loop_1", "cell": WorldGrid.NO_CELL,
+	assert_eq(emma["route"][1], {"marker": "waypoint:path_loop_2", "cell": WorldGrid.NO_CELL,
 			"wait_s": 0.0, "activity": "idle", "face": ""})
-	assert_eq(emma["route"][3]["activity"], "look_around")
+	assert_eq(emma["route"][5]["marker"], "waypoint:park_entrance")
+	assert_eq(emma["route"][5]["activity"], "look_around")
+	assert_eq(emma["route"][7]["marker"], "waypoint:sidewalk_east", "npc-m5: her last stop is on the east sidewalk")
 	for wp: Dictionary in emma["route"]:
 		assert_eq(wp["cell"], WorldGrid.NO_CELL, "no fallback cell on %s" % wp["marker"])
 	assert_eq(emma["routine"], {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
@@ -157,12 +159,12 @@ func test_emma_resolves_on_the_real_neighborhood_by_markers() -> void:
 	var result: Dictionary = NpcDB.resolve_route(emma, world)
 	assert_eq(result["errors"], PackedStringArray())
 	assert_eq(result["ok"], true)
-	assert_eq(result["waypoints"].size(), 5)
-	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "marker", "marker",
+	assert_eq(result["waypoints"].size(), 8)
+	assert_eq(_sources(result["waypoints"]), ["marker", "marker", "marker", "marker", "marker", "marker", "marker",
 			"marker"] as Array[String])
-	# bench, loop NW, loop SW, park entrance, sidewalk (the world lane's waypoint table)
-	assert_eq(_cells(result["waypoints"]), [Vector2i(14, 16), Vector2i(4, 16), Vector2i(4, 23),
-			Vector2i(10, 14), Vector2i(12, 12)] as Array[Vector2i])
+	# npc-m5 (D-190), the south side: bench, loop NE, SE, SW, NW (clockwise), park entrance, sidewalk, east sidewalk
+	assert_eq(_cells(result["waypoints"]), [Vector2i(14, 16), Vector2i(19, 16), Vector2i(19, 23), Vector2i(4, 23),
+			Vector2i(4, 16), Vector2i(10, 14), Vector2i(12, 12), Vector2i(25, 12)] as Array[Vector2i])
 	world.free()
 
 

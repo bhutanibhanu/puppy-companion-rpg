@@ -141,7 +141,8 @@
 ## coroutine; a second stage while one runs is ignored with a warning. It waits (settle_timeout_s)
 ## for Emma to stand still, then builds the ACTUAL cells {emma, player, puppy, cooper} and the merged
 ## tuning (the db "staging" section plus the top-level leave_radius), doors = DogController.door_cells
-## and avoid = NpcActor.reserved_cells, and calls Stage.find. The no-swap guard turns on here and stays
+## and avoid = NpcActor.reserved_cells plus (npc-m5, D-193) the cell of every other live NPC actor in the world (not Emma, not Cooper),
+## and calls Stage.find. The no-swap guard turns on here and stays
 ## on to the end. {} (no stage): nothing moves, session {no_stage}, which opens the NO_STAGE menu.
 ## Otherwise: the "encounter" lock is pushed and the puppy held (_after_rebind) BEFORE Emma's short
 ## line "emma_cooper.staging" plays (so the puppy cannot wander while the line is read), then Emma
@@ -693,7 +694,28 @@ func _find_stage(extra_avoid: Array[Vector2i]) -> Dictionary:
 	for cell: Vector2i in extra_avoid:
 		if not cell in avoid:
 			avoid.append(cell)
+	for cell: Vector2i in _other_npc_cells(grid):  # npc-m5 (D-193): a bystander NPC's cell is not a stage cell
+		if not cell in avoid:
+			avoid.append(cell)
 	return Stage.find(grid, actors, tuning, DogController.door_cells(_world), avoid)
+
+
+## The cells of every OTHER live NPC actor of this world (not Emma, not Cooper): valid, in the tree and on `grid`. Stage.find
+## otherwise ignores them, so the planned path could run through one (npc-m5, D-193).
+func _other_npc_cells(grid: Variant) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var actors: Node = _world.get_node_or_null("Actors") if is_instance_valid(_world) else null
+	if actors == null:
+		return out
+	for child: Node in actors.get_children():
+		if child == _emma or child == _cooper or not is_instance_valid(child) or not child.is_inside_tree():
+			continue
+		if not child.has_method("get_npc_id") or not child.has_method("get_mover"):
+			continue
+		var mover: GridMover = child.call("get_mover") as GridMover
+		if mover != null and mover.get_grid() == grid and not mover.cell in out:
+			out.append(mover.cell)
+	return out
 
 
 ## Walks Emma along found.path; a blocked step is retried, then ONE re-plan (see the header). True

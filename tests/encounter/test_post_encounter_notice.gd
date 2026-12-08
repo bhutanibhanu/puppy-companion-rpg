@@ -61,7 +61,9 @@ func _beside(f: Dictionary) -> Vector2i:
 func _run(f: Dictionary, seconds: float) -> Dictionary:
 	var emma: Node = f["emma"]
 	var seen: Dictionary = {"bubble": false, "noticed": false}
+	var gate: Variant = f["main"].get_npc_director().get_conversation_gate()
 	for i: int in int(seconds / 0.25):
+		gate.tick(0.25)  # npc-m5 (D-191): this loop runs Emma's clock 4x faster than real frames, so the gate's clock runs with it
 		emma.tick(0.25)
 		await EncounterFixture.wait_frames(self, 1)
 		var bubble: Control = f["ui"].get_bubble(emma)

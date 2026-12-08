@@ -81,7 +81,7 @@ which now also accepts the `waypoint:` kind.
 
 ### Waypoints (npc lane contract)
 
-The 8 names agreed with npc-m1 (DECISIONS D-035). Each marker is one cell on its own legend
+The 8 names agreed with npc-m1 (DECISIONS D-035) plus 4 added by npc-m5 (D-190), 12 in all. Each marker is one cell on its own legend
 char, and the cell keeps the tile it had before (`path`, `grass` or `sidewalk`). The loop corners
 go **clockwise**: 1 north-west, 2 north-east, 3 south-east, 4 south-west. Consecutive corners
 (1→2→3→4→1) are joined by straight runs of `path` tiles, so walking corner to corner stays on the
@@ -98,8 +98,12 @@ drift from the map.
 | `waypoint:path_loop_3` | (19,23) | path (`3`) | Loop corner, south-east | Emma (park walk), Daniel (loop), Maya (walking path) |
 | `waypoint:path_loop_4` | (4,23) | path (`4`) | Loop corner, south-west | Emma (park walk), Daniel (loop), Maya (walking path) |
 | `waypoint:sidewalk_park` | (12,12) | sidewalk (`K`) | South sidewalk, outside the park, 2 cells from gate cell (11,13) | Emma (sidewalk leg) |
+| `waypoint:front_yard` | (10,7) | grass (`Y`) | Front yard, diagonal to the cat (11,8) and the park sign (9,8), with (10,8) between them left free; added by npc-m5 | Mrs. Wilson (front yard) |
+| `waypoint:north_sidewalk` | (22,9) | sidewalk (`N`) | North sidewalk (row 9), east of the crosswalk, between the houses' yards and the road; added by npc-m5 | Mrs. Wilson (sidewalk walk) |
+| `waypoint:flower_beds` | (27,8) | grass (`L`) | Front yard below the flower beds at (27,7) and (28,7) (the `pp` plants); added by npc-m5 | Mrs. Wilson (flower beds) |
+| `waypoint:sidewalk_east` | (25,12) | sidewalk (`e`) | South sidewalk (row 12), east of the gate and the west crosswalk, with the east crosswalk at x 30-31 still ahead; added by npc-m5 | Emma (east sidewalk leg) |
 
-**Guarantees (tested in `tests/world/test_waypoints.gd`):** exactly these 8 `waypoint:` names
+**Guarantees (tested in `tests/world/test_waypoints.gd`):** exactly these 12 `waypoint:` names
 exist, and each marks one cell. Each cell is:
 - walkable;
 - reachable with four-direction moves from every spawn;
@@ -157,7 +161,7 @@ encounter node. Inject `router` in tests (null means the SceneRouter autoload).
   next to one.
 - **Routine data.** Route order, timing, idle actions and facing live in `data/npcs/`. A waypoint
   is only a cell to stand on.
-- **Pathing.** All 8 waypoints are in the one connected walkable component, so a BFS between any
+- **Pathing.** All 12 waypoints are in the one connected walkable component, so a BFS between any
   two of them succeeds on the static tiles. Dynamic occupants (the player, the puppy, other NPCs)
   can still block a step. Then pause and retry (spec 03 §6).
 - **New waypoints.** Request them in `docs/lanes/npc.md` "Requests to other lanes".
