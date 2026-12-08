@@ -7,7 +7,12 @@
 ##   - `play_opening()` plays the real opening (meet the puppy, fill the bowl, collect the leash, the goal line);
 ##   - `leave_house()`, `walk_to_emma()`, `enter_house()` walk with real held keys through the real doors;
 ##   - `drive_ui()` answers the real UI with real key events (a number key per option, E per line);
-##   - an error log (a Logger) records every push_error and SCRIPT ERROR between `start()` and `finish()`.
+##   - an error log (a Logger) records every push_error and SCRIPT ERROR between `start()` and `finish()` (and, apart, every
+##     push_warning in `warnings`);
+##   - (T18, the whole-cycle test) `boot_title()` boots to the title WITHOUT starting a game, `create_game(spec)` plays the real
+##     character and puppy screens with real keys (any name, breed, fur and the injected temperament pick), `reset_cards()` forgets
+##     the cards of a finished game, and `card_returns_to_title` makes the env's card hand "Back to the menu" to the REAL
+##     `Main.request_return_to_title()` (the real card only differs in its Quit, which here only records).
 ## Test-setup shortcuts, all documented where they are used: Emma's own routine is parked (`auto_tick` off, as every
 ## encounter fixture does) so she waits where the encounter expects her; the player and puppy may be placed beside Emma
 ## by `place_beside_emma()`. The encounter's own actions and outcomes always go through the real controller, the real UI and
@@ -39,11 +44,16 @@ const FLAGS_KEPT: Array[String] = ["day1.met_puppy", "day1.fed_puppy", "day1.has
 ## Records push_error and SCRIPT ERROR lines (warnings are ignored).
 class ErrorLog extends Logger:
 	var errors: Array[String] = []
+	## push_warning lines, kept apart (a test that cares reads them; `errors` stays errors only).
+	var warnings: Array[String] = []
 
 	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
 			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		var text: String = "%s (%s:%d %s)" % [rationale if not rationale.is_empty() else code, file, line, function]
 		if error_type == ERROR_TYPE_ERROR or error_type == ERROR_TYPE_SCRIPT:
-			errors.append("%s (%s:%d %s)" % [rationale if not rationale.is_empty() else code, file, line, function])
+			errors.append(text)
+		elif error_type == ERROR_TYPE_WARNING:
+			warnings.append(text)
 
 
 var env: Env = Env.new()
@@ -53,6 +63,11 @@ var cards: Array[Dictionary] = []
 var quit_calls: int = 0
 var errors: ErrorLog = ErrorLog.new()
 var start_log: Dictionary = {}
+## True: the env's card hands "Back to the menu" to the real `Main.request_return_to_title()` (default false: it only says no).
+var card_returns_to_title: bool = false
+## One entry per `game_started` seen by `boot_title()` (the `ok` value), and every picker call of `create_game()` (the count offered).
+var game_starts: Array[bool] = []
+var picks: Array[int] = []
 
 
 static func tree() -> SceneTree:
@@ -92,16 +107,23 @@ func start(pick: int) -> bool:
 
 
 ## The env's own card hand-off: a real EndCard under Main whose Quit only records and whose "Back to the menu" is false.
-func _show_card(title: String, lines: Array[String]) -> void:
+func _show_card(title: String, lines: Array[String]) -> EndCard:
 	var card: EndCard = EndCard.new()
 	var options: Dictionary = {
 		"quit": func() -> void: quit_calls += 1,
-		"return_to_title": func() -> bool: return false,
+		"return_to_title": func() -> bool: return env.main.request_return_to_title() if card_returns_to_title else false,
 		"ui": env.ui,
 	}
 	env.main.add_child(card)
 	card.show(title, lines, options)
 	cards.append({"title": title, "lines": lines.duplicate(), "card": card})
+	return card  # DayFlow keeps it, so a reset (the return to the title) frees it as it does Main's own card
+
+
+## Forgets the cards (and the quit count) of a finished game, before the next game's `complete_walk`.
+func reset_cards() -> void:
+	cards.clear()
+	quit_calls = 0
 
 
 ## The last card the flow built (an EndCard), or null.
@@ -132,6 +154,63 @@ func read_log() -> String:
 	if log_path.is_empty() or not FileAccess.file_exists(log_path):
 		return ""
 	return FileAccess.get_file_as_string(log_path)
+
+
+# --- A game created through the real screens (day-flow T18) ------------------------------------------------------------
+
+## Boots the real Main in MENU mode to the title and starts NO game: the temp playtime log, the env's card hand-off and the
+## error log are installed, `settings_path` is the AudioDirector's temp settings file, and `at_title` (optional, no args) runs
+## once the title is up, before any key is pressed. True when Main booted.
+func boot_title(settings_path: String, at_title: Callable = Callable()) -> bool:
+	OS.add_logger(errors)
+	log_path = "user://day_test_playtime_%d.log" % Time.get_ticks_usec()
+	var booted: bool = await env.boot(func(m: Main) -> void:
+		m.start_mode = Main.StartMode.MENU
+		m.audio_settings_path = settings_path
+		m.game_started.connect(func(ok: bool) -> void: game_starts.append(ok)))
+	if not booted:
+		return false
+	var flow: DayFlow = env.main.get_day_flow()
+	flow.playtime_log_path = log_path
+	flow.show_card = _show_card
+	await env.frames(1)
+	if at_title.is_valid():
+		at_title.call()
+	return true
+
+
+## New Game through the real screens with real keys, from the title. `spec`: {player_name, preset (steps right on the
+## character row), breed, fur (steps right on the breed and fur rows), name (the puppy), pick (the injected temperament index)}.
+## The new puppy gets the test step time. `at_intro` (optional, no args) runs while the intro line is open (the player is on
+## the spawn and nothing has moved). True once the intro ended and `game_started(true)` arrived.
+func create_game(spec: Dictionary, at_intro: Callable = Callable()) -> bool:
+	var before: int = game_starts.size()
+	var opening: Node = env.main.get_opening()
+	opening.picker = func(count: int) -> int:
+		picks.append(count)
+		return int(spec["pick"])
+	env.puppy().get_mover().step_time = Env.STEP  # a puppy the router built after a return has the default step time
+	await env.press_real(KEY_ENTER)  # New Game
+	for i: int in int(spec.get("preset", 0)):
+		await env.press_real(KEY_RIGHT)
+	await env.press_real(KEY_UP)  # the first row wraps up to the name row
+	await env.type_real(str(spec["player_name"]))
+	await env.press_real(KEY_ENTER)
+	for i: int in int(spec.get("breed", 0)):
+		await env.press_real(KEY_RIGHT)
+	await env.press_real(KEY_DOWN)  # fur
+	for i: int in int(spec.get("fur", 0)):
+		await env.press_real(KEY_RIGHT)
+	await env.press_real(KEY_DOWN)  # the name row
+	await env.type_real(str(spec["name"]))
+	await env.press_real(KEY_ENTER)  # the puppy is built (the picker runs here) and begin_game starts
+	if not await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()):
+		return false
+	if at_intro.is_valid():
+		at_intro.call()
+	await env.finish_dialogue()
+	await env.wait_until(func() -> bool: return game_starts.size() > before)
+	return game_starts.size() == before + 1 and game_starts[game_starts.size() - 1] == true
 
 
 # --- The real opening ------------------------------------------------------------------------------------------------
