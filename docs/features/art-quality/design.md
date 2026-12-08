@@ -2,8 +2,9 @@
 
 Plan alignment: mvp-plan @ 9ffe1c5 · serves AC-2, AC-6, AC-12 (owner authority for this polish lane: spec 11 §3 and lane 3) · beats 1–5 (creation, home, neighborhood, Emma & Cooper, Mrs. Wilson, homecoming) · pending: none (sprite sizes and any major style change stay owner-reserved, spec 05 §2.5, spec 11)
 
-**Status:** Gate 1 (PLAN_READY), written 2026-12-08 by the headless art-quality worker (claude-opus-5-5, effort high). Nothing is
-built before the coordination reviewer's plan answer (R-plan). Lane: art. Branch `feat/art-quality`, worktree
+**Status:** Gate 1 (PLAN_READY), written 2026-12-08 by the headless art-quality worker (claude-opus-5-5, effort high). **R-plan answer
+(R9c, 2026-12-08 ~14:25): approved for Phase A T1–T7 only**, with seven binding clarifications recorded in §0 below; Phase B stays gated
+by the separate sample answer. Lane: art. Lane: art. Branch `feat/art-quality`, worktree
 `../puppy-companion-rpg-art-quality`, branched from `main` `9ffe1c5`. Reserved ids: D-200..D-209, A-130..A-134, OQ-D130..OQ-D134,
 OQ-G71..OQ-G73.
 
@@ -12,6 +13,58 @@ Read for this design: CLAUDE.md; spec 11 (all); R8 request and reply (conditions
 `docs/workflow/seeing-the-game.md`; `assets/actors/visual.gd`, `dog_visual.gd`, `player_visual.gd`, `npc_visual.gd`; `scripts/menus/preview.gd`;
 the art package's `MODIFICATIONS.md` and fit report; the cyanowl source sheets; the owner's screenshots 11.02.09, 11.02.31, 11.03.34,
 11.05.58, 11.06.52.
+
+## 0. R9c binding clarifications (coordination reviewer, plan approval; they override anything below that disagrees)
+
+Source: `/Users/ray/dev/puppy-companion-coordination/reply-coord-R9c-plan-art-quality-1425.json` (approve, plan head 060dcac).
+
+1. **Outline and judgement.** The selective darker human outline is an acceptable *reversible sample refinement* within the existing
+   direction; not a wholesale style change and not a claim that the owner approves the result. The sample is judged on recognisable,
+   appealing characters and clear, fluid motion in the running game (four facings, indoors/outdoors, standing/walking). Contrast
+   thresholds, more frames, nearest filtering and passing tests are **engineering aids reviewed alongside the sample, not an aesthetic rule
+   and not a substitute for visible improvement**; light highlights are not all to become dark ink. Keep skin, hair and clothing identity,
+   palette warmth, cream markings, breed silhouettes and the approved Retriever. Size or major style change → stop for the owner.
+2. **T1 confirms or qualifies every hypothesis before a causal conclusion.** It distinguishes coarse source art, preview clipping,
+   animation cadence and actual image blur. §2 below is a set of hypotheses until T1's findings. The preview crop is reproduced and
+   measured before its targeted fix; the fix's test measures the **actual non-transparent pixel extents** for every preset, every animated
+   idle frame and every fur against the **laid-out panel content rect** (not a nominal frame bound), and keeps the baseline, tints,
+   appearance selection and fallback. No other opening/menu change is approved.
+3. **Display and evidence labels.** A 3× enlargement of a 480×270 movie frame is a *1440×810 pixel-scale illustration*, not "the default
+   window" (WindowFit picks a larger window on this Mac, and is skipped in movie mode). A 6× enlargement is a *pixel-scale illustration*,
+   not a fullscreen capture (the owner's recording shows an expanded picture of about 480×301 at 6×; exact engine values are the camera
+   lane's to measure). Every capture logs the actual viewport size, zoom and stretch settings; before and after use identical framing,
+   palette, scale and movement. Deliver native-size logical views, enlarged details, and a production-window view where feasible; native
+   fullscreen/display coverage is carried honestly to the final acceptance pass, never claimed from an enlargement. The normal-menu-path
+   sample parks no routine and replaces no production UI.
+4. **Motion.** Motion is shown as running-game sequences at a measured capture rate (e.g. 60 fps with logged timings), not only contact
+   sheets and the HTML flipbook; foot contacts, direction changes, stops, chained steps and idle breaths/blinks are inspected. Corrected
+   risk: 0.0375 s per frame is about 26.7 animation frames per second, so a 30 fps capture does not necessarily skip frames; faster playback
+   alone is not smoother animation. **T4 changes the timing of every existing six-frame dog walk** (all breeds, both furs, Cooper, the
+   fallback), not only the Beagle: that global effect is documented and Cooper and the untouched breeds are checked too. L3 never changes
+   mover or gameplay speed.
+5. **Layer and pose consistency.** All five player layers of a pose keep matching frame counts, anchors, dimensions and one animation
+   clock; tint ramps stay correct; no off-sheet sampling or limb mismatch while sample and old sheets coexist (a preset's layers are
+   always regenerated together). Named tests change only for the intentional frame-count and cadence contracts; appearance-composition
+   and gameplay-cadence checks stay. A baked reference fixture or generator-output test does not prove aesthetic quality. Per-frame holds:
+   finite positive values only, a safe fallback for malformed or empty arrays, deterministic advancement under a large `dt`, no
+   zero-duration loop. `set_pose`, `clear_pose`, hop and peek semantics stay until a listed L4 interface changes them.
+6. **L4 pose/prop proposal.** Published early with both the drawing owner (L3) and the display owner (L4) named; names, facings, timing,
+   foot/collar/bowl/hand anchors, completion/loop/hold behaviour and the minimal request/release path are agreed before the final format.
+   `players.json` declares pose names globally, so no pose is enabled for every preset until all its layers and sheets exist (or a tested
+   safe mapping exists). The run sheet does not let L3 change `step_time`; L4 owns temporary choreography speed, restoration and cancellation.
+   If L4 is not ready when the cast work reaches the pose task, independent tasks continue and the dependency is checkpointed; missing
+   required action art is never shipped as complete. Raw `dog_controller` PoseCue/state behaviour stays gameplay-owned.
+7. **Reproducible, licensed, honest.** Generators, source frames and probes are reproducible and path-independent; CC0 notices kept;
+   Frakassets-derived assets attributed with accurate modification notes; no new sourcing and no unlabeled placeholder for a selectable
+   breed. Review, source and tool artifacts are excluded from runtime exports under the existing export policy; the credits panel agreement
+   holds. Suite before every commit (focused checks only aid iteration), leased bounded Godot work, an import after asset changes,
+   exact-method verification, boot, the art fresh-clone/export checks and independent QA before `/ship`. No claim of approved game-view
+   rendering or taste before evidence and sample review. **At SAMPLE_READY:** exact head and tree, paths to real before/after frames and
+   motion sequences, the written standard, the generated sheets, reproducible commands and the owner preview page.
+
+Also from the reviewer's notes: the **Beagle is a representative sample chosen for this lane**, not established as "the owner's playtest
+puppy" (an owner screenshot shows a Corgi selected on the puppy screen; the house screenshots show a Beagle). Wherever this design says
+"the owner's playtest puppy", read "a representative, currently chosen breed".
 
 ## 1. Goal
 
@@ -22,7 +75,7 @@ hand (cyanowl CC0 humans, the project's own dog sheets, the Frakassets-derived R
 
 Two phases with a hard gate between them (R8 condition 5, spec 11 §3):
 - **Phase A (this worker, Opus):** separate rendering causes from source-art causes with evidence, fix the rendering faults, then build
-  **one representative sample** (the player preset `male_light` and the Beagle `beagle_tricolor`, the owner's own playtest puppy), capture it
+  **one representative sample** (the player preset `male_light` and the Beagle `beagle_tricolor`, a representative currently chosen breed, R9c), capture it
   in the running game and stop at **SAMPLE_READY** with a written standard, before/after captures and an owner preview page.
 - **Phase B (after the sample is approved; resumed on Sonnet high from the committed checkpoint):** apply the written standard to the whole
   cast, produce the poses and prop states agreed with home-actions (L4), publish the final sheet format.
@@ -96,7 +149,7 @@ row is the exact mirror of the left row (declared and tested, as today); transpa
 - The outline sits on the existing outer pixels (no growth): the figure keeps its footprint, nothing gets bigger.
 - Re-fit humans from the 34 px source by removing rows at the neck and the shin (not evenly through the torso), so heads, torsos and legs
   keep their proportions; hair keeps 1 px of transparency at each frame edge unless the source shape needs it.
-- Edge contrast target, measured by `tools/edges.py` against the five game surfaces (honey wood, rug, grass, sidewalk/paving, road): **at
+- Edge contrast aid (R9c 1: an engineering aid reviewed alongside the sample, not an aesthetic rule), measured by `tools/edges.py` against the five game surfaces (honey wood, rug, grass, sidewalk/paving, road): **at
   most 5% of edge pixels under 1.5:1 and a median of at least 3:1 on every surface**, for every human and dog frame (the dogs meet it today).
 - Breeds stay distinguishable in a same-colour silhouette comparison (spec 05 §8.3; the existing `test_breed_sheets` thresholds stay).
 
@@ -125,16 +178,18 @@ the first contact, so a stride shows from the first step. Hops still come from `
 
 ## 5. The representative sample (Gate 2, SAMPLE_READY)
 
-- **Who:** the player preset `male_light` (the default preset, default colours; all five layers) and the puppy `beagle_tricolor` (the owner's
-  playtest puppy; `beagle_lemon` is generated from the same mask so the two furs keep sharing one region map, as the breed test requires).
+- **Who:** the player preset `male_light` (the default preset, default colours; all five layers) and the puppy `beagle_tricolor` (a
+  representative, currently chosen breed (R9c note); `beagle_lemon` is generated from the same mask so the two furs keep sharing one region map, as the breed test requires).
 - **What:** walk and idle in all four facings, to the standard above. The Beagle's other poses (happy, sit, sleep, uneasy) and the rest
   of the cast keep today's sheets until Phase B; the sample commit says so.
 - **Where it is shown:** the normal running game, **driven through the title, New Game and the creation screens with real input**
   (so the fixed creation preview is in the capture too), then the house at 2× and the neighborhood at 1×: walking in each of the four
   directions and standing in each facing, for both the player and the puppy following on the leash. Captured in movie mode
   (`docs/workflow/capture_probe.gd` recipe, a real window), every folder checked with `frame_check.gd` and looked at.
-- **Actual display scale:** movie frames are the 480×270 base viewport; the engine shows them with whole-number nearest scaling, so a 3×
-  nearest enlargement is exactly the default 1440×810 window and 6× is the owner's fullscreen; both are shown, labelled as such.
+- **Scale labels (R9c 3):** movie frames are the 480×270 logical viewport (the probe logs the actual viewport size, zoom and stretch). Shown as
+  native-size logical views, a 3× nearest enlargement labelled "1440×810 pixel-scale illustration" and 6× crops labelled "6× pixel-scale
+  illustration" (neither is a window or fullscreen capture), plus a production-window view where feasible. Native fullscreen coverage is
+  carried to the final acceptance pass.
 - **Before/after:** the same probe timeline run on the base sheets (T1, before any art change) and on the sample (T7), composed side by side
   per scene, facing and state, plus 8× sheet views and animated flipbooks.
 - **Deliverables** (committed under `docs/features/art-quality/`): `sample/` (the sample sheets as enlargements and the raw sheets'
@@ -206,8 +261,9 @@ No `scripts/core/`, `project.godot`, scene-structure, node-name, `breeds.json` o
   shown side by side with the originals. If the reviewer or owner prefers the softer look, the outline is one generator setting (A-130).
 - **Style creep:** the darker outline is a refinement inside spec 05 (strong silhouettes at native size, 05 §1.2; one outline treatment for
   people and dogs, visual-direction §7), not a new style. If the reviewer judges it a major style change, it goes to the owner (stop).
-- **Tween and frame rate:** an 8-frame walk at 0.0375 s per frame is faster than 30 fps captures; captures at 30 fps will show every
-  other frame. The flipbook in the preview page plays the sheet at the true cadence; the 60 fps game shows all frames.
+- **Tween and frame rate (corrected, R9c 4):** an 8-frame walk at 0.0375 s per frame is about 26.7 animation frames per second, so a 30 fps
+  capture does not necessarily skip frames; motion is captured at 60 fps with logged timings and inspected for contacts, turns, stops,
+  chained steps and idle breaths and blinks. Faster playback alone is not smoother animation.
 - **Mixed cast during Phase A:** only the sample is redrawn; Emma, Mrs. Wilson, the other presets and breeds keep today's sheets until Phase B.
 - **Tests in other lanes:** none reads sheet sizes or frame counts (grep); `tests/opening/test_preview.gd` checks sprites and tints, which
   T2 keeps.
