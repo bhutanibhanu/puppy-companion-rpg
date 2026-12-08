@@ -16,7 +16,7 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
 
 ## Phase A (Opus high): diagnosis, rendering fix, sample
 
-### T1. Separate rendering causes from source-art causes, with "before" captures — [ ]
+### T1. Separate rendering causes from source-art causes, with "before" captures — [x] (findings.md; capture before5)
 - **Do:** (a) A capture probe (from `capture_probe.gd`; it calls `change_scene_to_file` on the main scene so Main runs in MENU mode) that
   drives title → New Game → character screen (`male_light`, default colours) → puppy screen (Beagle, tricolor) → the first meeting → the
   house → the neighborhood with real `InputEventAction` / `action_press` input, walking each direction and stopping in each facing,
