@@ -58,6 +58,12 @@ Frame mapping check: a movie frame's index is its row's `process_frame` (the mov
 that mapping 131/131 jumps sit on −146.999969 rows; shifted by ±1 or ±2 the jumps land on −147.000000/−147.000031 rows instead
 (checked in scratch on the first valid run, `align.py`).
 
+## The owner's method: a screen recording of a normal fullscreen run (added in T7)
+
+A non-movie run of the same timeline on the unfixed code (`R0`, recorded with `screencapture -v` at 3024×1964, logged
+3024×1898 / 480×301 / 6× / (72, 46)) shows **53 pops in 7.4 s at the edge, each +1 game px (6 screen px) for exactly one recorded
+frame**, the owner's signature, and its log has 130 frames at −146.999969. Details and the fixed counterpart: `after.md`.
+
 ## Default window, for contrast (emulated, R9b condition 4)
 
 A 60 fps run at the size WindowFit would choose here (2400×1350 window, view 480×270, 5×; set by the probe because movie runs

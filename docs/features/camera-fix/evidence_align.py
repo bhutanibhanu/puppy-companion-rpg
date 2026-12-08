@@ -52,7 +52,10 @@ def match(log, rep, first):
     print('pops by (logged snapped origin y, measured peak dy):', snap.most_common(6))
     print('pops by logged raw origin y:', raw.most_common(6))
     meas = [r for r in read_log(log) if r['phase'] == 'measure']
-    mode = Counter(r['snap_oy'] for r in meas if r['moving'] == 'true' or True).most_common(1)[0][0]
+    if not meas:
+        print('no measure-phase rows in this log (a timeline with other phase marks): origin summary skipped')
+        return
+    mode = Counter(r['snap_oy'] for r in meas).most_common(1)[0][0]
     odd = [r for r in meas if r['snap_oy'] != mode]
     print('measure rows', len(meas), 'snapped origin y mode', mode, 'rows differing', len(odd),
           Counter((r['snap_oy'], r['canvas_oy']) for r in odd).most_common(8))

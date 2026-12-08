@@ -10,11 +10,12 @@
 ## (wrap it in the heavy-job lease when other lanes run Godot). The probe quits by itself when its timeline ends.
 ##
 ## User args (after `--`):
-##   --window fullscreen | WxH | fit
+##   --window fullscreen | WxH | fit | keep
 ##        fullscreen: Window.MODE_FULLSCREEN on the current screen (the owner's recorded configuration on the built-in
 ##        display). WxH: a windowed size in window units. fit: the windowed size WindowFit.fit() would choose on this screen.
 ##        WindowFit.fit() itself SKIPS movie runs (Engine.get_write_movie_path() != ""), so `fit` here is an EMULATION of
 ##        the normal boot fit and the log's `window_note` column says so; only a normal (non-movie) launch shows the real fit.
+##        keep: leave the window as the game made it; in a normal (non-movie) launch that is the REAL WindowFit.fit result.
 ##   --timeline <name>   one of TIMELINES below (default south_updown).
 ##   --log <path.csv>    where the per-frame rows go (default user://camera_probe.csv).
 ##
@@ -94,10 +95,13 @@ const TIMELINES: Dictionary = {
 		["hold", "move_down", 0.8], ["size", Vector2i(2400, 1350)], ["wait", 0.5], ["hold", "move_up", 0.6],
 		["hold", "move_down", 0.8], ["wait", 0.5]],
 	"house_roundtrip": [
-		["mark", "house"], ["wait", 0.5], ["goto", Vector2i(1, 2)], ["wait", 0.3], ["goto", Vector2i(10, 7)], ["wait", 0.3],
-		["goto", Vector2i(1, 7)], ["wait", 0.3], ["goto", Vector2i(6, 9)], ["wait", 1.0], ["mark", "outside"],
-		["hold", "move_down", 0.6], ["wait", 0.3], ["goto", Vector2i(5, 7)], ["hold", "move_up", 0.4], ["wait", 1.0],
-		["mark", "house_again"], ["goto", Vector2i(11, 2)], ["wait", 0.5]],
+		# Key holds only (blocked moves just turn, D-020), from the house spawn (5, 5): top edge, bottom edge, out the door
+		# (6, 9), a short walk outside, back in. The house is zoom 2: at 480x301 its y axis clamps at both edges.
+		["mark", "house"], ["wait", 0.5], ["hold", "move_up", 0.8], ["wait", 0.3], ["hold", "move_down", 0.3],
+		["hold", "move_up", 0.3], ["wait", 0.3], ["hold", "move_down", 1.3], ["wait", 0.3], ["hold", "move_up", 0.3],
+		["hold", "move_down", 0.4], ["wait", 0.3], ["tap", "move_right"], ["wait", 0.3], ["hold", "move_down", 0.4],
+		["wait", 1.0], ["mark", "outside"], ["hold", "move_down", 0.6], ["wait", 0.3], ["hold", "move_up", 1.2],
+		["wait", 1.0], ["mark", "house_again"], ["hold", "move_up", 0.6], ["wait", 0.5]],
 }
 
 const DIRS: Dictionary = {
@@ -181,6 +185,10 @@ func _apply_window(window_arg: String) -> void:
 			root.size = base * k
 			root.position = usable.position + (usable.size - base * k) / 2
 		_window_note = "EMULATION of WindowFit.fit (movie runs skip the real fit): %dx" % k
+	elif window_arg == "keep":
+		# Leave the window as the game made it: in a normal (non-movie) launch that is the REAL WindowFit.fit result.
+		var movie: bool = Engine.get_write_movie_path() != ""
+		_window_note = "as launched (%s)" % ("movie run: WindowFit skipped" if movie else "real WindowFit.fit")
 	else:
 		var parts: PackedStringArray = window_arg.split("x")
 		root.mode = Window.MODE_WINDOWED

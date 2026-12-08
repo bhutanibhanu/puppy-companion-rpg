@@ -10,8 +10,8 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T4 (see git log) — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
 - [x] T5 (see git log) — Root cause note from the logged values (stop if unexplained)
 - [x] T6 (see git log) — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180
-- [ ] T7 — AFTER: the identical probe timeline and configuration on the fixed code
-- [ ] T8 — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
+- [x] T7 (see git log) — AFTER: the identical probe timeline and configuration on the fixed code
+- [x] T8 (see git log) — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
 - [ ] T9 — Docs, contract-change listing, status, full gates
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -184,7 +184,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   with the player; a vertical walk away from the edge shows the view panning again once unclamped. frame_check OK; frames looked at;
   an enlarged after-frame shows hard pixel edges (crispness).
 - **Tests:** captures + tool; no suite change.
-- **Status:** todo
+- **Status:** done. `evidence/after.md`: A120 0 pops (B120b 131), A30 0 (B30 15), same logged configuration; plus the owner's
+  method, a real screen recording of a non-movie fullscreen run: R0 (unfixed code, restored temporarily) 53 pops → R1 0.
+  Lateral walk 0 vertical events. frame_check OK; 4× crop shows hard pixel edges.
 
 ### T8 — Check matrix
 - **Goal:** The spec 11 checks beyond the south edge.
@@ -198,7 +200,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   house through the doors with a walk at the house's edges at 2× (framing unchanged: compare to a before frame).
   Anything that cannot be run (e.g. a real mouse window drag, a second display) is written as not verified, with the reason.
 - **Tests:** captures + tool + frame_check.
-- **Status:** todo
+- **Status:** done. `evidence/matrix.md`: every row 0 clamp pops with a constant clamped origin; house framing identical to the
+  unfixed code; not-verifiable items listed (real mouse drag, external display, odd window pixel sizes on Retina). Probe edits:
+  `--window keep` (the real WindowFit in a non-movie launch) and a house timeline of key holds (the old goal was a table).
 
 ### T9 — Docs, contract change, status, gates
 - **Goal:** Close the lane honestly.
