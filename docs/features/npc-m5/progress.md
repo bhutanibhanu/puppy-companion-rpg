@@ -12,7 +12,7 @@ before each commit that touches shared behavior (T3, T4, T6) and at /ship. Guard
 task, one progress line per task. Merge `origin/main` at each phase boundary and re-run the checks.
 
 ## Task list
-- [ ] T1 — Routine: the `greeting_authorizer`, `Greet` verdicts, `wants_greeting`, `is_player_near`, `end_notice` (pure FSM, no gate yet)
+- [x] T1 (this commit) — Routine: the `greeting_authorizer`, `Greet` verdicts, `wants_greeting`, `is_player_near`, `end_notice` (pure FSM, no gate yet)
 - [ ] T2 — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
 - [ ] T3 — Actor and director wiring, and the real-wiring regressions of R9a condition 2
 - [ ] T4 — Four additive markers, the two new routes, and the named test edits
