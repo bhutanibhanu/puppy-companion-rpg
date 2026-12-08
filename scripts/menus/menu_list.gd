@@ -18,6 +18,9 @@ const Self := preload("res://scripts/menus/menu_list.gd")
 
 signal chosen(id: String)
 signal cancelled
+## The cursor moved to another entry (a real change by `move_up` / `move_down`; never at construction
+## or from `select()`). `id` is the entry now under the cursor. Added by audio-m1 (menu_move sound).
+signal moved(id: String)
 
 ## Allow `cancel` (Esc) to emit `cancelled`.
 @export var allow_cancel: bool = false
@@ -134,17 +137,24 @@ func _input(event: InputEvent) -> void:
 		return
 	match action:
 		&"move_up":
-			_state.move(-1)
-			_redraw()
+			_move_cursor(-1)
 		&"move_down":
-			_state.move(1)
-			_redraw()
+			_move_cursor(1)
 		&"confirm", &"interact":
 			var id: String = _state.confirm()
 			if not id.is_empty():
 				chosen.emit(id)
 		&"cancel":
 			cancelled.emit()
+
+
+## Moves the cursor and emits `moved` only when it landed on a different entry.
+func _move_cursor(dir: int) -> void:
+	var before: int = _state.cursor
+	_state.move(dir)
+	_redraw()
+	if _state.cursor != before and _state.cursor != -1:
+		moved.emit(_state.confirm())
 
 
 ## The list's action for `event`, or &"" when the list ignores it (cancel only when allowed).

@@ -1,5 +1,5 @@
-## PauseMenu (opening-flow T16): Esc in play opens Resume, Credits, Quit. No Settings (it would have no
-## functional option; audio-m1 adds it with the volume sliders), no Quit-to-title (the core has no
+## PauseMenu (opening-flow T16): Esc in play opens Resume, Settings, Credits, Quit. Settings (audio-m1 T9,
+## the listed change of OQ-D30) opens the volume sliders. No Quit-to-title (the core has no
 ## teardown yet: docs/lanes/opening.md "Needs from other lanes").
 ##
 ## Pause SUSPENDS GAMEPLAY, not just input: while open `SceneTree.paused` is true, so NPC routes, the
@@ -21,11 +21,14 @@ const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 
 const LOCK_PAUSE: String = "pause"
 const ID_RESUME: String = "resume"
+const ID_SETTINGS: String = "settings"
 const ID_CREDITS: String = "credits"
 const ID_QUIT: String = "quit"
 
 signal opened
 signal closed
+## Settings was chosen. The menu stays open and paused underneath (the volume panel opens over it).
+signal settings_requested
 ## Credits was chosen. The menu stays open and paused underneath (T20 opens the art panel over it).
 signal credits_requested
 
@@ -90,6 +93,7 @@ func open() -> bool:
 	center.add_child(_list)
 	var items: Array[Dictionary] = [
 		{"id": ID_RESUME, "label": "Resume", "enabled": true},
+		{"id": ID_SETTINGS, "label": "Settings", "enabled": true},
 		{"id": ID_CREDITS, "label": "Credits", "enabled": true},
 		{"id": ID_QUIT, "label": "Quit", "enabled": true},
 	]
@@ -125,6 +129,8 @@ func _on_chosen(id: String) -> void:
 	match id:
 		ID_RESUME:
 			close()
+		ID_SETTINGS:
+			settings_requested.emit()
 		ID_CREDITS:
 			credits_requested.emit()
 		ID_QUIT:

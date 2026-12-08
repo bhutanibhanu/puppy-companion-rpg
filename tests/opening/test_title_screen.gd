@@ -1,5 +1,5 @@
-## T6: the title screen in MENU mode: entries and order, Continue disabled, no Settings, Quit through
-## an injected callable, New Game and Credits signals, the viewport-driven layout.
+## T6: the title screen in MENU mode: entries and order, Continue disabled, Settings (audio-m1 T9, the listed
+## change of OQ-D30), Quit through an injected callable, New Game and Credits signals, the viewport-driven layout.
 extends "res://tests/test_case.gd"
 
 const Env := preload("res://tests/opening/opening_env.gd")
@@ -20,33 +20,39 @@ func _all_text(node: Node) -> String:
 	return out
 
 
-func test_the_title_shows_in_menu_mode_with_the_four_entries_in_order() -> void:
+func test_the_title_shows_in_menu_mode_with_the_five_entries_in_order() -> void:
 	var env := Env.new()
 	assert_true(await _boot_menu(env), "booted")
 	var opening: Node = env.main.get_opening()
 	assert_true(opening != null, "OpeningFlow is installed in MENU mode")
 	var title: TitleScreen = opening.get_title()
 	assert_true(title != null and title.is_visible_in_tree(), "the title is up")
-	assert_eq(title.list.get_row_texts(), PackedStringArray(["> New Game", "  Continue", "  Credits", "  Quit"]))
+	assert_eq(title.list.get_row_texts(), PackedStringArray(["> New Game", "  Continue", "  Settings", "  Credits", "  Quit"]))
 	assert_eq(title.list.get_items()[1]["enabled"], false, "Continue is disabled")
 	assert_eq(title.get_parent().get_parent().layer, 12, "on the menu layer")
 	await env.free_all()
 
 
-func test_no_settings_entry_anywhere_on_the_title_or_in_the_menu_scripts() -> void:
+func test_settings_sits_between_continue_and_credits_and_is_defined_only_by_the_two_menus() -> void:
 	var env := Env.new()
 	assert_true(await _boot_menu(env), "booted")
 	var title: TitleScreen = env.main.get_opening().get_title()
-	assert_false("Settings" in _all_text(title), "no Settings text on the title")
-	assert_false("settings" in _all_text(title).to_lower())
+	var ids: Array[String] = []
+	for item: Dictionary in title.list.get_items():
+		ids.append(str(item["id"]))
+	assert_eq(ids, ["new_game", "continue", "settings", "credits", "quit"] as Array[String])
+	assert_true("Settings" in _all_text(title), "the title shows it")
+	var owners: Array[String] = []
 	var dir: DirAccess = DirAccess.open("res://scripts/menus")
 	for file: String in dir.get_files():
 		if file.ends_with(".gd"):
 			var code: String = FileAccess.get_file_as_string("res://scripts/menus/" + file)
 			for line: String in code.split("\n"):
-				if not line.strip_edges().begins_with("#"):
-					assert_false("\"Settings\"" in line or "'Settings'" in line,
-							"%s must not define a Settings entry (owner amendment)" % file)
+				if not line.strip_edges().begins_with("#") and ("\"Settings\"" in line):
+					owners.append(file)
+					break
+	owners.sort()
+	assert_eq(owners, ["pause_menu.gd", "title_screen.gd"] as Array[String], "only the title and the pause menu define the entry")
 	await env.free_all()
 
 
@@ -60,7 +66,7 @@ func test_continue_is_skipped_and_never_chosen() -> void:
 	opening.credits_requested.connect(func() -> void: requested.append("credits"))
 	await env.frames(1)
 	await env.press(KEY_DOWN)
-	assert_eq(title.list.get_current_id(), "credits", "down went past Continue")
+	assert_eq(title.list.get_current_id(), "settings", "down went past Continue")
 	await env.press(KEY_UP)
 	assert_eq(title.list.get_current_id(), "new_game", "up went back past it")
 	assert_false(title.list.select("continue"), "Continue cannot be selected")
@@ -79,7 +85,8 @@ func test_new_game_and_credits_emit_their_requests() -> void:
 	assert_eq(requested, ["new"], "Enter on New Game")
 	await env.press(KEY_ESCAPE)  # the character screen is open: Esc returns to the title
 	await env.frames(1)
-	await env.press(KEY_DOWN)
+	await env.press(KEY_DOWN)  # Settings (Continue is skipped)
+	await env.press(KEY_DOWN)  # Credits
 	await env.press(KEY_E)
 	assert_eq(requested, ["new", "credits"], "E on Credits")
 	await env.free_all()

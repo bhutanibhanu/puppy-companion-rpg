@@ -54,10 +54,14 @@
 ##     neighborhood; it connects after the NpcDirector, so Emma already exists when it looks her
 ##     up (it also retries once on the next frame). It reads nothing at boot (its EncounterDB
 ##     loads lazily) and is freed with Main. Idempotent.
+##  8b. _install_audio(): an `AudioDirector` child (audio-m1, scripts/audio/audio_director.gd, D-100):
+##     the music and the sound effects. It only listens (Events, `game_started`, the encounter
+##     director's `encounter_completed`), so it comes right after _install_encounters() and before
+##     _install_opening() (which hands the opening flow to it). Idempotent. `get_audio_director()`.
 ##  9. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
 ##
 ## Install order, exactly: `WindowFit.fit` -> `_install_dialogue()` -> `_install_npcs()` ->
-## `_install_encounters()` -> first `go_to`. opening-flow: keep this order when you replace
+## `_install_encounters()` -> `_install_audio()` -> first `go_to`. opening-flow: keep this order when you replace
 ## _ready() (the encounter director must connect Events.scene_changed after the NpcDirector, and
 ## both before the first go_to; contract change, docs/lanes/encounter.md).
 ##
@@ -81,6 +85,7 @@ const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")
+const AudioDirector := preload("res://scripts/audio/audio_director.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
@@ -112,6 +117,9 @@ var start_mode: StartMode = StartMode.AUTO
 var ui: Node = null
 ## The user args (after `--`). Tests assign before _ready.
 var user_args: PackedStringArray = OS.get_cmdline_user_args()
+## Where the audio levels are kept (audio-m1). Empty = the default `user://settings.cfg`. Tests set a temp
+## path BEFORE Main enters the tree, so no test writes the player's real settings file.
+var audio_settings_path: String = ""
 
 var _world: Node2D = null
 var _puppy: DogController = null
@@ -120,6 +128,7 @@ var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
 var _encounter_director: EncounterDirector = null
 var _opening: OpeningFlow = null
+var _audio_director: AudioDirector = null
 var _booted: bool = false
 
 
@@ -152,6 +161,7 @@ func _ready() -> void:
 	_install_dialogue()
 	_install_npcs()
 	_install_encounters()
+	_install_audio()
 
 	if mode == StartMode.MENU:
 		_install_opening()
@@ -265,6 +275,27 @@ func _install_encounters() -> void:
 	add_child(_encounter_director)
 
 
+## The AudioDirector child added by _install_audio() (null before it ran).
+func get_audio_director() -> AudioDirector:
+	return _audio_director if is_instance_valid(_audio_director) else null
+
+
+## Adds the audio lane's `AudioDirector` (music, sound effects; audio-m1, D-100). It only listens:
+## to Events, to this Main's `game_started` (arms the gameplay sounds) and to the EncounterDirector's
+## `encounter_completed`, so it comes after _install_encounters(). Nothing is loaded before
+## it enters the tree and nothing plays until a scene or a menu asks. Idempotent. In MENU mode
+## _install_opening() hands the opening flow over to it (title_shown resets the session).
+## opening-flow, day-flow: keep this call between _install_encounters() and _install_opening().
+func _install_audio() -> void:
+	if get_audio_director() != null:
+		return
+	_audio_director = AudioDirector.new()
+	if audio_settings_path != "":
+		_audio_director.settings_path = audio_settings_path
+	add_child(_audio_director)
+	_audio_director.bind_main(self)
+
+
 ## The OpeningFlow child added in MENU mode (null in QUICK mode and before _ready).
 func get_opening() -> OpeningFlow:
 	return _opening if is_instance_valid(_opening) else null
@@ -282,6 +313,9 @@ func _install_opening() -> void:
 	_opening.dog = _puppy
 	_opening.db = ContentDB.load_default()
 	_opening.game_started.connect(func(ok: bool) -> void: game_started.emit(ok))
+	if get_audio_director() != null:
+		get_audio_director().bind_opening(_opening)  # audio-m1: title_shown resets the audio session
+		_opening.audio = get_audio_director()  # audio-m1 T9: what the Settings screen changes
 	add_child(_opening)
 
 

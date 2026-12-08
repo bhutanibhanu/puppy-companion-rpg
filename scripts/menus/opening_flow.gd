@@ -14,6 +14,7 @@ extends Node
 
 const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 const TitleScreen := preload("res://scripts/menus/title_screen.gd")
+const VolumePanel := preload("res://scripts/audio/volume_panel.gd")
 const CreationState := preload("res://scripts/menus/creation_state.gd")
 const CharacterScreen := preload("res://scripts/menus/character_screen.gd")
 const PuppyScreen := preload("res://scripts/menus/puppy_screen.gd")
@@ -43,6 +44,9 @@ signal new_game_requested
 signal credits_requested
 ## The character screen was confirmed (the profile NewGame built). The puppy screen follows.
 signal character_chosen(profile: PlayerProfile)
+## The title screen is up (shown or shown again, after a game ended or creation was left). audio-m1 uses
+## it to reset its session and bring the home music back. Additive.
+signal title_shown
 ## A game's first go_to finished and the opening intro is over: the player can act (`ok` false when the
 ## swap failed). Main re-emits it as its own `game_started`.
 signal game_started(ok: bool)
@@ -58,6 +62,9 @@ var picker: Callable = Callable()
 var dog: Node = null
 ## The content the puppy is refreshed from (breed and fur colors, temperament flavor). null = load default.
 var db: ContentDB = null
+## What the Settings screen changes (the AudioDirector: get_level, set_level, play_menu_sound). Main hands it
+## over (audio-m1). null: Settings does nothing.
+var audio: Node = null
 
 var _title_layer: CanvasLayer = null
 var _title: TitleScreen = null
@@ -71,6 +78,8 @@ var _gates: HomeGates = null
 var _pause: PauseMenu = null
 var _credits: Node = null
 var _credits_source: String = ""
+var _settings: Node = null
+var _settings_source: String = ""
 var _beginning: bool = false
 var _goal_running: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
@@ -102,6 +111,7 @@ func _ready() -> void:
 	_pause.credits_requested.connect(func() -> void:
 		credits_requested.emit()
 		open_credits("pause"))
+	_pause.settings_requested.connect(func() -> void: open_settings("pause"))
 	add_child(_pause)
 
 
@@ -111,7 +121,7 @@ func _ready() -> void:
 ## lock "credits" itself. It runs PROCESS_MODE_ALWAYS so it works over the pause menu, which pauses the tree.
 ## Returns true if a panel was opened now.
 func open_credits(source: String) -> bool:
-	if is_instance_valid(_credits):
+	if is_instance_valid(_credits) or is_instance_valid(_settings):
 		return false
 	_credits = CreditsScene.instantiate()
 	_credits.name = "CreditsPanel"
@@ -122,6 +132,39 @@ func open_credits(source: String) -> bool:
 	_credits.closed.connect(_on_credits_closed)
 	_credits.call("open")
 	return true
+
+
+## Opens the Settings screen (the two volume sliders, audio-m1 T9) over the screen that asked (`source` is "title"
+## or "pause"), once: asking again while it, or the Credits panel, is open does nothing. The asking screen's list
+## stops reading keys until the panel closes (Esc or Back), then gets them back with its cursor where it was. The
+## panel takes and releases the input lock "settings" itself and runs PROCESS_MODE_ALWAYS (it opens over the
+## paused tree). Returns true if a panel was opened now. Without `audio` it does nothing.
+func open_settings(source: String) -> bool:
+	if audio == null or is_instance_valid(_settings) or is_instance_valid(_credits):
+		return false
+	_settings = VolumePanel.new()
+	_settings.audio = audio
+	_settings_source = source
+	add_child(_settings)
+	_set_source_active(source, false)
+	_settings.closed.connect(_on_settings_closed)
+	_settings.open()
+	return true
+
+
+## The open Settings screen, or null.
+func get_settings_panel() -> Node:
+	return _settings if is_instance_valid(_settings) else null
+
+
+func _on_settings_closed() -> void:
+	var source: String = _settings_source
+	if is_instance_valid(_settings):
+		remove_child(_settings)
+		_settings.queue_free()
+	_settings = null
+	_settings_source = ""
+	_set_source_active(source, true)
 
 
 ## The open Credits panel, or null.
@@ -185,6 +228,7 @@ func show_title() -> void:
 	if get_title() != null:
 		_title_layer.visible = true
 		_title.set_active(true)
+		title_shown.emit()
 		return
 	var made: Dictionary = MenuStyle.make_layer("TitleLayer")
 	_title_layer = made["layer"]
@@ -195,7 +239,9 @@ func show_title() -> void:
 		credits_requested.emit()
 		open_credits("title"))
 	_title.quit_chosen.connect(_quit)
+	_title.settings_chosen.connect(func() -> void: open_settings("title"))
 	add_child(_title_layer)
+	title_shown.emit()
 
 
 ## Hides the title (another screen takes over). The title keeps its state.
