@@ -148,8 +148,10 @@ func test_camera_limits_follow_viewport_resizes() -> void:
 	camera.get_parent().position = Vector2(760, 440)
 	_host.size = Vector2i(480, 311)
 	await _frames(2)
+	# camera-fix (D-180): an odd view axis carries the 1/64 px snap offset on top of the clamp.
 	assert_eq(camera.get_screen_center_position(),
-			FollowCamera.compute_position(Vector2(760, 440), NEIGHBORHOOD_PX, Vector2(480, 311)),
+			FollowCamera.compute_position(Vector2(760, 440), NEIGHBORHOOD_PX, Vector2(480, 311))
+			+ FollowCamera.compute_snap_offset(Vector2(480, 311), Vector2.ONE),
 			"engine clamps to the bottom-right corner of the taller view")
 	await _cleanup()
 

@@ -22,12 +22,25 @@
 ## window (fullscreen, a 16:10 screen, a dragged edge). The camera listens to its viewport's
 ## `size_changed` and recomputes the limits for the new size without making itself current.
 ##
+## Odd view sizes (camera-fix, D-180): with "snap 2D transforms to pixel" the renderer rounds the
+## canvas origin UP (`ceil`) on a viewport axis whose pixel size is odd (round-to-nearest on even
+## axes). A bottom/right clamp puts the origin on a whole pixel with float32 error, so a value one
+## ulp above it was drawn one pixel off for a frame: the south-edge shake in fullscreen (480x301).
+## `compute_snap_offset()` gives such an axis a 1/64 viewport-pixel `offset` (Camera2D adds it
+## after the clamp), which keeps the origin below the rounding boundary without moving the picture.
+## The offset is recomputed with the limits (`refresh()`, resize); even axes get 0. So the screen
+## center on an odd axis is compute_position() + compute_snap_offset() (1/64 px, never visible).
+##
 ## Zoom: the view size is the viewport's visible size divided by `zoom`. Spec 02 §2 allows a
 ## slight zoom during encounters later: whoever changes `zoom` must call `refresh()` so the
 ## limits are recomputed. Retargeting (`follow(other)`) reparents the camera, so an encounter
 ## that focuses on a temporary node must `follow()` the player again before freeing that node.
 ## Reference it as `const FollowCamera := preload("res://scripts/core/follow_camera.gd")` (D-017).
 extends Camera2D
+
+## Viewport pixels the clamped origin is pushed past the renderer's rounding boundary on an
+## odd-sized axis (see the header). Far above float32 error, far below a visible pixel.
+const SNAP_BIAS := 1.0 / 64.0
 
 ## The current map in global pixel coordinates (empty = no limits applied yet).
 var map_rect: Rect2 = Rect2()
@@ -69,6 +82,16 @@ static func compute_limits(map_px: Rect2, view_size: Vector2) -> Rect2i:
 	return Rect2i(start, end - start)
 
 
+## The Camera2D `offset` (world pixels) for a viewport of `viewport_px` pixels at `zoom`:
+## SNAP_BIAS viewport pixels on each axis whose pixel size is odd, 0 on even axes (D-180).
+static func compute_snap_offset(viewport_px: Vector2, zoom_v: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	for axis: int in [Vector2.AXIS_X, Vector2.AXIS_Y]:
+		if roundi(viewport_px[axis]) % 2 == 1 and zoom_v[axis] > 0.0:
+			out[axis] = SNAP_BIAS / zoom_v[axis]
+	return out
+
+
 ## Makes the camera follow `target`: reparents it under the target at offset zero and makes it
 ## the current camera when it is in the tree.
 func follow(target: Node2D) -> void:
@@ -102,6 +125,7 @@ func refresh() -> void:
 		limit_top = limits.position.y
 		limit_right = limits.end.x
 		limit_bottom = limits.end.y
+	_apply_snap_offset()
 	_snap()
 
 
@@ -138,6 +162,7 @@ func _exit_tree() -> void:
 # refresh(), it never makes this camera current, so a resize can't take the view from another
 # camera.
 func _on_viewport_size_changed() -> void:
+	_apply_snap_offset()
 	if not map_rect.has_area():
 		return
 	var limits: Rect2i = compute_limits(map_rect, get_view_size())
@@ -157,3 +182,11 @@ func _snap() -> void:
 	make_current()
 	reset_smoothing()
 	force_update_scroll()
+
+
+# The odd-axis bias for the current viewport and zoom (see the header and compute_snap_offset()).
+func _apply_snap_offset() -> void:
+	var px: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(
+			ProjectSettings.get_setting("display/window/size/viewport_width"),
+			ProjectSettings.get_setting("display/window/size/viewport_height"))
+	offset = compute_snap_offset(px, zoom)

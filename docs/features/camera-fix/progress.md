@@ -9,7 +9,7 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T3 (see git log) — Reusable instrumentation probe `docs/workflow/camera_probe.gd` (per-frame engine log + movie frames)
 - [x] T4 (see git log) — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
 - [x] T5 (see git log) — Root cause note from the logged values (stop if unexplained)
-- [ ] T6 — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180
+- [x] T6 (see git log) — Regression tests + the fix in `follow_camera.gd` (red on unfixed code, green after) + D-180
 - [ ] T7 — AFTER: the identical probe timeline and configuration on the fixed code
 - [ ] T8 — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
 - [ ] T9 — Docs, contract-change listing, status, full gates
@@ -164,7 +164,15 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
     `tests/world/test_camera_focus.gd`, `tests/art/test_indoor_framing.gd`) pass unchanged.
 - **Tests:** the new file red → green; all five groups name-verified + boot smoke (core change);
   `export-check.sh --check-groups-only`.
-- **Status:** todo
+- **Status:** done. Notes:
+  - Red on the unfixed code (`tests/core/test_camera_edge_stability.gd`, 2 of 4 failing, odd sizes only): the snapped origin
+    took two values at the south edge, e.g. 480×301 zoom 1 `[-147, -146]`, zoom 2 `[-595, -594]`, 480×311 / 504×327 /
+    481×271 the same; at zoom 3 the odd sizes sat constantly 1 px short of the edge (`-1032` for `-1033`); the real
+    GridMover walk at 480×301 (zoom 1 and 2) and 481×271 saw the flip too. Even sizes (480×270, 480×300) passed.
+  - Fix: `compute_snap_offset()` / `SNAP_BIAS` (1/64 viewport px on odd axes), applied in `refresh()` and on resize/tree entry.
+  - **Listed expectation change (R9b-6):** `tests/core/test_display_fill.gd:151` (480×311, odd height): the screen center is
+    now `compute_position() + compute_snap_offset()` (+1/64 px on y), exact, not loosened. No other test changed.
+  - Suite 5 groups name-verified (1828/62/350/159/373), boot smoke exit 0 with 0 ERROR, `--check-groups-only` OK (2772).
 
 ### T7 — AFTER: same timeline, same configuration
 - **Goal:** Before/after evidence of the same up/down boundary movement.
