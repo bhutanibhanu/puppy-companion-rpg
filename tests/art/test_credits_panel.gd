@@ -139,8 +139,12 @@ func test_the_changes_line_matches_what_credits_md_says_about_the_shipped_assets
 	for word in ["Retriever", "ears", "tail", "body", "outlines", "redrawn", "recoloured"]:
 		assert_has(changes, word, "changes line: " + word)
 	assert_has(changes, "unchanged", "the placeholder frames are said to be unchanged")
+	assert_has(changes, "fallback dog", "the placeholder fallback dog is named")
+	# The Corgi, the Beagle and Cooper are original project art (art-completion), credited as such.
+	var original: String = text.substr(text.find("Original art"))
 	for dog in ["Corgi", "Beagle", "Cooper"]:
-		assert_has(changes, dog, "the placeholder dog " + dog)
+		assert_false(dog in changes, "the original dog is not described as modified pack art: " + dog)
+		assert_has(original, dog, "the original dog is in the Original art paragraph: " + dog)
 	assert_has(changes, "sit and uneasy", "the new poses")
 	# Every dog row of CREDITS.md that is not redrawn is a Shiba placeholder named in the line.
 	var discovery_rows: int = 0

@@ -25,7 +25,21 @@
 ## nudged REST_NUDGE_PX toward the bed (the grid cell and `Body` never move; the controller already faces it that way,
 ## so the sheet row is the bed side). Actors draw above the tile layer, so it lies over the bed's edge.
 ## The hop is `Body.position`, which the base class follows. Facing, cadence and the rest: visual.gd.
+##
+## Peek (art-completion, OQ-D31, D-140): a dog standing BEHIND a taller actor whose picture overlaps it slides its picture sideways
+## by `peek_px` whole pixels, eased at PEEK_RATE_PX_S, and slides back when the overlap ends. The case it exists for: the following
+## puppy one cell above a player who walks down, which the y-sorted `Actors` draws under the player (hidden). Cooper (`z_index` 1, so
+## he already draws above every person) is left alone: nothing draws over him, so nothing hides him (design §3). 12 px was measured in the real game: about 93% of the puppy shows beside the player's head (8 px left 59%).
+## "Taller actor" = a sibling of this dog's actor with a `Visual` whose `frame_size.y` is larger than the dog's (the player, Emma,
+## Mrs. Wilson). "Behind and overlapping" = that sibling draws after the dog: a higher `z_index`, or the same `z_index` and lower on
+## the screen (a larger y, the y-sort's depth), and its picture rectangle overlaps the dog's resting picture by at least PEEK_MIN_OVERLAP of the dog's frame.
+## Positions are where each actor is settling (the GridMover's target cell), so the peek starts with the step that leads behind the
+## person. The side is away from that actor's centre (fixed while a peek lasts; PEEK_DEFAULT_SIDE when exactly centred). Only the
+## layer sprite moves (like the bed-rest nudge, with which it adds up): this node's `position`, `get_rect()` (the bubble anchor),
+## `Body`, the grid, occupancy, facing, the trail, the leash line and every `z_index` are untouched. `peek_enabled` switches it off.
 extends "res://assets/actors/visual.gd"
+
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const SHEETS_PATH: String = "res://assets/dogs/sheets.json"
 const LAYER_ID: String = "dog"
@@ -45,6 +59,12 @@ const POSE_OF_KEY: Dictionary = {
 }
 ## How far (px) a lying puppy's picture is nudged toward the bed it rests beside.
 const REST_NUDGE_PX: int = 4
+## Peek (OQ-D31): how far (px) a covered dog's picture slides sideways, how fast (px per second), the share of the dog's frame a
+## taller picture must overlap to count as covering it, and the side used when the two are exactly centred (+1 east, -1 west).
+const PEEK_PX: int = 12
+const PEEK_RATE_PX_S: float = 96.0
+const PEEK_MIN_OVERLAP: float = 0.25
+const PEEK_DEFAULT_SIDE: int = 1
 
 static var _data: Dictionary = {}
 static var _warned: Dictionary = {}
@@ -52,6 +72,12 @@ static var _warned: Dictionary = {}
 ## True while the dog lies down (the sleep frames). Set by whoever owns that behaviour.
 var lying: bool = false
 
+## Peek switch and distance (see the header).
+var peek_enabled: bool = true
+var peek_px: int = PEEK_PX
+
+var _peek: float = 0.0  # the current sideways offset of the picture, px (signed)
+var _peek_side: int = PEEK_DEFAULT_SIDE
 var _applied_key: String = "<none>"
 var _cue_retired_by_art: bool = false  # true while the PoseCue is off because of this node
 var _controller: Node = null
@@ -72,6 +98,7 @@ func _ready() -> void:
 
 
 func advance(dt: float) -> void:
+	_update_peek(dt)
 	_sync()
 	super.advance(dt)
 
@@ -126,7 +153,73 @@ func _apply_rest_nudge() -> void:
 	var toward := Vector2i.ZERO
 	if _pose == "lie" and _controller != null and _controller.has_method("get_rest_toward"):
 		toward = _controller.call("get_rest_toward")
-	sprite.position = Vector2(anchor) + Vector2(toward * REST_NUDGE_PX)
+	sprite.position = Vector2(anchor) + Vector2(toward * REST_NUDGE_PX) + Vector2(get_peek_offset(), 0)
+
+
+# --- Peek (OQ-D31) -------------------------------------------------------------------------------
+
+## The picture's current sideways peek offset in whole pixels (0 when nothing covers the dog).
+func get_peek_offset() -> int:
+	return int(roundf(_peek))
+
+
+## The sibling actor whose taller picture covers this dog, or null (see the header). Positions are where each actor is
+## settling: the cell its GridMover is stepping to (so a peek starts with the step that leads under the cover, not after it),
+## or its position when it has no placed mover. All in the shared parent's space.
+func get_covering_actor() -> Node2D:
+	var actor := get_parent() as Node2D
+	if actor == null or actor.get_parent() == null or not actor.is_inside_tree():
+		return null
+	var at: Vector2 = settled_position(actor)
+	var mine := Rect2(at + Vector2(anchor), Vector2(frame_size))
+	var need: float = PEEK_MIN_OVERLAP * float(frame_size.x * frame_size.y)
+	var best: Node2D = null
+	var best_area: float = 0.0
+	for sibling in actor.get_parent().get_children():
+		var other := sibling as Node2D
+		if other == null or other == actor or not other.visible:
+			continue
+		var other_visual: Node = other.get_node_or_null("Visual")
+		if other_visual == null or not (other_visual.get("frame_size") is Vector2i):
+			continue
+		var other_size: Vector2i = other_visual.get("frame_size")
+		var other_at: Vector2 = settled_position(other)
+		if other_size.y <= frame_size.y or not stands_in_front(other, actor, other_at.y, at.y):
+			continue
+		var theirs := Rect2(other_at + Vector2(other_visual.get("anchor")), Vector2(other_size))
+		var area: float = mine.intersection(theirs).get_area()
+		if area >= need and area > best_area:
+			best = other
+			best_area = area
+	return best
+
+
+## True when `other` is drawn after `actor` (in front of it): a higher `z_index`, or the same `z_index` and a larger y (`other_y`
+## and `actor_y` in the shared parent's space, the y-sort's depth). A dog at a higher `z_index` than `other` is never covered by it.
+static func stands_in_front(other: Node2D, actor: Node2D, other_y: float, actor_y: float) -> bool:
+	if other.z_index != actor.z_index:
+		return other.z_index > actor.z_index
+	return other_y > actor_y
+
+
+## Where `node` is settling in its parent's space: the centre of the cell its placed GridMover holds (the step target while it
+## moves), else its position.
+static func settled_position(node: Node2D) -> Vector2:
+	var mover: Node = node.get_node_or_null("GridMover")
+	if mover != null and mover.has_method("get_grid") and mover.call("get_grid") != null:
+		return WorldGrid.cell_to_world(mover.get("cell"))
+	return node.position
+
+
+func _update_peek(dt: float) -> void:
+	var cover: Node2D = get_covering_actor() if peek_enabled else null
+	var target: float = 0.0
+	if cover != null:
+		if is_zero_approx(_peek):
+			var dx: float = settled_position(get_parent() as Node2D).x - settled_position(cover).x
+			_peek_side = PEEK_DEFAULT_SIDE if absf(dx) < 1.0 else int(signf(dx))
+		target = float(_peek_side * peek_px)
+	_peek = move_toward(_peek, target, PEEK_RATE_PX_S * maxf(dt, 0.0))
 
 
 ## The pose the controller's state calls for (see the table in the header), "" when there is no controller.

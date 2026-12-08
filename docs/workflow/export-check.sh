@@ -3,8 +3,9 @@
 #
 #   docs/workflow/export-check.sh <repo path or URL> <scratch dir> [branch]
 #   docs/workflow/export-check.sh --skip-suite <repo path or URL> <scratch dir> [branch]    (development shortcut, loudly reported)
+#   docs/workflow/export-check.sh --check-groups-only    (seconds, no clone, no Godot: runs the helper's selftest, then validates GROUPS_LIST against this checkout's tests/)
 #
-# Steps, each timed: clone, import, suite (bounded directory groups), boot smoke, export (debug and release, macOS and Web),
+# Steps, each timed: clone, import, suite (bounded groups, see GROUPS_LIST), boot smoke, export (debug and release, macOS and Web),
 # the PCK probe on both release packs, the exported macOS app's headless boot (debug and release), and a scripted play check
 # in an exported macOS build (real key events: movement and one interaction, via a scratch harness build).
 # The Web build is fetched over HTTP from a local server and its files are checked (status, size, wasm type), but it is NOT run in a browser here.
@@ -13,8 +14,12 @@
 # Rules this script keeps:
 #   * Repo-side, it writes only inside <scratch dir>/ (a fresh clone, logs, unpacked builds) and never stages, commits or pushes. Godot itself
 #     also writes its usual per-user files (editor settings, user:// logs) outside the scratch directory.
-#   * Every Godot run is wrapped in `perl -e 'alarm 120; exec @ARGV'`. Exit 142 is a failure, never a pass. The alarm can
-#     only be lowered (ALARM_SECONDS, for demonstrations), never raised above 120.
+#   * Every Godot run is wrapped in `perl -e 'alarm 120; exec @ARGV'`. Exit 142 is a failure (reported as a timeout), never a pass. The
+#     alarm can only be lowered (ALARM_SECONDS, for demonstrations), never raised above 120. A group that gets slow is split, not given more time.
+#   * The suite groups are checked by docs/workflow/suite_groups.py (its header is the contract): every tests/**/test_*.gd file runs in
+#     exactly one group (an unassigned file, a file matched by two groups or a listed file that no longer exists fails the run), every group
+#     prints `N passed, 0 failed` with N > 0 and a PASS line for exactly each `func test_` method of its files, and the groups' total
+#     equals the discovered `func test_` count.
 #   * It stops at the first failure and prints one summary line: `PASS` or `FAIL <step>`.
 #   * It never reads, writes or prints a credentials file. The clone has none, and no step needs one.
 #   * Every Godot run is synchronous and alarm-bounded; the only background process is the local web server of the Web fetch check,
@@ -23,6 +28,15 @@
 # These are DEVELOPMENT builds (unsigned macOS, single-threaded Web). Passing here is not release approval.
 
 set -u
+
+SCRIPT_PATH="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+HERE="$(dirname "$SCRIPT_PATH")"
+GROUPS_HELPER="$HERE/suite_groups.py"
+if [ "${1:-}" = "--check-groups-only" ]; then
+  [ -f "$GROUPS_HELPER" ] || { echo "missing $GROUPS_HELPER" >&2; exit 2; }
+  python3 -I "$GROUPS_HELPER" selftest > /dev/null || { python3 -I "$GROUPS_HELPER" selftest; echo "suite_groups.py selftest FAILED" >&2; exit 1; }
+  exec python3 -I "$GROUPS_HELPER" check "$(cd "$HERE/../.." && pwd)" --script "$SCRIPT_PATH"
+fi
 
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 ALARM="${ALARM_SECONDS:-120}"
@@ -37,13 +51,17 @@ if [ "$ALARM" -gt 120 ]; then echo "ALARM_SECONDS may not exceed 120 (owner rule
 if [ "$ALARM" -lt 1 ]; then echo "ALARM_SECONDS must be at least 1 (perl alarm 0 would mean no alarm at all)" >&2; exit 2; fi
 [ -x "$GODOT" ] || { echo "Godot not found at $GODOT (set GODOT=...)" >&2; exit 2; }
 
-# Test directory groups, one Godot process each (E-9). Every tests/<dir> that holds test files must be in exactly one group.
-# tests/encounter is the long one (about 90 s), so it runs alone.
+# Suite groups, one Godot process each (E-9), measured on feat/day-flow on an idle machine (wall seconds, each well under the 120 s alarm).
+# A group is a space-separated list of filters for `tests/run_tests.gd -- <filters>`, which keeps a file whose path CONTAINS a filter:
+# so an entry is a whole directory ending in '/' or a full file path ending in '.gd', never a bare prefix. Every tests/**/test_*.gd file
+# must be matched by exactly one entry (docs/workflow/suite_groups.py fails on an unassigned file, a double match, a missing listed file).
+# Keep each group on ONE double-quoted line (the helper and tests/core/test_export_presets.gd parse this block), and keep the list in
+# CLAUDE.md (Commands) equal to it. tests/encounter/ is mostly wall-clock waits, so its files are split by name into two groups.
 GROUPS_LIST=(
-  "tests/puppy/"
-  "tests/encounter/"
-  "tests/npc/"
-  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/ tests/opening/ tests/audio/"
+  "tests/puppy/ tests/npc/ tests/art/ tests/audio/ tests/dialogue/ tests/world/ tests/integration/ tests/core/"
+  "tests/encounter/test_branches.gd tests/encounter/test_controller_actions.gd tests/encounter/test_controller_greeting.gd"
+  "tests/encounter/test_cleanup.gd tests/encounter/test_completion.gd tests/encounter/test_controller_core.gd tests/encounter/test_controller_staging.gd tests/encounter/test_director.gd tests/encounter/test_encounter_camera.gd tests/encounter/test_encounter_db.gd tests/encounter/test_encounter_talk.gd tests/encounter/test_encounter_test_scene.gd tests/encounter/test_fixture_helpers.gd tests/encounter/test_npc_control.gd tests/encounter/test_npc_talk_override.gd tests/encounter/test_observation.gd tests/encounter/test_post_encounter_notice.gd tests/encounter/test_rollback.gd tests/encounter/test_rules_outcomes.gd tests/encounter/test_rules_zones_tiers.gd tests/encounter/test_session.gd tests/encounter/test_stage.gd tests/encounter/test_talk_after_encounter.gd"
+  "tests/opening/"
 )
 
 mkdir -p "$SCRATCH" || usage
@@ -97,21 +115,20 @@ step_ok "clone" $(( $(now) - S )) "$(git -C "$CLONE" rev-parse --short HEAD) $(g
 
 cd "$CLONE" || fail "clone (cd)"
 
-# --- the group check: every tests/<dir> with test files is in a group ---
-UNASSIGNED=""
-for dir in tests/*/; do
-  find "$dir" -name 'test_*.gd' | grep -q . || continue
-  in_group=0
-  for g in "${GROUPS_LIST[@]}"; do
-    for member in $g; do [ "$member" = "$dir" ] && in_group=1; done
-  done
-  [ "$in_group" -eq 1 ] || UNASSIGNED="$UNASSIGNED $dir"
-done
-if [ -n "$UNASSIGNED" ]; then
-  echo "test directories in no suite group:$UNASSIGNED"
-  echo "add each to GROUPS_LIST in docs/workflow/export-check.sh (keep every group well under the ${ALARM}s alarm)"
-  fail "suite groups (unassigned:$UNASSIGNED)"
+# --- the group check: every tests/**/test_*.gd file is in exactly one group, no listed file is missing (docs/workflow/suite_groups.py) ---
+[ -f "$CLONE/docs/workflow/suite_groups.py" ] || fail "suite groups (docs/workflow/suite_groups.py is missing from the clone)"
+GROUPS_OUT="$LOGS/suite-groups-check.txt"
+if ! python3 -I "$CLONE/docs/workflow/suite_groups.py" selftest > "$LOGS/suite-groups-selftest.txt" 2>&1; then
+  cat "$LOGS/suite-groups-selftest.txt"
+  fail "suite groups (the helper's own selftest failed: its checks cannot be trusted)"
 fi
+if ! python3 -I "$CLONE/docs/workflow/suite_groups.py" check "$CLONE" --script "$SCRIPT_PATH" > "$GROUPS_OUT" 2>&1; then
+  cat "$GROUPS_OUT"
+  fail "suite groups (see above: an unassigned, double-assigned or missing test file)"
+fi
+DISCOVERED=$(sed -n 's/^suite groups OK: .*, \([0-9][0-9]*\) `func test_` methods.*/\1/p' "$GROUPS_OUT")
+[ -n "$DISCOVERED" ] && [ "$DISCOVERED" -gt 0 ] || fail "suite groups (could not read the discovered test count)"
+note "ok   $(tail -1 "$GROUPS_OUT")"
 
 # --- 2. import ---
 godot_run "$LOGS/import.log" --headless --path . --import
@@ -130,14 +147,18 @@ else
     # shellcheck disable=SC2086
     godot_run "$LOGS/suite-$i.log" --headless --path . -s tests/run_tests.gd -- $g
     LINE=$(grep -E "^[0-9]+ passed, [0-9]+ failed" "$LOGS/suite-$i.log" | tail -1)
+    [ "$RC" -ne 142 ] || fail "suite group $i [$g] (TIMEOUT: killed by the ${ALARM}s alarm; split the group in GROUPS_LIST, never raise the alarm)"
     [ "$RC" -eq 0 ] || { tail -5 "$LOGS/suite-$i.log"; fail "suite group $i [$g] (exit $RC)"; }
     P=$(echo "$LINE" | awk '{print $1}'); F=$(echo "$LINE" | awk '{print $3}')
     [ -n "$LINE" ] && [ "$F" = "0" ] || fail "suite group $i [$g] (no 'N passed, 0 failed' line: '$LINE')"
     [ "$P" -gt 0 ] || fail "suite group $i [$g] (ran zero tests: a group that matches nothing is a failure, not a pass)"
+    # every method of the group's files has exactly one PASS line, and none from another group's files
+    python3 -I "$CLONE/docs/workflow/suite_groups.py" verify "$CLONE" "$i" "$LOGS/suite-$i.log" --script "$SCRIPT_PATH" || fail "suite group $i [$g] (PASS lines differ from the discovered test methods)"
     TOTAL=$(( TOTAL + P ))
     step_ok "suite group $i" "$SECS" "[$g] $LINE"
   done
-  record "     suite total: $TOTAL passed"
+  [ "$TOTAL" -eq "$DISCOVERED" ] || fail "suite total ($TOTAL passed in ${#GROUPS_LIST[@]} groups, $DISCOVERED discovered \`func test_\` methods)"
+  record "     suite total: $TOTAL passed = $DISCOVERED discovered test methods, ${#GROUPS_LIST[@]} groups"
 fi
 
 # --- 4. boot smoke ---
