@@ -195,3 +195,16 @@ func test_typing_works_after_arrow_key_navigation_to_the_name_row() -> void:
 	await env.type_real("x")
 	assert_eq(screen.get_name_edit().text, "Wafflesx", "typing still works after the wrap")
 	await env.free_all()
+
+
+func test_typing_works_after_w_and_s_navigation_to_the_name_row_too() -> void:
+	var env := Env.new()
+	var calls: Array = []
+	var screen: PuppyScreen = await _open(env, calls)
+	await env.press_real(KEY_S)  # Fur
+	await env.press_real(KEY_S)  # Name
+	assert_true(screen.is_name_active())
+	assert_true(screen.get_name_edit().is_editing())
+	await env.type_real("Sasha")  # S, A and the other letters that are also actions stay letters in a name
+	assert_eq(screen.get_name_edit().text, "Sasha")
+	await env.free_all()

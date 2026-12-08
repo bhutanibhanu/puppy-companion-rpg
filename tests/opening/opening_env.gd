@@ -4,7 +4,8 @@
 ## DialogueDirector is pointed at the fresh UI, and every Interactable of every world the router
 ## swaps in gets the fresh UI (lanes.md §8). GameState is restored by free_all().
 ## Input goes through the real path: `Input.action_press` for movement (the player polls it) and
-## `Viewport.push_input` for key events (UI `_input`, then the player's `_unhandled_input`).
+## `Viewport.push_input` for key events (UI `_input`, then the player's `_unhandled_input`), each press with its key-up; `press_real` /
+## `type_real` send the same events through `Input.parse_input_event`, the path a real keyboard's events take.
 extends RefCounted
 
 const Main := preload("res://scripts/core/main.gd")
