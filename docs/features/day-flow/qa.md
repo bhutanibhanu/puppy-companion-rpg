@@ -1,5 +1,24 @@
 # QA: day-flow (newest round on top)
 
+## Integration round (overnight coordinator, 2026-12-08): coordination review R6 and the merge (PR #20, `f34a7e6`)
+
+- **Integration merges on feat/day-flow (coordinator):** `9429b22` merged main `1ac49a1` (the test-suite split, landed on main as
+  `b3c603f` per R4 option C, and art-completion #18); `3a25d25` merged npc-m4 `3a956af`; `3d4a692` merged main `1bf4b06` (#19). Doc and tooling
+  conflicts only: main's `suite_groups.py` (stricter verify: method names, FAIL lines, last-line summary, empty group, selftest), main's
+  `export-check.sh` plus this lane's `tests/day/` group, this lane's 5-group wording, unions of the sync-doc rows. Canonical fresh-clone check
+  on the combined tree `93dd59b1`: PASS, 396 s, 2761 tests.
+- **R6 revise (coordination reviewer):** the card's "changed" line claimed "{puppy} has met Mrs. Wilson, and she is a familiar face now" on the
+  player's `met` alone (also Esc and a polite decline, where npc-m4 records no puppy familiarity). **Fix `c4f56be`:** the rule needs
+  `familiarity {"mrs_wilson": "met"}` plus the exists guard (data only); `tests/day/test_day_content.gd` corrected; new
+  `tests/day/test_reflection_mrs_wilson.gd` builds Esc, decline, avoided touch and comfortable petting through the real NpcMemory and
+  NpcPetting and reads them through ReflectionSources and ReflectionRules. Mutation check: the old rule fails 3 tests.
+- **Targeted reviews of the fix diff:** Sonnet verifier **SHIP** (non-blocking: the content fact guard checks only emma/cooper familiarity;
+  "familiar face" also fires for an avoided touch, which is accurate; the dead did-rules belong to OQ-D101). Codex **SHIP**, no issues.
+- **Canonical fresh-clone check on `c4f56be`:** PASS, 395 s, 5 groups 1821/62/350/159/373 = 2765, method-name verified, exports, probes,
+  exported boots and PLAY OK. R6b approved the merge; merged tree `136f8ee5` equals the checked tree.
+- **Follow-up (not implemented):** OQ-D101, the did-rules for Mrs. Wilson use Emma's tags and a `stressful` tone and never fire; her card line
+  is the true but generic one. A data-only mapping of her outcome ids, wording reviewed by the owner.
+
 ## Round 1 (2026-12-08), whole-lane diff, both reviewers in parallel
 
 Diff reviewed: `git diff origin/main...HEAD` at the pre-QA handoff commit: the day lane, the shared lifecycle changes (`main.gd`, `scene_router.gd`, `opening_flow.gd`, `home_gates.gd`),
