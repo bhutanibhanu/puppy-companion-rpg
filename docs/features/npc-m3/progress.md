@@ -8,7 +8,7 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 
 ## Task list
 - [x] T1 — NpcDB keys `companion` and `repeat_notice_bubble`, and Emma's data
-- [ ] T2 — `NpcMemory.record_interaction` `resolves` extension
+- [x] T2 — `NpcMemory.record_interaction` `resolves` extension
 - [ ] T3 — `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawns Cooper
 - [ ] T4 — `companion_keeper.gd` (the rollback repair, moved)
 - [ ] T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
@@ -46,7 +46,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `resolves` names a concern that is neither the interaction's own nor open, is not a snake_case String list, or is not an Array, the system SHALL reject the whole call (false, nothing written, no signal, a reason in `get_errors()`).
   - A replay by `event_id` is a no-op; a call without `resolves` behaves exactly as before (the existing npc-m2 tests stay green unchanged); a JSON round trip keeps the resolved concern.
 - **Tests:** each rule above, plus that an unrelated open concern survives a recovered record.
-- **Status:** todo
+- **Status:** done
 
 ### T3 — `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawns Cooper
 - **Goal:** the NPC lane spawns, binds and exposes Emma's companion (S6), moving the temporary spawner's behaviour.
