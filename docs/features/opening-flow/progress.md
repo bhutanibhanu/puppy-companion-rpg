@@ -53,7 +53,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
 - [x] T17 — Feeding guard, the full-flow test and the visual check
 - [x] T18 — Lane notes, contract docs and sync docs
 - [x] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
-- [ ] T20 — Credits entries (title and pause)
+- [x] T20 — Credits entries (title and pause)
 - [ ] T21 — Sprite previews replace the swatches
 - [ ] T22 — `Leash.attach()` after collection (the last feature task)
 - [ ] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
@@ -304,7 +304,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
   - The panel's lock reason `credits` SHALL be held while it is open and released on `closed` (nothing else popped). Opening Credits twice SHALL not stack panels. WHEN Esc closes the panel from the pause menu, the pause menu SHALL not also close or reopen.
   - Both entries SHALL be reachable by keyboard alone (spec 05 §8.7).
 - **Tests:** the bullets with the real panel and real key events.
-- **Status:** todo
+- **Status:** done (4 tests; title and pause entries open art's panel once, the panel runs over the paused tree, Esc returns to the menu with its cursor; opening group 136 discovered = 136 passed)
 
 ### T21 — Sprite previews replace the swatches
 - **Goal:** The creation screens show the actual player and puppy sprites.

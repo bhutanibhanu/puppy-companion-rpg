@@ -25,6 +25,7 @@ const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
 const HomeProgress := preload("res://scripts/menus/home_progress.gd")
 const HomeGates := preload("res://scripts/menus/home_gates.gd")
 const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
+const CreditsScene := preload("res://assets/credits/credits_panel.tscn")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
@@ -33,7 +34,7 @@ const HOUSE_SPAWN: String = "start"
 
 ## The player chose New Game on the title (T8 shows the character screen).
 signal new_game_requested
-## The player chose Credits (T20 opens the art lane's panel).
+## The player chose Credits, on the title or in the pause menu (the panel opens too: open_credits).
 signal credits_requested
 ## The character screen was confirmed (the profile NewGame built). The puppy screen follows.
 signal character_chosen(profile: PlayerProfile)
@@ -63,6 +64,8 @@ var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _gates: HomeGates = null
 var _pause: PauseMenu = null
+var _credits: Node = null
+var _credits_source: String = ""
 var _beginning: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
@@ -90,8 +93,51 @@ func _ready() -> void:
 	add_child(_gates)
 	_pause = PauseMenu.new()
 	_pause.quit = Callable(self, "_quit")
-	_pause.credits_requested.connect(func() -> void: credits_requested.emit())
+	_pause.credits_requested.connect(func() -> void:
+		credits_requested.emit()
+		open_credits("pause"))
 	add_child(_pause)
+
+
+## Opens the art lane's Credits panel over the screen that asked (`source` is "title" or "pause"), once:
+## asking again while it is open does nothing. The asking screen's list stops reading keys until the panel
+## closes (Esc), then gets them back with its cursor where it was. The panel takes and releases the input
+## lock "credits" itself. It runs PROCESS_MODE_ALWAYS so it works over the pause menu, which pauses the tree.
+## Returns true if a panel was opened now.
+func open_credits(source: String) -> bool:
+	if is_instance_valid(_credits):
+		return false
+	_credits = CreditsScene.instantiate()
+	_credits.name = "CreditsPanel"
+	_credits.process_mode = Node.PROCESS_MODE_ALWAYS
+	_credits_source = source
+	add_child(_credits)
+	_set_source_active(source, false)
+	_credits.closed.connect(_on_credits_closed)
+	_credits.call("open")
+	return true
+
+
+## The open Credits panel, or null.
+func get_credits_panel() -> Node:
+	return _credits if is_instance_valid(_credits) else null
+
+
+func _on_credits_closed() -> void:
+	var source: String = _credits_source
+	if is_instance_valid(_credits):
+		remove_child(_credits)
+		_credits.queue_free()
+	_credits = null
+	_credits_source = ""
+	_set_source_active(source, true)
+
+
+func _set_source_active(source: String, value: bool) -> void:
+	if source == "title" and get_title() != null:
+		_title.set_active(value)
+	elif source == "pause" and get_pause_menu() != null:
+		_pause.set_list_active(value)
 
 
 ## The pause menu (Esc in play; see PauseMenu).
@@ -137,7 +183,9 @@ func show_title() -> void:
 	_title = TitleScreen.new()
 	(made["root"] as Control).add_child(_title)
 	_title.new_game_chosen.connect(_on_new_game_chosen)
-	_title.credits_chosen.connect(func() -> void: credits_requested.emit())
+	_title.credits_chosen.connect(func() -> void:
+		credits_requested.emit()
+		open_credits("title"))
 	_title.quit_chosen.connect(_quit)
 	add_child(_title_layer)
 
