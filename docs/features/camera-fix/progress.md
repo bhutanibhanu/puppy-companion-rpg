@@ -4,8 +4,8 @@ _Plan written 2026-12-08 from design.md · 9 tasks · approved by the coordinati
 conditions in design.md §8, folded into the tasks below · milestone mode: each task is committed once verified._
 
 ## Task list
-- [ ] T1 — Measurement tool `docs/workflow/shake_measure.py` with correct decoded-frame/PTS handling
-- [ ] T2 — Re-measure the owner's two recordings with the tool
+- [x] T1 (fd70cf1) — Measurement tool `docs/workflow/shake_measure.py` with correct decoded-frame/PTS handling
+- [x] T2 (see git log) — Re-measure the owner's two recordings with the tool
 - [ ] T3 — Reusable instrumentation probe `docs/workflow/camera_probe.gd` (per-frame engine log + movie frames)
 - [ ] T4 — BEFORE: reproduce at the recorded fullscreen configuration on unfixed code
 - [ ] T5 — Root cause note from the logged values (stop if unexplained)
