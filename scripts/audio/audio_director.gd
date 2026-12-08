@@ -43,6 +43,8 @@ const MenuList := preload("res://scripts/menus/menu_list.gd")
 const LOCK_TRANSITION: String = "scene_transition"
 const LOG_SIZE: int = 32
 const SILENT_DB: float = -80.0
+## How long leaving the tree waits for the mixer to let go of stopped playbacks (only if one was playing).
+const MIXER_SETTLE_MS: int = 100
 
 ## The catalog. null = `AudioCatalog.load_default()` when the node enters the tree.
 var catalog: AudioCatalog = null
@@ -105,6 +107,8 @@ func _ready() -> void:
 	_connect(events.interaction_requested, _on_interaction_requested)
 	_connect(events.puppy_stat_changed, _on_stat_changed)
 	_connect(get_tree().node_added, _on_node_added)
+	# NOT in _exit_tree: children leave the tree first, and a player that left keeps its playback.
+	_connect(tree_exiting, _release_audio)
 
 
 func _exit_tree() -> void:
@@ -123,21 +127,28 @@ func _exit_tree() -> void:
 		_disconnect(Signal(_encounters, &"encounter_completed"), _on_encounter_completed)
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
-	_release_audio()
 
 
 ## Stops every player and lets go of every stream, so nothing still plays (or is still referenced) when
 ## the engine quits: a stream left playing at exit is reported as a leaked resource (an ERROR line in
-## the boot smoke).
+## the boot smoke). Runs on `tree_exiting` (connected in _ready), which fires BEFORE the child players
+## leave the tree; _exit_tree would be too late (measured: a player that left no longer stops its playback).
+## The short wait lets the mixer thread free the stopped playbacks; measured 6 of 6 clean boot smokes at 80 ms.
 func _release_audio() -> void:
 	var all_players: Array[AudioStreamPlayer] = [_music_a, _music_b]
 	all_players.append_array(_cue_voices)
 	all_players.append_array(_step_voices)
+	var had_stream: bool = false
 	for player: AudioStreamPlayer in all_players:
 		if is_instance_valid(player):
+			had_stream = had_stream or player.stream != null
 			player.stop()
 			player.stream = null
 	_streams.clear()
+	if had_stream:
+		# The mixer thread frees a stopped playback on its next steps. Quitting at once leaves it
+		# referenced ("resources still in use at exit"), so give it a few steps (one is about 23 ms).
+		OS.delay_msec(MIXER_SETTLE_MS)
 
 
 # --- wiring -----------------------------------------------------------------------------------------
