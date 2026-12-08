@@ -365,7 +365,7 @@ the map; `docs/lanes/world.md` mirrors it, and a test checks that mirror.
 | `world_phase.gd` (RefCounted, npc-m2, D-045) | `WorldPhase.new(state, events).set_phase(phase) -> bool` (valid `GameState.WORLD_PHASES` String that differs from the current one; emits `world_phase_changed` once; same phase = silent false; invalid = error, false), `get_errors`. |
 | `npc_dialogue_rules.gd` (RefCounted, static, npc-m2, D-044) | `register(rules: DialogueRules, memory: NpcMemory) -> bool` (atomic): condition `npc` (`{npc, variant[, outcome, tone]}`, `{npc, tag}`, `{npc, relationship}`) and effect `npc_event` (`{npc, acknowledge}`, `{npc, met: true}`, `{npc, interaction: {...}}`). Production wiring is npc-m3's. |
 
-### Encounter (`scripts/encounter/`, encounter lane, encounter-emma-cooper; on `feat/encounter-emma-cooper` until it merges)
+### Encounter (`scripts/encounter/`, encounter lane, encounter-emma-cooper, merged in PR #9)
 
 Full contract: each script's header, and `docs/lanes/encounter.md` (published interface, as built, known limits).
 
@@ -376,6 +376,18 @@ Full contract: each script's header, and `docs/lanes/encounter.md` (published in
 | Tags flag `encounter.emma_cooper.tags` | `GameState` flag, an Array of Strings from the 13-tag vocabulary (S9) in vocabulary order. Always present on a completed record. Read it with `GameState.get_flag("encounter.emma_cooper.tags", [])`. |
 | `temp_cooper_spawner.gd` (RefCounted, static, TEMPORARY, S5) | `spawn(world, emma, db) -> Node` (one NPC-mode DogController named `Cooper` per world, bound as Emma's follower), `find(world)`. npc-m3 deletes it (S6). |
 | `cooper_keeper.gd` (Node, child of Cooper, TEMPORARY) | `static attach(dog, emma)`. After a failed scene swap is rolled back, puts Cooper back on the grid beside Emma as her bound follower. npc-m3 inherits this job when Cooper becomes an NPC record. |
+
+### Audio (`scripts/audio/`, audio lane, audio-m1, merged in PR #17)
+
+Full contract: each script's header, and `docs/lanes/audio.md`. There is no fifth autoload (D-004, D-100): the music and sounds are one node under `Main`. It only listens; it never reads input and never holds an input lock. Signatures below were checked against the merged code.
+
+| Script | API |
+|---|---|
+| `audio_director.gd` (Node, child of Main, PROCESS_MODE_ALWAYS) | Installed by `Main._install_audio()`, which runs after `_install_encounters()` and before `_install_opening()` (keep that order). `Main.get_audio_director()` returns it (null until `_install_audio()` has run). Injectable `catalog`, `rng`, `events`, `state`, `clock`, `encounter_probe`, `settings_path`. `bind_main(main)` (arms on `game_started(ok)`, hooks the encounter director's `encounter_completed`), `bind_encounters(director)`, `bind_opening(flow)` (`title_shown` calls `reset_session()`); all idempotent. `get_level(channel: String) -> int` and `set_level(channel: String, level: int) -> int`, channel `"music"` or `"sfx"`, level 0 to 10 (clamped), both return -1 for an unknown channel; `set_level` returns the new level, applies it to the bus and saves it to `settings_path`. `reset_session()` (public, idempotent: disarms gameplay sounds, clears the timers and remembered scene, stops the steps, returns music to the home loop), `arm()`, `is_armed()`, `play_menu_sound(id) -> bool` (`menu_move`, `menu_confirm`, `menu_back`; never guarded), `bus_report(channel) -> String`. Test reads: `get_current_music`, `get_playing_music`, `get_play_log`, `clear_play_log`, `get_music_start_count`, `is_crossfading`, `finish_fade`, `get_scene_id`. |
+| `Main` (listed change, D-100, D-104) | `get_audio_director()`, `audio_settings_path: String` (tests only; `""` = `user://settings.cfg`, a settings file and not a save game). |
+| `OpeningFlow` (listed change, D-104) | signal `title_shown` (every time the title is shown; day-flow's return to the title emits it through `show_title()`), `audio` (the director, set by Main), `open_settings(source: String) -> bool` (`"title"` or `"pause"`; false when already open, the Credits panel is open, or `audio` is null), `get_settings_panel() -> Node`. |
+| `MenuList`, `TitleScreen`, `PauseMenu` (listed change, D-104) | `MenuList.moved(id)` (a real cursor change only), `TitleScreen.settings_chosen`, `PauseMenu.settings_requested`. A Settings entry sits between Continue and Credits on the title, and between Resume and Credits in the pause menu. |
+| `audio_catalog.gd`, `audio_levels.gd`, `music_rules.gd`, `sfx_rules.gd`, `volume_panel.gd` | Data and rules behind the director: `AudioCatalog.load_default()` (reads `data/audio/audio.json`), `AudioLevels` (`get_level`, `set_level`, `step`, `load_from`, `save_to`, `get_errors`, static `db_for(level)`, `bus_for(channel)`), static `MusicRules.track_for_scene`, `SfxRules.may_play(kind, ctx)` and `stat_cue`, and `VolumePanel` (`open`, `close`, `is_open`, signal `closed`). Other lanes do not call these. Sound rules (D-102): no failure or distress sound anywhere, and loading, resets and every encounter outcome are neutral. |
 
 ## 11. First-outing shared interface (S1–S9)
 

@@ -66,7 +66,7 @@ func test_menu_mode_installs_a_wired_day_flow() -> void:
 	assert_true(day.show_card.is_valid(), "a card hand-off")
 	assert_eq(day.playtime_log_path, DayFlow.DEFAULT_PLAYTIME_LOG, "the playtime log path stays the default")
 	assert_true(main.game_started.is_connected(day.on_game_started), "game_started is wired to the clock start")
-	assert_eq(main.game_started.get_connections().size(), 1, "and it is the only listener here")
+	assert_eq(_listeners_of(main, day), 1, "and it is connected exactly once (other lanes, such as audio, listen too)")
 	await env.free_all()
 
 
@@ -139,7 +139,7 @@ func test_install_day_twice_keeps_one_child_and_one_connection() -> void:
 	main._install_day()
 	assert_true(main.get_day_flow() == first, "the same node")
 	assert_eq(_day_count(main), 1, "one DayFlow child")
-	assert_eq(main.game_started.get_connections().size(), 1, "game_started stays connected once")
+	assert_eq(_listeners_of(main, first), 1, "DayFlow stays connected to game_started once")
 	await env.free_all()
 
 
@@ -192,3 +192,12 @@ func test_the_card_back_entry_is_a_safe_false_until_return_to_title_exists() -> 
 	assert_true(env.ui.is_toast_visible(), "a toast says it could not go back, on Main's injected UI")
 	assert_has(GameState.get_input_lock_reasons(), "day_end", "the lock is unchanged")
 	await env.free_all()
+
+
+## How many connections of Main.game_started belong to `day` (audio-m1's director listens to it as well).
+func _listeners_of(main: Main, day: DayFlow) -> int:
+	var count: int = 0
+	for connection: Dictionary in main.game_started.get_connections():
+		if (connection["callable"] as Callable).get_object() == day:
+			count += 1
+	return count

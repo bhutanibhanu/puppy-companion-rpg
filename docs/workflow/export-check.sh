@@ -43,7 +43,7 @@ GROUPS_LIST=(
   "tests/puppy/"
   "tests/encounter/"
   "tests/npc/"
-  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/ tests/opening/ tests/day/"
+  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/ tests/opening/ tests/audio/ tests/day/"
 )
 
 mkdir -p "$SCRATCH" || usage
@@ -206,12 +206,12 @@ MAC_PCK=$(find "$WORK/macos-release" -name '*.pck' | head -1)
 probe_pack "macos" "$MAC_PCK"
 probe_pack "web" "$CLONE/builds/web/index.pck"
 for label in macos web; do
-  if ! diff <(grep -E '^(LOADER|SCENE|ART)' "$LOGS/probe-source.txt") <(grep -E '^(LOADER|SCENE|ART)' "$LOGS/probe-$label.txt") > "$LOGS/probe-diff-$label.txt"; then
-    cat "$LOGS/probe-diff-$label.txt" | head; fail "probe $label differs from the source tree (LOADER/SCENE/ART lines)"
+  if ! diff <(grep -E '^(LOADER|SCENE|ART|AUDIO)' "$LOGS/probe-source.txt") <(grep -E '^(LOADER|SCENE|ART|AUDIO)' "$LOGS/probe-$label.txt") > "$LOGS/probe-diff-$label.txt"; then
+    cat "$LOGS/probe-diff-$label.txt" | head; fail "probe $label differs from the source tree (LOADER/SCENE/ART/AUDIO lines)"
   fi
 done
-record "ok   probe loader/scene/art lines identical to the source tree (macOS and Web packs)"
-note "ok   probe loader/scene/art lines identical to the source tree (macOS and Web packs)"
+record "ok   probe loader/scene/art/audio lines identical to the source tree (macOS and Web packs)"
+note "ok   probe loader/scene/art/audio lines identical to the source tree (macOS and Web packs)"
 
 # --- 6b. the Web build is served locally and every file is fetched (status, size, wasm type). It is NOT run in a browser here. ---
 WEB_PORT=$(( 18000 + RANDOM % 2000 ))

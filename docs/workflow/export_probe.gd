@@ -27,10 +27,11 @@ const EncounterDB := preload("res://scripts/encounter/encounter_db.gd")
 const NeedsData := preload("res://scripts/puppy/needs_data.gd")
 const BehaviorData := preload("res://scripts/puppy/behavior_data.gd")
 const AsciiMap := preload("res://scripts/world/ascii_map.gd")
+const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
 
 ## SceneRouter reads the GameState autoload, so it cannot be preloaded at compile time here; it is loaded in _load_scenes.
 const ROUTER_PATH: String = "res://scripts/core/scene_router.gd"
-const STAGES: PackedStringArray = ["mode", "presence", "files", "loaders", "scenes", "art"]
+const STAGES: PackedStringArray = ["mode", "presence", "files", "loaders", "scenes", "art", "audio"]
 
 var _fails: PackedStringArray = []
 var _stages_done: PackedStringArray = []
@@ -50,6 +51,8 @@ func _initialize() -> void:
 	_stages_done.append("scenes")
 	await _check_art()
 	_stages_done.append("art")
+	_check_audio()
+	_stages_done.append("audio")
 	# A script error inside a stage does not stop the run, so OK also requires every stage to have finished.
 	for stage: String in STAGES:
 		if not _stages_done.has(stage):
@@ -281,6 +284,47 @@ func _check_art() -> void:
 	print("ART textures=%d/%d json=%d/%d font=%s credits_txt=%s credits_panel=%s" % [loaded, names.size(), json_ok, jsons.size(), font_ok, credits_ok, panel_ok])
 	if names.is_empty():
 		_fail("no PNG textures found under res://assets")
+
+
+## The audio lane's pack contents (audio-m1): the catalog loads with no error, every music loop and every sound
+## file named by it loads as an AudioStream with a length, both loops loop, `default_bus_layout.tres` loads with
+## the Music and SFX buses, and the running AudioServer has them (the project loads that layout at start).
+## The AUDIO line is identical for a source run and a pack run when the pack is complete.
+func _check_audio() -> void:
+	var catalog: AudioCatalog = AudioCatalog.load_default()
+	_report("audio_catalog", catalog.get_errors(), {"music": catalog.list_music_ids().size(), "sfx": catalog.list_sfx_ids().size()})
+	if catalog.is_empty():
+		_fail("the audio catalog is empty")
+		return
+	var paths: PackedStringArray = []
+	var looping: int = 0
+	for id: String in catalog.list_music_ids():
+		var path: String = str(catalog.get_music(id)["path"])
+		paths.append(path)
+		var stream: AudioStream = load(path) as AudioStream
+		if stream != null and stream.get("loop") == true:
+			looping += 1
+		elif stream != null:
+			_fail("music does not loop: " + path)
+	for id: String in catalog.list_sfx_ids():
+		for path: String in catalog.get_sfx(id)["paths"]:
+			paths.append(path)
+	var loaded: int = 0
+	for path: String in paths:
+		var stream: AudioStream = load(path) as AudioStream
+		if stream == null or stream.get_length() <= 0.0:
+			_fail("audio did not load with a length: " + path)
+		else:
+			loaded += 1
+	var layout: AudioBusLayout = load("res://default_bus_layout.tres") as AudioBusLayout
+	var layout_ok: bool = layout != null and str(layout.get("bus/1/name")) == "Music" and str(layout.get("bus/2/name")) == "SFX"
+	if not layout_ok:
+		_fail("default_bus_layout.tres did not load with the Music and SFX buses")
+	var music_bus: int = AudioServer.get_bus_index("Music")
+	var sfx_bus: int = AudioServer.get_bus_index("SFX")
+	if music_bus == -1 or sfx_bus == -1:
+		_fail("the AudioServer has no Music or SFX bus")
+	print("AUDIO files=%d/%d looping=%d layout=%s server_buses=%s" % [loaded, paths.size(), looping, layout_ok, music_bus != -1 and sfx_bus != -1])
 
 
 func _report(name: String, errors: PackedStringArray, counts: Dictionary) -> void:

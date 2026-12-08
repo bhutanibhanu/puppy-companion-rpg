@@ -1,0 +1,45 @@
+{
+	"_note": "Audio catalog (audio-m1). Music: one loop per place, chosen by scene id, crossfaded. SFX: an id, one or more files (a variant is picked at random through an injected RNG), a volume in dB, a pitch jitter, a kind (menu sounds always play, gameplay sounds are guarded, design 3.7) and a voice pool (cue or step). Levels are measured, not listened to (docs/features/audio-m1/measurements.md). There is no failure or distress sound anywhere in this slice.",
+	"version": 1,
+	"default_music": "home",
+	"crossfade_s": 1.2,
+	"cue_voices": 4,
+	"step_voices": 2,
+	"rules": {
+		"good_cooldown_s": 0.6,
+		"encounter_window_s": 2.0
+	},
+	"music": {
+		"home": {
+			"path": "res://assets/audio/music/home_loop.ogg",
+			"volume_db": -6.0,
+			"scenes": ["house"]
+		},
+		"outside": {
+			"path": "res://assets/audio/music/outside_loop.ogg",
+			"volume_db": -6.0,
+			"scenes": ["neighborhood"]
+		}
+	},
+	"surfaces": {
+		"house": "step_wood",
+		"neighborhood": "step_grass"
+	},
+	"sfx": {
+		"menu_move": {"paths": ["res://assets/audio/sfx/menu_move.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "menu", "voice": "cue"},
+		"menu_confirm": {"paths": ["res://assets/audio/sfx/menu_confirm.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "menu", "voice": "cue"},
+		"menu_back": {"paths": ["res://assets/audio/sfx/menu_back.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "menu", "voice": "cue"},
+		"interact": {"paths": ["res://assets/audio/sfx/interact.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "gameplay", "voice": "cue"},
+		"good": {"paths": ["res://assets/audio/sfx/good.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "gameplay", "voice": "cue"},
+		"encounter_done": {"paths": ["res://assets/audio/sfx/encounter_done.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "gameplay", "voice": "cue"},
+		"door": {"paths": ["res://assets/audio/sfx/door.ogg"], "volume_db": -8.0, "pitch_jitter": 0.0, "kind": "gameplay", "voice": "cue"},
+		"step_wood": {
+			"paths": ["res://assets/audio/sfx/step_wood_0.ogg", "res://assets/audio/sfx/step_wood_1.ogg", "res://assets/audio/sfx/step_wood_2.ogg"],
+			"volume_db": -14.0, "pitch_jitter": 0.04, "kind": "gameplay", "voice": "step"
+		},
+		"step_grass": {
+			"paths": ["res://assets/audio/sfx/step_grass_0.ogg", "res://assets/audio/sfx/step_grass_1.ogg", "res://assets/audio/sfx/step_grass_2.ogg"],
+			"volume_db": -14.0, "pitch_jitter": 0.04, "kind": "gameplay", "voice": "step"
+		}
+	}
+}

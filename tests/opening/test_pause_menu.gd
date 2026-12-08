@@ -19,7 +19,7 @@ func _real_seconds(env: Env, seconds: float) -> void:
 	await env.tree().create_timer(seconds, true).timeout
 
 
-func test_esc_opens_resume_credits_quit_with_no_settings_and_pauses_the_tree() -> void:
+func test_esc_opens_resume_settings_credits_quit_and_pauses_the_tree() -> void:
 	var env := Env.new()
 	var log: Dictionary = await env.start_game(0)
 	assert_true(log["ok"])
@@ -29,8 +29,7 @@ func test_esc_opens_resume_credits_quit_with_no_settings_and_pauses_the_tree() -
 	assert_true(pause.is_open(), "Esc opened it")
 	assert_true(env.tree().paused, "the tree is paused")
 	assert_has(GameState.get_input_lock_reasons(), "pause")
-	assert_eq(pause.get_list().get_row_texts(), PackedStringArray(["> Resume", "  Credits", "  Quit"]))
-	assert_false("settings" in " ".join(pause.get_list().get_row_texts()).to_lower(), "no Settings")
+	assert_eq(pause.get_list().get_row_texts(), PackedStringArray(["> Resume", "  Settings", "  Credits", "  Quit"]))
 	assert_true(pause.get_list().can_process(), "the menu keeps running while the tree is paused")
 	await env.free_all()
 
@@ -137,8 +136,9 @@ func test_credits_and_resume_stay_operable_while_paused() -> void:
 	env.main.get_opening().credits_requested.connect(func() -> void: requested.append(true))
 	await env.press(KEY_ESCAPE)
 	assert_true(env.tree().paused)
-	await env.press(KEY_DOWN)
-	await env.press(KEY_ENTER)  # Credits
+	await env.press(KEY_DOWN)  # Settings
+	await env.press(KEY_DOWN)  # Credits
+	await env.press(KEY_ENTER)
 	assert_eq(requested, [true], "Credits reached the flow while the tree is paused")
 	assert_true(pause.is_open(), "the menu stays open under it")
 	assert_true(env.tree().paused, "and the tree stays paused")
@@ -146,7 +146,8 @@ func test_credits_and_resume_stay_operable_while_paused() -> void:
 	await env.press(KEY_ESCAPE)
 	assert_true(pause.is_open(), "an inactive list ignores keys (something is on top of it)")
 	pause.set_list_active(true)
-	await env.press(KEY_UP)
+	await env.press(KEY_UP)  # Settings
+	await env.press(KEY_UP)  # Resume
 	await env.press(KEY_ENTER)  # Resume
 	assert_false(pause.is_open(), "Resume still works afterwards")
 	assert_false(env.tree().paused)

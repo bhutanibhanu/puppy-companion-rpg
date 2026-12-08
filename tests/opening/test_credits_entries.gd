@@ -22,7 +22,8 @@ func test_credits_from_the_title_opens_the_panel_and_esc_gives_the_title_back() 
 	var opening: Node = env.main.get_opening()
 	var title: Node = opening.get_title()
 	await env.frames(1)
-	await env.press(KEY_DOWN)  # past the greyed Continue
+	await env.press(KEY_DOWN)  # past the greyed Continue, onto Settings
+	await env.press(KEY_DOWN)  # Credits
 	assert_eq(title.list.get_current_id(), "credits")
 	await env.press(KEY_ENTER)
 	var panel: Node = opening.get_credits_panel()
@@ -50,7 +51,8 @@ func test_credits_from_the_pause_menu_works_over_the_paused_tree_and_returns_to_
 	var pause: Node = opening.get_pause_menu()
 	await env.press(KEY_ESCAPE)
 	assert_true(pause.is_open() and env.tree().paused)
-	await env.press(KEY_DOWN)
+	await env.press(KEY_DOWN)  # Settings
+	await env.press(KEY_DOWN)  # Credits
 	await env.press(KEY_ENTER)  # Credits
 	var panel: Node = opening.get_credits_panel()
 	assert_true(panel != null and panel.is_open(), "the panel opened over the pause menu")
@@ -65,7 +67,8 @@ func test_credits_from_the_pause_menu_works_over_the_paused_tree_and_returns_to_
 	assert_false(GameState.get_input_lock_reasons().has("credits"), "only its own lock was released")
 	assert_has(GameState.get_input_lock_reasons(), "pause")
 	assert_eq(pause.get_list().get_current_id(), "credits", "the menu cursor is where it was")
-	await env.press(KEY_UP)
+	await env.press(KEY_UP)  # Settings
+	await env.press(KEY_UP)  # Resume
 	await env.press(KEY_ENTER)  # Resume still works
 	assert_false(pause.is_open())
 	assert_false(env.tree().paused)
