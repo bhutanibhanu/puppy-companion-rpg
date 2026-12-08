@@ -52,7 +52,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
 - [x] T16 — Pause menu (Resume, Credits seam, Quit)
 - [x] T17 — Feeding guard, the full-flow test and the visual check
 - [x] T18 — Lane notes, contract docs and sync docs
-- [!] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
+- [x] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [ ] T20 — Credits entries (title and pause)
 - [ ] T21 — Sprite previews replace the swatches
 - [ ] T22 — `Leash.attach()` after collection (the last feature task)
@@ -293,7 +293,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
   - The `house` framing (2× trial) SHALL not break the screens or the first spawn (the visual check is repeated for the house frames).
   - DECISIONS ids are renumbered if art or exports merged first (lanes.md §7).
 - **Tests:** the suite groups and the boot smoke.
-- **Status:** BLOCKED (checked 2026-12-07 after T18: art PR #12 is OPEN, `origin/main` is still c1d6593, so no Credits panel, no interact cue, no new player visuals). Checkpointed per the owner (no further permission needed); resume below.
+- **Status:** done (art #12 merged (370aadd); origin/main merged into the lane (docs conflicts resolved keeping both sides, my D-083..D-089 and OQ-D29..D30 untouched, art's D-074 and OQ-D27..D28 kept); import ran; all nine groups verified by discovery count: 2048 discovered = 2048 passed; the cue is confirmed by 3 tests, none of it built here; the 2x framing is checked in the T23 capture)
 
 ### T20 — Credits entries (title and pause)
 - **Goal:** Credits opens the art panel from both menus, keyboard only.
