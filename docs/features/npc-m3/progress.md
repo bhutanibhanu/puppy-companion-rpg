@@ -9,10 +9,10 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 ## Task list
 - [x] T1 — NpcDB keys `companion` and `repeat_notice_bubble`, and Emma's data
 - [x] T2 — `NpcMemory.record_interaction` `resolves` extension
-- [ ] T3 — `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawns Cooper
-- [ ] T4 — `companion_keeper.gd` (the rollback repair, moved)
-- [ ] T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
-- [ ] T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
+- [x] T3 — `npc_companion.gd`, `NpcActor` exposure, `NpcDirector` spawns Cooper (6c018fa, with T4 and T5 in one commit)
+- [x] T4 — `companion_keeper.gd` (the rollback repair, moved)
+- [x] T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
+- [x] T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
 - [ ] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
 - [ ] T8 — Emma's dialogue file and content tests
 - [ ] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
@@ -58,7 +58,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the dog is freed or queued for deletion, `get_companion()` SHALL return null. Freeing the world vacates the dog's cell (D-020). Occupancy: nothing is displaced by his spawn (the player's, puppy's and Emma's cells stay theirs).
   - While Emma walks her routine with her pace unchanged (0.30 s), the dog follows her (stays within the leash distance).
 - **Tests:** a port of `test_temp_cooper.gd` against the new API, plus following during a routine and the director paths.
-- **Status:** todo
+- **Status:** done
 
 ### T4 — `companion_keeper.gd` (the rollback repair, moved)
 - **Goal:** after a rolled-back scene swap the companion is back on the grid beside his owner as her bound follower.
@@ -69,7 +69,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The keeper is idempotent, does nothing when he is already on a grid, never errors when the owner or the dog is freed, and reports "no free cell" through `get_errors()`.
   - `npc_companion.spawn` attaches exactly one keeper per dog.
 - **Tests:** ported keeper cases from `tests/encounter/test_rollback.gd`.
-- **Status:** todo
+- **Status:** done
 
 ### T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
 - **Goal:** the encounter takes Cooper from Emma; the temporary files are gone; every encounter guarantee still holds.
@@ -82,7 +82,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The encounter cleanup guarantees hold (no input lock, hold or override left; the director never frees the companion).
   - `grep` finds no reference to `TempCooper` or `CooperKeeper` in code or tests.
 - **Tests:** the migrated encounter tests (the encounter group stays under the alarm), plus completion and re-entry cases for the companion.
-- **Status:** todo
+- **Status:** done
 
 ### T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
 - **Goal:** a completed encounter becomes exactly one memory record for Emma.
@@ -94,7 +94,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `sync` runs for a completed encounter whose id is not in Emma's `completed`, it SHALL record from the stored outcome and tags flag; WHEN it runs again, after the signal path, after a scene re-entry, or on state restored by `from_dict` (including through JSON), nothing changes and nothing is emitted.
   - It never writes `GameState.encounters` or any stat, and an unrelated open concern is not resolved.
 - **Tests:** every outcome, both overwhelmed paths, every idempotence path, serialization.
-- **Status:** todo
+- **Status:** done
 
 ### T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
 - **Goal:** the production wiring, safe standalone and clean on teardown.
