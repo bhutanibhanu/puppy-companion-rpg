@@ -7,8 +7,8 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-12, AC-13 · beats 1–5 · pend
 ## Task list
 - [x] T1 (85701f9) — Lane notes, id reservations and the shared-edit rules (`docs/lanes/audio.md`, planned rows D-100.., A-042.., OQ-D41..)
 - [x] T2 (c423a2c) — Import the 15 audio files (`assets/audio/`), `.ogg.import` with loop on the music, `CREDITS.md` rows, `credits.txt` paragraph, credits tests
-- [ ] T3 — `default_bus_layout.tres` and `AudioLevels` (pure level to dB, apply, persistence), with tests
-- [ ] T4 — `data/audio/audio.json`, `AudioCatalog` (D-027 loader), `MusicRules`, `SfxRules` (guards), the loop-seam test, with tests
+- [x] T3 (3bad2e8) — `default_bus_layout.tres` and `AudioLevels` (pure level to dB, apply, persistence), with tests
+- [ ] T4 — `data/audio/audio.json`, `AudioCatalog` (D-027 loader), `MusicRules`, `SfxRules` (guards), with tests (the loop seam moved to T10: GDScript cannot decode PCM from an Ogg stream, so it is measured with ffmpeg)
 - [ ] T5 — `AudioDirector`: music and crossfade, cue and step voices, guards, session reset, play log, with tests
 - [ ] T6 — Wiring: `Main._install_audio()` and `get_audio_director()`, `MenuList.moved`, `OpeningFlow.title_shown` and `bind_opening`, tests (listed changes)
 - [ ] T7 — Exports for the first half: `tests/audio/` in `GROUPS_LIST`, the probe's `audio` stage, `export-check.sh` run, `export_presets.cfg` decision from the pack
@@ -45,7 +45,7 @@ Copy the 15 files from the scratch directory (`/private/tmp/claude-501/s/9557914
 
 ## T4 — Catalog and rules
 `data/audio/audio.json`, `audio_catalog.gd`, `music_rules.gd`, `sfx_rules.gd` with `may_play`. The 3.7 guard table is a pure function of a context dictionary (armed, paused, locks, encounter active, seconds since an encounter completed, seconds since the last `good`).
-**Done when:** `test_audio_catalog.gd` (the shipped file loads clean, every path loads as a stream, music loops, effects under 1 s, bad records rejected with a message naming file and record, the valid part kept), `test_music_rules.gd`, `test_sfx_rules.gd` (one test per row of the guard table, stress and energy and decreases silent), and `test_loop_seam.gd` (the waveform at each loop point, reported honestly) pass. Randomness is injected, never inside the rules.
+**Done when:** `test_audio_catalog.gd` (the shipped file loads clean, every path loads as a stream, music loops, effects under 1 s, bad records rejected with a message naming file and record, the valid part kept), `test_music_rules.gd`, `test_sfx_rules.gd` (one test per row of the guard table, stress and energy and decreases silent) pass; the shipped music streams are checked to loop (`loop` true, offset 0) in the catalog test. Randomness is injected, never inside the rules.
 
 ## T5 — The director
 `scripts/audio/audio_director.gd`: two music players with a 1.2 s crossfade, four cue voices, two step voices (steps never take a cue voice, a cue may take a step voice), `PROCESS_MODE_ALWAYS`, the armed flag, `reset_session()`, `bind_opening()`, `bind_main()`, the bounded play log, signals connected once with `is_connected` guards and undone in `_exit_tree`. No input read, no lock.
