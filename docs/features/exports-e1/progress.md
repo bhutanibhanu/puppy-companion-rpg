@@ -12,7 +12,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T5 — Set the include filter from the measurement, re-export, re-probe
 - [x] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
 - [x] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
-- [ ] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
+- [x] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [ ] T9 — The timed fresh-clone chain, end to end
 - [ ] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
 - [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
@@ -140,7 +140,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - IF the macOS key-driving tools are not permitted or fail, the system SHALL record macOS layer 3 as **unverified** with the reason and ask the owner for a one-minute manual check; it SHALL NOT report it passed.
   - WHEN the checks are done, no Godot or Python server process from this task SHALL remain running.
 - **Tests:** none, an interactive check; screenshots stay in scratch, and the recorded cells and dialogue text are the evidence.
-- **Status:** todo
+- **Status:** done with one item **unverified** (2026-12-07, commit below in the log). **Web: passed** with a real browser keyboard (movement, E, Enter, overlay readings, 0 console errors). **macOS: the scripted play check passed in the exported release and debug binaries** (real key events through a scratch harness build, route and dialogue text identical to the source tree), but **OS-level keystrokes into the macOS GUI window are unverified**: the computer-use daemon has no Accessibility or Screen Recording permission, and I did not raise prompts. Owner's one-minute manual check requested in the PR. Added `export_play_probe.gd`, `export_play_build.py` and a play-check step in `export-check.sh` (outside the original file list, same integrator path).
 
 ### T9 — The timed fresh-clone chain, end to end
 - **Goal:** the AC-13 evidence: clone, import, suite, boot smoke, export, run, with times and sizes, from a clone of the committed branch. (E-7, §5.)

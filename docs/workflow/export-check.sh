@@ -5,8 +5,9 @@
 #   docs/workflow/export-check.sh --skip-suite <repo path or URL> <scratch dir> [branch]    (development shortcut, loudly reported)
 #
 # Steps, each timed: clone, import, suite (bounded directory groups), boot smoke, export (debug and release, macOS and Web),
-# the PCK probe on both release packs, the exported macOS app's headless boot (debug and release).
-# The interactive play check (keyboard movement and an interaction) is NOT scripted: see docs/workflow/exports.md.
+# the PCK probe on both release packs, the exported macOS app's headless boot (debug and release), and a scripted play check
+# in an exported macOS build (real key events: movement and one interaction, via a scratch harness build).
+# NOT scripted: the Web build's key check in a browser, and OS-level keystrokes into a macOS GUI window (see docs/workflow/exports.md).
 #
 # Rules this script keeps:
 #   * It writes only inside <scratch dir>/ (a fresh clone, logs and unpacked builds). It never stages, commits or pushes.
@@ -205,10 +206,46 @@ else
   done
 fi
 
+# --- 8. play check in an exported macOS build: real key events, movement and one interaction (E-8 layer 3, scripted part) ---
+# An exported binary ignores `-s`, so a scratch COPY of the clone gets a main scene that plays the route of
+# docs/workflow/export_play_probe.gd, and that copy is exported with the real macOS template (docs/workflow/export_play_build.py).
+# The repo and the clone's own builds are not changed. This does not prove that the OS delivers hardware keystrokes to a GUI window.
+if [ "$(uname -s)" = "Darwin" ]; then
+  PLAY="$WORK/play-build"
+  mkdir -p "$PLAY"
+  EXCLUDES="$WORK/play-excludes.txt"
+  printf '.git\nbuilds\n.godot\n' > "$EXCLUDES"
+  rsync -a --exclude-from="$EXCLUDES" "$CLONE"/ "$PLAY"/ || fail "play check (copy)"
+  python3 -I "$CLONE/docs/workflow/export_play_build.py" "$PLAY" > "$LOGS/play-build.log" 2>&1 || { cat "$LOGS/play-build.log"; fail "play check (prepare harness)"; }
+  cd "$PLAY" || fail "play check (cd)"
+  godot_run "$LOGS/play-import.log" --headless --path . --import
+  [ "$RC" -eq 0 ] || fail "play check (import, exit $RC)"
+  mkdir -p builds/macos
+  godot_run "$LOGS/play-export.log" --headless --path . --export-release macOS builds/macos/Play.zip
+  [ "$RC" -eq 0 ] || { grep -E "ERROR" "$LOGS/play-export.log" | head -5; fail "play check (export, exit $RC)"; }
+  cd "$CLONE" || fail "play check (cd back)"
+  mkdir -p "$WORK/play-run" && unzip -q -o "$PLAY/builds/macos/Play.zip" -d "$WORK/play-run" || fail "play check (unzip)"
+  PLAY_BIN=$(find "$WORK/play-run" -path '*.app/Contents/MacOS/*' -type f | head -1)
+  [ -n "$PLAY_BIN" ] || fail "play check (no app binary)"
+  s=$(now)
+  ( cd "$WORK" && perl -e 'alarm shift; exec @ARGV' "$ALARM" "$PLAY_BIN" --headless ) > "$LOGS/play-run.log" 2>&1
+  RC=$?
+  SECS=$(( $(now) - s ))
+  # the exported route must equal the source-tree route, line for line
+  godot_run "$LOGS/play-source.log" --headless --path . -s docs/workflow/export_play_probe.gd
+  [ "$RC" -eq 0 ] || fail "play check (source route, exit $RC)"
+  ERRS=$(grep -c "ERROR" "$LOGS/play-run.log")
+  if ! grep -q "^PLAY OK" "$LOGS/play-run.log" || [ "$ERRS" -ne 0 ]; then grep -E "^(STEP|CHECK|PLAY)|ERROR" "$LOGS/play-run.log" | head -20; fail "play check (exported build, $ERRS ERROR lines)"; fi
+  if ! diff <(grep -E '^(STEP|PLAY)' "$LOGS/play-source.log") <(grep -E '^(STEP|PLAY)' "$LOGS/play-run.log") > "$LOGS/play-diff.txt"; then head "$LOGS/play-diff.txt"; fail "play check (exported route differs from source)"; fi
+  step_ok "play check, exported macOS build" "$SECS" "S x3, D x2, E opens 'house.leash', Enter x2 closes it: PLAY OK, same STEP lines as the source tree"
+else
+  record "SKIPPED play check (not macOS)"
+fi
+
 # --- done ---
 echo
 echo "$SUMMARY"
 note "total $(( $(now) - T0 ))s; logs in $LOGS; builds in $CLONE/builds"
-echo "NOT COVERED HERE: the keyboard-movement and interaction play check in each exported build (docs/workflow/exports.md), and E2 (real art)."
+echo "NOT COVERED HERE: the Web build's key check in a browser, OS-level keystrokes into a macOS GUI window (docs/workflow/exports.md), and E2 (real art)."
 if [ "$SKIP_SUITE" -eq 1 ]; then echo "PASS (suite skipped)"; else echo "PASS"; fi
 exit 0

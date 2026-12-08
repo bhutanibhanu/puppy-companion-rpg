@@ -220,3 +220,50 @@ A `tests/<dir>/` that holds `test_*.gd` and is in no group fails the run before 
 `bash -n` passes. After the runs no Godot process of this lane was running (one `Godot` process visible belongs to another lane's session in a different scratchpad and was left alone).
 
 A mistake of mine in the demonstration helper (a scratch script that joined two git commands on one line) was a typo in scratch, not in the script under test.
+
+## T8: play check in the exported builds (2026-12-07)
+
+Owner's rule: a non-blank canvas is not evidence; keyboard movement and one interaction must work in the exported builds.
+
+### Web (release export, single-threaded), real browser keyboard: PASSED
+
+Served with `python3 -m http.server 8765 --bind 127.0.0.1 --directory builds/web` and loaded in the Playwright Chromium browser (server stopped afterward).
+Console over the whole session: **3 messages, 0 errors, 0 warnings**, including `Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.`
+and `OpenGL API OpenGL ES 3.0 (WebGL 2.0 ...) - Compatibility`. Keys went through Playwright's keyboard (`keyboard.down`, 120 ms, `keyboard.up` for movement, because movement is polled each
+frame; `press` for F3, E and Enter). The F3 debug overlay printed the state each time (screenshots in `.playwright-mcp/`, not committed):
+
+| Action | Overlay reading |
+|---|---|
+| boot, F3 on | `scene: house`, `player: (5, 5) facing down`, `locks: none`, `dialogue: closed`, puppy Biscuit retriever_golden curious |
+| `S` held 120 ms | `player: (5, 6) facing down` |
+| `S`, `S`, `D`, `D` | `player: (7, 8) facing right` |
+| `S` (blocked by the leash hook wall: turn only), then `E` | `player: (7, 8) facing down`, `locks: dialogue`, `dialogue: open`; box text "You take the leash down from its hook. Ready for later." |
+| `Enter` | second line "Biscuit sniffs the leash from one end to the other, very interested.", still `locks: dialogue` |
+| `Enter` | `locks: none`, `dialogue: closed` |
+
+### macOS exported app: scripted play check PASSED; real OS keystrokes into the GUI window UNVERIFIED
+
+**What blocked the GUI check:** the computer-use tool's daemon reports `accessibility: false` and `screen_recording: false` (`check_permissions` with `prompt: false`), so it can neither post keys to the exported
+app's window nor screenshot it. I did not raise the permission prompts or change any permission on the owner's Mac.
+
+**What I did instead.** An exported binary ignores `-s` (both exported binaries ran the game until the 120 s alarm, exit 142, and printed no probe output), so a script cannot be injected into it.
+`docs/workflow/export_play_probe.gd` plays the route with real `InputEventKey` events through `Input.parse_input_event` (the project's input map turns them into actions); it runs from the source tree
+as `-s`. `docs/workflow/export_play_build.py` makes a **scratch copy** of the project whose main scene is a Node harness running that same code, and that copy is exported with the real macOS template
+and run as the exported binary (`<app>/Contents/MacOS/Puppy Companion RPG --headless`). The repo is not changed; the harness build differs from the real export only in its main scene and two extra files.
+
+| Run | Result |
+|---|---|
+| source tree (`--path . -s docs/workflow/export_play_probe.gd`) | `PLAY OK` |
+| exported macOS **release** build (scratch harness) | exit 0 in 6 s, `PLAY OK`, 0 `ERROR` lines |
+| exported macOS **debug** build (scratch harness) | exit 0, `PLAY OK`, 0 `ERROR` lines |
+| `STEP` and `PLAY` lines, source vs exported release / debug | **identical** (`diff` printed nothing for both) |
+
+The route and values (same in all three): boot `scene=house cell=(5, 5) facing=(0, 1)`; `S` to (5, 6), (5, 7), (5, 8); `D` to (6, 8), (7, 8); `S` turns, cell stays (7, 8), facing (0, 1); `E` opens
+`house.leash` ("You take the leash down from its hook. Ready for later."); `Enter` advances to "Biscuit sniffs the leash from one end to the other, very interested."; `Enter` closes it.
+
+**What this proves and does not prove.** It proves key events reach the game through the exported build's own engine, input map, packed data (map, scene registry, dialogue) and UI. It does **not**
+prove that macOS delivers a person's keystrokes to the app's window, or that the window draws correctly (a headless run has no visible window). **Owner check requested (about one minute):** unzip
+`PuppyCompanionRPG-dev.zip` (from `export-check.sh` or `builds/macos/` after an export), open the app (right-click, Open, because it is unsigned), press F3, walk with WASD or the arrow keys, and press E at the leash hook beside the front door.
+
+**Mistakes of mine while doing this, all in scratch:** (1) I first tried `-s` on the exported binaries and lost two 120 s alarm windows before concluding the flag is ignored there; (2) a stray text file written to a mistyped
+`/tmp` path was deleted at once (it held no data); (3) the Playwright server resolves relative screenshot paths in its own directory, so the first clip failed with ENOENT (the key presses had already happened, and the next run used absolute paths).
