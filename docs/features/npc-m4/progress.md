@@ -15,7 +15,7 @@ Guard-check before each task. Merge `origin/main` at each phase boundary.
 - [x] T5 — Her dialogue `npc.mrs_wilson` and its content and path tests
 - [x] T6 — Integration in the real boot path with real keys (all choices, temperaments, round trip, retry, coexistence)
 - [x] T7 — Movie-mode capture and `visual-check.md`
-- [ ] T8 — Docs: npc lane notes (published record shape for day-flow), lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
+- [x] T8 — Docs: npc lane notes (published record shape for day-flow), lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
