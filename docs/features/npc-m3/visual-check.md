@@ -43,7 +43,7 @@ tests are `tests/npc/test_npc_companion_integration.gd` and the rest of `tests/n
    applied). A headless sample of 1500 frames in the same setup showed it only intermittently, which fits a timer-driven idle cue.
    Kept as an expected personality cue: `tests/npc/test_npc_companion.gd` pins that a calm playful Cooper shows "excited" and never
    "uneasy" with no encounter backing, and `tests/npc/test_npc_companion_integration.gd` checks that after a real completed
-   encounter he is not held, no encounter backing is left on his or the puppy's emote, and any cue he shows is an idle one.
+   encounter he is not held, no encounter backing is left on his or the puppy's emote, and any cue he shows at that moment is one of his idle cues (excited or curious; a single-frame sample, so it cannot rule out a different cue at another moment).
 3. The walk to Emma was a snap placement six tiles away (then real steps), so the first-approach walk-in from the house door was not
    filmed; `tests/npc/test_npc_companion_integration.gd` walks the whole way.
 4. The recovered run was not looked at frame by frame (its logged lines match the file).
