@@ -110,3 +110,38 @@ measurement on the dummy audio driver: it says the engine loops the stream, not 
 
 Reproduce: `python3 -I docs/features/audio-m1/measure_audio.py <repo>` (levels, seams, mix) and
 `Godot --headless --path . -s docs/features/audio-m1/loop_wrap_probe.gd`.
+
+## Web build in a browser (T11: Playwright with Chromium, the single-threaded Web release exported from this branch)
+
+Setup: `Godot --headless --export-release Web builds/web/index.html`, served by `python3 -m http.server` on 127.0.0.1. An
+init script wrapped `AudioContext` (to read its state and clock) and tapped every connection to the context's
+destination with an `AnalyserNode`, so the numbers below are the **signal reaching the browser's audio output**
+(time-domain RMS and peak, floats where 1.0 is full scale), not a recording of speakers and not a listening test.
+All keys were real key events (key down, then key up) sent to the page. The director prints one `AudioDirector:` line
+per music start and per level change, with the AudioServer's bus volume read back (`bus_report`, verbose on Web).
+
+| Check | Measured |
+|---|---|
+| AudioContext before any input | `suspended` (the browser's autoplay policy; one console *warning*, expected) |
+| After the first click | `running`, `currentTime` advancing (1.43 s after 1.5 s; 12.6 s later in the same session) |
+| Music start | `AudioDirector: music home started (bus Music)` at load; title plays the home loop |
+| Console | 0 errors across fresh loads, the sliders and a New Game start to the first steps; 1 warning (autoplay) per load |
+| Levels read back after each key | Levels 7, 6, 5, 4, 3, 2, 1, 0 read back `-6.20, -8.87, -12.04, -15.92, -20.92, -27.96, -40.00, -80.00 dB` (mute=true at 0), and SFX 8, 9, 10 read `-3.88, -1.83, 0.00 dB`: the curve of `AudioLevels.db_for` |
+| Persistence | Music 5 and SFX 1 set, page reloaded: the next load printed `music=5` and `sfx=1` (`user://settings.cfg` survives a reload in the Web build) |
+| Bus volume reaches the output (Sample playback mode) | Output RMS of the title music at Music level 10 / 7 / 5 / 3 / 0: `0.1337 / 0.0658 / 0.0347 / 0.0117 / 0`. Against level 10 that is -6.2 / -11.7 / -21.2 dB (expected from the bus: -6.20 / -12.04 / -20.92 dB) and silence at 0. So in the Web build the Music bus volume does change the output, which was the design's open risk |
+| Peak at the output, Music 10 (the loudest setting) | 0.61 (below full scale) |
+| Footsteps reach the output | Music 0, SFX 10, in the house after New Game: idle RMS 0 and peak 0, then while walking RMS 0.0139 and peak 0.254 (one step is about 0.18: -0.9 dBFS in the file and -14 dB in the catalog; the measured 0.254 is higher, probably two step voices overlapping, not explained further) |
+| Settings screen in the Web build | `docs/features/audio-m1/web-settings.png` |
+
+Not covered in the browser: the outside music and the crossfade (the walk to the front door needs the leash and the gate),
+the door, `good` and `encounter_done` sounds, Safari and Firefox (Chromium only), a real audio device. Those are covered by
+the unit and integration tests and the measurements above, not by a browser run.
+
+One observation, not explained: a run that used `page.reload()` logged one page error (`Cannot read properties of null
+(reading 'currentTime')`) and its analyser readings stopped updating; the same steps on a fresh navigation (no reload) gave 0 errors
+and a running context. The error is in the engine's Web audio glue (the page had been unloaded while the old context was
+closing); it was not reproduced on any fresh load and is listed as a follow-up in `docs/lanes/audio.md`.
+
+Movie mode (`--write-movie`) uses its own WAV audio driver, which mixes per frame: the 100 ms exit wait does not release
+playbacks there (an `ERROR: resources still in use at exit` line at the end of a movie capture). The normal windowed run,
+the headless runs and the exported apps exit clean (boot smoke 6 of 6).
