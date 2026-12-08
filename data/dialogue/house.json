@@ -41,15 +41,15 @@
 		},
 		{
 			"id": "house.leash",
-			"_note": "Sets day1.has_leash (A-008 gate flag). No stats. Wording leaves OQ-G14 open (carried or clipped on).",
+			"_note": "Sets day1.has_leash (A-008 gate flag). No stats. Wording updated by opening-flow T11 (spec 09, PD-4 Option A, OQ-G14 resolved): collecting the leash clips it onto the puppy at once; the attach itself is Leash.attach(), called by the opening flow after this dialogue ends. The flag and the temperament reactions are unchanged.",
 			"variants": [
 				{"if": {"flag": "day1.has_leash"}, "start": "already_have"}
 			],
 			"start": "take",
 			"nodes": {
-				"already_have": {"text": "You've already got the leash. Ready whenever {puppy} is."},
+				"already_have": {"text": "The leash is already clipped on. Ready whenever {puppy} is."},
 				"take": {
-					"text": "You take the leash down from its hook. Ready for later.",
+					"text": "You take the leash down from its hook and clip it onto {puppy}'s collar.",
 					"effects": [{"set_flag": "day1.has_leash"}],
 					"next": [
 						{"if": {"temperament": "curious"}, "to": "react_curious"},

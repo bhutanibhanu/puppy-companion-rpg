@@ -1,0 +1,171 @@
+# Opening lane notes (opening-flow)
+
+Running notes for the opening lane (`scripts/menus/`, `scenes/menus/`, `scenes/main/`, the `_ready()` body of `scripts/core/main.gd`,
+`data/player/`, `tests/opening/`). Append, don't rewrite (lanes.md §7). Design: `docs/features/opening-flow/design.md`. Plan and status:
+`docs/features/opening-flow/progress.md`.
+
+## Ids claimed (reconciled 2026-12-07, T1)
+
+Read from `main`, `feat/art-pass-1b` (PR #12), `feat/exports-e1` (its design and progress).
+
+| Kind | Others | Opening-flow claims |
+|---|---|---|
+| Decisions | `main` ends at D-072. art-pass-1b: D-061, D-062, D-069, D-073. exports-e1: **D-090 onward** (E-10) | **D-083 to D-089** |
+| Assumptions | art: up to A-031. exports-e1: **A-040 onward** | **A-032 to A-039** |
+| Open questions | art: OQ-D22 to OQ-D28 (OQ-D22 is the hidden puppy; PR #12 keeps OQ-D27 and OQ-D28). exports-e1: **OQ-D40 onward**. `main`/puppy: OQ-G21 | **OQ-D29 to OQ-D39**, **OQ-G22 onward** |
+
+Whoever merges second renumbers (lanes.md §7). The design's older note that exports starts at D-074 is stale and was corrected.
+
+## `Main` start-mode detection (T1 evidence)
+
+A temporary one-line print of `get_tree().current_scene` at the top of `Main._ready()` (reverted, never committed), 2026-12-07, Godot 4.7.2:
+
+| Run | Command | `current_scene == self` at `_ready` |
+|---|---|---|
+| Real main scene | `godot --headless --path . --quit-after 60` | **true** (`current_scene` is `Main`, parent is the root window) |
+| Test runner | `godot --headless --path . -s tests/run_tests.gd -- test_main_boot test_puppy_m2_boot` (10 `Main` boots) | **false** (`current_scene` is null; `Main`'s parent is the root window too, so a parent check would not tell them apart) |
+
+**Decision: `AUTO` keeps.** Boot fixtures that instantiate `main.tscn` under the runner resolve to `QUICK` without any edit to their files.
+
+## For art: leash collection, what was and was not reproduced (T2, 2026-12-07)
+
+Test: `tests/opening/test_leash_reachability.gd` (5 tests, all pass). Real `Main` in the quick-start boot, a fresh `SceneRouter` and UI, the real
+`PlayerController` and real following puppy, the real `DialogueDirector` with the real `data/dialogue/house.json`, real movement
+(`Input.action_press`) and real key events (`Viewport.push_input`). Graybox art (art #12 is not on `main`).
+
+**Reproduced (this path works):** from `spawn:start` (5,5): hold down to (5,8), hold right to (7,8), arrive facing **right**, press down once
+(the hook tile is solid, so the player only turns to face down), press E: dialogue `house.leash` opens, E advances it, it closes, `day1.has_leash` is
+`true`, no lock left. Also works when the puppy is standing on (7,8): walking into it swaps places and the same steps follow.
+
+**Reproduced (a player's likely failures, not bugs):**
+- **E while still facing right** (the facing you arrive with): nothing happens. No cue, no message, no sound.
+- **Pressing down from (6,8)** (the cell beside the hook, above the door): steps onto the door (6,9) and **leaves the house**, with no gate today
+  (the gate is this lane's task, T15). The collected flag stays unset.
+- **(7,8) is the only cell that faces the hook.** The hook's other neighbors are the door cell (6,9) (standing there fires the door) and walls.
+  The player has to arrive at (7,8) and then press *down into a wall tile* to turn. Nothing says that.
+- **What the screen shows** (movie-mode capture, `--write-movie`, frame 50 of a normal boot, 480×270): the hook is one orange tile in the bottom wall
+  row, right of the teal door tile. It looks like part of the wall. The puppy is **not visible at all** at the start (it is on the cell above the
+  player, behind the 16×32 player picture: OQ-D22 / R5, fixed by this lane's T10 and T12).
+
+**Not reproduced, so no conclusion is drawn:** the owner's real keyboard and window (I used the physical key events the project maps: E = 69),
+art #12's new house frames and the 2× indoor trial, and whatever route the owner actually took. **Please send me the owner's exact steps** (start,
+keys, where they stood) if the leash still fails after the cue lands; I will rerun them as a test. Until then this note says only that the path
+above collects the leash and which plausible paths do not.
+
+## Coordination update (owner, 2026-12-07, during the build)
+
+Art PR #12 keeps **OQ-D27 and OQ-D28**. opening-flow's development-question ids start at **OQ-D29** (up to OQ-D39), below exports-e1's OQ-D40
+reservation. No `OPEN_QUESTIONS.md` row had been written yet, so only the notes in this file, `design.md` §13 and `progress.md` T1 were renumbered.
+Decisions D-083 to D-089 and assumptions A-032 to A-039 are unchanged. The art worktree was not touched.
+
+## opening-flow as built (T1 to T18; T19 to T23 follow the art merge)
+
+Design: `docs/features/opening-flow/design.md`. Plan and status: `docs/features/opening-flow/progress.md`. Visual check:
+`docs/features/opening-flow/visual-check.md`. Decisions D-083 to D-089, assumptions A-032 to A-036 (`docs/DECISIONS.md`, `planned (opening-flow)`).
+OQ-D29 and OQ-D30 (`docs/OPEN_QUESTIONS.md`). The code is the truth: each script's header comment is its full contract.
+
+### Contract changes (lanes.md §6)
+
+| File | Exact change | Why | Lanes affected |
+|---|---|---|---|
+| `scripts/core/main.gd` (opening owns the `_ready()` body) | `enum StartMode { AUTO, MENU, QUICK }`, `start_mode`, `ui` (injectable), `user_args`, signal `game_started(ok)`, `get_opening()`, `_install_opening()`, static `resolve_mode` and `wants_overlay`, user args `--quick-start` and `--debug-overlay`. `Main` hands `ui` to the dialogue, npc and encounter directors. The install order (`WindowFit.fit`, `_install_dialogue()`, `_install_npcs()`, `_install_encounters()`, first `go_to`), `router`, `get_router()` and every other getter are unchanged. | The real game starts at a menu. The overlay prints temperament and raw stats (spec 08). | integrator, puppy, encounter (their boot tests resolve to QUICK through `AUTO`, no edit), day-flow and audio-m1 (read the next section) |
+| `tests/core/test_main_boot.gd` | The walkthrough sets `start_mode = Main.StartMode.QUICK` explicitly. Nothing else. | The brief: update it when `main.gd` changes. | integrator |
+| `data/dialogue/house.json` | `house.leash` wording only (the clip-on line and the already-clipped line, spec 09, OQ-G14). The flag, the stats (none) and the temperament reactions are unchanged; a test compares every other entry with `main`. | Spec 09 settled it. | dialogue |
+| `data/dialogue/opening.json` | New file: `opening.intro`, `opening.front_door.meet_first`, `opening.goal`. | Intro, the meeting hint and the goal line. | dialogue |
+| `tests/dialogue/test_content_house.gd` | `test_leash_wording_leaves_oq_g14_open` became `test_leash_wording_says_it_clips_on_spec_09`. | The old test pinned the open question. | dialogue |
+| `tests/world/test_walk_content.gd` | The "no other id appeared" count ignores ids whose source is `opening.json`. | Three new ids exist. | world |
+| `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3 | The `Main` row and the `scripts/menus/` rows. | Protocol step 4. | integrator |
+| `docs/workflow/export-check.sh` (integrator-owned) | One token: `tests/opening/` added to the last suite group of `GROUPS_LIST`. | `tests/core/test_export_presets.gd` (exports-e1, PR #14) fails for any `tests/<dir>/` that is in no suite group; `docs/lanes/integrator.md` says the lane adding the directory adds it. Triggers the whole-lane review rule (done: `qa.md`). | integrator |
+
+### Published for other lanes: what `booted` and `game_started` mean now
+
+- **`booted(ok)`** means "boot wiring done". In **QUICK** that is after the first `go_to` (as before). In **MENU** it is when the title is up: **no world, no
+  player in the tree, no puppy in the tree, no scene id, `GameState` untouched.**
+- **`game_started(ok)`** means "the first `go_to` of a game finished and the player can act". QUICK fires it right after `booted`. MENU fires it after a New Game:
+  after the swap, the puppy's placement and the intro dialogue, with no input lock held (`ok` is false if the swap failed; the title comes back).
+- **day-flow and audio-m1:** wait for `game_started`, not `booted`. Code that must run in both modes works with `game_started`.
+- Tests that need a straight start use `Main.StartMode.QUICK` (or rely on `AUTO` under the runner, which resolves to QUICK because `current_scene` is null
+  there; verified at T1). `-- --quick-start` forces it in a real run, `-- --debug-overlay` adds the F3 overlay to MENU.
+
+### Needs from other lanes (dependencies published)
+
+- **Return to the title (day-flow beat 5, "Thanks for playing, back to the menu").** Not built here and not buildable without core: it needs the loaded world,
+  the router's persistent player and camera, the persistent puppy, the three directors' per-world state and `GameState` torn down, and neither
+  `scene_router.gd` nor `main.gd` has an API for it. **Owner of the work: the integrator** (a contract change to `scene_router.gd` and `main.gd`, lanes.md §3 and
+  §6). **Consumer: day-flow.** Until it exists the end card can offer Quit only. Recorded as OQ-D29. The title is built with `OpeningFlow.show_title()`
+  so a teardown has a place to land.
+- **audio-m1:** the Settings entry and the volume sliders go on the title and in the pause menu together, as a listed change in `scripts/menus/`
+  (`title_screen.gd`, `pause_menu.gd`, `opening_flow.gd`). Neither menu lists Settings today (OQ-D30).
+- **day-flow:** call `Leash.detach()` and the puppy's `play_homecoming()` as before. `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `opening.goal_given`
+  stay set for the whole outing. The pause menu holds the lock `pause` and pauses the tree while open; nothing in day-flow should run through a pause.
+
+### How the opening works (as built)
+
+`Main` (MENU) installs `OpeningFlow` after the three directors. Title (New Game, Continue greyed, Credits, Quit) -> `CharacterScreen` -> `PuppyScreen`
+(the temperament is drawn once, by `NewGame.create_puppy`, when the name is confirmed) -> `begin_game`: `GameState.new_game`, the dog refreshed,
+`go_to("house", "start")`, `FirstSpawn` places the puppy (never the player's cell or the one above; the house start gives (8,5)) and the flow holds it, a
+`FirstMeeting` Interactable is added to it, `opening.intro` plays, the lock `opening` is released, `game_started(true)`. E on the puppy plays
+`puppy.first_meeting`; when it ends the flow releases the hold it took and frees the target. `HomeGates` blocks the door while the meeting, the food or the leash
+is missing. `opening.goal` plays once when all three are done and the leash is attached (T22 wires the attach).
+
+### Hold ownership, stated plainly
+
+The dog's API cannot tell the opening's hold from another caller's. The flow records only that it called `hold()` on a puppy that was not already held, and
+it releases only then, only while the puppy is still held. It claims nothing about a hold anyone else takes later. Its cleanup runs on the meeting ending, on a
+scene change away from the house, and when it leaves the tree (it does not release at tree exit: the world and the dog go with Main).
+
+### Tests (`tests/opening/`)
+
+`test_leash_reachability` (5), `test_start_modes` (7), `test_new_game` (11), `test_menu_list` (10), `test_title_screen` (7), `test_creation_state` (8),
+`test_character_screen` (9), `test_puppy_screen` (7), `test_first_spawn` (7), `test_opening_dialogue` (7), `test_begin_game` (6), `test_first_meeting` (13),
+`test_home_progress` (7), `test_home_gates` (13), `test_pause_menu` (9), `test_opening_flow` (3): 129 at T17 (the per-file counts are as of T17). The shared environment `opening_env.gd` boots the real
+`Main` with a fresh router and UI, drives real held movement and real key events. Run the lane with
+`godot --headless --path . -s tests/run_tests.gd -- tests/opening` (about 10 s). A failing test that aborts before `free_all()` can leave a Main behind and
+make later tests fail oddly: read the first failure.
+
+### Known limits and follow-ups
+
+- The creation previews draw the real sprites (T21). A flat swatch is only the fallback for a checkout without the import step.
+- The gate's quiet bumps repeat while a key stays held against the door (one hint per approach, then the player bumps and steps back).
+- `HomeGates` and the goal line read the `GameState` autoload, so a test that wants a different state must set the autoload and restore it.
+- The movie-mode capture used a scratch probe that is not committed (see `visual-check.md`).
+
+## Final state after the art merge (T19 to T23)
+
+- **T19:** art #12 merged (`370aadd`) and `origin/main` was merged into the lane (only docs conflicted; both sides kept; art took D-074 and OQ-D27, OQ-D28, this lane's
+  D-083 to D-089, A-032 to A-036 and OQ-D29, OQ-D30 are unchanged). The generic E cue is art's and shows on the bowl, the hook and the first-meeting target (`test_cue_integration`).
+- **T20:** Credits opens art's `CreditsPanel` from the title and the pause menu (`OpeningFlow.open_credits(source)`), once, `PROCESS_MODE_ALWAYS` so it works over the paused game.
+- **T21:** the creation previews draw the actual sprites: `PlayerVisual` with an injected profile (the chosen tints) and the fur sheet from `DogVisual.resolve_entry`. The swatch remains only
+  as the fallback for a checkout without the import step.
+- **T22:** `OpeningFlow._attach_leash()` calls `Leash.attach()` when the `house.leash` dialogue ends and the leash really was collected (a Bool true; the check is type-safe, a String flag never
+  errors), before the goal check. The opening never writes the attached flag or clears `day1.has_leash` (a source scan test).
+- **T23:** the final keyboard-driven run (title, Credits, New Game, sprites, intro, pause, the meeting, bowl, leash, goal line, the gate, out the door) passes for every temperament with the leash
+  collected last and collected first: the goal plays exactly once and only after the attachment. Visual check: `visual-check.md` section 2.
+
+### Test runs: what "0 passed, 0 failed" was
+
+Several group runs earlier in the lane printed `0 passed, 0 failed` (exit 1). **Root cause, found and reproduced:** my own shell loops, `for grp in "tests/a tests/b"; do ... -- $grp`, under **zsh**, which does not
+split an unquoted variable into words, so the runner received one filter `"tests/a tests/b"` that matches no path. The runner already exits 1 for zero tests; it was never a Godot flake.
+A zero count is an invalid run, never a pass. `docs/features/opening-flow/verify_groups.py` runs each directory group with a real argument list and accepts it only if the exit is 0, nothing failed and
+**the passed count equals the number of `func test_` methods found in that group's files** (`python3 -I docs/features/opening-flow/verify_groups.py [group ...]`, about 3 minutes in all; the
+encounter group alone takes about 95 s of the 120 s alarm). Another observed case: a test that really quits the tree makes the runner exit 0 with no summary line (found in T23); `opening_env.gd`
+now replaces `quit` in every test, and the verifier would have flagged that run (no summary, count short).
+
+## Verification pass after exports (2026-12-08): leak report, name field, relays
+
+### Leak report (the `test_begin_game.gd` run: 8 passed, 0 failed, then "12 ObjectDB instances were leaked at exit" and "1 resources still in use")
+
+- **Cause: the test fixture, not production code.** `tests/opening/opening_env.gd` stored a lambda in `_inject` that captured the `Env` itself (`func(...): inject_ui()`), so every `Env` (a RefCounted) and the
+  script `opening_env.gd` it pins stayed alive in a reference cycle until exit. `--verbose` listed exactly RefCounted objects, one `GDScript` (ref count 4) and one `GDScriptNativeClass`, no Node; the count matched the number of `Env`s created per file (4 in `test_start_modes` gave 6 = 4 + the script + its native class; `test_title_screen` 7 gave 9; `test_pause_menu` 10 gave 12), and "Resource still in use: res://tests/opening/opening_env.gd" named it.
+  The few extra instances in `test_begin_game` (12) and `test_first_meeting` (16) are the same cycle plus the `start_game` lambdas.
+- **Fix:** `free_all()` sets `_inject = Callable()` after disconnecting it. Every affected file now ends with no warning, and no group run prints a leak line any more (before, a group printed 91).
+- **Production lifecycle checked:** the real game played start to finish in movie mode and quit through `quit()` printed no leak warning, and the boot smoke is clean. No production code was changed for this.
+
+### Relays
+
+- **For puppy and art (not fixed here):** the following puppy is hidden behind a player who walks down (the trail puts it on the cell above the player's feet, covered by the 16×32 sprite, and the leash line with it). Evidence: `visual-check.md` section 3. Options for the owners: the follow cell prefers a side cell when the leader walks down (puppy), or dogs draw above an overlapping human (art). Not decided here.
+- **For the integrator:** `docs/workflow/export-check.sh` `GROUPS_LIST` now includes `tests/opening/` (a one-token change, as `docs/lanes/integrator.md` prescribes for a lane that adds a test directory).
+
+### Owner decision on the hidden following puppy (2026-12-08)
+
+The owner accepted it as a **tracked dependency, not a blocker for merging opening-flow**. It must be fixed before the final release by the puppy and art lanes (OQ-D31). **This lane does not change puppy positioning or rendering.**

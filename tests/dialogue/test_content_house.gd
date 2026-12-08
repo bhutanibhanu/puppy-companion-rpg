@@ -212,11 +212,16 @@ func test_leash_sets_the_flag_once() -> void:
 	gs.free()
 
 
-func test_leash_wording_leaves_oq_g14_open() -> void:
+## Spec 09 (PD-4 Option A) settled OQ-G14: collecting the leash clips it onto the puppy at once, so the wording
+## says so (opening-flow T11, owner-approved at checkpoint 1). It still never says pocket or harness.
+func test_leash_wording_says_it_clips_on_spec_09() -> void:
 	var nodes: Dictionary = _db().get_dialogue("house.leash")["nodes"]
+	var take: String = str(nodes["take"].get("text", "")).to_lower()
+	assert_true("clip" in take and "collar" in take, "house.leash/take says it is clipped onto the collar: %s" % take)
+	assert_true("clipped on" in str(nodes["already_have"].get("text", "")).to_lower(), "house.leash/already_have says it is already clipped on")
 	for node_id: String in nodes:
 		var text: String = str(nodes[node_id].get("text", "")).to_lower()
-		for word: String in ["collar", "clip", "pocket", "harness"]:
+		for word: String in ["pocket", "harness"]:
 			assert_false(word in text, "house.leash/%s doesn't say %s" % [node_id, word])
 
 
