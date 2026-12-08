@@ -382,6 +382,18 @@ func test_confirm_is_a_live_recheck_before_emission() -> void:
 	assert_false(gate.confirm("a"), "an actor that no longer exists: not confirmed")
 
 
+func test_confirm_refuses_inside_the_grace_window_of_a_conversation_that_began_and_ended_after_the_claim() -> void:
+	var w := _open()
+	var gate: NpcConversationGate = w["gate"]
+	_npc(w, "a").approach(2)
+	assert_eq(gate.claim("a"), GRANT, "granted")
+	gate.hold("l4")  # a callback started a conversation after the claim ...
+	gate.release("l4")  # ... and ended it before the bubble
+	assert_false(gate.confirm("a"), "the grace window the conversation started is still running: not confirmed")
+	gate.tick(2.0)
+	assert_true(gate.confirm("a"), "once the grace window is over a live grant confirms again")
+
+
 func test_revoke_restores_spacing_greeter_and_the_spent_entries_of_that_grant() -> void:
 	var w := _open()
 	var gate: NpcConversationGate = w["gate"]

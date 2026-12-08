@@ -188,8 +188,8 @@ func claim(npc_id: String) -> int:
 ## The live recheck an actor makes right before it shows its bubble (see the header).
 func confirm(npc_id: String) -> bool:
 	var snaps: Array[Dictionary] = refresh()
-	if _was_active:
-		return false
+	if _was_active or _grace_left > 0.0:
+		return false  # a conversation began (and may already have ended) since the claim: the grace window applies
 	return not _find(snaps, npc_id).is_empty()
 
 

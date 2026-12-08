@@ -72,7 +72,7 @@
 ## (`npc.gate`). _process ticks it once per frame (it never grants anything; NPCs claim at their own greeting instant). It is refreshed
 ## synchronously on Events.dialogue_started and Events.input_lock_changed(true) (the edge hushes every non-speaker's showing greeting bubble through
 ## NpcActor.hush), and reset() on every one of this router's scene swaps (a new world starts with no holds, no spent approaches, no grace), when its parent
-## (Main) emits `returned_to_title` (a fresh session never inherits a hold, a spent approach or grace), and when the director leaves the tree. The director frees nothing because of the gate, and disconnects both signals on exit.
+## (Main) emits `returned_to_title` (a fresh session never inherits a hold, a spent approach or grace), and when the director leaves the tree. The director frees nothing because of the gate, and disconnects every connection it made on exit.
 ##
 ## Queries:
 ##   get_npcs() -> Array        the live NPCs this director spawned (freed or queued-for-deletion

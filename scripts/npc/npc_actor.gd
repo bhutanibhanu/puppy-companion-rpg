@@ -221,6 +221,9 @@ var _notice_override: Variant = null
 var _companion: Node = null
 # The Control UI.bubble made for this actor's last greeting (npc-m5): hush() removes only this instance.
 var _greeting_bubble: Control = null
+## True from the moment a tick's action list holds a granted greeting until its bubble is shown or dropped: a conversation that starts
+## in between (a `facing_changed` listener) hushes by undoing the grant, so the NPC keeps its cooldown and stays armed.
+var _greeting_pending: bool = false
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -412,13 +415,18 @@ func tick(dt: float) -> void:
 	if _controlled:
 		routine.tick(dt, ctx)  # timers only: every action is discarded (T7)
 		return
-	for action: Dictionary in routine.tick(dt, ctx):
+	var actions: Array[Dictionary] = routine.tick(dt, ctx)
+	for action: Dictionary in actions:
+		if action.has("bubble"):
+			_greeting_pending = gate != null
+	for action: Dictionary in actions:
 		if action.has("step"):
 			routine.step_result(mover.try_step(action["step"]))
 		elif action.has("face"):
 			_turn(action["face"])
 		elif action.has("bubble"):
 			_show_greeting(str(action["bubble"]))
+	_greeting_pending = false
 
 
 ## The routine's authorizer: the gate's synchronous claim for this NPC. An unusable gate or NPC is a HOLD, never a grant.
@@ -431,6 +439,7 @@ func _claim_greeting() -> int:
 
 ## Shows the greeting bubble the routine asked for. With a gate, only after a live confirm made right now (see the header).
 func _show_greeting(text: String) -> void:
+	_greeting_pending = false
 	if gate != null:
 		var npc_id: String = get_npc_id()
 		if not bool(gate.call("confirm", npc_id)):
@@ -464,6 +473,14 @@ func greeting_snapshot() -> Dictionary:
 ## Ends a showing notice and removes this actor's own greeting bubble (see the header). Never for the speaker.
 func hush() -> void:
 	if _controlled or get_interactable().is_busy():
+		return
+	if _greeting_pending:
+		# The grant exists but its bubble does not yet (a conversation began inside this tick): undo the grant instead of
+		# ending a notice that never showed, so the cooldown and the armed greeting are kept.
+		routine.revoke_greeting()
+		var gate_node: Object = gate
+		if gate_node != null:
+			gate_node.call("revoke", get_npc_id())
 		return
 	routine.end_notice()
 	var mine: Control = get_greeting_bubble()

@@ -11,6 +11,7 @@
 extends "res://tests/test_case.gd"
 
 const EncounterFixture := preload("res://tests/encounter/encounter_fixture.gd")
+const GridMover := preload("res://scripts/core/grid_mover.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const NpcRoutine := preload("res://scripts/npc/npc_routine.gd")
 const NpcConversationGate := preload("res://scripts/npc/npc_conversation_gate.gd")
@@ -161,6 +162,73 @@ func test_an_external_hold_blocks_the_greeting_until_released_plus_the_grace_win
 	_assert_unconsumed(f, "inside the grace window")
 	_tick(f, 1.0)
 	assert_true(_bubble(f, f["emma"]) != null, "greets once after the grace window")
+	await EncounterFixture.dispose(f)
+
+
+# --- A conversation that starts INSIDE the greeting tick (QA round 1) -------------------------------------------------------------
+
+## Emma turned away from the player, a one-shot `facing_changed` listener that runs `action` the first time she turns to greet. Returns a
+## Dictionary whose "fired" is true once the listener ran, so a test proves it exercised the path.
+func _turn_trap(f: Dictionary, action: Callable) -> Dictionary:
+	var emma: NpcActor = f["emma"]
+	var mover: GridMover = emma.get_mover()
+	var player: Vector2i = f["player_mover"].cell
+	var toward: Vector2i = NpcRoutine.face_toward(mover.cell, player)
+	assert_true(toward != Vector2i.ZERO, "Emma has a direction toward the player")
+	mover.place(mover.cell, -toward)
+	var trap: Dictionary = {"fired": false}
+	mover.facing_changed.connect(func(_dir: Vector2i) -> void:
+		if not trap["fired"]:
+			trap["fired"] = true
+			action.call(), CONNECT_ONE_SHOT)
+	return trap
+
+
+func test_a_hold_started_while_the_greeting_turns_keeps_the_cooldown_and_shows_nothing() -> void:
+	var f := await _build()
+	var gate: NpcConversationGate = f["gate"]
+	_approach(f)
+	var trap := _turn_trap(f, func() -> void: gate.hold("home_actions"))
+	_tick(f, DT)
+	assert_true(trap["fired"], "the hold started inside the greeting tick")
+	_assert_unconsumed(f, "hold started in the turn")
+	_tick(f, 1.0)
+	_assert_unconsumed(f, "while the hold lasts")
+	gate.release("home_actions")
+	_tick(f, 1.0)
+	_assert_unconsumed(f, "inside the grace window")
+	_tick(f, 1.0)
+	assert_true(_bubble(f, f["emma"]) != null, "greets once after the grace window")
+	await EncounterFixture.dispose(f)
+
+
+func test_a_hold_started_and_released_while_the_greeting_turns_still_waits_out_the_grace_window() -> void:
+	var f := await _build()
+	var gate: NpcConversationGate = f["gate"]
+	_approach(f)
+	var trap := _turn_trap(f, func() -> void:
+		gate.hold("home_actions")
+		gate.release("home_actions"))
+	_tick(f, DT)
+	assert_true(trap["fired"], "the hold started and ended inside the greeting tick")
+	_assert_unconsumed(f, "hold started and ended in the turn")
+	_tick(f, 1.0)
+	_assert_unconsumed(f, "inside the grace window")
+	_tick(f, 1.0)
+	assert_true(_bubble(f, f["emma"]) != null, "greets once after the grace window")
+	await EncounterFixture.dispose(f)
+
+
+func test_a_dialogue_opened_while_the_greeting_turns_keeps_the_cooldown_and_shows_nothing() -> void:
+	var f := await _build()
+	var ui: Node = f["ui"]
+	_approach(f)
+	var trap := _turn_trap(f, func() -> void: ui.call("play_dialogue", "qa1.sign", "Sign", PackedStringArray(["A sign."])))
+	_tick(f, DT)
+	assert_true(trap["fired"], "the dialogue opened inside the greeting tick")
+	assert_true(ui.call("is_dialogue_open"), "a real dialogue is open")
+	_assert_unconsumed(f, "dialogue opened in the turn")
+	await _close_conversations(f)
 	await EncounterFixture.dispose(f)
 
 

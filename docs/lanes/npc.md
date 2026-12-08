@@ -546,11 +546,15 @@ With none of these used, every behavior is exactly as in npc-m4.
 
 - **Gate.** `NpcConversationGate` (T2), the routine's authorizer (`Greet` GRANT/HOLD/FORFEIT, `wants_greeting`, `is_player_near`, `end_notice`, `revoke_greeting`; T1), the actor
   wiring (`claim`, live `confirm` right before `UI.bubble`, `revoke` when a re-entrant callback opened a conversation, `greeting_snapshot`, identity-owned `hush`) and the director wiring
-  (ticks the gate, refreshes it on `Events.dialogue_started` and conversation locks, resets it on scene change, on `returned_to_title` and when freed; T3). Tests: 13 routine, 32 gate unit,
-  12 actor wiring, 16 real-Main integration, 1 real return-to-title plus second New Game (`tests/day/test_gate_session_reset.gd`).
+  (ticks the gate, refreshes it on `Events.dialogue_started` and conversation locks, resets it on scene change, on `returned_to_title` and when freed; T3). Tests: 13 routine, 33 gate unit,
+  12 actor wiring, 19 real-Main integration, 1 real return-to-title plus second New Game (`tests/day/test_gate_session_reset.gd`).
 - **Semantics found while testing.** A player who walks up to an armed NPC *during* a conversation is not marked spent: once the conversation and the 1.5 s grace window are over, the
   nearest armed NPC greets once (and the others near the player forfeit that approach); a player who left in the meantime gets nothing late. During the 3 s after a greeting every other
   near NPC is marked spent. An approach that began while the NPC was moving or ineligible at a grant never produces a late bubble. The pause menu is not a conversation (A-129).
+- **QA round 1 fixes (re-entrancy inside the greeting tick).** Both reviewers found that a conversation (dialogue, `hold`) started by a `facing_changed` listener *between* the claim and the bubble
+  left the NPC's cooldown consumed (`hush` ended the notice, so `revoke_greeting` no longer applied) and, if it started and ended there, showed the bubble inside the grace window
+  (`confirm` ignored it). Fixed: `NpcActor._greeting_pending` makes `hush` undo the grant (routine and gate) instead of ending a notice that never showed, and `NpcConversationGate.confirm` also
+  refuses while a grace window runs. Three real-Main tests and one gate unit test pin it. Known and accepted: on a revoked greeting the NPC has already turned toward the player.
 - **Routes (D-190).** Four additive markers (`front_yard`, `north_sidewalk`, `flower_beds`, `sidewalk_east`) and two new routes, split north (Mrs. Wilson, rows <= 9) and south (Emma, rows >= 12);
   no road crossing; closest stops 6 cells apart. Emma: bench, loop 2, 3, 4, 1 clockwise, entrance, `sidewalk_park`, `sidewalk_east`, back (8 stops). Mrs. Wilson: porch and front yard four
   times (3 s dwells), then north sidewalk (2 s) and flower beds (3 s), back (10 entries on 4 cells; tuned from the T5 meeting scenarios, see above). Measured (simulation, 600 s): Emma
