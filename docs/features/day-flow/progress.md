@@ -6,8 +6,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T1 — Lane docs: decision, assumption and question rows (planned) (4dd3f9e)
 - [x] T2 — `Outing`: flags, snapshot, milestones, phase rule (and the `tests/day/` group entry) (01059cf)
 - [x] T3 — `DayData` loader and the `data/day/day.json` skeleton (see git log)
-- [>] T4 — `ReflectionSources`: tolerant collection of the published sources
-- [ ] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks)
+- [x] T4 — `ReflectionSources`: tolerant collection of the published sources (see git log)
+- [>] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks)
 - [ ] T6 — The authored wording and its fact-guard content tests
 - [ ] T7 — `PlaytimeClock`
 - [ ] T8 — `DayFlow` core: first exit, snapshot, phases
