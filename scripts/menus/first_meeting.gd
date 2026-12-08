@@ -44,7 +44,8 @@ static func find_on(dog: Node) -> Interactable:
 ## True once the first meeting happened (the flag the dialogue sets, a Bool true).
 static func is_done(state: Object = null) -> bool:
 	var source: Object = state if state != null else GameState
-	return source.call("get_flag", MET_FLAG) == true
+	var value: Variant = source.call("get_flag", MET_FLAG)
+	return typeof(value) == TYPE_BOOL and value == true  # a String or an int never counts, and never errors
 
 
 ## Frees the target (idempotent). It leaves the group at once, so a find_at in the same frame misses it.

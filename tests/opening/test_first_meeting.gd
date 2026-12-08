@@ -272,3 +272,14 @@ func test_main_freed_disconnects_the_flows_listeners() -> void:
 	await env.free_all()
 	assert_eq(Events.dialogue_ended.get_connections().size(), before, "and no listener is left behind")
 	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
+
+
+func test_a_flag_that_is_not_a_bool_true_never_counts_as_met_and_never_errors() -> void:
+	var saved: Dictionary = GameState.to_dict()
+	for junk: Variant in ["true", 1, 1.0, "yes", [], {}, false]:
+		GameState.set_flag(MET, junk)
+		assert_false(FirstMeeting.is_done(), "%s is not a done meeting" % var_to_str(junk))
+	GameState.set_flag(MET, true)
+	assert_true(FirstMeeting.is_done())
+	GameState.new_game()
+	GameState.from_dict(saved)

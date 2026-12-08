@@ -55,7 +55,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
 - [x] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [x] T20 — Credits entries (title and pause)
 - [x] T21 — Sprite previews replace the swatches
-- [ ] T22 — `Leash.attach()` after collection (the last feature task)
+- [x] T22 — `Leash.attach()` after collection (the last feature task)
 - [ ] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
 
 ## Tasks
@@ -328,7 +328,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
   - WHEN the player then leaves, the outdoor leash line SHALL be visible through the puppy lane's own code (this lane only observes it in the capture); following SHALL be unchanged.
   - The full-flow test (T17) SHALL be extended to assert `Leash.is_attached()` at the door and after the walk starts.
 - **Tests:** the bullets; the full suite groups, boot smoke, and a last short capture.
-- **Status:** todo
+- **Status:** done (6 tests + a type-safety fix found by them (a String flag raised a script error in two == true checks); attach called on the leash dialogue's end, goal after it in both orders; opening 148 discovered = 148 passed)
 
 ### T23 — Final keyboard-driven opening on the integrated build
 - **Goal:** Prove the finished opening once everything is in: real sprites, the contextual cue, Credits and the attached leash.

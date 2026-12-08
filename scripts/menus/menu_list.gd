@@ -89,7 +89,7 @@ func _ready() -> void:
 func set_items(items: Array[Dictionary]) -> void:
 	var clean: Array[Dictionary] = []
 	for item: Dictionary in items:
-		clean.append({"id": String(item["id"]), "label": String(item["label"]), "enabled": item.get("enabled", true) == true})
+		clean.append({"id": String(item["id"]), "label": String(item["label"]), "enabled": typeof(item.get("enabled", true)) == TYPE_BOOL and item.get("enabled", true)})
 	_state.set_items(clean)
 	_redraw()
 

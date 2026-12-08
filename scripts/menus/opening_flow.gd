@@ -26,9 +26,12 @@ const HomeProgress := preload("res://scripts/menus/home_progress.gd")
 const HomeGates := preload("res://scripts/menus/home_gates.gd")
 const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
 const CreditsScene := preload("res://assets/credits/credits_panel.tscn")
+const Leash := preload("res://scripts/puppy/leash.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
+## The dialogue that collects the leash (data/dialogue/house.json). Its end clips the leash onto the puppy.
+const LEASH_DIALOGUE: String = "house.leash"
 const HOUSE_SCENE: String = "house"
 const HOUSE_SPAWN: String = "start"
 
@@ -319,8 +322,21 @@ func _place_and_hold_puppy() -> void:
 func _on_dialogue_ended(dialogue_id: String) -> void:
 	if dialogue_id == FirstMeeting.DIALOGUE_ID and FirstMeeting.is_done():
 		_end_meeting()
+	if dialogue_id == LEASH_DIALOGUE:
+		_attach_leash()
 	if HomeProgress.is_home_dialogue(dialogue_id):
-		_check_goal()
+		_check_goal()  # after the attachment: the goal line follows a successful attach
+
+
+## Spec 09 (PD-4 Option A): collecting the leash clips it onto the puppy. Called when the `house.leash`
+## dialogue ends, only if the leash really was collected (the flag `day1.has_leash` is Bool true). The
+## attach itself belongs to the puppy lane's helper `Leash` (D-068): this flow calls `Leash.attach()` and never
+## writes the attached flag or clears `day1.has_leash`. A repeat visit is a no-op (the helper refuses an
+## attached leash, writing nothing). This is the opening's last feature task (D-087).
+func _attach_leash() -> void:
+	var collected: Variant = GameState.get_flag(Leash.COLLECTED_FLAG, false)
+	if typeof(collected) == TYPE_BOOL and collected:  # only a Bool true is a collected leash (a String never errors here)
+		Leash.attach()
 
 
 ## Plays `opening.goal` once, when the puppy has been met and fed and the leash is collected AND
