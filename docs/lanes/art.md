@@ -629,3 +629,14 @@ The owner **approved suppressing Emma's first-meeting invitation after the encou
 ### For the integrator (paste-ready; lanes.md §11 and technical-design.md are theirs)
 
 "Core: `scripts/core/player_controller.gd` gains `get_interact_target() -> Node` (pure; `try_interact()` uses it). New `scripts/core/interact_cue.gd` (`InteractCue`, child of the player scene: `enabled`, `get_target()`, `is_showing()`, `get_text()`, `refresh()`, static `text_for(target)`). Cross-lane additive: `NpcRoutine.set_notice_bubble(text)`, `NpcActor.set_notice_bubble(text)` and `get_notice_bubble()`, `EncounterController.silence_notice(npc)` (static). Decision D-074, open questions OQ-D27, OQ-D28."
+
+
+## PR 2 merged (2026-12-07, PR #12, merge commit `370aadd`)
+
+Merged by the lane chat on the owner's explicit instruction ("merge and do post merge routine"). QA: the verifier and Codex SHIP in rounds 1 to 3 and in the follow-up round (`docs/features/art-pass-1/qa.md`). Merged `main` was re-checked after the import step: 1919 passed, 0 failed in eight bounded directory groups under the 120 s alarm (art 164, core 177, dialogue 107, encounter 420 at 96 s, integration 2, npc 400, puppy 487, world 162), boot smoke 0 `ERROR` lines. D-061, D-062, D-069, D-073 and D-074 are now `active`; the earlier "both `planned (art-pass-1b)`" wording above is superseded. R1 is resolved on `main`. PD-1 was accepted by the owner (2× indoor framing, on behind `house.zoom`).
+
+**Still open after the merge** (none blocks anything; kept as recorded):
+- Real 16:10 and fullscreen coverage of the PD-1 framing, unverified (OQ-D26); the export check, pending exports-e1 (OQ-D3, OQ-D5, OQ-D6).
+- Puppy hidden behind the player at the first spawn: the placement requirement is relayed to opening-flow (OQ-D22). Plain tan tables (OQ-D23, finish before the final release). Oversized emote balloons, a 12×12 redraw (OQ-D24). Corgi, Beagle, Cooper and the fallback still placeholders (OQ-D25).
+- Emma's repeat-meeting wording (OQ-D27, npc-m3) and the E cue's reach and opening-flow hints (OQ-D28). opening-flow already starts its own questions at OQ-D29, so there is no id collision.
+- Bowl and leash state art needs a world hook; the toast can overlap a top-anchored dialogue; `docs/workflow/lanes.md` §10 and §11 and `technical-design.md` need the integrator's updates (the paste-ready requests are in "PR 2 summary" and "Owner playtest 2 follow-up" above). The reviewers' non-blocking suggestions (an absolute camera-centre value in `test_scene_router.gd`, a cue test across a real scene transition, the cue returning after an encounter ends by a non-completed path) stay as follow-ups.
