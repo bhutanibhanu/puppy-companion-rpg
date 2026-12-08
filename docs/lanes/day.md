@@ -45,7 +45,13 @@ npc-m3's design reads no phase today. If any lane later keys a routine on a phas
 
 ## Contract changes
 
-Listed at the end of the build (design §9 and §10 are the plan).
+Listed at the end of the build (design §9 and §10 are the plan). Cross-lane test edits are listed here as they happen, so the PR and both reviewers see them.
+
+| File | Exact change | Why | Approved |
+|---|---|---|---|
+| `tests/opening/test_home_gates.gd` | A new helper `_isolate_from_day_flow()` (sets `day1.walk_finished` true), called once in each of `test_with_everything_done_the_held_key_leaves_and_walking_back_in_and_out_works` (before the walk back in) and `test_the_gate_still_works_after_leaving_and_coming_back_if_something_is_missing_again` (before the re-entry). No assertion and no movement check changes. | These two tests walk out of the house and back in on the real `Main` in MENU mode. With `DayFlow` installed (T12), that re-entry correctly asks "Done with the walk for today?", which holds the `dialogue` and `choice` locks. The flag is a **test precondition that isolates `HomeGates`**: it changes nothing `HomeGates` reads. There is no production bypass, and `tests/opening/opening_env.gd` is unchanged. | owner, 2026-12-08 |
+
+day-flow's own integration tests cover the re-entry with `day1.walk_finished` unset: the prompt appears, "Not yet" and Esc keep the outing, and "Yes" finishes it once (T13).
 
 ## Reads, never writes
 

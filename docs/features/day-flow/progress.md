@@ -14,8 +14,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T9 — `DayFlow`: the end-of-walk prompt (see git log)
 - [x] T10 — `DayFlow`: the confirmed sequence (see git log) (detach, homecoming, verified `home`, narration)
 - [x] T11 — `EndCard`: two beats (see git log)
-- [>] T12 — `Main._install_day()` (MENU only) and the boot checks
-- [ ] T13 — Complete-outing integration tests on the real `Main`
+- [x] T12 — `Main._install_day()` (MENU only) and the boot checks (see git log)
+- [>] T13 — Complete-outing integration tests on the real `Main`
 - [ ] T14 — Wording pass and the keyboard-driven ending capture
 - [ ] T15 — `SceneRouter.reset_session`
 - [ ] T16 — `OpeningFlow.reset_for_title` and `HomeGates.reset`
@@ -194,6 +194,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a walk had no discovery, no output line SHALL mention one, and WHEN the homecoming is forced to fail (the puppy held by someone else, unplaced, or cut short), the output SHALL carry the neutral line and no bed claim.
   - WHEN the card is built, its four lines SHALL name the encounter's real tags (AC-10), and the five flags `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `leash.attached` (before the detach) and `opening.goal_given` SHALL have stayed set through the outing.
   - The pause menu SHALL not open during the prompt, the sequence or the card.
+  - WHEN the player re-enters the house with `day1.walk_finished` unset (owner amendment 2026-12-08, after T12 made two opening tests need an isolation flag), the prompt SHALL appear; "Not yet" and Esc SHALL preserve the outing (no flag, phase or leash change, asked again on the next entry); "Yes" SHALL finish it exactly once. The runs set `DayFlow.playtime_log_path` to a temp path.
 - **Tests:** as above; each run asserts no `push_error` or `SCRIPT ERROR`.
 - **Status:** todo
 
@@ -263,7 +264,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Depends on:** T18
 - **Files (expected):** `docs/DEV_STATUS.md`, `docs/lanes/day.md`, `docs/workflow/lanes.md` (§10 rows, §11 note), `docs/technical-design.md` (§3), `docs/DECISIONS.md`, `docs/OPEN_QUESTIONS.md`
 - **Acceptance:**
-  - WHEN the docs are updated, `docs/lanes/day.md` SHALL list every contract change (file, exact API, why, lanes affected), `lanes.md` §10 SHALL carry the `Main`, `SceneRouter`, `DayFlow` and opening reset rows, `technical-design.md` §3 SHALL carry the `scripts/day/` row, and `DEV_STATUS.md` SHALL give the lane's row, the test counts and "natural playtime: instrument built, measurement pending" with no scripted duration quoted as natural.
+  - WHEN the docs are updated, `docs/lanes/day.md` SHALL list every contract change (file, exact API, why, lanes affected) including the two cross-lane test edits in `tests/opening/test_home_gates.gd` (already tabled there; the PR lists them too), `lanes.md` §10 SHALL carry the `Main`, `SceneRouter`, `DayFlow` and opening reset rows, `technical-design.md` §3 SHALL carry the `scripts/day/` row, and `DEV_STATUS.md` SHALL give the lane's row, the test counts and "natural playtime: instrument built, measurement pending" with no scripted duration quoted as natural.
   - Decisions stay `planned (day-flow)` (the integrator flips them at merge); OQ-D29 is moved to Resolved with a pointer; the numbers quoted SHALL be the numbers the final run printed.
   - `docs/GAME_DESIGN.md` and `docs/mvp-plan.md` SHALL be untouched.
 - **Tests:** none, docs only; the whole suite rerun to confirm nothing reads these files.

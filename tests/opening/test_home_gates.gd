@@ -22,6 +22,14 @@ func _set_flags(meet: bool, food: bool, leash: bool) -> void:
 	GameState.set_flag("day1.has_leash", leash)
 
 
+## Test precondition (day-flow): these tests check HomeGates only, and walk out of the house and back in.
+## With the real DayFlow installed (MENU mode) a re-entry after the first exit asks "Done with the walk
+## for today?", which holds the dialogue and choice locks. Marking the walk as finished keeps that prompt
+## out of what is being tested; it changes nothing HomeGates reads. day-flow's own tests cover the prompt.
+func _isolate_from_day_flow() -> void:
+	GameState.set_flag("day1.walk_finished", true)
+
+
 func _hold_to(env: Env, action: StringName, cell: Vector2i) -> bool:
 	return await env.hold(action, func() -> bool: return env.player_cell() == cell)
 
@@ -130,6 +138,7 @@ func test_with_everything_done_the_held_key_leaves_and_walking_back_in_and_out_w
 	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
 	# Back inside: hold up onto the neighborhood door at (5,5).
 	assert_eq(env.player_cell(), Vector2i(5, 6))
+	_isolate_from_day_flow()
 	Input.action_press(&"move_up")
 	var back_in: bool = await env.wait_until(func() -> bool:
 		return env.scene_id() == "house" and not env.router.is_transitioning())
@@ -156,6 +165,7 @@ func test_the_gate_still_works_after_leaving_and_coming_back_if_something_is_mis
 	assert_true(log["ok"])
 	_set_flags(true, true, true)
 	assert_true(await env.router.go_to("neighborhood", "from_house"))
+	_isolate_from_day_flow()
 	assert_true(await env.router.go_to("house", "from_outside"))
 	await env.frames(3)
 	_set_flags(true, false, true)  # the food flag is gone again (a later day would do this)

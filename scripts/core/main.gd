@@ -55,9 +55,15 @@
 ##     up (it also retries once on the next frame). It reads nothing at boot (its EncounterDB
 ##     loads lazily) and is freed with Main. Idempotent.
 ##  9. `await router.go_to(START_SCENE, START_SPAWN)`, then `booted(ok)`.
+## MENU only, day-flow T12 (design §9): `_install_day()` runs straight after `_install_encounters()`
+## (QUICK never installs it, so `get_day_flow()` is null there). It adds the day lane's `DayFlow` child
+## (scripts/day/day_flow.gd: the first exit, the end-of-walk prompt, the confirmed sequence and the end card),
+## bound to this Main's router, `ui`, `get_puppy` and encounter director, and connects `game_started` to its
+## `on_game_started` once (the playtime clock). Its `show_card` builds an `EndCard` child of Main. Idempotent.
 ##
-## Install order, exactly: `WindowFit.fit` -> `_install_dialogue()` -> `_install_npcs()` ->
-## `_install_encounters()` -> first `go_to`. opening-flow: keep this order when you replace
+## Install order, exactly (unchanged by `_install_day()`, which only adds a call after the third install):
+## `WindowFit.fit` -> `_install_dialogue()` -> `_install_npcs()` ->
+## `_install_encounters()` -> (MENU only) `_install_day()` -> first `go_to`. opening-flow: keep this order when you replace
 ## _ready() (the encounter director must connect Events.scene_changed after the NpcDirector, and
 ## both before the first go_to; contract change, docs/lanes/encounter.md).
 ##
@@ -81,6 +87,8 @@ const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")
+const DayFlow := preload("res://scripts/day/day_flow.gd")
+const EndCard := preload("res://scripts/day/end_card.gd")
 const WindowFit := preload("res://scripts/core/window_fit.gd")
 
 const PUPPY_SCENE_PATH: String = "res://scenes/actors/dog/dog.tscn"
@@ -120,6 +128,7 @@ var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
 var _encounter_director: EncounterDirector = null
 var _opening: OpeningFlow = null
+var _day: DayFlow = null
 var _booted: bool = false
 
 
@@ -152,6 +161,8 @@ func _ready() -> void:
 	_install_dialogue()
 	_install_npcs()
 	_install_encounters()
+	if mode == StartMode.MENU:
+		_install_day()
 
 	if mode == StartMode.MENU:
 		_install_opening()
@@ -263,6 +274,44 @@ func _install_encounters() -> void:
 	_encounter_director.router = get_router()
 	_encounter_director.ui = ui
 	add_child(_encounter_director)
+
+
+## The DayFlow child added by _install_day() in MENU mode (null in QUICK mode, before _ready and once freed).
+func get_day_flow() -> DayFlow:
+	return _day if is_instance_valid(_day) else null
+
+
+## Adds the day lane's `DayFlow` child (day-flow T12), bound to get_router(), `ui` (null = the UI autoload),
+## `get_puppy` (a Callable, so DayFlow never caches the dog) and the encounter director, with a `show_card` that
+## builds an `EndCard` under this Main. `game_started` is connected to `on_game_started` once. MENU mode only
+## (called from _ready() right after _install_encounters()). Does nothing if it is already installed.
+func _install_day() -> void:
+	if get_day_flow() != null:
+		return
+	_day = DayFlow.new()
+	_day.name = "DayFlow"
+	_day.router = get_router()
+	_day.ui = ui
+	_day.puppy_getter = get_puppy
+	_day.encounter_director = get_encounter_director()
+	_day.show_card = _show_end_card
+	if not game_started.is_connected(_day.on_game_started):
+		game_started.connect(_day.on_game_started)
+	add_child(_day)
+
+
+## DayFlow's card hand-off: a fresh `EndCard` child of this Main. "Quit" quits the tree; "Back to the menu" calls
+## `return_to_title()` when this node has one (a later task adds it) and is a safe false until then.
+func _show_end_card(title: String, lines: Array[String]) -> void:
+	var card: EndCard = EndCard.new()
+	var options: Dictionary = {
+		"quit": func() -> void: get_tree().quit(),
+		"return_to_title": func() -> bool: return has_method("return_to_title") and bool(call("return_to_title")),
+	}
+	if ui != null:
+		options["ui"] = ui
+	add_child(card)
+	card.show(title, lines, options)
 
 
 ## The OpeningFlow child added in MENU mode (null in QUICK mode and before _ready).

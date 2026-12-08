@@ -244,6 +244,7 @@ func test_boot_walkthrough_house_bowl_door_and_back() -> void:
 	overlay.ui = ui
 	main.get_npc_director().ui = ui  # NPCs spawned outside talk and bubble through the fresh UI (D-039)
 	main.get_encounter_director().ui = ui  # the encounter's dialogue and toast use the fresh UI too
+	assert_true(main.get_day_flow() == null, "QUICK mode never installs the day flow (day-flow T12)")
 	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
 	await _run_walkthrough(main, router, player, puppy, overlay, ui)
 

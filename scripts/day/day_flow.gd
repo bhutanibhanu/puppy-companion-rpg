@@ -671,9 +671,12 @@ func _puppy_state() -> Object:
 	var node: Node = _puppy()
 	if node == null:
 		return null
-	var puppy_state: Variant = node.get("state")
-	if puppy_state is Object and is_instance_valid(puppy_state) and puppy_state.has_method("get_stat"):
-		return puppy_state
+	# The dog's injected `state` wins (tests); in the real game it is null and the dog itself reads the
+	# game's puppy (DogController._puppy_state), so ask the same place: the resolved state's `puppy`.
+	var candidates: Array = [node.get("state"), _state().get("puppy")]
+	for candidate: Variant in candidates:
+		if candidate is Object and is_instance_valid(candidate) and candidate.has_method("get_stat"):
+			return candidate
 	return null
 
 

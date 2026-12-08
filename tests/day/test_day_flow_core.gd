@@ -21,6 +21,7 @@ class FakeState:
 	var flags: Dictionary = {}
 	var completed: Dictionary = {}
 	var world_phase: String = "FIRST_EXIT"
+	var puppy: Object = null  # like GameState.puppy: the game's PuppyState
 	var writes: Array = []
 
 	func get_flag(id: String, default: Variant = null) -> Variant:
@@ -190,6 +191,26 @@ func test_a_freed_dog_or_one_without_a_state_gives_no_snapshot_and_no_crash() ->
 	assert_eq(bare.state.get_flag(Outing.WALK_STARTED_FLAG), true, "no state: walk recorded")
 	assert_eq(bare.state.get_flag(Outing.SNAPSHOT_FLAG), null, "no state: no snapshot")
 	bare.free_all()
+
+
+func test_a_dog_without_its_own_state_reads_the_games_puppy_like_the_real_dog_does() -> void:
+	# The real DogController.state is an injectable that is null in the game; the dog reads GameState.puppy.
+	var r := _rig()
+	r.dog.state = null
+	r.state.puppy = r.puppy_state
+	_start_walk(r)
+	assert_eq(r.state.get_flag(Outing.SNAPSHOT_FLAG), {"stress": 10.0, "energy": 20.0, "confidence": 30.0, "social_comfort": 40.0, "bond": 50.0}, "the snapshot came from the game's puppy")
+	r.free_all()
+
+
+func test_the_dogs_injected_state_wins_over_the_games_puppy() -> void:
+	var r := _rig()
+	var other := FakePuppyState.new()
+	other.values["bond"] = 99.0
+	r.state.puppy = other
+	_start_walk(r)
+	assert_eq(r.state.get_flag(Outing.SNAPSHOT_FLAG)["bond"], 50.0, "the dog's own state is used first")
+	r.free_all()
 
 
 func test_the_puppy_getter_is_asked_each_time_and_wins_over_the_dog() -> void:
