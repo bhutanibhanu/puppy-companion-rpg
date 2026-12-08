@@ -24,6 +24,7 @@ const EventsScript := preload("res://scripts/core/events.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
 
 const ENCOUNTER: String = "emma_cooper"
+const ID_ENC: String = ENCOUNTER
 const STEP: float = 0.02
 const FADE: float = 0.01
 const WAIT_MS: int = 5000
@@ -360,7 +361,7 @@ func _inject_ui(world: Node, ui: Node) -> void:
 
 ## Walks into the real neighborhood with the wiring and a silencing fake encounter director. Returns Emma's
 ## notice bubble text one frame and three frames after the scene change, plus her actor.
-func _enter_neighborhood(completed: bool) -> Dictionary:
+func _enter_neighborhood(completed: bool, complete_while_there: bool = false) -> Dictionary:
 	var saved: Dictionary = GameState.to_dict()
 	var ui: UIScript = UIScript.new()
 	ui.name = "TestWiringUI"
@@ -403,6 +404,13 @@ func _enter_neighborhood(completed: bool) -> Dictionary:
 		out["after_one_frame"] = found.call("get_notice_bubble")
 		await _frames(2)
 		out["after_three_frames"] = found.call("get_notice_bubble")
+		if complete_while_there:
+			# The encounter completes in this visit: the controller silences her, then the signal is emitted.
+			_complete(state, "CALM_OBSERVATION", ["watched_from_distance"])
+			found.call("set_notice_bubble", "")
+			fake.emit_signal("encounter_completed", ID_ENC, "CALM_OBSERVATION", PackedStringArray(["watched_from_distance"]))
+			await _frames(3)
+			out["after_signal"] = found.call("get_notice_bubble")
 	out["recorded"] = state.npcs.has("emma")
 	r["host"].queue_free()
 	router.queue_free()
@@ -425,3 +433,10 @@ func test_before_the_encounter_the_invitation_bubble_is_untouched() -> void:
 	var got: Dictionary = await _enter_neighborhood(false)
 	assert_eq(got.get("after_three_frames"), got["def_bubble"], "her invitation bubble stays")
 	assert_eq(got.get("recorded"), false, "and nothing is recorded")
+
+
+func test_completing_the_encounter_in_this_visit_also_gives_the_hi_again_bubble() -> void:
+	var got: Dictionary = await _enter_neighborhood(false, true)
+	assert_eq(got.get("after_three_frames"), got["def_bubble"], "before the encounter: the invitation")
+	assert_eq(got.get("after_signal"), "Hi again!", "after it completes, with no scene change: the short bubble")
+	assert_eq(got.get("recorded"), true, "and the signal path wrote her memory")

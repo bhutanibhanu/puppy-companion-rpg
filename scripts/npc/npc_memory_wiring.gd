@@ -24,7 +24,8 @@
 ##     after the NpcDirector), connects its `encounter_completed` once, and calls sync. The signal calls sync too, so
 ##     Emma's very next line is right; both paths are idempotent (NpcEncounterMemory.sync).
 ##  4. The short "Hi again!" bubble. D-074 stays: the encounter silences Emma's notice bubble (it runs after this node on
-##     the same scene_changed). One process frame after a scene change, when the encounter is completed, the NPC's
+##     the same scene_changed, and the controller silences her when it completes). One process frame after a scene change
+##     or after `encounter_completed`, when the encounter is completed, the NPC's
 ##     notice bubble is set to her def's `repeat_notice_bubble` through NpcActor.set_notice_bubble, so it wins over the
 ##     silence. The first-meeting invitation never replays. No such key in the def = no bubble. The cooldown, notice
 ##     radius and the contextual E cue are untouched.
@@ -164,6 +165,9 @@ func _on_scene_changed(_scene_id: String) -> void:
 
 func _on_encounter_completed(_encounter_id: String, _outcome: String, _tags: PackedStringArray) -> void:
 	_sync()
+	# The controller silenced her bubble just before emitting this (D-074), and her state is already stored: the
+	# short repeat bubble goes on one frame later, so coming near her again in this same visit says "Hi again!".
+	_apply_repeat_bubble_later(_serial)
 
 
 ## Records the finished encounter, once (NpcEncounterMemory.sync is idempotent). True when it wrote.
@@ -179,7 +183,12 @@ func _sync() -> bool:
 func _apply_repeat_bubble_later(serial: int) -> void:
 	if not is_inside_tree():
 		return
-	await get_tree().process_frame
+	# A one-shot connection, not an await: it is dropped with this node, so freeing the wiring (or its director)
+	# while it waits can never resume a dead instance.
+	get_tree().process_frame.connect(_apply_repeat_bubble.bind(serial), CONNECT_ONE_SHOT)
+
+
+func _apply_repeat_bubble(serial: int) -> void:
 	if serial != _serial or not is_inside_tree():
 		return
 	var ids: Dictionary = _encounter_ids()
