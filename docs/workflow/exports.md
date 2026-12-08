@@ -67,7 +67,7 @@ So **any new file type that code opens with `FileAccess` or `DirAccess` must be 
 
 ## 4. Check that a build works
 
-**Scripted chain** (about 3 minutes, from a fresh clone of the committed branch, in a new scratch directory):
+**Scripted chain** (about 6 minutes with the five suite groups (four groups took 302 s, measured 2026-12-08); from a fresh clone of the committed branch, in a new scratch directory):
 
 ```sh
 docs/workflow/export-check.sh <repo path or URL> <new scratch dir> [branch]

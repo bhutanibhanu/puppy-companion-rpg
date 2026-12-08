@@ -3,7 +3,7 @@
 #
 #   docs/workflow/export-check.sh <repo path or URL> <scratch dir> [branch]
 #   docs/workflow/export-check.sh --skip-suite <repo path or URL> <scratch dir> [branch]    (development shortcut, loudly reported)
-#   docs/workflow/export-check.sh --check-groups-only    (seconds, no clone, no Godot: validates GROUPS_LIST against this checkout's tests/)
+#   docs/workflow/export-check.sh --check-groups-only    (seconds, no clone, no Godot: runs the helper's selftest, then validates GROUPS_LIST against this checkout's tests/)
 #
 # Steps, each timed: clone, import, suite (bounded groups, see GROUPS_LIST), boot smoke, export (debug and release, macOS and Web),
 # the PCK probe on both release packs, the exported macOS app's headless boot (debug and release), and a scripted play check
@@ -34,6 +34,7 @@ HERE="$(dirname "$SCRIPT_PATH")"
 GROUPS_HELPER="$HERE/suite_groups.py"
 if [ "${1:-}" = "--check-groups-only" ]; then
   [ -f "$GROUPS_HELPER" ] || { echo "missing $GROUPS_HELPER" >&2; exit 2; }
+  python3 -I "$GROUPS_HELPER" selftest > /dev/null || { python3 -I "$GROUPS_HELPER" selftest; echo "suite_groups.py selftest FAILED" >&2; exit 1; }
   exec python3 -I "$GROUPS_HELPER" check "$(cd "$HERE/../.." && pwd)" --script "$SCRIPT_PATH"
 fi
 
@@ -118,6 +119,10 @@ cd "$CLONE" || fail "clone (cd)"
 # --- the group check: every tests/**/test_*.gd file is in exactly one group, no listed file is missing (docs/workflow/suite_groups.py) ---
 [ -f "$CLONE/docs/workflow/suite_groups.py" ] || fail "suite groups (docs/workflow/suite_groups.py is missing from the clone)"
 GROUPS_OUT="$LOGS/suite-groups-check.txt"
+if ! python3 -I "$CLONE/docs/workflow/suite_groups.py" selftest > "$LOGS/suite-groups-selftest.txt" 2>&1; then
+  cat "$LOGS/suite-groups-selftest.txt"
+  fail "suite groups (the helper's own selftest failed: its checks cannot be trusted)"
+fi
 if ! python3 -I "$CLONE/docs/workflow/suite_groups.py" check "$CLONE" --script "$SCRIPT_PATH" > "$GROUPS_OUT" 2>&1; then
   cat "$GROUPS_OUT"
   fail "suite groups (see above: an unassigned, double-assigned or missing test file)"
