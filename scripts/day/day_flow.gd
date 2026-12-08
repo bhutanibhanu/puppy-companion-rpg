@@ -82,7 +82,8 @@
 ## Verified `home` (step 7): `bed` only for a settled `lie_down` with a non-zero `get_rest_toward()`, `beside` only for a
 ## settled `lie_down` with no rest direction within 2 cells (manhattan) of the player, `sit` only for a settled `sit`
 ## within 2 cells of the player, else `none` (an empty return, a timeout, a freed dog, an unknown player cell, anything).
-## Narration (step 8): the line is said un-awaited as a held line (the T9 pattern) and DayFlow waits until the player
+## Narration (step 8): the line is said un-awaited as a held line (the T9 pattern; through `play_dialogue` with the player as
+## `source` when the UI has it, so the box goes to the top over the 2x house) and DayFlow waits until the player
 ## dismisses it, capped at NARRATION_WAIT_SECONDS unpaused seconds; at the cap it dismisses the line itself, so a stuck
 ## dialogue can never hang the sequence. Card hand-off (steps 12 and 13): the card takes its own lock `day_end` inside
 ## `show_card`, so `day_finish` is popped right after `show_card` and the signal returned: no gap.
@@ -542,6 +543,11 @@ func _near_player(dog: Node) -> bool:
 
 
 func _player_cell() -> Variant:
+	return _cell_of(_player_node())
+
+
+## The player (`player_getter`, else the router's), or null. A test's stand-in need not be a Node.
+func _player_node() -> Object:
 	var found: Variant = null
 	if player_getter.is_valid():
 		found = player_getter.call()
@@ -549,7 +555,7 @@ func _player_cell() -> Variant:
 		var r: Object = _router()
 		if r != null and r.has_method("get_player"):
 			found = r.call("get_player")
-	return _cell_of(found)
+	return found if found is Object and is_instance_valid(found) else null
 
 
 ## The grid cell of an actor: its `get_mover().cell`, else its own `cell`; null when unknown.
@@ -574,7 +580,12 @@ func _narrate(serial: int, text: String) -> void:
 	_narration_ui = u
 	_narration_line = line
 	var say_held := func() -> void:
-		await u.call("say", "", text, NARRATION_DIALOGUE_ID)
+		if u.has_method("play_dialogue"):
+			# With the player as `source` the UI moves the box to the top when the player stands in the lower half of
+			# the view (the 2x house), so the box does not cover the puppy resting at its bed (T14, seen in a frame).
+			await u.call("play_dialogue", "", "", PackedStringArray([text]), NARRATION_DIALOGUE_ID, _player_node() as Node)
+		else:
+			await u.call("say", "", text, NARRATION_DIALOGUE_ID)
 		line["done"] = true
 	say_held.call()
 	await _wait_until(serial, func() -> bool: return line["done"] == true, NARRATION_WAIT_SECONDS)

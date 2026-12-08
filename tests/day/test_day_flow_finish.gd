@@ -184,6 +184,19 @@ class FakeUI:
 		return -1
 
 
+## The same held line, through the UI's `play_dialogue` seam (the real UI has it): it records the `source` it was given.
+class FakePlayUI:
+	extends FakeUI
+	var sources: Array = []
+	var ids: Array = []
+
+	func play_dialogue(_dialogue_id: String, speaker: String, lines: PackedStringArray, fallback_id: String = "",
+			source: Node = null) -> void:
+		sources.append(source)
+		ids.append(fallback_id)
+		await say(speaker, lines[0], fallback_id)
+
+
 class Rig:
 	extends RefCounted
 	var flow: Node = null
@@ -592,6 +605,39 @@ func test_the_narration_is_said_under_its_own_dialogue_id() -> void:
 	var r := _rig()
 	_confirm(r)
 	assert_eq(r.ui.get_dialogue_id(), "day_homecoming", "the id")
+	r.free_all()
+
+
+## T14 (seen in a frame): the narration said without a `source` left the box at the bottom, over a puppy resting at its bed in
+## the 2x house. Through `play_dialogue` with the player as `source`, the UI moves the box to the top when the player is low.
+func test_the_narration_goes_through_play_dialogue_with_the_player_as_its_source() -> void:
+	var r := _rig()
+	r.ui = FakePlayUI.new()
+	r.ui.log = r.log
+	r.flow.ui = r.ui
+	var player := Node2D.new()
+	r.flow.player_getter = func() -> Variant: return player
+	_confirm(r)
+	assert_eq(r.ui.ids, ["day_homecoming"], "one narration through play_dialogue, under its own id")
+	assert_eq(r.ui.sources.size(), 1, "one source")
+	assert_true(r.ui.sources[0] == player, "the player is the source")
+	assert_eq(r.ui.texts.size(), 1, "one line said")
+	assert_true(r.ui.is_dialogue_open(), "held until dismissed")
+	r.ui.advance()
+	_drive(r)
+	assert_eq(r.cards.size(), 1, "and the card follows")
+	player.free()
+	r.free_all()
+
+
+func test_the_narration_without_a_player_still_plays_with_no_source() -> void:
+	var r := _rig({"player_cell": null})
+	r.ui = FakePlayUI.new()
+	r.ui.log = r.log
+	r.flow.ui = r.ui
+	_confirm(r)
+	assert_eq(r.ui.sources, [null], "no player: a null source, the line still plays")
+	assert_eq(r.ui.ids, ["day_homecoming"], "under its own id")
 	r.free_all()
 
 
