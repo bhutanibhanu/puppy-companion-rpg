@@ -14,7 +14,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - [x] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [x] T9 — The timed fresh-clone chain, end to end
-- [ ] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
+- [x] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
 - [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - [!] T12 — E2: the same chain with real art (**blocked until art PR #12 merges**)
 
@@ -165,7 +165,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `docs/lanes/integrator.md` SHALL list: contract changes (none), the E2 prerequisites, and the exact lines I suggest the planning chat consider for `CLAUDE.md` (an Export row in the Commands table), marked as a suggestion, since this lane does not edit `CLAUDE.md`.
   - Every command and number in the docs SHALL appear in `measurements.md` or be marked unverified.
 - **Tests:** none, docs; a link check by `grep` that every `docs/…` path cited exists.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). `exports.md`, `lanes.md` §9 (two rows only), a README Build paragraph and `docs/lanes/integrator.md` written; link check found no missing path; `tests/core` 181 passed. CLAUDE.md untouched (suggestions are in `integrator.md`).
 
 ### T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - **Goal:** the four sync docs reflect the milestone before `/ship`. (CLAUDE.md "Sync docs", §0 item 8.)

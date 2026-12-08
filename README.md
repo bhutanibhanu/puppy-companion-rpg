@@ -43,6 +43,12 @@ perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --h
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
 ```
 
+## Build (development builds)
+
+`export_presets.cfg` has two presets, `macOS` (unsigned, not notarized) and `Web` (single-threaded). Export needs the Godot 4.7.2 export templates, which are installed once outside the repo.
+Setup, the export commands, what an export needs, and the scripted check (`docs/workflow/export-check.sh`) are in [`docs/workflow/exports.md`](docs/workflow/exports.md).
+These builds are for development and playtests, not releases.
+
 ## Project docs (synced via GitHub `main`)
 
 - [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md): confirmed gameplay requirements

@@ -1,0 +1,50 @@
+# Integrator lane notes
+
+Running notes for the integrator lane (`export_presets.cfg`, `.gitignore`, `docs/workflow/`, `README.md`, `tests/core/`, `scripts/core/` through the contract-change protocol). Append, don't rewrite
+(lanes.md §7). Decisions live in `docs/DECISIONS.md`; this file points at them.
+
+## exports-e1 (2026-12-07, branch `feat/exports-e1`)
+
+Full text: `docs/features/exports-e1/design.md`, evidence: `docs/features/exports-e1/measurements.md`, how-to: `docs/workflow/exports.md`.
+
+### Contract changes
+
+One, listed per lanes.md §6, **owner-approved at T2 (2026-12-07)**:
+
+- **`project.godot`, `[rendering]`: added `textures/vram_compression/import_etc2_astc=true`.** Why: Godot refuses an arm64 or universal macOS export without it ("Cannot export for universal or arm64 if ETC2 ASTC
+  texture format is disabled"), and the owner's Mac is arm64 with no Rosetta, so an x86_64-only build could not be run or verified. Effect measured in a scratch copy: one changed line, no `.import` file
+  changed, import still exit 0, the exported app boots. No autoload, input or display change. Lanes affected: none (no script reads it). `tests/core/test_export_presets.gd` pins it.
+- `.gitignore`: `builds/` became `builds/*` plus `!builds/.gdignore`, and `builds/.gdignore` is tracked, so Godot does not import exported PNGs under `builds/`.
+
+No `scripts/core/` change, no autoload, no `class_name`.
+
+### Ids claimed (collision notes)
+
+D-090 onward, A-040 onward, OQ-D40 onward (opening-flow plans D-083 to D-087, A-032 to A-035, OQ-D27 onward; art-pass-1b has D-069 to D-073 and OQ-D22 to OQ-D26). Whoever merges second renumbers.
+
+### What the next chats need
+
+- **Every lane that adds a runtime-read data file type** (anything opened with `FileAccess` or `DirAccess` that is not a Godot resource, such as `.txt`, `.cfg`, `.dat`) must add a pattern to
+  `include_filter` in both presets of `export_presets.cfg` (an integrator file: request it here). `tests/core/test_export_presets.gd` fails with the file name when one is missing. `.json` is packed by Godot
+  anyway (measured), and is listed in the filter as a guard.
+- **audio-m1:** audio files are Godot resources (`.ogg`, `.wav` import and pack by themselves); no filter change is expected. Unverified until an audio file exists. The single-threaded Web build is the one
+  with audio risk (Godot docs); test it there.
+- **art-pass-1b (PR #12) merging:** E2 runs after it (see `docs/workflow/exports.md` §7). It adds `assets/credits/credits.txt`, which **needs** the `*.txt` pattern already in the presets.
+- **Any lane adding a `tests/<dir>/`:** `export-check.sh` fails until the directory is put in a suite group (`GROUPS_LIST` in `docs/workflow/export-check.sh`), keeping each group well under the 120 s alarm.
+  Today `tests/encounter/` alone takes about 90 s, 30 s under the alarm.
+- **opening-flow:** its `main.gd` / menu changes will change what boots; the play check (`docs/workflow/export_play_probe.gd`) walks the quick-start house route (spawn (5, 5), leash hook at (7, 9)) and
+  will need updating when the boot flow starts at a menu. That is an integrator file; ask here.
+
+### Suggestions for the planning chat (this lane does not edit `CLAUDE.md` or `mvp-plan.md`)
+
+1. **CLAUDE.md, Commands table:** add an Export row and a Check-a-build row, the same two rows that are now in `docs/workflow/lanes.md` §9.
+2. **CLAUDE.md and README.md, Commands and Tests:** the single full-suite command no longer fits the 120 s alarm (1761 tests, about 125 s in four processes). The owner ruled for bounded directory groups with the
+   same alarm (checkpoint 2); `docs/workflow/export-check.sh` has the grouping, and OQ-D16 can say so.
+3. **OQ-D3 is resolved by this lane, OQ-D6 is partly answered (exports ran from a fresh clone), OQ-D5 stays open (CI deferred by the owner).**
+
+### Open items
+
+- **Template scratch files:** the 1.2 GiB `.tpz` and 1.9 GiB unpacked copy in the session scratchpad could not be deleted by this session (the delete command was denied by the permission system). The installed templates are
+  complete and verified. The owner can remove those scratch directories.
+- **macOS GUI check:** OS-level keystrokes into the exported app's window are unverified (no Accessibility or Screen Recording permission for the automation tool). One-minute manual check requested in the PR.
+- **E2:** pending art PR #12.
