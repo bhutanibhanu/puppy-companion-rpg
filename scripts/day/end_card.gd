@@ -24,6 +24,9 @@
 ## `PauseMenu.can_open()` is false, so Esc cannot open the pause menu over the card.
 ## Keys: the MenuList reads them in `_input` and marks them handled. Esc (cancel) is consumed and does nothing on both
 ## beats, so it never quits or goes back by accident. Nothing here uses timers or waits.
+## `close()` (T17): takes the card down from outside (DayFlow.reset on a return to the title): the layer and the lock
+## (popped once, guarded) go now and the node is queue_free'd, so it is safe from inside the card's own callback. It does
+## not emit `closed`. Safe more than once.
 ## Signals: `beat_changed(beat)` (1 from show(), 2 on Continue), `closed` (once, when the return succeeded).
 extends Node
 
@@ -69,6 +72,13 @@ func _init() -> void:
 
 func _exit_tree() -> void:
 	_close_down()
+
+
+## Takes the card down from outside (see the header). Safe more than once and from inside the card's own callback.
+func close() -> void:
+	_close_down()
+	if not is_queued_for_deletion():
+		queue_free()
 
 
 func _notification(what: int) -> void:

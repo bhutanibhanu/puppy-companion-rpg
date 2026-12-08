@@ -2,7 +2,7 @@
 ## (the injected one), a puppy getter bound to Main.get_puppy, the encounter director, a card hand-off and
 ## `game_started` connected; QUICK installs nothing; the install order (dialogue, npcs, encounters, day, then the first
 ## go_to) is unchanged; a second `_install_day()` keeps one child; the real card is a child of Main whose "Back to
-## the menu" is a safe false until `return_to_title` exists; and nothing leaks after Main is freed (children, the
+## the menu" is a safe false while no game is running (T17: it goes through `request_return_to_title`); and nothing leaks after Main is freed (children, the
 ## input lock, the connections on the Events autoload). Uses the real-Main environment of tests/opening (a fresh
 ## router and UI, the autoloads stay idle). "Quit" is never activated: it would quit the test run.
 extends "res://tests/test_case.gd"
@@ -169,11 +169,11 @@ func test_no_leaks_after_main_is_freed() -> void:
 	assert_eq(_bus_connections(), before, "no Events connection leaked (scene_changed, dialogue_*, world_phase_changed)")
 
 
-func test_the_card_back_entry_is_a_safe_false_until_return_to_title_exists() -> void:
+func test_the_card_back_entry_is_a_safe_false_when_no_game_is_running() -> void:
 	var env := Env.new()
 	assert_true(await env.boot(_menu), "booted")
 	var main: Main = env.main
-	assert_false(main.has_method("return_to_title"), "precondition: no return_to_title yet (a later task adds it)")
+	assert_false(main.can_return_to_title(), "precondition: at the title no game is running, so a return is refused (T17)")
 	main.get_day_flow().show_card.call(TITLE, LINES)
 	var card: EndCard = null
 	for child: Node in main.get_children():
@@ -187,7 +187,7 @@ func test_the_card_back_entry_is_a_safe_false_until_return_to_title_exists() -> 
 	await env.press(KEY_ENTER)  # Continue
 	assert_eq(card.get_beat(), 2, "beat 2")
 	assert_eq(card.get_list().get_current_id(), "back", "the cursor starts on Back to the menu")
-	await env.press(KEY_ENTER)  # Back to the menu: Main has no return_to_title yet
+	await env.press(KEY_ENTER)  # Back to the menu: Main.request_return_to_title refuses (no game is running)
 	assert_true(card.is_open(), "the card stays up when going back is not possible")
 	assert_true(env.ui.is_toast_visible(), "a toast says it could not go back, on Main's injected UI")
 	assert_has(GameState.get_input_lock_reasons(), "day_end", "the lock is unchanged")

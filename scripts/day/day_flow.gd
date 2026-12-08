@@ -29,7 +29,9 @@
 ##                      null they default lazily to NpcMemory.new(state, events) (only when the state really holds
 ##                      `npcs`) and NpcDB.load_default(); a missing source reads as "no NPC" and never raises.
 ##   show_card (T10)       Callable(title: String, lines: Array[String]); the card hand-off (T11/T12 wire the real
-##                      card). The signal `end_card_requested(title, lines)` is emitted right after it as well.
+##                      card). The signal `end_card_requested(title, lines)` is emitted right after it as well. When it
+##                      returns a valid Node (Main's returns its EndCard) DayFlow keeps it, so `reset()` and a tree exit
+##                      can take the card down (T17); a Callable that returns nothing is fine, nothing is kept.
 ##   playtime_log_path (T10)  where the one playtime line is appended (PlaytimeClock.append_to), "user://playtime.log".
 ##                      A write failure is reported by the clock (push_error) and never breaks the sequence.
 ##   finish_sequence_enabled (T10)  false = "Yes" only emits finish_confirmed (the T9 prompt tests). Default true.
@@ -90,6 +92,12 @@
 ## Locks: `day_finish` is pushed once and popped exactly once on every path (done, `reset()`, tree exit, a stale serial).
 ## A reset or tree exit mid-sequence stops it; the flags already written stay (a half-run sequence never replays).
 ## Read-only: no puppy stat, no NPC memory and no encounter record is written here.
+##
+## `reset()` (T17, the return to the title): bumps the serial, zeroes the session clock, closes the prompt and the
+## narration UI, aborts a running sequence (its lock `day_finish` is popped once), replaces the playtime clock, forgets
+## the NPC memory it built itself (an injected one is kept), sets the prompt IDLE, and takes the end card down. The card
+## is closed through `EndCard.close()` (its lock popped once, guarded) and freed with queue_free, so a reset that arrives
+## from inside the card's own callback never frees the card under its feet; the reference is dropped at once.
 ##
 ## Pause-safety and sessions. Nothing here uses get_tree().create_timer or a bare process_frame await.
 ## Timed waits (T9 on) are tick-driven from `_process`, which a paused tree stops; `_session_seconds`
@@ -188,6 +196,10 @@ var _finish_lock_held: bool = false
 var _finish_lock_owner: Object = null
 var _narration_line: Dictionary = {}
 var _narration_ui: Object = null
+## The end card show_card returned (a Node), so reset() can free it; null when none or not a Node.
+var _card: Node = null
+## True when `memory` was built here (reset() drops only that one).
+var _memory_owned: bool = false
 
 
 func _enter_tree() -> void:
@@ -202,6 +214,7 @@ func _exit_tree() -> void:
 	_serial += 1  # a coroutine that resumes after the tree exit does nothing
 	_close_prompt_ui()
 	_abort_finish()
+	_release_card()
 	if _prompt_state != PromptState.CONFIRMED:
 		_prompt_state = PromptState.IDLE
 
@@ -224,9 +237,13 @@ func reset() -> void:
 	_session_seconds = 0.0
 	_close_prompt_ui()
 	_abort_finish()
+	_release_card()
 	_clock = PlaytimeClock.new()
 	_clock_running = false
 	_prompt_state = PromptState.IDLE
+	if _memory_owned:
+		memory = null  # built here over the old game's state: a new game builds its own
+		_memory_owned = false
 
 
 func get_session_serial() -> int:
@@ -442,7 +459,8 @@ func _run_finish() -> void:
 	_record_playtime(s, sources)
 	var title: String = ReflectionRules.expand(str(_data().get_card().get("title", "")), sources, _data() as DayData)
 	if show_card.is_valid():
-		show_card.call(title, lines)
+		var made: Variant = show_card.call(title, lines)
+		_card = made if made is Node and is_instance_valid(made) else null
 	end_card_requested.emit(title, lines)
 	if not _is_current(serial):
 		return  # a handler reset the flow: the abort already popped the lock
@@ -450,6 +468,19 @@ func _run_finish() -> void:
 	_finish_running = false
 	clear_finish_pending()
 	walk_finished.emit()
+
+
+## Takes the end card down if it is still alive (reset, tree exit): `close()` pops its lock once and closes its layer,
+## queue_free defers the free, so this is safe even from inside the card's own callback. The reference is dropped first.
+func _release_card() -> void:
+	var card: Node = _card
+	_card = null
+	if card == null or not is_instance_valid(card):
+		return
+	if card.has_method("close"):
+		card.call("close")
+	elif not card.is_queued_for_deletion():
+		card.queue_free()
 
 
 func _push_finish_lock(s: Object) -> void:
@@ -627,6 +658,7 @@ func _memory() -> Object:
 	var s: Object = _state()
 	if s.get("npcs") is Dictionary:
 		memory = NpcMemory.new(s, _events())
+		_memory_owned = true
 	return memory
 
 

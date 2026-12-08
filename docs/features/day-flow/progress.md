@@ -19,8 +19,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T14 — Wording pass and the keyboard-driven ending capture (see git log)
 - [x] T15 — `SceneRouter.reset_session` (see git log)
 - [x] T16 — `OpeningFlow.reset_for_title` and `HomeGates.reset` (see git log)
-- [>] T17 — `Main.return_to_title`, the signals, the puppy replacement, the card wiring
-- [ ] T18 — The whole-cycle test: outing → ending → title → a different new puppy
+- [x] T17 — `Main.return_to_title`, the signals, the puppy replacement, the card wiring (see git log)
+- [>] T18 — The whole-cycle test: outing → ending → title → a different new puppy
 - [ ] T19 — Docs and status (contract changes, DEV_STATUS, lanes.md §10, technical-design)
 - [ ] T20 — Final capture including "Back to the menu", and the lane's own verification run
 
