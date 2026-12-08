@@ -101,10 +101,11 @@ func _walk_beside(f: Dictionary, budget_steps: int = 120) -> bool:
 	for i: int in budget_steps:
 		if _distance(f) == 1:
 			return true
-		# The park-arrival moment (world-m2) opens a modal line at the park gate on the UI autoload; a player
+		# The park-arrival moment (world-m2) opens a modal line at the park gate on the fixture's UI; a player
 		# closes it with E, so the walk does too.
-		if UI.is_dialogue_open():
-			UI.advance()
+		var ui: Node = f["ui"]
+		if ui.is_dialogue_open():
+			ui.advance()
 			await EncounterFixture.wait_frames(self, 2)
 			continue
 		var target: Vector2i = _beside(f)
@@ -205,6 +206,7 @@ func test_a_real_scene_round_trip_with_the_encounter_completed_gives_a_silent_ne
 	f["emma"] = emma
 	f["grid"] = router.get_world().call("get_grid")
 	f["world"] = router.get_world()
+	EncounterFixture.inject_park_arrival_ui(f["world"], f["ui"])  # the new world's ParkArrival, off the autoload
 	emma.auto_tick = true
 	var walked: bool = await _walk_beside(f)
 	assert_true(walked, "the player walked from the door to Emma on real steps")
