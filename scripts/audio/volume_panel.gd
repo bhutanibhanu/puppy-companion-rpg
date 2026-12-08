@@ -25,6 +25,8 @@ const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 const AudioLevels := preload("res://scripts/audio/audio_levels.gd")
 
 const LOCK_REASON: String = "settings"
+## Above the title and the pause menu (MenuStyle.MENU_LAYER, 12), below the Credits panel (20).
+const LAYER: int = MenuStyle.MENU_LAYER + 1
 const ROW_MUSIC: int = 0
 const ROW_SFX: int = 1
 const ROW_BACK: int = 2
@@ -78,9 +80,12 @@ func open() -> bool:
 	GameState.push_input_lock(LOCK_REASON)
 	var made: Dictionary = MenuStyle.make_layer("SettingsLayer")
 	_layer = made["layer"]
+	# One above the menus' layer: the title (an opaque backdrop on MENU_LAYER) must not cover this panel, and
+	# layers with the same index have no guaranteed order (found in a movie-mode capture).
+	_layer.layer = LAYER
 	var root: Control = made["root"]
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.45)
+	dim.color = Color(0.0, 0.0, 0.0, 0.75)  # stronger than the pause menu's: over the title the menu behind must recede
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dim)

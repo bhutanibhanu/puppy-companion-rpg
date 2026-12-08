@@ -46,6 +46,10 @@ func test_the_title_settings_opens_the_sliders_changes_the_bus_and_gives_the_key
 	var panel: Node = opening.get_settings_panel()
 	assert_true(panel != null and panel.is_open(), "the Settings screen opened")
 	assert_has(GameState.get_input_lock_reasons(), "settings")
+	var panel_layer: CanvasLayer = panel.get_node("SettingsLayer") as CanvasLayer
+	var title_layer: CanvasLayer = title.get_parent().get_parent() as CanvasLayer
+	assert_true(panel_layer.layer > title_layer.layer, "drawn above the title's opaque backdrop (a capture showed it hidden at the same layer)")
+	assert_true(panel_layer.layer < 20, "and below the Credits panel (layer 20)")
 	assert_false(title.list.active, "the title stopped reading keys")
 	await env.press(KEY_LEFT)
 	assert_eq(director.get_level("music"), 6, "Left lowered Music")
