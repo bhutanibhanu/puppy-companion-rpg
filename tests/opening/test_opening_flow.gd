@@ -103,3 +103,135 @@ func test_the_gate_stops_a_walk_out_at_every_step_of_the_opening() -> void:
 	await stay.call("met and fed, leash missing")
 	await _collect_leash(env)
 	await env.free_all()
+
+
+# --- T23: the final run on the integrated build ---------------------------------------------------------
+# Real sprites on the creation screens, the generic E cue, Credits from the title and the pause menu, a pause
+# with the puppy frozen, the leash attached on collection (collected last, and collected first), and the goal
+# line exactly once and only after the attachment. Every temperament.
+
+const Leash := preload("res://scripts/puppy/leash.gd")
+const InteractCue := preload("res://scripts/core/interact_cue.gd")
+const Main := preload("res://scripts/core/main.gd")
+
+
+func _final_run(pick: int, leash_first: bool) -> void:
+	var label: String = "pick %d, leash %s" % [pick, "first" if leash_first else "last"]
+	var env := Env.new()
+	var started: Array = []
+	var goals: Array = []
+	var attached_when_goal: Array = []
+	var recorder: Callable = func(id: String) -> void:
+		if id == "opening.goal":
+			goals.append(id)
+			attached_when_goal.append(Leash.is_attached())
+	Events.dialogue_started.connect(recorder)
+	assert_true(await env.boot(func(m: Main) -> void:
+		m.start_mode = Main.StartMode.MENU
+		m.game_started.connect(func(ok: bool) -> void: started.append(ok))), "%s: booted" % label)
+	var opening: Node = env.main.get_opening()
+	var picks: Array = []
+	opening.picker = func(count: int) -> int:
+		picks.append(count)
+		return pick
+	await env.frames(1)
+	# Credits from the title and back.
+	await env.press(KEY_DOWN)
+	await env.press(KEY_ENTER)
+	assert_true(opening.get_credits_panel() != null and opening.get_credits_panel().is_open(), "%s: Credits opens from the title" % label)
+	await env.press(KEY_ESCAPE)
+	assert_true(opening.get_credits_panel() == null, "%s: and closes" % label)
+	# New Game: the character screen (real sprite), a different clothing color, then the puppy screen (real sprite).
+	await env.press(KEY_UP)  # Credits -> New Game (Continue is skipped)
+	assert_eq(opening.get_title().list.get_current_id(), "new_game", "%s: the cursor is on New Game" % label)
+	await env.press(KEY_ENTER)
+	var character: Node = opening.get_character_screen()
+	assert_true(character != null, "%s: the character screen" % label)
+	assert_eq(character.preview.get_shown()["source"], "sprite", "%s: real player sprite on the character screen" % label)
+	await env.press(KEY_DOWN)
+	await env.press(KEY_RIGHT)  # a different top color
+	await env.press(KEY_UP)
+	await env.press(KEY_UP)  # to the name row
+	await env.press(KEY_ENTER)
+	var puppy_screen: Node = opening.get_screen()
+	assert_eq(puppy_screen.preview.get_shown()["source"], "sprite", "%s: real puppy sprite on the puppy screen" % label)
+	await env.press(KEY_UP)
+	await env.press(KEY_ENTER)
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()), "%s: the intro" % label)
+	assert_true(await env.finish_dialogue())
+	assert_true(await env.wait_until(func() -> bool: return not started.is_empty()))
+	assert_eq(started, [true])
+	assert_eq(picks, [3], "%s: one temperament draw" % label)
+	var dog: DogController = env.puppy()
+	var cue: InteractCue = env.player.get_node("InteractCue") as InteractCue
+	# The order of the three home steps.
+	if leash_first:
+		assert_true(await env.walk_to(LEASH_FRONT))
+		await env.turn_toward(Vector2i.DOWN)
+		cue.refresh()
+		assert_true(cue.is_showing(), "%s: the E cue shows on the hook" % label)
+		await env.talk(1)
+		assert_true(Leash.is_attached(), "%s: attached on collection" % label)
+		assert_eq(goals.size(), 0, "%s: no goal yet" % label)
+	# The meeting (cue on the puppy), with a pause in the middle of the walk to it.
+	assert_true(await env.walk_to(Vector2i(6, 5)))
+	await env.press(KEY_ESCAPE)
+	assert_true(opening.get_pause_menu().is_open() and env.tree().paused, "%s: paused" % label)
+	assert_false(dog.can_process(), "%s: the puppy is frozen while paused" % label)
+	await env.press(KEY_DOWN)
+	await env.press(KEY_ENTER)  # Credits over the pause menu
+	assert_true(opening.get_credits_panel() != null, "%s: Credits from the pause menu" % label)
+	await env.press(KEY_ESCAPE)
+	await env.press(KEY_UP)
+	await env.press(KEY_ENTER)  # Resume
+	assert_false(env.tree().paused, "%s: resumed" % label)
+	assert_true(dog.can_process())
+	assert_true(await env.walk_to(Vector2i(7, 5)))
+	await env.turn_toward(Vector2i.RIGHT)
+	cue.refresh()
+	assert_true(cue.is_showing(), "%s: the E cue shows on the puppy" % label)
+	await env.talk(2)
+	assert_eq(GameState.get_flag("day1.met_puppy"), true)
+	assert_true(await env.wait_until(func() -> bool: return not dog.is_held()))
+	# Feeding (cue on the bowl).
+	assert_true(await env.walk_to(BOWL_FRONT))
+	await env.turn_toward(Vector2i.UP)
+	cue.refresh()
+	assert_true(cue.is_showing(), "%s: the E cue shows on the bowl" % label)
+	await env.talk(1)
+	if not leash_first:
+		assert_eq(goals.size(), 0, "%s: met and fed, the leash still missing: no goal" % label)
+		assert_true(await env.walk_to(LEASH_FRONT))
+		await env.turn_toward(Vector2i.DOWN)
+		cue.refresh()
+		assert_true(cue.is_showing(), "%s: the E cue shows on the hook" % label)
+		await env.talk(1)
+		assert_true(Leash.is_attached(), "%s: attached" % label)
+	assert_true(await env.wait_until(func() -> bool: return goals.size() >= 1), "%s: the goal line plays" % label)
+	assert_true(await env.finish_dialogue(30))
+	await env.frames(5)
+	assert_eq(goals.size(), 1, "%s: exactly once" % label)
+	assert_eq(attached_when_goal, [true], "%s: after the attachment, never before" % label)
+	# Out the door on the held key.
+	assert_true(await env.walk_to(ABOVE_DOOR))
+	Input.action_press(&"move_down")
+	var left: bool = await env.wait_until(func() -> bool:
+		return env.scene_id() == "neighborhood" and not env.router.is_transitioning())
+	Input.action_release(&"move_down")
+	assert_true(left, "%s: out the door" % label)
+	assert_true(Leash.is_attached(), "%s: still attached outside" % label)
+	assert_false(dog.is_held(), "%s: the puppy follows" % label)
+	assert_eq(GameState.puppy.temperament_id, ContentDB.load_default().list_temperaments()[pick]["id"], "%s: the temperament" % label)
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS, "%s: no stuck lock" % label)
+	Events.dialogue_started.disconnect(recorder)
+	await env.free_all()
+
+
+func test_final_run_with_the_leash_collected_last_for_every_temperament() -> void:
+	for pick: int in 3:
+		await _final_run(pick, false)
+
+
+func test_final_run_with_the_leash_collected_first_for_every_temperament() -> void:
+	for pick: int in 3:
+		await _final_run(pick, true)

@@ -56,7 +56,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
 - [x] T20 — Credits entries (title and pause)
 - [x] T21 — Sprite previews replace the swatches
 - [x] T22 — `Leash.attach()` after collection (the last feature task)
-- [ ] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
+- [x] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
 
 ## Tasks
 
@@ -341,4 +341,4 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
   - Each temperament (picker 0, 1, 2) SHALL complete the run.
   - No Godot process SHALL be left running.
 - **Tests:** the run above as integration tests, plus the boot smoke.
-- **Status:** todo
+- **Status:** done (2 final-run tests x 3 temperaments (150 opening tests); all nine groups verified by discovery count, 2069 discovered = 2069 passed; boot smoke clean; visual-check.md section 2)

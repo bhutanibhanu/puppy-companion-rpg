@@ -26,6 +26,8 @@ var ui: UIScript = null
 var main: Main = null
 var player: PlayerController = null
 var saved_state: Dictionary = {}
+## How many times the game was asked to quit (the real quit is replaced in every test).
+var quit_calls: int = 0
 
 var _holds: Array[StringName] = []
 var _inject: Callable = Callable()
@@ -57,6 +59,9 @@ func boot(configure: Callable = Callable()) -> bool:
 	if configure.is_valid():
 		configure.call(main)
 	tree().root.add_child(main)
+	if main.get_opening() != null:
+		# A stray Enter on Quit must never end the test run: Quit only records.
+		main.get_opening().quit = func() -> void: quit_calls += 1
 	var puppy: DogController = main.get_puppy()
 	if puppy != null:
 		puppy.get_mover().step_time = STEP

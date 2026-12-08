@@ -128,3 +128,24 @@ make later tests fail oddly: read the first failure.
 - The gate's quiet bumps repeat while a key stays held against the door (one hint per approach, then the player bumps and steps back).
 - `HomeGates` and the goal line read the `GameState` autoload, so a test that wants a different state must set the autoload and restore it.
 - The movie-mode capture used a scratch probe that is not committed (see `visual-check.md`).
+
+## Final state after the art merge (T19 to T23)
+
+- **T19:** art #12 merged (`370aadd`) and `origin/main` was merged into the lane (only docs conflicted; both sides kept; art took D-074 and OQ-D27, OQ-D28, this lane's
+  D-083 to D-089, A-032 to A-036 and OQ-D29, OQ-D30 are unchanged). The generic E cue is art's and shows on the bowl, the hook and the first-meeting target (`test_cue_integration`).
+- **T20:** Credits opens art's `CreditsPanel` from the title and the pause menu (`OpeningFlow.open_credits(source)`), once, `PROCESS_MODE_ALWAYS` so it works over the paused game.
+- **T21:** the creation previews draw the actual sprites: `PlayerVisual` with an injected profile (the chosen tints) and the fur sheet from `DogVisual.resolve_entry`. The swatch remains only
+  as the fallback for a checkout without the import step.
+- **T22:** `OpeningFlow._attach_leash()` calls `Leash.attach()` when the `house.leash` dialogue ends and the leash really was collected (a Bool true; the check is type-safe, a String flag never
+  errors), before the goal check. The opening never writes the attached flag or clears `day1.has_leash` (a source scan test).
+- **T23:** the final keyboard-driven run (title, Credits, New Game, sprites, intro, pause, the meeting, bowl, leash, goal line, the gate, out the door) passes for every temperament with the leash
+  collected last and collected first: the goal plays exactly once and only after the attachment. Visual check: `visual-check.md` section 2.
+
+### Test runs: what "0 passed, 0 failed" was
+
+Several group runs earlier in the lane printed `0 passed, 0 failed` (exit 1). **Root cause, found and reproduced:** my own shell loops, `for grp in "tests/a tests/b"; do ... -- $grp`, under **zsh**, which does not
+split an unquoted variable into words, so the runner received one filter `"tests/a tests/b"` that matches no path. The runner already exits 1 for zero tests; it was never a Godot flake.
+A zero count is an invalid run, never a pass. `docs/features/opening-flow/verify_groups.py` runs each directory group with a real argument list and accepts it only if the exit is 0, nothing failed and
+**the passed count equals the number of `func test_` methods found in that group's files** (`python3 -I docs/features/opening-flow/verify_groups.py [group ...]`, about 3 minutes in all; the
+encounter group alone takes about 95 s of the 120 s alarm). Another observed case: a test that really quits the tree makes the runner exit 0 with no summary line (found in T23); `opening_env.gd`
+now replaces `quit` in every test, and the verifier would have flagged that run (no summary, count short).
