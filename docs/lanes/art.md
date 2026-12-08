@@ -686,3 +686,64 @@ the dog's cell centre) and was not needed.
 - Tests: `tests/art/test_dog_peek.gd` (9): the peek and what it leaves alone, the ease, the real trail after a walk down, Cooper, the cases
   that must not peek, the side, the bed nudge, and every fur's idle frame beside every person picture (players, Emma, Mrs. Wilson) at least
   70% uncovered (measured: the lowest is the beagle at 0.74, so the bar is 0.70).
+
+## T3–T5 (2026-12-08): Corgi, Beagle and Cooper (OQ-D25, D-141)
+
+- **Files:** `assets/dogs/{corgi_red,corgi_tricolor,beagle_tricolor,beagle_lemon,npc_cooper}_{walk,idle,happy,sleep,sit,uneasy}.png` (30 sheets, 16×16 frames,
+  rows down, left, right, up; walk 6, idle 8, happy 6, sleep 12, sit 6, uneasy 4; the right row is the left row mirrored), wired in
+  `assets/dogs/sheets.json` exactly like the Retriever (fur id or the lower-cased NPC name → six sheets). No `breeds.json` field (OQ-D12), no
+  new pose, no sprite-size change. The `dog_PLACEHOLDER_corgi_*`, `_beagle_*` and `_npc_cooper_*` files are deleted; only
+  `dog_PLACEHOLDER_fallback_*` remains, shown for an unknown fur or an unlisted NPC dog (OQ-D80).
+- **Drawn by script** (scratch generators in `~/dev/puppy-companion-art-work/art-completion/tools/`: `dogkit.py`, `build_breed.py`, `corgi.py`,
+  `beagle.py`, `cooper.py`) from a shared body plan per breed, so the pairs of furs share one mask and differ in colour only:
+  - **Corgi:** upright pointed ears, a long low body, short legs, a fox muzzle with a white blaze, white chest and feet, a stub tail. Red and
+    white (orange coat) and tricolor (a black coat with tan accents).
+  - **Beagle:** long hanging ears, a small square muzzle, a compact body on medium legs, an upright white-tipped tail. Tricolor (a black
+    saddle, tan head and ears) and lemon and white.
+  - **Cooper:** an adult, leggier dog, half-folded ears, a longer muzzle, a raised tail; dark brown, a white chest and feet.
+- **Checks:** the silhouette comparison of all breeds (`review/silhouettes_all.png`), the previews of every sheet, the surfaces check in the
+  running game (`review/gallery_5x5.png`: the four new furs and the Retriever beside the player on honey wood, the rug, grass, sidewalk and
+  road at 1×, enlarged for looking) and Cooper in the encounter test scene beside Emma (`review/enc3_f200_2x.png`, `enc4_f200_2x.png`). Every breed reads
+  at 16×16 on every surface; the dark Corgi and the black Beagle saddle are the least contrasted on the road and read by their outlines.
+- **Tests:** `tests/art/test_breed_sheets.gd` (8): all six poses exist at the contract size and are not empty; the right row mirrors the left; the
+  feet line of walk, idle, sit and uneasy; sleep is wider than tall and at most 11 rows; the two furs of a breed share one mask and differ
+  in colour; the silhouettes differ (idle and walk by at least 8% of the frame on every row between every pair of breeds and Cooper; sit by
+  5% on the side view; a curled sleeper by 3%, because a curled dog is a ball for every breed); the Corgi is long and low; leg rows rank
+  Corgi < Beagle ≤ Cooper. `test_dog_visual.gd`, `test_retriever_sheets.gd` and `test_credits_panel.gd` were updated for "only the fallback is a placeholder".
+- **Credits:** the five sheets are listed in `CREDITS.md` as original project art (no pack pixels); the Retriever stays Frakassets, modified;
+  the fallback stays the Frakassets Shiba recoloured, frames unchanged. `assets/credits/credits.txt` says so in "Changes:" and "Original art".
+
+## T6 (2026-12-08): the tables (OQ-D23, D-142)
+
+- The Kenney Indoor table pieces are plain tan blocks and the honey parquet is the same tan. `assets/props/prop_table_dining.png` (32×32) and
+  `prop_table_coffee.png` (16×32) are project-owned pictures with the Kenney table's outline and shadow tones, a lighter lit top with grain,
+  a cream runner with teal ends and a fruit bowl (dining), and a book and a mug (coffee, on the rug), in the sofa's teal and cream.
+- `ArtTileset.PROPS_CELLS` gained six cells (indices 10–15) and a `cell:X,Y` mode; `table`, `table_tr`, `table_bl`, `table_br`, `coffee_top` and
+  `coffee_bottom` now point into the props atlas. Logical ids, `TileVariants._table_piece`, cells, markers and solidity are unchanged
+  (`tests/art/test_tables.gd`, `test_props.gd`, `test_tile_variants.gd`). The Kenney Indoor sheet stays for counters, house plants and the
+  stand-in couch. Room captures at 2×: `review/room_100_2x.png` and `room_low_2x.png`.
+
+## T7 (2026-12-08): the 12×12 balloons (OQ-D24, D-143)
+
+- `assets/emotes/emote_{question,exclamation,dots3,heart,sleep,music}.png` are redrawn at 12×12 (same names; `emotes.json` ids unchanged): a white
+  balloon, a dark outline, a tail pointing down, a glyph in its own colour. `EmoteIcon.BALLOON_POS` is `(-6, -18)`: centred, tail tip 6 px above
+  the origin, as before. The `EmoteIcon` interface is unchanged. The Kenney Emotes credit is replaced by a project-art row.
+- Captured in the game beside the dog and the player (`review/balloons_in_game_3x.png`; at the 4× of a 1080p screen it is the same pixels):
+  the balloon is now about 0.75 of the dog's width instead of 1.3× and no longer reaches a person's head height.
+- **Stacked with a bubble:** a bubble placed on the dog (`UI.bubble`, bottom 11 px above the origin) overlaps the balloon, covers its body and
+  leaves the tail showing (it did with the 16×16 balloon too). Nothing in play puts a bubble on the puppy (the bubbles are NPC notices), so the
+  core `ui.gd` is untouched; if a dog bubble is ever added, the bubble should raise to clear the balloon (a core change for the owner of `ui.gd`).
+- Tests: `tests/art/test_emote_balloons.gd` (3): size, rounded body and tail, outline, glyph, distinct pictures, the position;
+  `test_dog_visual.gd` pins 12×12.
+
+## Interfaces published by art-completion
+
+| Interface | Where | Contract |
+|---|---|---|
+| `DogVisual.get_peek_offset() -> int` | `assets/actors/dog_visual.gd` | whole pixels the dog's picture is shifted sideways (0 at rest); the bubble anchor and `get_rect()` are not moved |
+| `DogVisual.get_covering_actor() -> Node2D` | same | the sibling actor whose picture covers the dog, else null |
+| `DogVisual.peek_enabled`, `peek_px` | same | switch and distance (default on, 12) |
+| `DogVisual.stands_in_front(other, actor, other_y, actor_y)`, `settled_position(node)` | same, static | the depth rule (lower on screen or higher `z_index`) and the cell-based position |
+| Dog sheets by fur id and `npc_cooper` | `assets/dogs/sheets.json` | six poses each; `fallback` four poses and a warning |
+| Balloon size and position | `assets/emotes/*.png`, `EmoteIcon.BALLOON_POS` | 12×12, `(-6, -18)` |
+| `ArtTileset.PROPS_CELLS` `cell:X,Y` mode | `assets/tiles/art_tileset.gd` | a 16 px cell of a larger prop; the tables are cells 10–15 |
