@@ -17,6 +17,10 @@
 ##           instance (setting the same one again adds nothing). They are not push_error'ed
 ##           again: NpcDB already did.
 ##
+## Memory wiring (npc-m3, D-112): _ready adds an NpcMemoryWiring child (scripts/npc/npc_memory_wiring.gd) that registers
+## the `npc` rules, fills the dialogue director's DB, records `met`, syncs the encounter to Emma's memory and sets her
+## "Hi again!" bubble. It is safe when this director is standalone or injected (see that header).
+##
 ## Signals: _enter_tree connects Events.scene_changed, _exit_tree disconnects it.
 ## _on_scene_changed(scene_id): acts only while get_router().is_transitioning() (SceneRouter emits
 ##   scene_changed during its own transition, after placing the player and before the fade-in),
@@ -77,6 +81,7 @@ const NpcDB := preload("res://scripts/npc/npc_db.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const GridPath := preload("res://scripts/npc/grid_path.gd")
 const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
+const NpcMemoryWiring := preload("res://scripts/npc/npc_memory_wiring.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NPC_SCENE_PATH: String = "res://scenes/actors/npc/npc.tscn"
@@ -98,6 +103,10 @@ var db: NpcDB = null:
 var _npcs: Array = []  # every NPC spawned (pruned of freed ones by get_npcs())
 var _errors: PackedStringArray = []
 var _forwarded_dbs: Dictionary[int, bool] = {}  # instance ids of the NpcDBs already forwarded
+
+
+func _ready() -> void:
+	NpcMemoryWiring.attach(self)  # npc-m3: the dialogue DB, `met`, the encounter's memory record, "Hi again!"
 
 
 func _enter_tree() -> void:

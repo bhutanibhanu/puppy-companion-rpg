@@ -13,7 +13,7 @@ code change. One commit per task, one progress line per task. Merge `origin/main
 - [x] T4 — `companion_keeper.gd` (the rollback repair, moved)
 - [x] T5 — Encounter side: use Emma's companion, delete the spawner and keeper, migrate tests
 - [x] T6 — S7 mapping and `sync` (`npc_encounter_memory.gd`)
-- [ ] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
+- [x] T7 — `NpcMemoryWiring`: dialogue DB, `met`, encounter signal, "Hi again!" bubble
 - [ ] T8 — Emma's dialogue file and content tests
 - [ ] T9 — AC-8 integration: keyboard-driven repeat meetings with Emma's routine running
 - [ ] T10 — Movie-mode capture and `visual-check.md`
@@ -107,7 +107,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN `encounter_completed` fires (or a neighborhood entry finds a completed, unrecorded encounter) the memory SHALL be synced once. WHEN the encounter is completed, one process frame after the scene change Emma's notice bubble SHALL be "Hi again!" (it wins over the silence); the first-meeting invitation never replays and the cooldown is unchanged.
   - WHEN the wiring, the encounter director or Main is freed, every connection the wiring made SHALL be disconnected.
 - **Tests:** each criterion, including a teardown connection check and no duplicates on re-entry.
-- **Status:** todo
+- **Status:** done
 
 ### T8 — Emma's dialogue file and content tests
 - **Goal:** Emma's approved memory-aware lines, with the full repeat conversation.
