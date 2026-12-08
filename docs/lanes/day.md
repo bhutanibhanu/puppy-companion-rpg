@@ -63,3 +63,26 @@ day-flow's own integration tests cover the re-entry with `day1.walk_finished` un
 ## Reads, never writes
 
 day-flow reads `GameState.encounters`, the flag `encounter.emma_cooper.tags`, NPC memory through `NpcMemory`, `walk.discovered.*`, `walk.arrived_park`, and its own stats snapshot. It never reads encounter internals. Its writes are `day1.walk_started`, `day1.outing_snapshot`, `day1.walk_finished`, `day1.play_seconds`, `leash.attached` through `Leash.detach()`, and the world phase through `WorldPhase`.
+
+## reflection-m2 (polish lane 5): published for home-actions (L4) and the coordinator
+
+Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229, A-140..A-144, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
+
+### Requested of home-actions: the completed-action facts the ending reads (proposal, OQ-D144; L4's own names win)
+
+The ending describes home preparation only from recorded facts and must not claim an action that was cancelled, blocked or only narrated. Today's flags (`day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `day1.played_with_puppy`, `day1.puppy_rested`) say the player took that action, not which option, and `day1.has_leash` means "collected" only (never "attached"). Please publish, written **only when the sequence completed** (a cancelled or blocked sequence writes nothing; a repeat writes nothing new; a flag with a value uses the existing `set_flag` + `value`):
+
+| Fact (proposed name) | Values | Lets the card say |
+|---|---|---|
+| `home.first_meeting.choice` | `kneel`, `call`, `space` | which way the player said hello |
+| `home.first_meeting.result` | L4's short ids (for example `came_over`) | what the puppy visibly did |
+| `home.fed.result` | `ate` | that it ate from the bowl |
+| `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | which toy, and that play happened |
+| `home.rest.result` | `rested` | that it rested |
+| `home.leash.result` | `clipped` | that the leash was clipped on (replaces "took the leash") |
+
+reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes whatever names L4 publishes. The lane closes only after this integration is verified with cancelled, blocked and repeated actions (design §6).
+
+### Contract changes (planned, additive, all inside the day lane; none in `scripts/core/`)
+
+Listed when built (design §5): `EndCard.set_pages(pages, options)` and signal `page_changed(index, count)`; `ReflectionRules.build_pages(...)` with `ReflectionRules.build` kept as a bounded four-line compatibility summary; `DayFlow` signal `end_card_pages_requested(title, pages)` (`show_card` and `end_card_requested` unchanged: a title and four lines); `DayData.LINES` becomes the twelve line ids and `LEGACY_LINES` names the four summary slots; the shape of `data/day/day.json`.
