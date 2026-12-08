@@ -172,3 +172,26 @@ func test_going_back_and_forward_again_never_draws_until_the_final_confirm() -> 
 	await env.press(KEY_ENTER)
 	assert_eq(calls, [3], "only the final confirm drew, once")
 	await env.free_all()
+
+
+## Found by the real-keyboard playthrough: arrow keys to the name row (each a key-down then a key-up through
+## Input.parse_input_event, the path a real keyboard takes) left the LineEdit focused but not editing, so typed
+## letters vanished. A test that only pushed key-downs to the viewport could not see it.
+func test_typing_works_after_arrow_key_navigation_to_the_name_row() -> void:
+	var env := Env.new()
+	var calls: Array = []
+	var screen: PuppyScreen = await _open(env, calls)
+	await env.press_real(KEY_DOWN)  # Fur
+	await env.press_real(KEY_DOWN)  # Name
+	assert_true(screen.is_name_active())
+	assert_true(screen.get_name_edit().is_editing(), "focus is also editing after arrow navigation")
+	await env.type_real("Waffles")
+	assert_eq(screen.get_name_edit().text, "Waffles", "the typed name arrived")
+	await env.press_real(KEY_DOWN)  # past the name row wraps to the first row
+	assert_eq(screen.get_row(), 0)
+	await env.press_real(KEY_UP)  # and Up from the first row wraps back to the name row
+	assert_true(screen.is_name_active())
+	assert_true(screen.get_name_edit().is_editing(), "still editing after wrapping back")
+	await env.type_real("x")
+	assert_eq(screen.get_name_edit().text, "Wafflesx", "typing still works after the wrap")
+	await env.free_all()

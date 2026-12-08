@@ -133,11 +133,39 @@ func key(keycode: Key) -> InputEventKey:
 	return event
 
 
-## One key press delivered the way a keyboard would (after a frame so the UI's same-frame guard has passed).
+## One key press delivered the way a keyboard does: the key DOWN, then (a frame later) the key UP. Both go through
+## `Viewport.push_input`. A key-down-only press hides a whole class of bugs (a key-up that reaches a focused
+## LineEdit ends its editing: found by the real-keyboard playthrough), so every press here has its release.
 func press(keycode: Key) -> void:
 	await frames(1)
 	tree().root.push_input(key(keycode))
 	await frames(1)
+	var up: InputEventKey = key(keycode)
+	up.pressed = false
+	tree().root.push_input(up)
+	await frames(1)
+
+
+## The same press, but through `Input.parse_input_event` (the path a real keyboard's events take, which also updates the
+## Input singleton's action state), with a few frames between down and up as a human's finger has.
+func press_real(keycode: Key, unicode: int = 0) -> void:
+	await frames(1)
+	var down: InputEventKey = key(keycode)
+	down.keycode = keycode
+	down.unicode = unicode
+	Input.parse_input_event(down)
+	await frames(2)
+	var up: InputEventKey = key(keycode)
+	up.keycode = keycode
+	up.pressed = false
+	Input.parse_input_event(up)
+	await frames(2)
+
+
+## Types `text` letter by letter with press_real (each character as its own key-down and key-up).
+func type_real(text: String) -> void:
+	for ch: String in text:
+		await press_real(ch.to_upper().unicode_at(0) as Key, ch.unicode_at(0))
 
 
 ## Holds the movement action until `done` is true or the budget runs out. The player polls it each frame.
@@ -235,6 +263,7 @@ func free_all() -> void:
 	_holds.clear()
 	if _inject.is_valid() and Events.scene_changed.is_connected(_inject):
 		Events.scene_changed.disconnect(_inject)
+	_inject = Callable()  # the lambda captured this Env: dropping it breaks the cycle that kept every Env (and this script) alive to exit
 	if is_instance_valid(main):
 		main.queue_free()
 	if is_instance_valid(router):

@@ -315,3 +315,21 @@ func test_quick_start_has_no_gate() -> void:
 	Input.action_release(&"move_down")
 	assert_true(left, "QUICK leaves freely, as before")
 	await env.free_all()
+
+
+## Found in the real-keyboard capture: the bottom dialogue box covered the player at the door. The player is now the
+## dialogue's `source`, so art's PD-1 anchor rule puts the box at the TOP while the player is in the lower half.
+func test_the_hint_box_is_at_the_top_so_it_never_covers_the_player_at_the_door() -> void:
+	var env := Env.new()
+	var log: Dictionary = await env.start_game(0)
+	assert_true(log["ok"])
+	_set_flags(true, false, false)
+	env.ui.top_anchor_enabled = true  # what the router does for a scene with house.zoom (tests set it directly, art's note)
+	await _to_above_door(env)
+	await _hold_down_frames(env, 6)
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()), "the hint opened")
+	assert_true(env.ui.get_dialogue_box().is_top_anchored(), "the box is at the top, off the player standing at the bottom")
+	assert_true(await env.finish_dialogue())
+	await _settle(env)
+	assert_false(env.ui.get_dialogue_box().is_top_anchored(), "and back at the bottom afterwards")
+	await env.free_all()

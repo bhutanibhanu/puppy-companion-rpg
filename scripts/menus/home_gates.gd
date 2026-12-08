@@ -120,7 +120,9 @@ func _run_block(serial: int, door_cell: Vector2i, missing: Array[String]) -> voi
 		_armed = false
 		var hint_id: String = HINT_MEET if HomeProgress.MEET in missing else HINT_ITEMS
 		hint_started.emit(hint_id)
-		await _ui().call("play_dialogue", hint_id, "", PackedStringArray(["Not quite ready to head out yet."]), hint_id, null)
+		# The player is the dialogue's `source`: in the 2x house the player stands in the lower half of the view, and then the
+		# UI puts the box at the TOP instead of covering them (art's PD-1 anchor rule).
+		await _ui().call("play_dialogue", hint_id, "", PackedStringArray(["Not quite ready to head out yet."]), hint_id, _player())
 		if serial != _serial:
 			return  # a scene change or the tree exit already released everything
 	await _step_back(door_cell, serial)
@@ -179,6 +181,11 @@ func _front_door_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	cells.assign(world.call("get_marker_cells", DOOR_MARKER))
 	return cells
+
+
+func _player() -> Node:
+	var r: Node = _router()
+	return r.call("get_player") if r != null else null
 
 
 func _router() -> Node:

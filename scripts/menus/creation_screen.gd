@@ -114,6 +114,7 @@ func set_active(value: bool) -> void:
 	if _name_edit != null:
 		if value and is_name_active():
 			_name_edit.grab_focus()
+			_name_edit.edit()
 		elif not value:
 			_name_edit.release_focus()
 
@@ -154,18 +155,24 @@ func _input_rows(event: InputEventKey) -> void:
 
 func _input_name(event: InputEventKey) -> void:
 	# Only Enter, Esc and the arrow keys: WASD and E are letters in a name.
+	# The RELEASE of each of these is consumed as well: a key-up reaching the focused LineEdit (typically the
+	# release of the arrow key that moved the focus here) makes it stop editing, and then typed letters are
+	# ignored (found by the real-keyboard playthrough; a key-down-only test could not see it).
 	var code: Key = event.physical_keycode
 	var is_enter: bool = code == KEY_ENTER or code == KEY_KP_ENTER
 	var is_esc: bool = code == KEY_ESCAPE
 	var is_up: bool = code == KEY_UP
-	if not (is_enter or is_esc or is_up):
+	var is_down: bool = code == KEY_DOWN
+	if not (is_enter or is_esc or is_up or is_down):
 		return
 	get_viewport().set_input_as_handled()
 	if event.echo or not event.pressed:
 		return
 	if is_enter:
 		_submit_name()
-	elif is_esc or is_up:
+	elif is_down:
+		_go_to_row(0)  # the rows wrap: past the name row comes the first row
+	else:
 		_go_to_row(_rows.size() - 1 if not _rows.is_empty() else 0)
 
 
@@ -190,6 +197,7 @@ func _go_to_row(row: int) -> void:
 	_refresh()
 	if is_name_active():
 		_name_edit.grab_focus()
+		_name_edit.edit()  # focus alone is not editing: without this a keyboard-navigated field ignores typing
 		_name_edit.caret_column = _name_edit.text.length()
 	else:
 		_name_edit.release_focus()

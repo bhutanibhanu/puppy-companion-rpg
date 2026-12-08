@@ -284,7 +284,7 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 		game_started.emit(false)
 		return
 	_place_and_hold_puppy()
-	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", null)
+	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", _player())
 	if not is_inside_tree():
 		return  # Main was freed during the intro: the world, the dog and this flow are gone, nothing to hand back
 	_release_opening_lock()
@@ -369,7 +369,7 @@ func _check_goal() -> void:
 	var can_play: bool = is_inside_tree() and not bool(_ui().call("is_dialogue_open"))
 	if can_play:
 		GameState.set_flag(HomeProgress.GOAL_GIVEN_FLAG, true)
-		await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", null)
+		await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", _player())
 	_release_goal_lock()
 
 
@@ -404,6 +404,12 @@ func _end_meeting(release_hold: bool = true) -> void:
 
 func _router() -> Node:
 	return router if router != null else SceneRouter
+
+
+## The player node: the `source` of the opening's own dialogues, so art's anchor rule keeps the box off them.
+func _player() -> Node:
+	var r: Node = _router()
+	return r.call("get_player") if r != null else null
 
 
 func _ui() -> Node:
