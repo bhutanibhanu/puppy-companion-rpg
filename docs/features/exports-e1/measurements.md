@@ -379,3 +379,9 @@ Targeted re-verification of fix round 1 and the E2 additions (the Sonnet verifie
 before this fix, so where they say "byte-identical" they mean the sizes matched; **the chain was re-run after the fix** (section "E2, re-run after fix round 2").
 Also fixed from the two reviews: the Web server start check confirms our own process is still alive (`kill -0`) and `curl` has timeouts; the source file list must have more than 50 entries (a wrong working directory cannot shrink the check); the closing "NOT COVERED" line no longer says
 real art is untested; stale "11 tests", "E2 pending" and "contract change" wording in DEV_STATUS, D-095 and `exports.md`.
+
+### E2, re-run after fix round 2 (2026-12-07)
+
+`docs/workflow/export-check.sh` from a fresh clone of the committed branch at `b6b5a55` (integrated with art PR #12; development builds): **`PASS`, 186 s**, with the SHA-256 comparison. Suite 1931 passed in four groups (`tests/puppy/` 487, `tests/encounter/` 420 at 96 s, `tests/npc/` 400,
+core/art/dialogue/world/integration 624), boot smoke 2 s, four exports, probes on both packs (`MODE pack`, 168 files, 226 source runtime files present, **json and txt SHA-256-identical**, `LOADER`, `SCENE` and `ART` lines identical to the source tree), Web files fetched (HTTP 200, sizes equal, `application/wasm`),
+the exported macOS app boots headless in release and debug (0 `ERROR` lines), and the scripted play check passes in the exported release build. The results above for pack contents, art loading and the visible checks still hold: the builds are produced by the same code and the same data.
