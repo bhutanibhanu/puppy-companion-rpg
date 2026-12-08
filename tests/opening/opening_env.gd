@@ -15,6 +15,7 @@ const PlayerScene := preload("res://scenes/actors/player/player.tscn")
 const PlayerController := preload("res://scripts/core/player_controller.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const Interactable := preload("res://scripts/core/interactable.gd")
+const GridPath := preload("res://scripts/npc/grid_path.gd")
 
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -157,6 +158,53 @@ func facing() -> Vector2i:
 
 func scene_id() -> String:
 	return router.get_current_scene_id()
+
+
+## Presses E on whatever the player faces and plays the dialogue it opens to its end, picking option `choice`
+## (1 to 4) whenever a menu opens. Returns every line shown, in order ([] if E opened nothing).
+func talk(choice: int = 1) -> PackedStringArray:
+	var shown: PackedStringArray = []
+	await press(KEY_E)
+	var guard: int = 0
+	while (ui.is_dialogue_open() or ui.is_choice_open()) and guard < 24:
+		var line: Dictionary = ui.get_current_line()
+		if not line.is_empty() and (shown.is_empty() or shown[shown.size() - 1] != str(line.get("text"))):
+			shown.append(str(line.get("text")))
+		if ui.is_choice_open():
+			await press([KEY_1, KEY_2, KEY_3, KEY_4][choice - 1])
+		else:
+			await press(KEY_E)
+		guard += 1
+	await frames(2)
+	return shown
+
+
+## Walks the player to `target` over real held keys along a shortest path that avoids the door cells
+## (unless the target is one). The puppy may be in the way: the player swaps with a following puppy.
+## Returns true when the player stands on `target`.
+func walk_to(target: Vector2i) -> bool:
+	var world: Node = router.get_world()
+	var grid: Object = world.call("get_grid")
+	var avoid: Array[Vector2i] = DogController.door_cells(world)
+	var path: Array[Vector2i] = GridPath.find_path(grid, player_cell(), target, avoid)
+	for cell: Vector2i in path:
+		var step: Vector2i = cell - player_cell()
+		var action: StringName = &"move_up" if step == Vector2i.UP else (&"move_down" if step == Vector2i.DOWN \
+				else (&"move_left" if step == Vector2i.LEFT else &"move_right"))
+		var reached: bool = await hold(action, func() -> bool: return player_cell() == cell)
+		if not reached:
+			return false
+	return player_cell() == target
+
+
+## Turns the player toward `dir` without stepping (the target must be solid or occupied).
+func turn_toward(dir: Vector2i) -> void:
+	var action: StringName = &"move_up" if dir == Vector2i.UP else (&"move_down" if dir == Vector2i.DOWN \
+			else (&"move_left" if dir == Vector2i.LEFT else &"move_right"))
+	Input.action_press(action)
+	await frames(4)
+	Input.action_release(action)
+	await wait_until(func() -> bool: return not player.get_mover().is_moving())
 
 
 ## Presses E until the dialogue closes (bounded). Returns true if it closed.

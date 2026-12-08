@@ -33,7 +33,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T14 — `HomeProgress` and the outing-goal line
 - [x] T15 — Door gate with real held movement
 - [x] T16 — Pause menu (Resume, Credits seam, Quit)
-- [ ] T17 — Feeding guard, the full-flow test and the visual check
+- [x] T17 — Feeding guard, the full-flow test and the visual check
 - [ ] T18 — Lane notes, contract docs and sync docs
 - [ ] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [ ] T20 — Credits entries (title and pause)
@@ -252,7 +252,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A movie-mode capture (`--write-movie`, probe `SceneTree` script, `--max-fps`) SHALL be taken of the title, both creation screens, the intro, the first meeting, the bowl, the leash, the door hint and the step outside; findings (including the longest 12-character names in the dialogue panel, the puppy's visibility, and any following puppy that stands on the cell above a walking player) are written in `visual-check.md`. Findings that belong to art or to Emma are relayed in `docs/lanes/opening.md` "For art", with no fix here.
   - No Godot process SHALL be left running.
 - **Tests:** the first bullet, as an integration test.
-- **Status:** todo
+- **Status:** done (3 flow tests (129 opening total, stable x2), visual-check.md section 1; preliminary: T23 repeats it on the integrated build)
 
 ### T18 — Lane notes, contract docs and sync docs
 - **Goal:** Everything another lane or the planning chat needs is on this branch.
