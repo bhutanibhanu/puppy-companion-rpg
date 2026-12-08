@@ -1,7 +1,7 @@
 # Credits
 
 Every art file under `assets/` is listed here with its author, source, licence, version, files and changes
-(`tests/art/test_assets_credits.gd` checks it in both directions; it skips the `.import` and `.uid` files Godot writes, the audio lane's `assets/audio/` and the generated `assets/tiles/placeholder_tiles.png`).
+(`tests/art/test_assets_credits.gd` checks it in both directions; it skips the `.import` and `.uid` files Godot writes, the audio lane's `assets/audio/` (checked in both directions by `tests/audio/test_audio_credits.gd`) and the generated `assets/tiles/placeholder_tiles.png`).
 The in-game Credits panel (art-pass-1, PR 2) shows `assets/credits/credits.txt`, which says the same as this file; `tests/art/test_credits_panel.gd` fails if the two disagree on the CC BY group or the changes line. Art package v1.1 (approved 2026-11-16)
 holds the original sources and sourcing notes; they stay outside this repository.
 
@@ -129,3 +129,26 @@ These are listed so that every file under `assets/` has a row. They contain no t
 | Bunny, white, frame description (JSON) | Frakassets | https://frakassets.itch.io/free-pets-pack | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ | Free Pets Pack, art package v1.1 `source/frakassets/critters/` | `assets/discoveries/bunny-white_16px_scroller.json` | None (unmodified, byte for byte) | Credits panel (T17) |
 
 These are the discovery animals drawn by the world lane (world-m2). Only these five of the pack's nine critters are imported.
+
+## Audio (`assets/audio/`, audio-m1)
+
+Fifteen files, all **CC0 1.0** (credit not required, given anyway). Each OGG is the author's file **unchanged** (the bytes are identical to the download; only the file name is changed to the id the game uses).
+Licences were read on the source page and in the pack's own `License.txt` on 2026-12-08. `tests/audio/test_audio_credits.gd` checks this section in both directions (every file under `assets/audio/` has a row, every row names a file that exists) and that the Credits panel text names each author.
+
+| Asset | Author | Source | Licence | Version | Files | Changes | Credited in game |
+|---|---|---|---|---|---|---|---|
+| Music, home loop (acoustic guitar, bass, mallet, wind; 108 bpm) | MintoDog | https://opengameart.org/content/cozy-puzzle-in-game-3 | CC0 1.0 (credit not required, given anyway), https://creativecommons.org/publicdomain/zero/1.0/ | "Cozy Puzzle In-Game 3", `cozy_puzzle_in-game_3_bpm108.ogg`, posted 2026-03-26 | `assets/audio/music/home_loop.ogg` | none (unmodified); renamed only | Credits panel |
+| Music, outside loop (saxophone, flute, mallets, bossa nova; 118 bpm) | MintoDog | https://opengameart.org/content/cozy-puzzle-in-game-1 | CC0 1.0 (credit not required, given anyway), https://creativecommons.org/publicdomain/zero/1.0/ | "Cozy Puzzle In-Game 1", `cozy_puzzle_in-game_1_bpm118.ogg`, posted 2026-02-05 | `assets/audio/music/outside_loop.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, menu cursor move | Kenney (Kenney Vleugels, www.kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 (credit not required, given anyway) | Interface Sounds 1.0, `select_001.ogg` | `assets/audio/sfx/menu_move.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, menu choice | Kenney | https://kenney.nl/assets/interface-sounds | CC0 1.0 | Interface Sounds 1.0, `confirmation_001.ogg` | `assets/audio/sfx/menu_confirm.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, menu back | Kenney | https://kenney.nl/assets/interface-sounds | CC0 1.0 | Interface Sounds 1.0, `back_001.ogg` | `assets/audio/sfx/menu_back.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, interact (E) | Kenney | https://kenney.nl/assets/interface-sounds | CC0 1.0 | Interface Sounds 1.0, `click_001.ogg` | `assets/audio/sfx/interact.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, small positive cue | Kenney | https://kenney.nl/assets/interface-sounds | CC0 1.0 | Interface Sounds 1.0, `pluck_001.ogg` | `assets/audio/sfx/good.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, encounter ended (neutral) | Kenney | https://kenney.nl/assets/interface-sounds | CC0 1.0 | Interface Sounds 1.0, `bong_001.ogg` | `assets/audio/sfx/encounter_done.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, door | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `impactWood_medium_002.ogg` | `assets/audio/sfx/door.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on wood, variant 0 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_wood_000.ogg` | `assets/audio/sfx/step_wood_0.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on wood, variant 1 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_wood_001.ogg` | `assets/audio/sfx/step_wood_1.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on wood, variant 2 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_wood_002.ogg` | `assets/audio/sfx/step_wood_2.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on grass, variant 0 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_grass_000.ogg` | `assets/audio/sfx/step_grass_0.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on grass, variant 1 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_grass_001.ogg` | `assets/audio/sfx/step_grass_1.ogg` | none (unmodified); renamed only | Credits panel |
+| Sound, footstep on grass, variant 2 | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 | Impact Sounds 1.0, `footstep_grass_002.ogg` | `assets/audio/sfx/step_grass_2.ogg` | none (unmodified); renamed only | Credits panel |

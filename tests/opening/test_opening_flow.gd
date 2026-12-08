@@ -135,14 +135,16 @@ func _final_run(pick: int, leash_first: bool) -> void:
 		picks.append(count)
 		return pick
 	await env.frames(1)
-	# Credits from the title and back.
+	# Credits from the title and back (Continue is skipped, then Settings).
+	await env.press(KEY_DOWN)
 	await env.press(KEY_DOWN)
 	await env.press(KEY_ENTER)
 	assert_true(opening.get_credits_panel() != null and opening.get_credits_panel().is_open(), "%s: Credits opens from the title" % label)
 	await env.press(KEY_ESCAPE)
 	assert_true(opening.get_credits_panel() == null, "%s: and closes" % label)
 	# New Game: the character screen (real sprite), a different clothing color, then the puppy screen (real sprite).
-	await env.press(KEY_UP)  # Credits -> New Game (Continue is skipped)
+	await env.press(KEY_UP)  # Credits -> Settings
+	await env.press(KEY_UP)  # Settings -> New Game (Continue is skipped)
 	assert_eq(opening.get_title().list.get_current_id(), "new_game", "%s: the cursor is on New Game" % label)
 	await env.press(KEY_ENTER)
 	var character: Node = opening.get_character_screen()
@@ -178,12 +180,14 @@ func _final_run(pick: int, leash_first: bool) -> void:
 	await env.press(KEY_ESCAPE)
 	assert_true(opening.get_pause_menu().is_open() and env.tree().paused, "%s: paused" % label)
 	assert_false(dog.can_process(), "%s: the puppy is frozen while paused" % label)
-	await env.press(KEY_DOWN)
+	await env.press(KEY_DOWN)  # Settings
+	await env.press(KEY_DOWN)  # Credits
 	await env.press(KEY_ENTER)  # Credits over the pause menu
 	assert_true(opening.get_credits_panel() != null, "%s: Credits from the pause menu" % label)
 	await env.press(KEY_ESCAPE)
-	await env.press(KEY_UP)
-	await env.press(KEY_ENTER)  # Resume
+	await env.press(KEY_UP)  # Settings
+	await env.press(KEY_UP)  # Resume
+	await env.press(KEY_ENTER)
 	assert_false(env.tree().paused, "%s: resumed" % label)
 	assert_true(dog.can_process())
 	assert_true(await env.walk_to(Vector2i(7, 5)))

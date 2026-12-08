@@ -2,7 +2,7 @@
 
 ## Round 2 (fix 6097e95, targeted)
 - Codex re-read only the fix diff: Blockers none, Non-blocking none, **SHIP**.
-- Tests after the fix: puppy 487, encounter 412, npc 496, core and the rest 783, all 0 failed; boot smoke exit 0, 0 ERROR lines.
+- Tests after the fix: puppy 487, encounter 412, npc 496, core and the rest 916 (with audio), all 0 failed; boot smoke exit 0, 0 ERROR lines.
 - Export check (fresh clone of the branch before the fix; the fix touches only `npc_memory_wiring.gd` and its test): PASS, 245 s.
 
 ## Round 1 (whole lane diff, both reviewers in parallel)

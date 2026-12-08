@@ -1,7 +1,7 @@
-## TitleScreen (opening-flow T6): New Game, Continue (greyed), Credits, Quit. Keyboard only
-## (MenuList). No Settings entry (owner amendment at checkpoint 1: it would have no functional option;
-## audio-m1 adds it with the volume sliders as a listed change). Continue stays disabled: saving and
-## Continue are deferred for this build (spec 07 §1).
+## TitleScreen (opening-flow T6): New Game, Continue (greyed), Settings, Credits, Quit. Keyboard only
+## (MenuList). Settings (audio-m1 T9, the listed change of OQ-D30) opens the volume sliders through
+## `OpeningFlow.open_settings`. Continue stays disabled: saving and Continue are deferred for this
+## build (spec 07 §1).
 ## A full-rect Control: a dark backdrop and a centered column with the working title and the list. It
 ## sizes itself by anchors and containers, so it follows the viewport (D-037), never a fixed 480x270.
 ## Reference it as `const TitleScreen := preload("res://scripts/menus/title_screen.gd")` (D-017).
@@ -12,12 +12,14 @@ const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 
 const ID_NEW: String = "new_game"
 const ID_CONTINUE: String = "continue"
+const ID_SETTINGS: String = "settings"
 const ID_CREDITS: String = "credits"
 const ID_QUIT: String = "quit"
 ## The project's working title (spec 01: temporary).
 const TITLE_TEXT: String = "Puppy Companion RPG"
 
 signal new_game_chosen
+signal settings_chosen
 signal credits_chosen
 signal quit_chosen
 
@@ -56,6 +58,7 @@ func _init() -> void:
 	var items: Array[Dictionary] = [
 		{"id": ID_NEW, "label": "New Game", "enabled": true},
 		{"id": ID_CONTINUE, "label": "Continue", "enabled": false},
+		{"id": ID_SETTINGS, "label": "Settings", "enabled": true},
 		{"id": ID_CREDITS, "label": "Credits", "enabled": true},
 		{"id": ID_QUIT, "label": "Quit", "enabled": true},
 	]
@@ -72,6 +75,8 @@ func _on_chosen(id: String) -> void:
 	match id:
 		ID_NEW:
 			new_game_chosen.emit()
+		ID_SETTINGS:
+			settings_chosen.emit()
 		ID_CREDITS:
 			credits_chosen.emit()
 		ID_QUIT:
