@@ -425,6 +425,33 @@ Interfaces to keep: main.gd's `_ready()` boot order (`WindowFit.fit`, `_install_
 I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline opening-flow.
 ```
 
+## 2026-12-08 opening prompts: npc-m3 and audio-m1
+
+Both unblocked on `main` at `1d350fa` (npc-m3: encounter and npc-m2 merged; audio-m1: assets and buses now, the volume sliders last, after opening-flow's menus merge). Start from the main
+checkout (`git pull --ff-only origin main` first); `/pipeline <slug>` creates the lane's worktree. Standard checkpoints: the owner approves `design.md`, then `progress.md`, then reviews and merges the PR.
+Run the test suite in the bounded groups from CLAUDE.md. Put new tests in the lane's own `tests/<lane>/` (the encounter group is already near the alarm).
+
+### npc-m3 (npc lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: npc-m3 (npc lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline npc-m3: it creates ../puppy-companion-rpg-npc-m3 on feat/npc-m3. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #7, §4 "NPC memory" and "Emma & Cooper integration", §0, AC-8), specs 06, 07, 08, 09, 10, 03 (§5, §9–§12, §14) and 02 (§8–§11), docs/workflow/lanes.md §11 (S4, S6, S7, S9), docs/GAME_DESIGN.md, docs/lanes/npc.md ("npc-m2 published API" and "For npc-m3"), docs/lanes/encounter.md (what you inherit: the temporary Cooper spawner, CooperKeeper, the talk override, the 13 tags) and dialogue.md. Start design.md with the plan alignment line and repeat it in the PR.
+Scope: (1) S6, Cooper permanent: Emma's data/npcs/emma.json gets a companion dog, the NpcDirector spawns and binds him, her actor exposes him, and you delete the encounter's temporary spawner and CooperKeeper as a listed change to encounter paths while keeping the rollback repair they provide. Cooper stays the labelled 16x16 placeholder (spec 05 D2); his routine is following Emma. (2) S7, outcome to memory: map the encounter outcome and the S9 tags into Emma's memory record through npc-m2's API (tone suggestion in npc.md and encounter.md; DECLINED is calm and never a concern). (3) Production dialogue wiring: register the `npc` condition and `npc_event` effect (scripts/npc/npc_dialogue_rules.gd) on the real DialogueRules, record `met` when an ordinary production conversation ends, and write Emma's first memory-aware lines including the repeat meeting (OQ-D27, replacing the placeholder "Lovely day for a walk"). Handcrafted wording; I review it in the PR.
+Keep: the encounter's control and talk-override API, Emma's 0.30 s pace and notice radius 2, the 8 s cooldown from the greeting bubble, and D-074 (a completed encounter silences the invitation bubble; a short "Hi again" bubble is one set_notice_bubble call once the wording exists). You do not write the world phase (day-flow does, through WorldPhase) and you do not touch the puppy's temperament or stats.
+PD-2: the only cut still available is item 4, Emma's repeat meeting reduced to one line. If the schedule looks tight, propose it in design.md; do not trim silently. opening-flow (PR #15) is finishing: do not edit menus, main.gd's boot or the leash; merge main at every phase boundary.
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline npc-m3.
+```
+
+### audio-m1 (audio lane)
+
+```
+This chat implements one lane of Puppy Companion RPG: audio-m1 (audio lane). We're in the main checkout ~/dev/puppy-companion-rpg on main. Run git pull --ff-only origin main, then /pipeline audio-m1: it creates ../puppy-companion-rpg-audio-m1 on feat/audio-m1. Switch into it, run the import step once (CLAUDE.md Commands), and never write lane files in the main checkout.
+Before scoping, read CLAUDE.md and everything docs/mvp-plan.md §11 lists: the whole plan (your row §7 #11, §4 "Audio", §6 "Audio", §0, AC-12 and AC-13), specs 06 (§2), 07, 08, 09, 10, docs/workflow/lanes.md (the audio row and §6), docs/workflow/exports.md, docs/lanes/art.md (the import step and CREDITS conventions) and docs/GAME_DESIGN.md. Start design.md with the plan alignment line and repeat it in the PR.
+Scope: two music loops (home, outside), about 8–10 sound effects, separate Music and SFX buses (default_bus_layout.tres), and volume sliders in Settings and the Esc pause menu. Free assets only: CC0, or CC BY credited in CREDITS.md (a row for every file; the Credits panel text must stay true: a credits cross-check test exists). Pick one or two packs, verify each licence on its source page, and ask me before any download that needs a browser flow (never scripted itch.io requests; delete <repo>/.playwright-mcp/ afterwards). No fifth autoload (D-004): the player node is installed under Main through a listed main.gd change.
+Order: assets, buses and the player node first; the volume sliders LAST, once opening-flow's menus (PR #15) are merged and you have merged main (the sliders go in its Settings and pause menu as a listed change). Exports: file types the game reads at runtime must be in include_filter in export_presets.cfg (tests/core/test_export_presets.gd pins it), and the Web build is single-threaded: check that audio plays there with docs/workflow/export-check.sh before you ship.
+I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline audio-m1.
+```
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the
