@@ -67,6 +67,13 @@
 ## (spec 03 §6 off-screen repositioning; no routine memory across scenes in M1, A-017). The
 ## director never frees an NPC except after a failed place_on.
 ##
+## Conversation gate (npc-m5 T3, D-191; published in docs/lanes/npc.md): the director owns one NpcConversationGate
+## (get_conversation_gate()), created with itself, reading this director's `ui` (set whenever `ui` is set) and its live NPCs. Every spawned NPC gets it
+## (`npc.gate`). _process ticks it once per frame (it never grants anything; NPCs claim at their own greeting instant). It is refreshed
+## synchronously on Events.dialogue_started and Events.input_lock_changed(true) (the edge hushes every non-speaker's showing greeting bubble through
+## NpcActor.hush), and reset() on every one of this router's scene swaps (a new world starts with no holds, no spent approaches, no grace), when its parent
+## (Main) emits `returned_to_title` (a fresh session never inherits a hold, a spent approach or grace), and when the director leaves the tree. The director frees nothing because of the gate, and disconnects every connection it made on exit.
+##
 ## Queries:
 ##   get_npcs() -> Array        the live NPCs this director spawned (freed or queued-for-deletion
 ##                              ones dropped), in spawn order.
@@ -82,6 +89,7 @@ const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const GridPath := preload("res://scripts/npc/grid_path.gd")
 const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
 const NpcMemoryWiring := preload("res://scripts/npc/npc_memory_wiring.gd")
+const NpcConversationGate := preload("res://scripts/npc/npc_conversation_gate.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NPC_SCENE_PATH: String = "res://scenes/actors/npc/npc.tscn"
@@ -91,8 +99,11 @@ const FACINGS: Dictionary[String, Vector2i] = {
 
 ## The SceneRouter to follow (null = the `SceneRouter` autoload).
 var router: Node = null
-## The UI facade for every spawned NPC (null = each NPC uses the `UI` autoload).
-var ui: Node = null
+## The UI facade for every spawned NPC (null = each NPC uses the `UI` autoload). The conversation gate reads the same one.
+var ui: Node = null:
+	set(value):
+		ui = value
+		_gate.set_ui(value)
 ## The NPC data (null = NpcDB.load_default() on first use). Setting it forwards the new db's
 ## load errors into get_errors(), once per NpcDB instance.
 var db: NpcDB = null:
@@ -100,23 +111,53 @@ var db: NpcDB = null:
 		db = value
 		_forward_db_errors(value)
 
+var _gate: NpcConversationGate = NpcConversationGate.new()
 var _npcs: Array = []  # every NPC spawned (pruned of freed ones by get_npcs())
 var _errors: PackedStringArray = []
 var _forwarded_dbs: Dictionary[int, bool] = {}  # instance ids of the NpcDBs already forwarded
 
 
+func _init() -> void:
+	_gate.setup(null, Callable(self, "get_npcs"))
+	_gate.conversation_began.connect(_hush_all)
+
+
+func _process(delta: float) -> void:
+	_gate.tick(delta)
+
+
+## The conversation gate (see the header). Never null.
+func get_conversation_gate() -> NpcConversationGate:
+	return _gate
+
+
 func _ready() -> void:
+	var host: Node = get_parent()
+	if host != null and host.has_signal("returned_to_title") and not host.is_connected("returned_to_title", _on_returned_to_title):
+		host.connect("returned_to_title", _on_returned_to_title)
 	NpcMemoryWiring.attach(self)  # npc-m3: the dialogue DB, `met`, the encounter's memory record, "Hi again!"
 
 
 func _enter_tree() -> void:
 	if not Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.connect(_on_scene_changed)
+	if not Events.dialogue_started.is_connected(_on_dialogue_started):
+		Events.dialogue_started.connect(_on_dialogue_started)
+	if not Events.input_lock_changed.is_connected(_on_input_lock_changed):
+		Events.input_lock_changed.connect(_on_input_lock_changed)
 
 
 func _exit_tree() -> void:
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
+	if Events.dialogue_started.is_connected(_on_dialogue_started):
+		Events.dialogue_started.disconnect(_on_dialogue_started)
+	if Events.input_lock_changed.is_connected(_on_input_lock_changed):
+		Events.input_lock_changed.disconnect(_on_input_lock_changed)
+	var host: Node = get_parent()
+	if host != null and host.has_signal("returned_to_title") and host.is_connected("returned_to_title", _on_returned_to_title):
+		host.disconnect("returned_to_title", _on_returned_to_title)
+	_gate.reset()
 
 
 ## The router in use: the injected one, else the `SceneRouter` autoload.
@@ -135,7 +176,27 @@ func _on_scene_changed(scene_id: String) -> void:
 	var r: Node = get_router()
 	if not r.call("is_transitioning"):
 		return  # another router's swap
+	_gate.reset()  # a new world: no stale holds, spent approaches or grace
 	spawn_for(scene_id, r.call("get_world"))
+
+
+func _on_returned_to_title() -> void:
+	_gate.reset()
+
+
+func _on_dialogue_started(_dialogue_id: String) -> void:
+	_gate.refresh()
+
+
+func _on_input_lock_changed(locked: bool) -> void:
+	if locked:
+		_gate.refresh()
+
+
+## A conversation began: every non-speaker's showing greeting is hushed (NpcActor.hush; the speaker is never touched).
+func _hush_all() -> void:
+	for npc: Variant in get_npcs():
+		npc.call("hush")
 
 
 ## Spawns the NPCs of `scene_id` into `world` (see the header). Returns the ones spawned now.
@@ -172,6 +233,7 @@ func spawn_for(scene_id: String, world: Node) -> Array:
 		var npc: NpcActor = (load(NPC_SCENE_PATH) as PackedScene).instantiate() as NpcActor
 		npc.configure(def, waypoints, avoid, start_index)
 		npc.ui = ui
+		npc.gate = _gate
 		actors.add_child(npc)
 		if not npc.place_on(grid, cell, facing):
 			actors.remove_child(npc)

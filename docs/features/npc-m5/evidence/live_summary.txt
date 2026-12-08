@@ -1,0 +1,6 @@
+samples 433 from t=1 to t=433
+samples with the player parked 432
+emma distinct cells 66 rows 12..23 sampled-second moves 333 of 431 (77%) longest same cell 5 s
+wilson distinct cells 37 rows 6..9 sampled-second moves 258 of 431 (60%) longest same cell 4 s
+closest Emma-Wilson (Manhattan, sampled each second): 4
+gate phases seen: [0]

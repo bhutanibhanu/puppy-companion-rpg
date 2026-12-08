@@ -157,7 +157,7 @@ func test_emmas_route_legs_have_the_same_length_with_and_without_the_props() -> 
 	var avoid: Array[Vector2i] = NpcActor.reserved_cells(world)
 	var names: Array[String] = _route_names()
 	var cells: Array[Vector2i] = _route_cells(world)
-	assert_eq(cells.size(), 5, "Emma's route has five stops")
+	assert_eq(cells.size(), 8, "Emma's route has eight stops")
 	for i in cells.size():
 		var leg: String = "%s -> %s" % [names[i], names[(i + 1) % cells.size()]]
 		var a: Vector2i = cells[i]

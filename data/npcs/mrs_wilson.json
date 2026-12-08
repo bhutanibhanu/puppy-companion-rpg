@@ -1,6 +1,6 @@
 {
 	"_provisional": true,
-	"_note": "Mrs. Wilson, the friendly neighbor with no dog (npc-m4, design §2 and §6; spec 03 §2, §9). Her conversation is data/npcs/dialogue/mrs_wilson.json (dialogue id npc.mrs_wilson); `lines` is only the fallback if that dialogue fails to load. Her petting scene's rules are data/npcs/petting/mrs_wilson.json. Her art is assets/characters/npc_mrs_wilson_* (art T14, mapped by this id). Route reduced to the street map's two markers near her house (D-162): watering the porch plants, then a short walk to the sidewalk by the park gate and back; there is no porch marker for the 'sitting on the porch' step (OQ-D100). Bubbles, pace and routine numbers are provisional (A-016, A-021, A-104). The repeat bubble is applied once her petting scene is completed (D-161).",
+	"_note": "Mrs. Wilson, the friendly neighbor with no dog (npc-m4, design §2 and §6; spec 03 §2, §9). Her conversation is data/npcs/dialogue/mrs_wilson.json (dialogue id npc.mrs_wilson); `lines` is only the fallback if that dialogue fails to load. Her petting scene's rules are data/npcs/petting/mrs_wilson.json. Her art is assets/characters/npc_mrs_wilson_* (art T14, mapped by this id). Route (npc-m5, D-190, replacing the two-stop route of D-162): the NORTH side of the street. She potters between her porch plants and the front yard four times (the stops repeat on purpose: the house-to-park walk passes right by that corner, and the T5 meeting scenarios found her on the east walk too often when each stop came once), then walks along the north sidewalk to the flower beds in the side yard and back; she no longer goes to the park gate (Emma owns the south side). There is no porch marker for the 'sitting on the porch' step (OQ-D100). Bubbles, pace and routine numbers are provisional (A-016, A-021, A-104). The repeat bubble is applied once her petting scene is completed (D-161).",
 	"id": "mrs_wilson",
 	"name": "Mrs. Wilson",
 	"scene": "neighborhood",
@@ -11,8 +11,16 @@
 	"repeat_notice_bubble": "Hello again, you two!",
 	"step_time_s": 0.30,
 	"route": [
-		{"marker": "waypoint:porch_plants", "wait_s": 6.0, "activity": "stand", "face": "up"},
-		{"marker": "waypoint:sidewalk_park", "wait_s": 4.0, "activity": "look_around"}
+		{"marker": "waypoint:porch_plants", "wait_s": 3.0, "activity": "stand", "face": "up"},
+		{"marker": "waypoint:front_yard", "wait_s": 3.0, "activity": "look_around"},
+		{"marker": "waypoint:porch_plants", "wait_s": 3.0, "activity": "stand", "face": "up"},
+		{"marker": "waypoint:front_yard", "wait_s": 3.0, "activity": "look_around"},
+		{"marker": "waypoint:porch_plants", "wait_s": 3.0, "activity": "stand", "face": "up"},
+		{"marker": "waypoint:front_yard", "wait_s": 3.0, "activity": "look_around"},
+		{"marker": "waypoint:porch_plants", "wait_s": 3.0, "activity": "stand", "face": "up"},
+		{"marker": "waypoint:front_yard", "wait_s": 3.0, "activity": "look_around"},
+		{"marker": "waypoint:north_sidewalk", "wait_s": 2.0, "activity": "look_around"},
+		{"marker": "waypoint:flower_beds", "wait_s": 3.0, "activity": "stand", "face": "up"}
 	],
 	"routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
 				"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
