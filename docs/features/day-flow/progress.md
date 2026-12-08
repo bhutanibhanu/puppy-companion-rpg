@@ -3,8 +3,8 @@
 _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments, 2026-12-08) · 20 tasks · milestone mode: each task is committed once verified, no per-task approval (CLAUDE.md "Pipeline in this project"). The owner asked that the plan be written and the build run without another routine checkpoint._
 
 ## Task list
-- [ ] T1 — Lane docs: decision, assumption and question rows (planned)
-- [ ] T2 — `Outing`: flags, snapshot, milestones, phase rule (and the `tests/day/` group entry)
+- [x] T1 — Lane docs: decision, assumption and question rows (planned) (4dd3f9e)
+- [>] T2 — `Outing`: flags, snapshot, milestones, phase rule (and the `tests/day/` group entry)
 - [ ] T3 — `DayData` loader and the `data/day/day.json` skeleton
 - [ ] T4 — `ReflectionSources`: tolerant collection of the published sources
 - [ ] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks)
