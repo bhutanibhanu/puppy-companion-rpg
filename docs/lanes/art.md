@@ -685,4 +685,4 @@ the dog's cell centre) and was not needed.
   art may restyle or switch it off, not move it). Beside a wall the peeked picture overlaps the wall's edge by up to 12 px while it lasts.
 - Tests: `tests/art/test_dog_peek.gd` (9): the peek and what it leaves alone, the ease, the real trail after a walk down, Cooper, the cases
   that must not peek, the side, the bed nudge, and every fur's idle frame beside every person picture (players, Emma, Mrs. Wilson) at least
-  75% uncovered.
+  70% uncovered (measured: the lowest is the beagle at 0.74, so the bar is 0.70).

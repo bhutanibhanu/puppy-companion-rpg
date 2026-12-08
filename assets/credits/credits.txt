@@ -2,7 +2,7 @@ Dog art (Creative Commons Attribution 4.0, credit required)
 "Free Pets Pack" by Frakassets
 Source: https://frakassets.itch.io/free-pets-pack
 Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Changes: The Retriever puppies (golden and cream) are redrawn from the Frakassets Shiba frames: ears, tail, body and outlines redrawn, the fur recoloured, and new sit and uneasy poses added. The Corgi, the Beagle and Cooper are the same Shiba frames recoloured, with frames and outlines unchanged, until their own art is drawn. The five discovery animals in the park and the neighbourhood (hedgehog, cat, duckling, frog and bunny) are shown unmodified.
+Changes: The Retriever puppies (golden and cream) are redrawn from the Frakassets Shiba frames: ears, tail, body and outlines redrawn, the fur recoloured, and new sit and uneasy poses added. The fallback dog, shown only when a fur has no art of its own, is the Shiba frames recoloured, with frames and outlines unchanged. The five discovery animals in the park and the neighbourhood (hedgehog, cat, duckling, frog and bunny) are shown unmodified.
 
 Tiles, people and emotes (CC0 1.0, credit not required, given anyway)
 Kenney (Kenney Vleugels, www.kenney.nl): the Roguelike, Roguelike Indoor and Roguelike Modern City tile packs, and the Emotes Pack. The tile sheets have a colour grade baked in; the emote balloons are unmodified.
@@ -12,7 +12,7 @@ Font (CC0 1.0, credit not required, given anyway)
 Monogram by Vinícius Menézio (datagoblin), https://datagoblin.itch.io/monogram. Unmodified.
 
 Original art
-The home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat), the sofa, and the house backdrop and wall frame are original pixel art made for this project.
+The Corgi and Beagle puppies and Cooper, the home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat), the sofa, and the house backdrop and wall frame are original pixel art made for this project.
 
 Music and sound effects (CC0 1.0, credit not required, given anyway)
 MintoDog: "Cozy Puzzle In-Game 3" and "Cozy Puzzle In-Game 1" (the home and outdoor music), https://opengameart.org/content/cozy-puzzle-in-game-3 and https://opengameart.org/content/cozy-puzzle-in-game-1. Unmodified.

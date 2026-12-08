@@ -1,4 +1,4 @@
-## The redrawn Retriever (art-pass-1 T12): sheet contract, poses, rows, silhouette and the untouched placeholders.
+## The redrawn Retriever (art-pass-1 T12): sheet contract, poses, rows, silhouette, and that only the fallback is still a placeholder.
 ## Reads the source PNGs directly (no import needed) and assets/dogs/sheets.json. The look itself is judged by eye in
 ## the owner's review (G3); these checks only stop a broken, empty or accidentally reverted sheet from passing.
 extends "res://tests/test_case.gd"
@@ -189,15 +189,15 @@ func test_golden_and_cream_are_different_furs_of_the_same_drawing() -> void:
 		assert_true(_alpha_mask(golden) == _alpha_mask(cream), pose + ": same drawing (same silhouette), only the fur colour differs")
 
 
-func test_corgi_beagle_cooper_and_the_fallback_are_still_labelled_placeholders() -> void:
+## art-completion: Corgi, Beagle and Cooper are drawn now (tests/art/test_breed_sheets.gd); only the fallback is still a labelled
+## placeholder (shown for an unknown fur id or an unlisted NPC dog).
+func test_only_the_fallback_is_still_a_labelled_placeholder() -> void:
 	var data := _sheets()
-	var entries: Array = []
-	for fur: String in (data.get("furs", {}) as Dictionary):
-		if not (fur in FURS):
-			entries.append(data["furs"][fur])
-	entries.append_array((data.get("npc_dogs", {}) as Dictionary).values())
-	entries.append(data.get("fallback", {}))
-	assert_true(entries.size() >= 6, "corgi x2, beagle x2, Cooper and the fallback")
+	var fallback: Dictionary = data.get("fallback", {})
+	for pose in ["walk", "idle", "happy", "sleep"]:
+		assert_true("PLACEHOLDER" in String(fallback.get(pose, "")), "the fallback stays labelled: " + String(fallback.get(pose, "")))
+	var entries: Array = (data.get("furs", {}) as Dictionary).values() + (data.get("npc_dogs", {}) as Dictionary).values()
+	assert_eq(entries.size(), 7, "six furs and Cooper")
 	for entry: Dictionary in entries:
-		for pose in ["walk", "idle", "happy", "sleep"]:
-			assert_true("PLACEHOLDER" in String(entry.get(pose, "")), "still a labelled placeholder: " + String(entry.get(pose, "")))
+		for pose: String in FRAMES:
+			assert_false("PLACEHOLDER" in String(entry.get(pose, "")), "drawn for this game: " + String(entry.get(pose, "")))

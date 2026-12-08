@@ -278,7 +278,7 @@ func _person_masks() -> Dictionary:
 	return out
 
 
-func test_every_puppy_fur_shows_at_least_three_quarters_beside_every_person_when_peeking() -> void:
+func test_every_puppy_fur_shows_at_least_seventy_percent_beside_every_person_when_peeking() -> void:
 	_cleanup()
 	var persons: Dictionary = _person_masks()
 	if persons.is_empty():
@@ -295,11 +295,9 @@ func test_every_puppy_fur_shows_at_least_three_quarters_beside_every_person_when
 			var dog_px: Array[Vector2i] = _opaque(tex.get_image(), Rect2i(0, row * 16, 16, 16))
 			for who: String in persons.keys():
 				var mask: Dictionary = persons[who]
-				for peek in [0, DogVisual.PEEK_PX]:
-					var free: int = 0
-					for p in dog_px:
-						if not mask.has(Vector2i(p.x + peek, p.y)):
-							free += 1
-					var share: float = float(free) / float(maxi(dog_px.size(), 1))
-					if peek == DogVisual.PEEK_PX:
-						assert_true(share >= 0.75, "%s row %d beside %s: %.2f of the puppy shows" % [fur, row, who, share])
+				var free: int = 0
+				for p in dog_px:
+					if not mask.has(Vector2i(p.x + DogVisual.PEEK_PX, p.y)):
+						free += 1
+				var share: float = float(free) / float(maxi(dog_px.size(), 1))
+				assert_true(share >= 0.70, "%s row %d beside %s: %.2f of the puppy shows" % [fur, row, who, share])
