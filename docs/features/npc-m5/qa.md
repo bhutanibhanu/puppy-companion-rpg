@@ -50,3 +50,13 @@ effect); left as is, because `_show_greeting` must still revoke for the conversa
 | Turn without a bubble on a revoked greeting | Verifier | Accepted, noted in `docs/lanes/npc.md` |
 | `returned_to_title` not reconnected on tree re-entry | Verifier | Not changed (Main never re-adds the director); follow-up |
 | Remaining coverage gaps (second near NPC during re-entrancy, real encounter with Wilson in range, pause lock, tree re-entry, UI double) | Verifier | Follow-ups, not blockers |
+
+## Coordinator integration round (2026-12-08, after the worker's last entry)
+- **Codex targeted re-verification of the lap-length wording fix** (`e21d154`, diff of design.md only), run by the coordinator because the
+  worker recorded no further round: **SHIP** ("the earlier wording blocker is resolved; no blocker remains"). So both reviewers' latest
+  verdicts are SHIP. Record: coordination folder `polish/evidence-npc-m5/codex-docfix.md` and `docfix.diff`.
+- **Exact-head canonical chain** with the candidate's own `export-check.sh`: PASS 400 s (run2). The coordinator's first attempt (run1) failed
+  at the groups check only because it ran main's script, whose GROUPS_LIST lacked the new encounter test; not a candidate defect.
+- Coordination pre-merge approval R10a; merged as PR #21 `16255dc` (tree `df5634ef`, equal to the approved head). Merged main verified
+  from a fresh clone: import, groups 1914/62/357/159/374 name-verified, boot 0 ERROR.
+- Limitation kept: Semgrep MCP unavailable (no static-analysis pass). OQ-G62 (feel of routes, grace and spacing) stays open for the owner.
