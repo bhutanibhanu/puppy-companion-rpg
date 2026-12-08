@@ -96,6 +96,7 @@ func _rig(started: bool = true) -> Rig:
 	r.flow.state = r.state
 	r.flow.router = r.router
 	r.flow.ui = r.ui
+	r.flow.finish_sequence_enabled = false  # these tests are about the prompt; the sequence has its own file
 	r.flow.world_phase = WorldPhase.new(r.state, r.events)
 	r.flow.finish_prompted.connect(func() -> void: r.prompted += 1)
 	r.flow.finish_confirmed.connect(func() -> void: r.confirmed += 1)

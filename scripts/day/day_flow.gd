@@ -1,6 +1,6 @@
 ## DayFlow (day-flow T8): the node that notices the first exit, saves the stats snapshot once and keeps
 ## the world phase right through WorldPhase (design §3, §4, §6, §7). T9 to T11 extend this same file
-## with the end-of-walk prompt, the confirmed sequence and the card. A Node, no class_name (D-017);
+## with the end-of-walk prompt, the confirmed sequence and the card hand-off. A Node, no class_name (D-017);
 ## the Main lane installs it as a child (T12). Reference it as
 ## `const DayFlow := preload("res://scripts/day/day_flow.gd")`.
 ##
@@ -23,6 +23,16 @@
 ##                      the dog: it asks each time. Falls back to `dog`, then to nothing.
 ##   dog                a fixed puppy node (tests); used only when `puppy_getter` is not valid.
 ##   data               a DayData (`get_prompt()`); DayData.load_default() when null.
+##   player_getter (T10)   Callable returning the player node (needs `get_mover()`, or a `cell`): the router's
+##                      `get_player()` when invalid. Used only to verify the homecoming `home`.
+##   memory, npc_db (T10)  NpcMemory-like (`get_record`) and NpcDB-like (`has`) for the reflection sources. When
+##                      null they default lazily to NpcMemory.new(state, events) (only when the state really holds
+##                      `npcs`) and NpcDB.load_default(); a missing source reads as "no NPC" and never raises.
+##   show_card (T10)       Callable(title: String, lines: Array[String]); the card hand-off (T11/T12 wire the real
+##                      card). The signal `end_card_requested(title, lines)` is emitted right after it as well.
+##   playtime_log_path (T10)  where the one playtime line is appended (PlaytimeClock.append_to), "user://playtime.log".
+##                      A write failure is reported by the clock (push_error) and never breaks the sequence.
+##   finish_sequence_enabled (T10)  false = "Yes" only emits finish_confirmed (the T9 prompt tests). Default true.
 ##
 ## First exit. On the first scene_changed to any scene other than Outing.HOUSE_SCENE_ID, while
 ## `day1.walk_started` is not yet true, DayFlow sets `day1.walk_started` true and writes
@@ -55,6 +65,31 @@
 ## house entry asks again. A second house entry while a wait or the prompt is active does not stack another.
 ## Leaving the house (a non-house scene_changed) abandons a wait that has not opened yet.
 ##
+## The confirmed sequence (T10, design §3, §5, §7, §8). DayFlow connects its own `finish_confirmed` once, in
+## _enter_tree (never doubled, never disconnected: it is its own signal), so the sequence starts synchronously inside
+## the choose coroutine, in the frame the prompt's UI locks are popped. Once, in this order:
+##   1 push the lock `day_finish`        2 `day1.walk_finished` true       3 the phase RETURN_HOME (the walk-finished
+##   flag makes Outing.milestone_phase RETURN_HOME, and it goes through refresh_phase, the one WorldPhase call site)
+##   4 Leash.detach(state)               5 pose = dog.play_homecoming()    6 wait for the puppy to settle
+##   7 the verified `home`               8 one narration line (ui.say, id `day_homecoming`)
+##   9 ReflectionSources.collect         10 ReflectionRules.build          11 record the playtime (flag, print, log)
+##   12 show_card + `end_card_requested` 13 pop `day_finish`               14 `walk_finished`.
+## The playtime clock is stopped (and its wall span closed) at the confirmation, before step 1; it is started by
+## `on_game_started(true)` (Main, T12) or, failing that, at the first exit, and ticks from `_process` only while the
+## tree is unpaused.
+## Settle (step 6): `pose` is non-empty, `dog.get_pose() == pose` and `dog.get_mover().is_moving()` is false, polled each
+## `_process` tick, capped at HOMECOMING_WAIT_SECONDS unpaused seconds. A freed or missing dog ends the wait at once.
+## Verified `home` (step 7): `bed` only for a settled `lie_down` with a non-zero `get_rest_toward()`, `beside` only for a
+## settled `lie_down` with no rest direction within 2 cells (manhattan) of the player, `sit` only for a settled `sit`
+## within 2 cells of the player, else `none` (an empty return, a timeout, a freed dog, an unknown player cell, anything).
+## Narration (step 8): the line is said un-awaited as a held line (the T9 pattern) and DayFlow waits until the player
+## dismisses it, capped at NARRATION_WAIT_SECONDS unpaused seconds; at the cap it dismisses the line itself, so a stuck
+## dialogue can never hang the sequence. Card hand-off (steps 12 and 13): the card takes its own lock `day_end` inside
+## `show_card`, so `day_finish` is popped right after `show_card` and the signal returned: no gap.
+## Locks: `day_finish` is pushed once and popped exactly once on every path (done, `reset()`, tree exit, a stale serial).
+## A reset or tree exit mid-sequence stops it; the flags already written stay (a half-run sequence never replays).
+## Read-only: no puppy stat, no NPC memory and no encounter record is written here.
+##
 ## Pause-safety and sessions. Nothing here uses get_tree().create_timer or a bare process_frame await.
 ## Timed waits (T9 on) are tick-driven from `_process`, which a paused tree stops; `_session_seconds`
 ## is that clock (it advances only in `_process`, and `reset()` zeroes it). `_serial` is the session
@@ -69,6 +104,12 @@ extends Node
 const Outing := preload("res://scripts/day/outing.gd")
 const WorldPhase := preload("res://scripts/npc/world_phase.gd")
 const DayData := preload("res://scripts/day/day_data.gd")
+const Leash := preload("res://scripts/puppy/leash.gd")
+const ReflectionSources := preload("res://scripts/day/reflection_sources.gd")
+const ReflectionRules := preload("res://scripts/day/reflection_rules.gd")
+const PlaytimeClock := preload("res://scripts/day/playtime_clock.gd")
+const NpcMemory := preload("res://scripts/npc/npc_memory.gd")
+const NpcDB := preload("res://scripts/npc/npc_db.gd")
 
 ## The end-of-walk prompt states.
 enum PromptState { IDLE, WAITING, OPEN, CONFIRMED }
@@ -79,6 +120,17 @@ const PROMPT_WAIT_SECONDS: float = 5.0
 const PROMPT_DIALOGUE_ID: String = "day_finish_prompt"
 ## UI.choose returns 0-based indices: Yes is 0, Not yet is 1, a cancel is -1.
 const CHOICE_YES: int = 0
+## The lock held for the whole confirmed sequence.
+const LOCK_FINISH: String = "day_finish"
+## The dialogue id of the homecoming narration line.
+const NARRATION_DIALOGUE_ID: String = "day_homecoming"
+## Unpaused seconds the puppy may take to settle after play_homecoming() before the home reads `none`.
+const HOMECOMING_WAIT_SECONDS: float = 6.0
+## Unpaused seconds the narration line may stay up before DayFlow dismisses it itself.
+const NARRATION_WAIT_SECONDS: float = 20.0
+## How close (manhattan cells) a settled puppy must be to the player for `beside` and `sit`.
+const NEAR_PLAYER_CELLS: int = 2
+const DEFAULT_PLAYTIME_LOG: String = "user://playtime.log"
 
 ## Emitted once, when the first exit is recorded.
 signal walk_started
@@ -86,6 +138,12 @@ signal walk_started
 signal finish_prompted
 ## Emitted when the player answers "Yes". T10 hooks it; DayFlow does nothing else on it.
 signal finish_confirmed
+## Emitted with the card's title and the four lines when the sequence hands them to the card (after `show_card`).
+signal end_card_requested(title: String, lines: Array[String])
+## Emitted once, at the very end of the confirmed sequence (the `day_finish` lock is already popped).
+signal walk_finished
+## Internal: one tick of `_process` while the sequence runs (the tick-driven wait).
+signal _finish_ticked
 
 var router: Object = null
 var ui: Object = null
@@ -95,6 +153,12 @@ var puppy_getter: Callable = Callable()
 var dog: Node = null
 var data: Object = null
 var events: Object = null
+var player_getter: Callable = Callable()
+var memory: Object = null
+var npc_db: Object = null
+var show_card: Callable = Callable()
+var playtime_log_path: String = DEFAULT_PLAYTIME_LOG
+var finish_sequence_enabled: bool = true
 ## Setting it connects `encounter_completed` once; an old director is disconnected first.
 var encounter_director: Object = null:
 	set(value):
@@ -114,11 +178,21 @@ var _prompt_wait_start: float = 0.0
 ## The open prompt's held line ({"done": bool}) and the UI it was opened on, for a close from outside.
 var _prompt_line: Dictionary = {}
 var _prompt_ui: Object = null
+## The playtime clock and whether it ticks.
+var _clock: PlaytimeClock = PlaytimeClock.new()
+var _clock_running: bool = false
+## The confirmed sequence: running, the lock it holds (and on which object), and the narration line.
+var _finish_running: bool = false
+var _finish_lock_held: bool = false
+var _finish_lock_owner: Object = null
+var _narration_line: Dictionary = {}
+var _narration_ui: Object = null
 
 
 func _enter_tree() -> void:
 	_connect_events()
 	_connect_director()
+	_connect_once(Signal(self, &"finish_confirmed"), _on_finish_confirmed)
 
 
 func _exit_tree() -> void:
@@ -126,6 +200,7 @@ func _exit_tree() -> void:
 	_disconnect_director()
 	_serial += 1  # a coroutine that resumes after the tree exit does nothing
 	_close_prompt_ui()
+	_abort_finish()
 	if _prompt_state != PromptState.CONFIRMED:
 		_prompt_state = PromptState.IDLE
 
@@ -133,8 +208,12 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	# The one clock. A paused tree never calls this, so waits driven from it cannot advance.
 	_session_seconds += delta
+	if _clock_running:
+		_clock.tick(delta)
 	if _prompt_state == PromptState.WAITING:
 		_tick_prompt_wait()
+	if _finish_running:
+		_finish_ticked.emit()
 
 
 ## Starts a fresh session: bumps the serial so a coroutine captured earlier does nothing, and clears the
@@ -143,6 +222,9 @@ func reset() -> void:
 	_serial += 1
 	_session_seconds = 0.0
 	_close_prompt_ui()
+	_abort_finish()
+	_clock = PlaytimeClock.new()
+	_clock_running = false
 	_prompt_state = PromptState.IDLE
 
 
@@ -152,6 +234,29 @@ func get_session_serial() -> int:
 
 func get_session_seconds() -> float:
 	return _session_seconds
+
+
+## The playtime clock (read it; `reset()` replaces it).
+func get_clock() -> PlaytimeClock:
+	return _clock
+
+
+## True while the confirmed sequence runs.
+func is_finish_running() -> bool:
+	return _finish_running
+
+
+## Main connects `game_started(ok)` here (T12): the playtime clock starts when the player can act.
+func on_game_started(ok: bool = true) -> void:
+	if ok:
+		_start_clock()
+
+
+func _start_clock() -> void:
+	if _clock_running or _finish_running:
+		return
+	_clock_running = true
+	_clock.start_wall()
 
 
 ## True while `serial` (captured before an await) is still this session's.
@@ -200,6 +305,7 @@ func _record_first_exit() -> void:
 	if s.call("get_flag", Outing.WALK_STARTED_FLAG, false) == true:
 		return
 	s.call("set_flag", Outing.WALK_STARTED_FLAG, true)
+	_start_clock()
 	var puppy_state: Object = _puppy_state()
 	if puppy_state == null:
 		push_warning("DayFlow: no puppy at the first exit, so %s is not written" % Outing.SNAPSHOT_FLAG)
@@ -293,11 +399,229 @@ func _close_prompt_ui() -> void:
 	_dismiss_line(u, line)
 
 
-static func _dismiss_line(u: Object, line: Dictionary) -> void:
+static func _dismiss_line(u: Object, line: Dictionary, dialogue_id: String = PROMPT_DIALOGUE_ID) -> void:
 	if line.is_empty() or line.get("done", true) == true or not is_instance_valid(u):
 		return
-	if u.call("is_dialogue_open") == true and u.call("get_dialogue_id") == PROMPT_DIALOGUE_ID:
+	if u.call("is_dialogue_open") == true and u.call("get_dialogue_id") == dialogue_id:
 		u.call("advance")
+
+# --- The confirmed sequence (T10) ---------------------------------------------------------------
+
+func _on_finish_confirmed() -> void:
+	if not finish_sequence_enabled or _finish_running:
+		return
+	_run_finish()
+
+
+## The whole sequence (see the header). A coroutine: callers do not await it. Every await re-checks the serial.
+func _run_finish() -> void:
+	var serial: int = _serial
+	var s: Object = _state()
+	if s.call("get_flag", Outing.WALK_FINISHED_FLAG, false) == true:
+		clear_finish_pending()  # already finished: never replay the sequence
+		return
+	_finish_running = true
+	_clock_running = false  # the confirmation ends the counted time
+	_clock.stop_wall()
+	_push_finish_lock(s)
+	s.call("set_flag", Outing.WALK_FINISHED_FLAG, true)
+	refresh_phase()  # RETURN_HOME, through the one WorldPhase call site
+	Leash.detach(s)
+	var pose: String = _begin_homecoming()
+	var settled: bool = await _wait_until(serial, _homecoming_done.bind(pose), HOMECOMING_WAIT_SECONDS)
+	if not _is_current(serial):
+		return
+	var home: String = _verify_home(_puppy(), pose) if settled else "none"
+	await _narrate(serial, str(_data().get_homecoming_line(home)))
+	if not _is_current(serial):
+		return
+	var sources: Dictionary = ReflectionSources.collect(s, _memory(), _npc_db(), _puppy_state(), home, _data() as DayData)
+	var lines: Array[String] = ReflectionRules.build(sources, _data() as DayData)
+	_record_playtime(s, sources)
+	var title: String = str(_data().get_card().get("title", ""))
+	if show_card.is_valid():
+		show_card.call(title, lines)
+	end_card_requested.emit(title, lines)
+	if not _is_current(serial):
+		return  # a handler reset the flow: the abort already popped the lock
+	_release_finish_lock()  # the card holds its own lock now
+	_finish_running = false
+	clear_finish_pending()
+	walk_finished.emit()
+
+
+func _push_finish_lock(s: Object) -> void:
+	var locks: Object = s if s.has_method("push_input_lock") else GameState
+	_finish_lock_owner = locks
+	_finish_lock_held = true
+	locks.call("push_input_lock", LOCK_FINISH)
+
+
+## Pops `day_finish` exactly once, on the object that took it.
+func _release_finish_lock() -> void:
+	if not _finish_lock_held:
+		return
+	_finish_lock_held = false
+	var owner_obj: Object = _finish_lock_owner
+	_finish_lock_owner = null
+	if owner_obj != null and is_instance_valid(owner_obj):
+		owner_obj.call("pop_input_lock", LOCK_FINISH)
+
+
+## Stops a running sequence from outside (reset, tree exit): dismisses the narration and pops the lock. Call it
+## after the serial was bumped, so the sequence's coroutine does nothing when it resumes.
+func _abort_finish() -> void:
+	var was_running: bool = _finish_running
+	_finish_running = false
+	_close_narration_ui()
+	_release_finish_lock()
+	if was_running:
+		clear_finish_pending()
+
+
+## play_homecoming() on the puppy: the pose, or "" for no puppy, no such method or a refusal.
+func _begin_homecoming() -> String:
+	var dog: Node = _puppy()
+	if dog == null or not dog.has_method("play_homecoming"):
+		return ""
+	return str(dog.call("play_homecoming"))
+
+
+## Ticks until `done` is true or `cap` unpaused seconds passed. True only when `done` held; a stale serial gives false.
+func _wait_until(serial: int, done: Callable, cap: float) -> bool:
+	var start: float = _session_seconds
+	while not done.call():
+		if _session_seconds - start >= cap:
+			return false
+		await _finish_ticked
+		if not _is_current(serial):
+			return false
+	return true
+
+
+## True when there is nothing to wait for: no pose, no puppy any more, or the puppy has settled in `pose`.
+func _homecoming_done(pose: String) -> bool:
+	if pose.is_empty():
+		return true
+	var dog: Node = _puppy()
+	return dog == null or _is_settled(dog, pose)
+
+
+static func _is_settled(dog: Node, pose: String) -> bool:
+	if dog == null or pose.is_empty() or not dog.has_method("get_pose") or not dog.has_method("get_mover"):
+		return false
+	if str(dog.call("get_pose")) != pose:
+		return false
+	var mover: Variant = dog.call("get_mover")
+	return mover is Object and is_instance_valid(mover) and mover.call("is_moving") != true
+
+
+## The verified homecoming (see the header): bed, beside, sit or none.
+func _verify_home(dog: Node, pose: String) -> String:
+	if not _is_settled(dog, pose):
+		return "none"
+	if pose == "lie_down":
+		var rest: Variant = dog.call("get_rest_toward") if dog.has_method("get_rest_toward") else Vector2i.ZERO
+		if rest is Vector2i and rest != Vector2i.ZERO:
+			return "bed"
+		return "beside" if _near_player(dog) else "none"
+	if pose == "sit":
+		return "sit" if _near_player(dog) else "none"
+	return "none"
+
+
+func _near_player(dog: Node) -> bool:
+	var dog_cell: Variant = _cell_of(dog)
+	var player_cell: Variant = _player_cell()
+	if not (dog_cell is Vector2i) or not (player_cell is Vector2i):
+		return false
+	var a: Vector2i = dog_cell
+	var b: Vector2i = player_cell
+	return absi(a.x - b.x) + absi(a.y - b.y) <= NEAR_PLAYER_CELLS
+
+
+func _player_cell() -> Variant:
+	var found: Variant = null
+	if player_getter.is_valid():
+		found = player_getter.call()
+	else:
+		var r: Object = _router()
+		if r != null and r.has_method("get_player"):
+			found = r.call("get_player")
+	return _cell_of(found)
+
+
+## The grid cell of an actor: its `get_mover().cell`, else its own `cell`; null when unknown.
+static func _cell_of(actor: Variant) -> Variant:
+	if not (actor is Object) or not is_instance_valid(actor):
+		return null
+	var holder: Variant = actor
+	if (actor as Object).has_method("get_mover"):
+		holder = (actor as Object).call("get_mover")
+	if not (holder is Object) or not is_instance_valid(holder):
+		return null
+	var cell: Variant = (holder as Object).get("cell")
+	return cell if cell is Vector2i else null
+
+
+## Says one held line and waits until it is dismissed (capped). Never awaits the UI directly.
+func _narrate(serial: int, text: String) -> void:
+	if text.is_empty():
+		return
+	var u: Object = _ui()
+	var line: Dictionary = {"done": false}
+	_narration_ui = u
+	_narration_line = line
+	var say_held := func() -> void:
+		await u.call("say", "", text, NARRATION_DIALOGUE_ID)
+		line["done"] = true
+	say_held.call()
+	await _wait_until(serial, func() -> bool: return line["done"] == true, NARRATION_WAIT_SECONDS)
+	if not _is_current(serial):
+		return
+	_narration_ui = null
+	_narration_line = {}
+	_dismiss_line(u, line, NARRATION_DIALOGUE_ID)
+
+
+func _close_narration_ui() -> void:
+	var u: Object = _narration_ui
+	var line: Dictionary = _narration_line
+	_narration_ui = null
+	_narration_line = {}
+	if u != null and is_instance_valid(u):
+		_dismiss_line(u, line, NARRATION_DIALOGUE_ID)
+
+
+## Records the unpaused play seconds (flag), prints one line and appends it to the log. Durations and the
+## encounter outcome id only, never a name. A write failure is the clock's push_error and changes nothing here.
+func _record_playtime(s: Object, sources: Dictionary) -> void:
+	s.call("set_flag", Outing.PLAY_SECONDS_FLAG, _clock.seconds())
+	var encounter: Variant = sources.get("encounter", {})
+	var outcome: String = ""
+	if encounter is Dictionary:
+		outcome = str((encounter as Dictionary).get("outcome", ""))
+	if outcome.is_empty():
+		outcome = "none"
+	print("DayFlow playtime: ", _clock.log_line(outcome))
+	if not playtime_log_path.is_empty():
+		_clock.append_to(playtime_log_path, outcome)
+
+
+## The NPC memory for the sources: the injected one, else NpcMemory over the state when it really holds `npcs`.
+func _memory() -> Object:
+	if memory != null and is_instance_valid(memory):
+		return memory
+	var s: Object = _state()
+	if s.get("npcs") is Dictionary:
+		memory = NpcMemory.new(s, _events())
+	return memory
+
+
+func _npc_db() -> Object:
+	if npc_db == null or not is_instance_valid(npc_db):
+		npc_db = NpcDB.load_default()
+	return npc_db
 
 
 # --- Lazy collaborators -------------------------------------------------------------------------
