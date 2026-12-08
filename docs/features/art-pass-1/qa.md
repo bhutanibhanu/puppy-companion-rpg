@@ -78,7 +78,7 @@ One flake observed, not a regression: `tests/encounter/test_controller_actions.g
 
 ## Not verified (stated plainly)
 
-- **PD-1 final acceptance** is the owner's in-game check and stays pending.
+- **PD-1** was accepted by the owner on 2026-12-07 after an in-game playtest (this line records the state at QA time: it was then pending). Real 16:10 and fullscreen stay unverified.
 - **Real 16:10 coverage is unverified:** no 16:10 frame exists (the window kept its 16:9 shape in the capture environment). Fullscreen is likewise only the owner's check.
 - The **export check is pending exports-e1**, not passed (OQ-D3, OQ-D5, OQ-D6).
 - The captures were taken at the 16:9 base view only and checked by eye.

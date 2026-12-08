@@ -13,7 +13,7 @@ Task C): cozy, charming, readable, classic top-down RPG (FireRed/LeafGreen).
 Real art is in the game. As built: tiles are Kenney sheets with baked colour grades drawn by an art-owned tile set and a neighbour-based
 variant resolver (D-061); people are 16×32, five tinted layers for the player and baked sheets for Emma and Mrs. Wilson (D-062, D-069); dogs are 16×16
 sheets chosen by fur id, the Retriever redrawn (owner-approved at G3) and Corgi, Beagle and Cooper still labelled placeholders (D-069); emotes are 16×16
-balloons; UI text is Monogram 16 (D-073); the house runs the PD-1 trial at integer zoom 2 with a backdrop and wall frame, final acceptance the owner's
+balloons; UI text is Monogram 16 (D-073); the house runs the PD-1 trial at integer zoom 2 with a backdrop and wall frame, accepted by the owner on 2026-12-07 (16:10 unverified)
 (D-073); discovery animals draw on grass (R1). Sections 2 to 8 below still describe the foundation contract and remain correct for sizes and row order;
 where they say "placeholder" or "default font at 10 px", the lane note above is newer.
 

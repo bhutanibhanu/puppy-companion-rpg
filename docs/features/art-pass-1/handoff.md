@@ -1,6 +1,6 @@
 # Feature Handoff: art-pass-1 (PR 2 of 2: art integration)
 
-Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 (the art for every beat) · pending: PD-1 (final acceptance of the 2× indoor framing, the owner's in-game check), the export check (exports-e1)
+Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 (the art for every beat) · pending: the export check (exports-e1); PD-1 (2× indoor framing) accepted by the owner 2026-12-07, real 16:10 unverified
 
 ## Goal
 Put real, credited art into the first outing without changing how the game plays: tiles, people, the Retriever, emotes, the Monogram 16 UI, a Credits panel, the draft props and sofa, and the PD-1 2× indoor trial, behind the shared interfaces the other lanes published. PR 1 (#8, the import proof) is merged.
@@ -37,4 +37,4 @@ Suite by directory group, art 164, core 170, dialogue 107, encounter 414, integr
 - The Retriever, sofa, props and frame are drawn by script and judged by eye; Corgi, Beagle and Cooper are labelled placeholders.
 
 ## Open questions
-PD-1 final acceptance; the emote balloon size (options in the T16 note); the puppy spawn behind the player; bowl and leash state art (a world hook); table pieces; Corgi and Beagle art; CI and export coverage of the import step (OQ-D3, OQ-D5, OQ-D6).
+Real 16:10 and fullscreen coverage of the PD-1 framing (PD-1 itself accepted 2026-12-07); the emote balloon size (options in the T16 note); the puppy spawn behind the player; bowl and leash state art (a world hook); table pieces; Corgi and Beagle art; CI and export coverage of the import step (OQ-D3, OQ-D5, OQ-D6).

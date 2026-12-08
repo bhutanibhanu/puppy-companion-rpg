@@ -494,7 +494,7 @@ world-m2's request R1 (above) is implemented in the tile resolver, after merging
 
 ## T19 notes (2026-12-07): the 2× indoor framing trial (PD-1), behind a switch
 
-**Final acceptance is the owner's in-game check; PD-1 stays pending.** The trial is **on** for the house. To turn it off, set `house.zoom` to `1` in `data/scenes.json`: the camera goes back to 1× and the backdrop and wall frame stay (spec 05 §8.8).
+**PD-1 was accepted by the owner on 2026-12-07 after an in-game playtest; real 16:10 and fullscreen coverage stays unverified (the owner did not try 16:10).** The trial is **on** for the house. To turn it off, set `house.zoom` to `1` in `data/scenes.json`: the camera goes back to 1× and the backdrop and wall frame stay (spec 05 §8.8).
 
 **Contract changes (core and world-shaped files, all additive; request for `docs/workflow/lanes.md` §10, paste-ready):**
 
@@ -546,7 +546,7 @@ Reply to "Requests from puppy-m2" above. Nothing in the puppy lane changes: no `
 - **Both tables draw as plain tan blocks** (Kenney Indoor pieces); a table piece with a visible top is a follow-up.
 - **Corgi and Beagle** art is the planned follow-up (Retriever approved at G3); Cooper and the fallback are placeholders.
 - **Credits panel:** `assets/credits/credits_panel.tscn` is ready for opening-flow's menu (surface in the T17 note).
-- **PD-1:** the 2× indoor trial is built behind `house.zoom` and awaits the owner's in-game check; the toast overlaps a top-anchored dialogue, and encounter dialogue through `UI.say` stays at the bottom.
+- **PD-1:** accepted by the owner (2026-12-07); the 2× indoor trial stays on behind `house.zoom`; the toast overlaps a top-anchored dialogue, and encounter dialogue through `UI.say` stays at the bottom.
 - **Export check:** **pending exports-e1**, not passed (OQ-D3, OQ-D5, OQ-D6).
 
 
@@ -562,7 +562,7 @@ Relayed from art-pass-1 PR 2. Nothing here changes a file outside art; these are
 ## What is verified and what is not (2026-12-07)
 
 - **Verified:** the full suite from a fresh clone, the boot smoke, and the in-game captures at the 16:9 base view (480×270 base, 2× indoors, 1× outdoors).
-- **Not verified:** **real 16:10 coverage.** No 16:10 frame was captured, because the window kept its 16:9 shape in the capture environment (`visible 480×270` with `--no-window-fit` and a 1440×900 window). The camera rect and limits math and the dialogue anchor rule are tested for taller views, nothing more. PD-1 final acceptance, including 16:10 and fullscreen, is the owner's in-game check and stays pending.
+- **Not verified:** **real 16:10 coverage.** No 16:10 frame was captured, because the window kept its 16:9 shape in the capture environment (`visible 480×270` with `--no-window-fit` and a 1440×900 window). The camera rect and limits math and the dialogue anchor rule are tested for taller views, nothing more. PD-1 itself was accepted by the owner on 2026-12-07 after an in-game playtest; 16:10 (not tried by the owner) and fullscreen remain unverified.
 
 
 ## QA round 1 (2026-12-07): both reviewers said NO_SHIP, what was fixed
