@@ -123,6 +123,7 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 			continue  # Main's own director already built the encounter: keep Emma's override facade
 		if world.is_ancestor_of(node):
 			node.set("ui", ui)  # keep the UI autoload idle
+	inject_park_arrival_ui(world, ui)
 	var emma: NpcActor = main.get_npc_director().get_npc("emma") as NpcActor
 	if emma == null:
 		test_case.call("assert_true", false, "fixture: Main's NpcDirector spawned Emma outside")
@@ -152,6 +153,14 @@ static func build(test_case: Object, options: Dictionary = {}) -> Dictionary:
 	cooper.follow.reset()
 	f["ok"] = true
 	return f
+
+
+## The park-arrival moment (world-m2) plays its modal line on the `UI` autoload unless a facade is injected, and
+## that builds the autoload for every test that runs after. Call it for every neighborhood world a test creates.
+static func inject_park_arrival_ui(world: Node, ui: Node) -> void:
+	var arrival: Node = world.get_node_or_null("ParkArrival")
+	if arrival != null:
+		arrival.set("ui", ui)
 
 
 ## Frees everything the fixture built and restores GameState (see the header). A coroutine.
