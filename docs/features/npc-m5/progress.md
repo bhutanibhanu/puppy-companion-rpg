@@ -19,7 +19,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 - [x] T5 (this commit) — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
 - [x] T6 (this commit) — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
 - [x] T7 (this commit) — Evidence: scripted movie-mode captures and a position log with both routines active
-- [ ] T8 — Docs and sync (lane notes, world table, lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS, group list), full checks
+- [x] T8 — Docs and sync (lane notes, world table, lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS, group list), full checks
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
