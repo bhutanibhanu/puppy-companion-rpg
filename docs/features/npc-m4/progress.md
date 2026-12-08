@@ -8,10 +8,10 @@ Godot run), and the boot smoke when scenes, boot or data that boot reads change.
 Guard-check before each task. Merge `origin/main` at each phase boundary.
 
 ## Task list
-- [ ] T1 — Mrs. Wilson's NPC def and its real-map checks
-- [ ] T2 — `npc_petting.gd`: rules loader and pure `resolve`, and her rule file
-- [ ] T3 — `perform` (record once, reward only if recorded) and the `npc_petting` dialogue effect
-- [ ] T4 — Wiring: register the effect, the puppy presenter, the repeat bubble
+- [x] T1 (6a6ffd0) — Mrs. Wilson's NPC def and its real-map checks
+- [x] T2 (e2fb486, with T3) — `npc_petting.gd`: rules loader and pure `resolve`, and her rule file
+- [x] T3 (e2fb486) — `perform` (record once, reward only if recorded) and the `npc_petting` dialogue effect
+- [x] T4 (4c61e25) — Wiring: register the effect, the puppy presenter, the repeat bubble
 - [ ] T5 — Her dialogue `npc.mrs_wilson` and its content and path tests
 - [ ] T6 — Integration in the real boot path with real keys (all choices, temperaments, round trip, retry, coexistence)
 - [ ] T7 — Movie-mode capture and `visual-check.md`
