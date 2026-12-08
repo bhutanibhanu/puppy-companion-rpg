@@ -56,3 +56,12 @@ Every number is in `docs/features/audio-m1/measurements.md`: file levels and a w
 - OQ-D41 listening pass, OQ-D42 Web pack size (79% audio, lower bitrate), OQ-D43 one page error after a test-browser reload, OQ-D44 the untracked `.playwright-mcp/` folder.
 - Not covered in a browser: the outside music, the crossfade, the door, `good` and `encounter_done` in the Web build, and Safari or Firefox.
 - When day-flow adds return-to-title: show the title through `OpeningFlow.show_title()` and the audio resets by itself (above).
+
+## Status after merge (2026-12-08)
+
+**Merged to `main`: PR #17, merge commit `03897c1`** (the owner's explicit OK). Verified on merged `main` after the import step: the ten groups by discovery count, **2223 passed, 0 failed** (art 164, audio 133, core 189, dialogue 107, encounter 420, integration 2, npc 400, opening 159, puppy 487, world 162), boot smoke exit 0 with no `ERROR` lines. The pre-merge `export-check.sh` on the branch was PASS. D-100 to D-105 are `active`; A-042 to A-044 stand as recorded assumptions; OQ-D30 is resolved; OQ-D41 to OQ-D44 are open.
+
+**Next calls for other lanes**
+- **day-flow:** return to the title through `OpeningFlow.show_title()`; the audio resets by itself (`title_shown`). Your `main.gd` and `export-check.sh` edits merge on top of `_install_audio()` and the `tests/audio/` group entry: keep both.
+- **owner:** the listening pass (OQ-D41), and delete the untracked `.playwright-mcp/` in the audio worktree or add it to `.gitignore` (OQ-D44).
+- **integrator / lanes.md:** the paste-ready §10 lines are in "Contract changes" above and have not been pasted into `lanes.md` (only a planning chat or the integrator edits it).
