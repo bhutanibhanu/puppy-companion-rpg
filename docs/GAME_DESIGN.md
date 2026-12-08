@@ -1,6 +1,6 @@
 # Game Design — confirmed gameplay requirements
 
-_Last updated: 2026-12-07 · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03), 09 (leash attachment, 2026-12-07), 10 (house framing accepted, 2026-12-07)_
+_Last updated: 2026-12-08 (spec 11 polish pass, §17) · Sources: specs 01, 02, 03, 04 (owner decisions 2026-11-09), 05 (art direction), 06 and 07 (owner decisions, first outing, 2026-11-16), 08 (puppy temperament and stats, 2026-12-03), 09 (leash attachment, 2026-12-07), 10 (house framing accepted, 2026-12-07)_
 
 **Current build:** the puppy's first outing (§15, spec 06). The implementation plan is
 [`mvp-plan.md`](mvp-plan.md).
@@ -302,3 +302,18 @@ for the MVP: none (04 §1).
   anchors to the top when the target is in the lower half of the view.
 - **Credits (05 §4.7):** an accessible Credits menu with attribution, source, licence link and
   modification notes. The art lane supplies the panel, and opening-flow owns the menu entries.
+
+## 17. First-outing polish pass (spec 11, owner, 2026-12-08)
+
+- **Goal (11):** a presentable, enjoyable first outing (create, prepare at home, explore, meet the neighbors, return home, meaningful
+  feedback). Finish this experience before any new content: no more days, NPCs or features.
+- **Camera (11 §1):** the southern shake recurred and was recorded, so camera-fix reopens (the 07 §2 condition). Crisp integer scaling stays.
+- **NPCs (11 §2):** Emma and Mrs. Wilson roam naturally on distinct routes and stopping places (not stationary). Unrelated greetings
+  are suppressed during another conversation or encounter, with no competing greetings or stale burst afterwards.
+- **Art (11 §3):** better human and puppy artwork and animation (silhouettes, expressions, directions, movement) within the existing
+  designs and sizes. A representative sample is reviewed before the cast. Sprite-size or major style changes stay owner decisions.
+- **Visible actions (11 §4):** short readable sequences for first meeting, feeding, leash, toy play, rest and puppy social moments;
+  narration matches what is shown. Guidance suggests meet, breakfast, leash, then outside (a suggestion, not a new enforced order).
+- **Reflection (11 §5):** the ending explains what the player's puppy experienced, what the player chose, how the puppy responded, what
+  changed and what to try next, from recorded events only. Respectful boundaries stay valid. Raw stats and temperament stay hidden.
+  No new currency, progression or reward economy.
