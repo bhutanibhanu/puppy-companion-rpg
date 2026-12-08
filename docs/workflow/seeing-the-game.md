@@ -53,3 +53,15 @@ at `88919da`), except where marked.
   look at detail.
 
 The exported-build checks have their own probe (`docs/workflow/export_play_probe.gd`, `exports.md`).
+
+## Measuring camera jumps (shake)
+
+`docs/workflow/shake_measure.py` (camera-fix; Python 3 standard library plus `ffmpeg`/`ffprobe`) measures how far a stable
+background region moves in every decoded frame, on both axes, and reports one-frame "pops" (a jump that comes back), pans and
+their durations from each frame's own timestamp. It reads a screen recording (`video <file> --scale 6` for the owner's 6×
+fullscreen recordings) or a movie-mode folder (`frames <dir> --fps <the --fixed-fps used>`, scale 1: movie frames are logical
+480-wide game pixels, never scale them by 6). Pick `--rect X,Y,W,H` on textured background inside the game picture, away from
+actors, speech bubbles, the pointer and the macOS capture bar. It refuses (exit 2) when the decoded frame count and the
+timestamp count differ, and (exit 3) when the region is too flat or a match is ambiguous, instead of reporting "no shake".
+Run `python3 -I docs/workflow/shake_measure.py --self-test` after editing it. Never resample a recording (`-r`, `fps=`) before
+measuring: resampling invents duplicate frames and breaks the timing.
