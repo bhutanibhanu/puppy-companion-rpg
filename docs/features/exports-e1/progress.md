@@ -2,7 +2,7 @@
 
 _Plan generated 2026-12-07 from design.md (checkpoint 1 approved, §0) · 12 tasks (11 build, 1 blocked) · supervised build, milestone mode_
 
-Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: none
+Plan alignment: mvp-plan @ 5efcb7c · serves AC-13 · beats none · pending: none
 
 ## Task list
 - [x] T1 — Install the official 4.7.2 export templates (SHA-512 verified)

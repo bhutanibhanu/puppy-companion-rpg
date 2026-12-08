@@ -1,6 +1,6 @@
 # exports-e1: export templates, export presets and a runnable build from a fresh clone
 
-Plan alignment: mvp-plan @ c1d6593 · serves AC-13 (and prepares AC-12's "release build", E2) · beats none (integrator lane, no player-facing change) · pending: none for this lane (PD-1 final acceptance is unrelated to the build; the `PD-6` art gate for release builds is the owner's call at E2, not here)
+Plan alignment: mvp-plan @ 5efcb7c · serves AC-13 (and prepares AC-12's "release build", E2) · beats none (integrator lane, no player-facing change) · pending: none for this lane (PD-1 final acceptance is unrelated to the build; the `PD-6` art gate for release builds is the owner's call at E2, not here)
 
 _Lane: integrator. Branch `feat/exports-e1`, worktree `../puppy-companion-rpg-exports-e1`. Status: **built and verified (E1 on `main` before art PR #12; E2 on the tree integrated with #12), in QA / PR, not merged.** Checkpoint 1 (eight clarifications, §0) and checkpoint 2 (the plan) were approved by the owner on 2026-12-07; this text was written before the build and is kept as designed, with what changed recorded in `measurements.md` and `docs/lanes/integrator.md`.**_
 _Sources read: CLAUDE.md, `mvp-plan.md` (all; row §7 #4, §0, §4 "Builds", §9, §10 AC-13, §7 checkpoints E1 and E2), specs 05 §2, §8.1, §8.6 and 06 §2.2, §2.7, §2.8,

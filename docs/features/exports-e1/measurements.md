@@ -385,3 +385,8 @@ real art is untested; stale "11 tests", "E2 pending" and "contract change" wordi
 `docs/workflow/export-check.sh` from a fresh clone of the committed branch at `b6b5a55` (integrated with art PR #12; development builds): **`PASS`, 186 s**, with the SHA-256 comparison. Suite 1931 passed in four groups (`tests/puppy/` 487, `tests/encounter/` 420 at 96 s, `tests/npc/` 400,
 core/art/dialogue/world/integration 624), boot smoke 2 s, four exports, probes on both packs (`MODE pack`, 168 files, 226 source runtime files present, **json and txt SHA-256-identical**, `LOADER`, `SCENE` and `ART` lines identical to the source tree), Web files fetched (HTTP 200, sizes equal, `application/wasm`),
 the exported macOS app boots headless in release and debug (0 `ERROR` lines), and the scripted play check passes in the exported release build. The results above for pack contents, art loading and the visible checks still hold: the builds are produced by the same code and the same data.
+
+## Phase-boundary check before ship (2026-12-07)
+
+`git fetch`: `origin/main` moved to `5efcb7c` ("PD-1 accepted (spec 10), plan §0 and statuses, reminders for 16:10 and export checks"). Changed: `CLAUDE.md` (lists spec 10), `docs/mvp-plan.md` (PD-1 settled, §7 art-pass-1 row marked delivered), `docs/specs/10-owner-decisions-2026-12-07.md` (new),
+`docs/GAME_DESIGN.md`, `docs/OPEN_QUESTIONS.md` (OQ-G16), `docs/DEV_STATUS.md` (two rows). Reread: nothing conflicts with this lane's scope or contracts (PD-1 is house framing; the real 16:10 and fullscreen check stays pending and is not claimed here). The plan alignment sha in the lane's docs is now `5efcb7c`. The row of `mvp-plan.md` §7 for exports-e1 is unchanged and still describes the E1 scope.

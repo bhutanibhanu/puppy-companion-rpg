@@ -1,6 +1,6 @@
 # Feature Handoff: exports-e1
 
-Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: none for this lane (the planning docs were unchanged on `origin/main` at the last phase-boundary check, 2026-12-07)
+Plan alignment: mvp-plan @ 5efcb7c · serves AC-13 · beats none · pending: none for this lane (phase-boundary check before ship, 2026-12-07: `origin/main` `5efcb7c` adds spec 10, which settles PD-1 (the 2x indoor framing accepted, the real 16:10 check still pending) and updates statuses; it does not affect this lane and was reread and merged)
 
 ## Goal
 A runnable, documented export of the project for macOS (unsigned development build) and single-threaded Web, with the official 4.7.2 templates installed and a fresh-clone chain (clone, import, suite, boot smoke, export, run) that passes and is timed: E1 on `main` before art PR #12 (173 s) and **E2 on the tree integrated with #12 (185 s)**. Both are **development-build checks, not release approval.** Opening-flow and the other gameplay lanes are not merged, so the final playable build needs this chain again after they are.
