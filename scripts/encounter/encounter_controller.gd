@@ -549,6 +549,7 @@ func _complete(cmd: Dictionary) -> void:
 	var id: String = _encounter_id()
 	# --- the one synchronous block (no await until it ends) ---
 	var ok: bool = EncounterRules.complete(_state, id, outcome, TAGS_FLAG, Array(tags), deltas)
+	silence_notice(_emma)  # she has met the player now: the notice bubble must not replay the invitation
 	if ok:
 		completed.emit(id, outcome, tags)
 	# --- end of the block ---
@@ -560,6 +561,17 @@ func _complete(cmd: Dictionary) -> void:
 			return
 	_session.handle({"type": "completed"})
 	teardown("completed")
+
+
+## Turns Emma's proximity notice bubble off (art-pass-1 follow-up). The bubble is her routine's, and
+## its text is the encounter's own opening line ("Aww, is that your puppy?..."), so once the encounter
+## is completed it must not greet the player with it again. She still notices and turns; only the
+## bubble goes. A freed or non-NPC node, or one without the method, is ignored. Static: the director
+## uses it for an encounter that was completed in an earlier visit.
+static func silence_notice(npc: Variant) -> void:
+	# is_instance_valid first: `is` on a freed instance is a script error.
+	if is_instance_valid(npc) and npc is Object and (npc as Object).has_method("set_notice_bubble"):
+		(npc as Object).call("set_notice_bubble", "")
 
 
 ## The encounter id: the db's when it has one, else ENCOUNTER_ID.

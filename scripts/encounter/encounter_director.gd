@@ -153,7 +153,9 @@ func build_for_current_world() -> bool:
 		return false
 	var encounter_id: String = encounter.get_encounter_id()
 	if _state().call("is_encounter_completed", encounter_id):
-		return false  # done: no controller, no override, no Cooper
+		# done: no controller, no override, no Cooper. Emma only stops replaying the invitation bubble.
+		EncounterController.silence_notice(_find_emma(encounter.get_npc_id()))
+		return false
 	var r: Node = get_router()
 	var world: Node = r.call("get_world")
 	if world == null or not is_instance_valid(world):

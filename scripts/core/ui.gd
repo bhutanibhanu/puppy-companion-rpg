@@ -53,6 +53,9 @@
 ## (testable without rendering). Tests may `preload(...).new()` a fresh instance.
 extends Node
 
+const UiFont := preload("res://assets/ui/ui_font.gd")
+const WorldGrid := preload("res://scripts/core/world_grid.gd")
+
 const DIALOGUE_BOX_PATH: String = "res://scenes/ui/dialogue_box.tscn"
 ## Above the world (layer 0) and below SceneRouter.FADE_LAYER (100).
 const UI_LAYER: int = 10
@@ -65,8 +68,17 @@ const INPUT_ACTIONS: Array[StringName] = [
 	&"choice_1", &"choice_2", &"choice_3", &"choice_4",
 	&"move_up", &"move_down", &"confirm", &"interact", &"cancel",
 ]
-## Bubble bottom edge, relative to the node origin (a 16x32 actor's head top is at -24).
+## Bubble bottom edge, relative to the node origin (a 16x32 actor's head top is at -24). The default, used for a
+## node with no `Visual` child (art-pass-1 T16: a node that has one is placed by its own picture, see bubble_bottom_of).
 const BUBBLE_BOTTOM: float = -27.0
+## Gap between the top of an actor's picture and the bottom of its bubble (BUBBLE_BOTTOM is a 16x32 picture's -24 minus this).
+const BUBBLE_GAP: float = 3.0
+## Widest a bubble gets, margins included (art-pass-1 T16): longer text wraps to more lines, so a bubble stays well
+## inside the 480 px view (Emma's 39-character greeting is 246 px on one line with Monogram 16, T15).
+const BUBBLE_MAX_WIDTH: float = 176.0
+## Widest the toast gets, margins included (art-pass-1 QA): the encounter's observe toast is one long line (up to
+## about 820 px in Monogram 16 on a 480 px view), so it wraps inside the view.
+const TOAST_MAX_WIDTH: float = 440.0
 const BUBBLE_Z: int = 100
 const BUBBLE_NAME: String = "UIBubble"
 const PANEL_COLOR: Color = Color(0.16, 0.12, 0.2, 0.94)
@@ -74,7 +86,9 @@ const BORDER_COLOR: Color = Color(0.93, 0.86, 0.74, 1.0)
 const TEXT_COLOR: Color = Color(0.96, 0.94, 0.9, 1.0)
 const BUBBLE_COLOR: Color = Color(0.98, 0.96, 0.9, 1.0)
 const BUBBLE_TEXT_COLOR: Color = Color(0.2, 0.16, 0.22, 1.0)
-const FONT_SIZE: int = 10
+## UI text size (art-pass-1 T16, the Monogram 16 trial; was 10 with the engine's default font). Also the size of
+## the dialogue box's labels (scenes/ui/dialogue_box.tscn, scripts/dialogue/dialogue_box.gd).
+const FONT_SIZE: int = 16
 ## Shortest timer the bubble/toast accept (Timer needs a positive time).
 const MIN_SECS: float = 0.01
 
@@ -167,6 +181,16 @@ signal line_dismissed(token: int)
 ## The open choice closed with `index` (-1 = cancelled). Internal; choose() returns it.
 signal choice_closed(index: int)
 
+## The PD-1 trial's dialogue placement (art-pass-1 T19, docs/lanes/art.md): while true (the current scene has a camera
+## `zoom` above 1, set from the router's registry on every scene change), a dialogue opened through play_dialogue
+## whose target stands in the lower half of the view is shown at the TOP of the screen. Default false: bottom, as before.
+var top_anchor_enabled: bool = false
+
+## How many play_dialogue calls hold the box at the top right now, and which "generation" of holds is current: a hold from
+## before a reset (a scene change, leaving the tree) is stale and its release does nothing, so overlapping calls can never
+## leave the box stuck at the top or pull it down under a dialogue that still needs it.
+var _top_holders: int = 0
+var _top_generation: int = 0
 var _queue: DialogueQueue = DialogueQueue.new()
 var _dialogue_open: bool = false
 var _dialogue_id: String = ""
@@ -182,7 +206,29 @@ var _toast_timer: Timer = null
 var _bubbles: Dictionary = {}  # node instance id -> bubble Control (a child of that node)
 
 
+func _enter_tree() -> void:
+	if not Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.connect(_on_scene_changed)
+
+
+## The switch follows the zoom the game's router (the SceneRouter autoload) gives the scene just entered. A dialogue
+## that is already open at the top when the switch goes off goes back to the bottom at once.
+func _on_scene_changed(scene_id: String) -> void:
+	top_anchor_enabled = SceneRouter.get_scene_zoom(scene_id) > 1
+	if not top_anchor_enabled:
+		_reset_top_placement()
+
+
+## True when a dialogue about a target `target_y` px from the top of a view `view_height` px tall belongs at the top of the
+## screen: the switch is on and the target is in the lower half of the view (the bottom panel would cover it).
+static func dialogue_anchors_top(enabled: bool, target_y: float, view_height: float) -> bool:
+	return enabled and view_height > 0.0 and target_y > view_height * 0.5
+
+
 func _exit_tree() -> void:
+	if Events.scene_changed.is_connected(_on_scene_changed):
+		Events.scene_changed.disconnect(_on_scene_changed)
+	_reset_top_placement()  # a box left at the top would stay there when the UI comes back
 	# Never leave the player locked behind a UI that is gone.
 	if _dialogue_open:
 		_dialogue_open = false
@@ -278,11 +324,67 @@ func advance() -> bool:
 ## The dialogue-lane seam (see the header). Interactable calls this.
 func play_dialogue(dialogue_id: String, speaker: String, lines: PackedStringArray,
 		fallback_id: String = "", source: Node = null) -> void:
+	var hold: int = _place_dialogue(source)
 	if not dialogue_id.is_empty() and _dialogue_handler.is_valid():
 		var handled: Variant = await _dialogue_handler.call(dialogue_id, source)
 		if handled is bool and handled:
+			_release_top(hold)
 			return
 	await say_lines(speaker, lines, dialogue_id if not dialogue_id.is_empty() else fallback_id)
+	_release_top(hold)
+
+
+## Where the screen y of `source` (an Interactable with cells, or a Node2D) is, in view pixels, or -1 when unknown.
+func _target_screen_y(source: Node) -> float:
+	var world_pos: Variant = null
+	if source != null and source.has_method("get_cells"):
+		var cells: Array = source.call("get_cells")
+		if not cells.is_empty():
+			world_pos = WorldGrid.cell_to_world(cells[0])
+	elif source is Node2D:
+		world_pos = (source as Node2D).global_position
+	var vp: Viewport = get_viewport()
+	if world_pos == null or vp == null:
+		return -1.0
+	return (vp.get_canvas_transform() * (world_pos as Vector2)).y
+
+
+## Puts the dialogue box at the top for a dialogue about `source` when the PD-1 trial rule says so (the switch is on and the
+## target is in the lower half of the view). Returns the hold to give back to `_release_top` when the dialogue ends: the
+## generation of this hold, or -1 when this dialogue did not ask for the top (it then neither moves nor frees the box).
+## Builds nothing while the switch is off.
+func _place_dialogue(source: Node) -> int:
+	if not top_anchor_enabled:
+		return -1
+	var vp: Viewport = get_viewport()
+	if vp == null or not dialogue_anchors_top(true, _target_screen_y(source), vp.get_visible_rect().size.y):
+		return -1
+	_ensure_built()
+	if not _box.has_method("set_top_anchored"):
+		return -1
+	_box.call("set_top_anchored", true)
+	_top_holders += 1
+	return _top_generation
+
+
+## Gives back one hold. The box returns to the bottom when the last hold of the current generation is given back; a stale
+## hold (from before a reset) and a -1 do nothing.
+func _release_top(hold: int) -> void:
+	if hold < 0 or hold != _top_generation:
+		return
+	_top_holders = maxi(_top_holders - 1, 0)
+	if _top_holders == 0:
+		_reset_top_placement()
+
+
+## The box to the bottom now, every outstanding hold stale.
+func _reset_top_placement() -> void:
+	if _top_holders == 0 and not (is_instance_valid(_box) and _box.has_method("is_top_anchored") and _box.call("is_top_anchored")):
+		return
+	_top_holders = 0
+	_top_generation += 1
+	if is_instance_valid(_box) and _box.has_method("set_top_anchored"):
+		_box.call("set_top_anchored", false)
 
 
 ## Registers the dialogue lane's handler: func(dialogue_id: String, source: Node) -> bool
@@ -320,6 +422,18 @@ func choose(options: PackedStringArray, allow_cancel: bool = false) -> int:
 
 # --- Bubbles and toasts ---
 
+## The bubble's bottom edge above `node`, relative to its origin: BUBBLE_GAP above the top of its `Visual` picture
+## (the art lane's actor node, its `anchor` is the picture's top-left at rest) so a 16x16 dog's bubble sits just above its
+## head and a 16x32 person's stays at -27 as before; BUBBLE_BOTTOM for a node with no `Visual`.
+static func bubble_bottom_of(node: Node) -> float:
+	var visual: Node = node.get_node_or_null("Visual") if node != null else null
+	if visual != null:
+		var anchor: Variant = visual.get("anchor")
+		if anchor is Vector2i:
+			return float((anchor as Vector2i).y) - BUBBLE_GAP
+	return BUBBLE_BOTTOM
+
+
 ## Shows `text` in a bubble above `node` for `secs` (see the header). Non-blocking.
 func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	if node == null or not is_instance_valid(node):
@@ -330,13 +444,10 @@ func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	if old != null:
 		node.remove_child(old)
 		old.queue_free()
-	var b: PanelContainer = _make_panel(BUBBLE_COLOR, BUBBLE_TEXT_COLOR, text)
+	var b: PanelContainer = _make_panel(BUBBLE_COLOR, BUBBLE_TEXT_COLOR, text, BUBBLE_MAX_WIDTH)
 	b.name = BUBBLE_NAME
 	b.z_as_relative = false
 	b.z_index = BUBBLE_Z
-	var size: Vector2 = b.get_combined_minimum_size()
-	b.size = size
-	b.position = Vector2(-size.x * 0.5, BUBBLE_BOTTOM - size.y).round()
 	var timer := Timer.new()
 	timer.one_shot = true
 	timer.wait_time = maxf(secs, MIN_SECS)
@@ -344,6 +455,10 @@ func bubble(node: Node2D, text: String, secs: float = 2.0) -> void:
 	timer.timeout.connect(b.queue_free)
 	b.add_child(timer)
 	node.add_child(b)
+	# Measured after it is in the tree, where the label's wrapped height and the panel margins are final.
+	var size: Vector2 = b.get_combined_minimum_size()
+	b.size = size
+	b.position = Vector2(-size.x * 0.5, bubble_bottom_of(node) - size.y).round()
 	_bubbles[node.get_instance_id()] = b
 
 
@@ -360,6 +475,7 @@ func get_bubble(node: Node2D) -> Control:
 func toast(text: String, secs: float = 2.0) -> void:
 	_ensure_built()
 	_toast_label.text = text
+	_fit_label(_toast_label, text, TOAST_MAX_WIDTH - 10.0)  # 10 = the panel's side margins
 	var size: Vector2 = _toast.get_combined_minimum_size()
 	_toast.offset_left = -roundf(size.x * 0.5)
 	_toast.offset_right = _toast.offset_left + size.x
@@ -477,6 +593,9 @@ func _ensure_built() -> void:
 	_layer.layer = UI_LAYER
 	add_child(_layer)
 	_box = (load(DIALOGUE_BOX_PATH) as PackedScene).instantiate() as Control
+	var font_theme: Theme = UiFont.theme()  # Monogram (T16); null before the import step, then the default font stays
+	if font_theme != null:
+		_box.theme = font_theme
 	_layer.add_child(_box)
 	_toast = _make_panel(PANEL_COLOR, TEXT_COLOR, "")
 	_toast.name = "Toast"
@@ -494,7 +613,8 @@ func _ensure_built() -> void:
 
 
 ## A PanelContainer with a 1 px bordered rounded StyleBoxFlat and one Label child.
-func _make_panel(bg: Color, fg: Color, text: String) -> PanelContainer:
+## `max_width` > 0 wraps the text so the whole panel is at most that wide (a bubble; the toast has no limit).
+func _make_panel(bg: Color, fg: Color, text: String, max_width: float = 0.0) -> PanelContainer:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
 	style.border_color = BORDER_COLOR if bg == PANEL_COLOR else BUBBLE_TEXT_COLOR
@@ -511,10 +631,34 @@ func _make_panel(bg: Color, fg: Color, text: String) -> PanelContainer:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font: Font = UiFont.font()
+	if font != null:
+		# A font override on the label itself, not a theme on the panel: a bubble is measured before it enters
+		# the tree, and an inherited theme is not seen until then (it would be sized with the engine's default font).
+		label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.add_theme_color_override("font_color", fg)
+	if max_width > 0.0:
+		_fit_label(label, text, max_width - style.content_margin_left - style.content_margin_right)
+	# Outside the tree a Label does not refresh its theme cache when an override is set, so its minimum size
+	# (read right after, to place a bubble) would still be the default font's. Refresh it by hand.
+	label.notification(Control.NOTIFICATION_THEME_CHANGED)
 	panel.add_child(label)
+	panel.notification(Control.NOTIFICATION_THEME_CHANGED)  # the same for the panel's stylebox margins
 	return panel
+
+
+## Wraps `label` to `inner` px when `text` is wider than that (it needs the UI font to measure), else puts it back on one
+## line (a toast label is reused for every message).
+func _fit_label(label: Label, text: String, inner: float) -> void:
+	var font: Font = UiFont.font()
+	if font != null and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > inner:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = inner
+		label.size.x = inner
+	else:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.custom_minimum_size.x = 0.0
 
 
 func _prune_bubbles() -> void:

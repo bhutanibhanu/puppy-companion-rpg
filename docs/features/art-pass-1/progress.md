@@ -34,23 +34,31 @@ PR 1
 - [ ] T4 — PR 1: docs, QA, ship
 
 PR 2
-- [ ] T5 — Interface record, pose table and decision rows (docs only)
-- [ ] T6 — Intake A: tile sheets, props, credits cross-check test
-- [ ] T7 — Art tile set with the same ids and solidity
-- [ ] T8 — Variant resolver and the `world_map.gd` call
-- [ ] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
-- [ ] T10 — Player visual: sheets, clothing layers, scene integration
-- [ ] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
-- [ ] T12 — Retriever: redrawn silhouette, sit and uneasy poses
-- [ ] T13 — Retriever review pack (G3: owner review)
-- [ ] T14 — NPC visuals: Emma and Mrs. Wilson
-- [ ] T15 — Monogram 16 measurement with real dialogue (no change)
-- [ ] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
-- [ ] T17 — Credits panel and attribution text
-- [ ] T18 — Home props and sofa, room review
-- [ ] T19 — 2× indoor framing trial behind a switch
-- [ ] T20 — Docs sync and the whole-outing visual pass
+- [x] T5 — Interface record, pose table and decision rows (docs only)
+- [x] T6 — Intake A: tile sheets, props, credits cross-check test
+- [x] T7 — Art tile set with the same ids and solidity
+- [x] T8 — Variant resolver and the `world_map.gd` call
+- [x] T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
+- [x] T10 — Player visual: sheets, clothing layers, scene integration
+- [x] T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
+- [x] T12 — Retriever: redrawn silhouette, sit and uneasy poses
+- [x] T13 — Retriever review pack (G3: owner review; approved 2026-12-07)
+- [x] T14 — NPC visuals: Emma and Mrs. Wilson
+- [x] T15 — Monogram 16 measurement with real dialogue (no change)
+- [x] T16 — Monogram 16 trial in the UI, emote balloons in bubbles
+- [x] T17 — Credits panel and attribution text
+- [x] T18 — Home props and sofa, room review
+- [x] T19 — 2× indoor framing trial behind a switch
+- [x] T20 — Docs sync and the whole-outing visual pass
 - [ ] T21 — PR 2: QA and ship
+
+## Owner-requested additions after the plan (2026-12-07), all inside PR 2
+
+- **G3** recorded: the Retriever approved for the MVP; the rear-facing sleep pose redrawn as lying down (`c191905`).
+- **Merge of `main`** twice, keeping both sides' assets, credits, decisions and lane notes: world-m2 (PR #10, `79202b9`) and puppy-m2 (PR #11, `07aeba7`). My `D-063` was renumbered to `D-069` (puppy-m2 also claimed D-063).
+- **R1** (world-m2's request): ground under the discovery cells, collision and markers unchanged (`d6aab0c`).
+- **puppy-m2 wired into the art:** distinct sit and lie_down from `get_pose()`, `PoseCue` retired when real pose art replaces it, `<3` and `z` balloons, the bed-rest nudge via `get_rest_toward()`, the outdoor leash left on (this commit).
+- The final capture pass (T20) includes the five discovery animals, the puppy's poses and emotes indoors and outdoors, the bed rest, the outdoor leash, NPC art, the final UI and the framing trial.
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -121,7 +129,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - It SHALL hold the pose table (state or reaction → sheet) and the sheet-lookup file design (`assets/dogs/sheets.json`, keyed by fur id, with a Cooper entry), and the Credits panel surface for opening-flow.
   - IF an appearance hook in `dog_controller.gd` or `npc_actor.gd` turns out to be necessary, the entry SHALL name it and SHALL NOT be edited until the owner OKs it.
 - **Tests:** none — documentation. A reviewer reads it before T6.
-- **Status:** todo
+- **Status:** done (2026-12-03). `docs/lanes/art.md` "PR 2 interface record" holds the eight shared-change rows, what was read on the three refs (neither the encounter branch nor npc-m2 is merged; `npc.tscn`, `dog.tscn` and `dog_controller.gd` are byte-identical on all three, `npc_actor.gd` differs only by the encounter control and talk-override API and npc-m2's `step_time`), the conclusion that no script and no appearance hook is needed, the pose table, the `sheets.json` design with a Cooper entry and the Credits panel surface. D-061 (tile resolver) and D-062 (`Visual`) added as `planned (art-pass-1b)`.
 
 ### T6 — Intake A: tile sheets, props, credits cross-check test
 - **Goal:** bring in the tile and prop art with credits, and make "every file is credited" a test.
@@ -133,7 +141,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Sheet files SHALL have the expected pixel sizes, transparency preserved, nearest filter, mipmaps off. Packed tile sheets with atlas spacing (for example the 968×526 Kenney sheet: 16 px tiles, 1 px gap, pitch 17) are validated against their actual dimensions and pitch; overall dimensions need not be multiples of 16.
   - Only files used in this PR are imported. The nine discovery animals are not imported here (see Open points below).
 - **Tests:** `test_assets_credits` (both directions), `test_sheet_formats` (sizes, alpha, import flags).
-- **Status:** todo
+- **Status:** done (2026-12-03). Eight graded Kenney sheets in `assets/tiles/` (the proposal needs all three packs: Roguelike home, outdoor and three roof grades; Indoor; Modern City sidewalk grade and lightened-road grade) and the nine draft props in `assets/props/`, each with `.import`; grades baked by a script kept in the scratchpad (same HSV and tint formula as the package's `compose2.gd`). `CREDITS.md` has a row per group with the grade values stated as modifications of CC0 art, plus a table for project-owned code and scenes under `assets/` so "every file" holds literally. Notes: the Indoor sheet is 457 px wide, so Godot sees 26 columns (all used tiles are in columns 0-25), and the unmodified Kenney Indoor sheet has one stray opaque pixel in a gap row (x=347, y=169, an unused tile), listed in the test. Suite 611 passed, 0 failed (18 art tests).
 
 ### T7 — Art tile set with the same ids and solidity
 - **Goal:** a textured `TileSet` keyed by the same 29 logical tile ids, with the same `solid` data.
@@ -144,7 +152,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The logical id list SHALL equal `PlaceholderTileset.tile_ids()`; adding or removing an id in one SHALL fail the test.
   - Every tile's atlas rectangle SHALL lie inside its sheet, with no transparent-only tile for an id that is drawn.
 - **Tests:** ids equal; solid equal; atlas bounds; tile size.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/tiles/art_tileset.gd`: a piece table (`{id, sheet, coords}`; the piece named like a logical id is its base piece), one atlas source per baked sheet with separation 1 plus a runtime props source that centres each draft prop on a 16x16 cell (the 3-cell doormat is cut into three slices). `build()` returns null with one `push_error` naming the files and the procedure when art is not imported. `placeholder_tileset.gd` is unchanged. 9 tests in `test_art_tileset.gd` (ids equal, solid equal per id and per piece, no shared atlas tile with different solidity, 16 px tiles and the `solid` layer, separation and atlas grid against the real sheets, rectangles inside the sheet and not empty, props placement). Suite 620 passed, 0 failed.
 
 ### T8 — Variant resolver and the `world_map.gd` call
 - **Goal:** choose each cell's art variant by neighbours without changing anything logical.
@@ -157,7 +165,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The resolver SHALL be deterministic: the same map gives the same variants.
   - `tests/world/*` and `tests/core/test_scene_router.gd` SHALL pass unchanged. A movie-mode capture of both maps SHALL be reviewed (home exit, park approach, walkable versus solid readable without a debug overlay).
 - **Tests:** `test_tile_variants` (solid-set equality both maps, variant solidity, overhang rule, determinism); existing world tests; boot smoke and capture.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/tiles/tile_variants.gd` picks each cell's piece from its neighbours (rug and pond edges, roofs per house, fence posts, counters, tables, doormat, curbs) and a ground piece under pieces with transparent pixels. One call plus one `const` in `scripts/world/world_map.gd`. **Deviation from design §5.1, recorded in `docs/lanes/art.md` and D-061:** the art is drawn on two child layers of `Tiles` (`Art`, `Ground`) and `Tiles` keeps the placeholder TileSet and coordinates (made transparent), because `tests/world/test_ascii_map.gd::test_scenes_world_grid_matches_the_map` reads `Tiles`' atlas coordinates against the placeholder table; swapping the tile set would have needed an edit to that test. `tests/world/*` and `tests/core/test_scene_router.gd` pass unchanged. 9 tests in `test_tile_variants.gd`; suite 629 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Captures reviewed (scratchpad `cap1`, `cap2`, `cap3`). Visible choices: no door on the three houses that have none in the map (a door look on a solid wall would invite walking into it); `fence_v_a` only for vertical fence runs (the proposal's alternation with 1419 left gaps).
 
 ### T9 — `Visual` base: facing, animation timing from `step_time`, hop follow
 - **Goal:** an art-owned `Visual` component that animates from existing mover and Body state, tested on its own.
@@ -170,7 +178,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `Visual` SHALL never write `Body`, `FacingIndicator`, or any gameplay state.
   - Frames SHALL be placed on whole pixels.
 - **Tests:** `test_visual`: row per facing; cadence at two `step_time` values; idle after finish; hop offset follow; no writes to Body (its color and size unchanged after a run); integer positions. Driven by manual `advance(dt)`, no real-time waits.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/actors/visual.gd` (`Node2D` `Visual`, layers added with `add_layer(id, sheets, tint)`, pose sheets with an idle fallback, `bind(mover, body)` in `_ready` to the actor's `GridMover` and `Body`). Reads only `facing_changed`, `step_started`, `step_finished`, `step_time` (at each `step_started`) and `Body.position`; walk frame every `step_time / 2`; idle at finish; a step that starts again within 0.05 s keeps the walk cycle; a walk with no finish 0.25 s after `step_time` returns to idle (a mover re-placed mid-step emits none). 17 tests in `tests/art/test_visual.gd` against `tests/fixtures/art/visual_fixture.tscn` with synthetic sheets (no import needed). Suite 1338 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Side fix: `ArtTileset.build()` builds once per process (see `docs/lanes/art.md` T9 notes), because the per-world rebuild cost 10 ms and made the npc lane's wall-clock step test fail.
 
 ### T10 — Player visual: sheets, clothing layers, scene integration
 - **Goal:** the four presets walk and idle with their own sheets, and clothing colors tint only the clothing layers.
@@ -182,7 +190,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `player.tscn` SHALL keep `Body` (hidden), `FacingIndicator` (hidden), `GridMover` and its script unchanged, and `test_grid_mover`, `test_main_boot` and every other existing test SHALL pass unchanged.
   - WHEN the player is 16×32 on a cell, the feet SHALL sit on the cell's bottom edge (frame bottom at +8 relative to the origin), checked by the `Visual`'s rect.
 - **Tests:** `test_player_visual` (preset→sheet, per-layer tint, feet anchor, hidden Body untouched); suite; boot smoke; a movie-mode capture of the four presets side by side at 3×.
-- **Status:** todo
+- **Status:** done (2026-12-03). Five layer sheets per preset (`body`, `bottom`, `shoes`, `top`, `hair`; walk 64×128 and idle 32×128) in `assets/characters/`, 40 PNGs with `.import`. The package ships only the baked sheets and the raw cyanowl frames, so the layers were produced by re-running the package's own fit (rows dropped, crop) on each layer separately, with a scratch script outside the repo; composited with the preset's default colours they equal the package's delivered sheets pixel for pixel (0 differing pixels on all 8 sheets), and `test_player_visual` re-checks the male_light walk sheet against `assets/proof/player_male_light_walk.png`. `assets/characters/players.json` (preset → sheet prefix, layer order, which layers take `top_color` / `bottom_color`), `assets/actors/player_visual.gd` (reads `GameState.player` each frame, rebuilds on a preset change, never tints body, shoes or hair), `player.tscn` adds `Visual` after `FacingIndicator` and hides `Body` and `FacingIndicator`. `data/player/presets.json` unchanged. 12 tests in `tests/art/test_player_visual.gd`. Capture of the four presets: with the first visible update after T11.
 
 ### T11 — Dog visual: placeholder sheets, pose table, `EmoteIcon`, `dog.tscn`
 - **Goal:** the puppy and Cooper show the delivered (labelled placeholder) sheets with the pose table, hop and emote icons, with every public behavior unchanged.
@@ -196,7 +204,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Every existing dog, brain, hook, reaction and boot test SHALL pass unchanged, with no edit to `dog_controller.gd` unless T5 recorded an owner-approved hook.
   - The credits row SHALL state that the delivered placeholders keep the source outline and which fur recolors were applied.
 - **Tests:** `test_dog_visual` (pose per state and reaction, hop, sheet by fur id, unknown id); an explicit emote regression (`get_emote_text()` over all kinds before and after, label visibility); existing puppy and core tests; boot smoke; movie-mode capture of Cooper and the puppy, indoors and outdoors.
-- **Status:** todo
+- **Status:** done (2026-12-03). `assets/dogs/` (28 placeholder sheets: the six furs of `breeds.json` and Cooper, walk 6 / idle 8 / happy 6 / sleep 12 frames, each with `.import`), `assets/dogs/sheets.json` (furs, `npc_dogs.cooper`, labelled `fallback` = the cream sheet), `assets/emotes/` (six Kenney balloons, `emotes.json`: `?`, `!`, `...`, heart, zzz, music), `assets/actors/dog_visual.gd` and `emote_icon.gd`, `dog.tscn` (`Visual` after `FacingIndicator`, `EmoteIcon` after `Emote`, `Body` and `FacingIndicator` hidden). **The `Emote` label is made transparent with `self_modulate` alpha 0, not a font colour override:** the encounter lane gives that label a dark `StyleBoxFlat` backing while an encounter runs (`_style_emotes`), and a font colour would have left a dark box behind the balloon. The label's text, `visible` flag and `get_emote_text()` are untouched, and no script of the puppy or encounter lanes was edited. 14 tests in `tests/art/test_dog_visual.gd` (sheets per fur id, Cooper, unknown id and fallback, pose table per state and reaction, hop with grid untouched, emote regression over all kinds, unmapped text, encounter backing). Puppy, encounter and boot tests unchanged and green; suite 1364 passed, 0 failed; boot smoke exit 0, 0 ERROR lines. Capture: first visible update below.
 
 ### T12 — Retriever: redrawn silhouette, sit and uneasy poses
 - **Goal:** one Retriever that reads as a Retriever, with the required poses, honestly credited.
@@ -209,7 +217,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `CREDITS.md`, the modification record and the Credits text SHALL say exactly what was redrawn (ears, tail, body) and that outlines were redrawn; the "frames and outlines unchanged" wording SHALL be removed for the Retriever.
   - No Corgi or Beagle art is started.
 - **Tests:** `test_retriever_sheets` (frame sizes, row count, alpha, pose sheets present, all four facings non-empty and different from each other where the row is not a declared mirror).
-- **Status:** todo
+- **Status:** done, awaiting the owner's review at T13 (G3). Retriever golden and cream redrawn (walk, idle, happy, sleep, sit, uneasy), `tests/art/test_retriever_sheets.gd` (7 tests), credits and lane note updated; Corgi, Beagle, Cooper and the fallback stay labelled placeholders.
 
 ### T13 — Retriever review pack (G3: owner review)
 - **Goal:** give the owner what D1 asks for and stop.
@@ -219,7 +227,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The system SHALL produce movie-mode captures at 1× and 3×: the Retriever beside Cooper in the home and on the street; the three-breed same-colour silhouette comparison (Retriever, and the two Shiba placeholders labelled as placeholders); all six required poses; walk in four facings; on each surface.
   - The system SHALL present them, say plainly what is unfinished, and STOP. WHEN the owner approves or requests changes, the system SHALL record the decision in `docs/lanes/art.md`; Corgi and Beagle stay a follow-up.
 - **Tests:** none — review gate; the captures are evidence, not a pass.
-- **Status:** todo
+- **Status:** review pack produced 2026-12-06 and handed to the owner (`docs/lanes/art.md`, T13 review note). **G3 passed 2026-12-07**: the owner approved the Retriever for the MVP and asked for one change, the rear-facing sleep pose to read as lying down (done, tested). Corgi and Beagle stay the follow-up.
 
 ### T14 — NPC visuals: Emma and Mrs. Wilson
 - **Goal:** Emma and Mrs. Wilson show their sheets, animation timed to each NPC's own step time.
@@ -231,7 +239,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `scripts/npc/npc_actor.gd` and its tests SHALL be untouched by this task; the encounter lane's talk override and control hooks and npc-m2's changes SHALL be preserved; `test_npc_actor`'s Body size and offset assertions SHALL pass unchanged.
   - The diff of `npc.tscn` SHALL be additive only (new nodes, hidden flags), rebased on top of the other lanes' versions.
 - **Tests:** `test_npc_visual` (sheet by id, cadence at two speeds, unknown id); existing npc and encounter tests on the merged result; boot smoke; a capture of Emma beside the player and Mrs. Wilson (D3: presets, Emma and Mrs. Wilson side by side at actual size).
-- **Status:** todo
+- **Status:** done 2026-12-07. `NpcVisual` + `npcs.json`, baked Emma and Mrs. Wilson sheets, labelled grey fallback, additive `npc.tscn`; 14 tests; full suite 1386 passed, boot smoke 0 ERROR; capture in `~/dev/puppy-companion-art-work/review-t14-npcs/`. Mrs. Wilson has no NPC data file yet (npc-m3), so she is mapped but not spawned.
 
 ### T15 — Monogram 16 measurement with real dialogue (no change)
 - **Goal:** measure before recommending anything about the panel.
@@ -241,7 +249,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN run against the real data in `data/dialogue/` (the longest lines first) and the real choice sets, the system SHALL record Monogram 16's line height, characters per line in the panel's text width, the number of lines each of the longest 20 lines needs, whether speaker plus three body lines fit 72 px, and whether four choices fit.
   - The note SHALL state the measurements without a recommendation about changing the 464×72 panel; any recommendation SHALL come in a separate line, after the numbers, and SHALL NOT be implemented without the owner.
 - **Tests:** none — measurement. The numbers go to the owner.
-- **Status:** todo
+- **Status:** done 2026-12-07. Numbers in `docs/lanes/art.md` (T15): 13 px line height, 6 px per character, 73 characters per 440 px line, speaker + 3 lines = 53 of 64 px (fits), longest 20 lines all wrap to 2 lines, none of 108 strings needs more than 3, four choices 58 px (five: 71 px), bubbles are unwrapped (228 and 246 px for Emma). No UI file touched.
 
 ### T16 — Monogram 16 trial in the UI, emote balloons in bubbles
 - **Goal:** the dialogue, choices, bubbles and toasts use Monogram 16 for the integration trial.
@@ -254,7 +262,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The dialogue box method set the facade calls SHALL be unchanged; the UI SHALL still anchor to the viewport edges (D-037); the panel size SHALL not change in this task.
   - `UI.FONT_SIZE` and other changed constants SHALL be listed in `docs/lanes/art.md`, the PR and lanes.md §10.
 - **Tests:** `test_ui_font` (font, size, render flags on dialogue, choice, bubble, toast; dog bubble offset); existing dialogue and UI tests; boot smoke; captures.
-- **Status:** todo
+- **Status:** done 2026-12-07. Monogram 16 in the dialogue box, choices, bubbles and toast (`assets/ui/ui_font.gd`, `ui.gd` `FONT_SIZE` 16); dog bubble 3 px above the dog's picture (-11), person's stays -27; bubbles wrap at 176 px. `tests/art/test_ui_font.gd` (11 tests); no existing test edited; suite 1397 passed, boot smoke 0 ERROR; captures in `~/dev/puppy-companion-art-work/review-t16-ui/`. One file outside the plan's list: `dialogue_box.gd` `FONT_SIZE` (one constant), flagged. Emote balloon review written (options A/B/C, owner decides).
 
 ### T17 — Credits panel and attribution text
 - **Goal:** an accessible panel with the true attribution, ready for opening-flow to open.
@@ -266,7 +274,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN a non-CC0 or modified asset group exists in `assets/`, the text SHALL name it; a test SHALL fail if `credits.txt` and `CREDITS.md` disagree on the CC BY group or the changes line.
   - The panel SHALL read keyboard only. This task SHALL build no main or pause menu and SHALL record the panel surface (`open`, `close`, `closed`, lock reason) in `docs/lanes/art.md` for opening-flow.
 - **Tests:** `test_credits_panel` (content, Esc closes, `closed` emitted once, lock pushed and popped exactly once, text matches `CREDITS.md`); boot smoke; a capture at 3×.
-- **Status:** todo
+- **Status:** done 2026-12-07. `assets/credits/{credits_panel.tscn,credits_panel.gd,credits.txt}`; `tests/art/test_credits_panel.gd` (15 tests, including the CREDITS.md consistency check); suite 1412 passed, boot smoke 0 ERROR; real Down and Esc verified in the running game; capture in `~/dev/puppy-companion-art-work/review-t17-credits/`. The test found nine-cell rows in CREDITS.md (T12) and they are fixed. Panel surface recorded in `docs/lanes/art.md`. No menu built.
 
 ### T18 — Home props and sofa, room review
 - **Goal:** the care props and sofa read in the home, reviewed as one room.
@@ -277,7 +285,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the bowl or the leash hook has a state change that the existing flags and dialogue already drive, the system SHALL show it only if a hook exists; otherwise the draft shows one state and the gap is recorded as a request in `docs/lanes/art.md` (no flag logic here).
   - The system SHALL capture the whole room at 3× for the owner and say which props are still draft.
 - **Tests:** `test_props` (ids, sizes, solidity equal, sofa cells); world tests; capture.
-- **Status:** todo
+- **Status:** done 2026-12-07. New 16×32 draft sofa (left wall) as two props-atlas cells, `tests/art/test_props.gd` (5 tests), CREDITS row; the care props keep their draft art. No state hook exists for the bowl or leash: one state shown, request recorded in `docs/lanes/art.md`. Draft props and the two weak table pieces named there. Capture: `~/dev/puppy-companion-art-work/review-t18-room/`.
 
 ### T19 — 2× indoor framing trial behind a switch
 - **Goal:** the trial is available and reversible, and the owner can check it in game.
@@ -291,7 +299,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Doors, spawns, markers, collision and grid coordinates SHALL be unchanged (suite).
   - The system SHALL deliver movie-mode captures of movement, scrolling, doors, and the leash, front door, bed, basket and bowl interactions in window and fullscreen (16:9 and 16:10) and SHALL report any jitter seen without investigating it; final acceptance is the owner's in-game check (PD-1 stays pending).
 - **Tests:** `test_indoor_framing` (zoom applied and restored across a door, frame in the rect, focus release, validation, dialogue anchor rule as a pure function); scene router tests; boot smoke; captures.
-- **Status:** todo
+- **Status:** built and verified 2026-12-07 (suite 1536 passed, boot smoke 0 ERROR; `tests/art/test_indoor_framing.gd`, 14 tests). Contract changes, the other lanes' tests edited for the framed house, and the walk numbers are in `docs/lanes/art.md` (T19). **The in-game capture set (movement, scrolling, doors, leash, front door, bed, basket, bowl) was taken in the final pass (T20) at the 16:9 base view only; real 16:10 coverage is UNVERIFIED (no 16:10 frame exists, the window kept its 16:9 shape).** PD-1 final acceptance stays the owner's.
 
 ### T20 — Docs sync and the whole-outing visual pass
 - **Goal:** the sync docs and notes are true, and the final fresh-clone check is done.
@@ -304,7 +312,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - A movie-mode pass of the home, the street and the encounter meadow with the real actors SHALL be captured. The export check SHALL be written as **pending exports-e1**, not passed.
   - `git diff --stat main...feat/art-pass-1b` SHALL touch only art-owned paths plus the listed contract changes and sync-doc rows.
 - **Tests:** full suite, boot smoke, fresh-clone run, ownership diff.
-- **Status:** todo
+- **Status:** done 2026-12-07. Fresh clone of the branch: import 2.0 s, suite 1898 passed and 0 failed (2 min 15 s wall), boot smoke 2.4 s and 0 ERROR, no untracked file after the import. Ownership diff: every non-art path is a listed contract change or a listed other-lane test edit (`docs/lanes/art.md`, "PR 2 summary"). Docs synced (DECISIONS D-061/D-062/D-069/D-073, OPEN_QUESTIONS, visual-direction, DEV_STATUS, handoff). Final in-game captures (home, outdoors, NPCs, UI, the five discovery animals, the puppy's poses and emotes, bed rest, the leash, the framing trial) are in `~/dev/puppy-companion-art-work/review-final-pr2/`. The export check is written as **pending exports-e1**, not passed.
 
 ### T21 — PR 2: QA and ship
 - **Goal:** one initial review by both reviewers, targeted verification after fixes, then the PR.

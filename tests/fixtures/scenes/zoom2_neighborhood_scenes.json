@@ -1,0 +1,55 @@
+{
+	"_note": "art-pass-1 T19 fixture: the neighborhood at a per-scene zoom of 2, for the CameraFocus restore check.",
+	"scenes": {
+		"house": {
+			"path": "res://scenes/world/house.tscn",
+			"zoom": 2,
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16,
+					16
+				],
+				"backdrop": "res://assets/frames/house_frame.png",
+				"room_origin": [
+					144,
+					96
+				]
+			},
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [
+				{
+					"marker": "door:front",
+					"to_scene": "neighborhood",
+					"to_spawn": "from_house",
+					"trigger": "step"
+				}
+			]
+		},
+		"neighborhood": {
+			"path": "res://scenes/world/neighborhood.tscn",
+			"spawns": {
+				"from_house": {
+					"facing": "down"
+				}
+			},
+			"doors": [
+				{
+					"marker": "door:player_house",
+					"to_scene": "house",
+					"to_spawn": "from_outside",
+					"trigger": "step"
+				}
+			],
+			"zoom": 2
+		}
+	}
+}

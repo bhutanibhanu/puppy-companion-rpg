@@ -1,0 +1,221 @@
+{
+	"_note": "art-pass-1 T19 fixture: bad `zoom` and `frame` values; each must be rejected with a get_errors() message and leave zoom 1 and no frame.",
+	"scenes": {
+		"zoom_fraction": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"zoom": 2.5
+		},
+		"zoom_zero": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"zoom": 0
+		},
+		"zoom_four": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"zoom": 4
+		},
+		"zoom_string": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"zoom": "2"
+		},
+		"frame_not_object": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": [
+				16,
+				32,
+				16,
+				16
+			]
+		},
+		"frame_short_margin": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16
+				],
+				"backdrop": "res://assets/frames/house_frame.png"
+			}
+		},
+		"frame_negative_margin": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					-1,
+					32,
+					16,
+					16
+				],
+				"backdrop": "res://assets/frames/house_frame.png"
+			}
+		},
+		"frame_huge_margin": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16,
+					500
+				],
+				"backdrop": "res://assets/frames/house_frame.png"
+			}
+		},
+		"frame_fraction_margin": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16.5,
+					32,
+					16,
+					16
+				],
+				"backdrop": "res://assets/frames/house_frame.png"
+			}
+		},
+		"frame_backdrop_not_string": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16,
+					16
+				],
+				"backdrop": 7
+			}
+		},
+		"frame_backdrop_empty": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16,
+					16
+				],
+				"backdrop": ""
+			}
+		},
+		"frame_backdrop_missing_file": {
+			"path": "res://scenes/world/house.tscn",
+			"spawns": {
+				"start": {
+					"facing": "down"
+				},
+				"from_outside": {
+					"facing": "up"
+				}
+			},
+			"doors": [],
+			"frame": {
+				"margin": [
+					16,
+					32,
+					16,
+					16
+				],
+				"backdrop": "res://assets/frames/no_such_backdrop.png"
+			}
+		}
+	}
+}

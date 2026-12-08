@@ -15,6 +15,7 @@ extends Node2D
 const AsciiMap := preload("res://scripts/world/ascii_map.gd")
 const PlaceholderTileset := preload("res://scripts/world/placeholder_tileset.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
+const TileVariants := preload("res://assets/tiles/tile_variants.gd")
 
 ## The id SceneRouter knows this scene by (e.g. "house").
 @export var scene_id: String = ""
@@ -78,4 +79,5 @@ func _ensure_built() -> void:
 	var layer: TileMapLayer = get_tile_layer()
 	layer.tile_set = PlaceholderTileset.build()
 	_map.apply_to(layer)
+	TileVariants.apply(layer, _map)  # art-pass-1 T8 (D-061): art tiles when imported, else the placeholders stay
 	_grid = WorldGrid.from_tile_layer(layer, _map.get_rect())
