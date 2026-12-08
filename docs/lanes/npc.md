@@ -403,3 +403,17 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-8, AC-7, AC-11 · beats 3 · pen
 - OQ-G25: should a calm repeat conversation resolve an acknowledged open concern? Built: no (a concern resolves only by a
   recovered encounter or a later calm or positive interaction recorded through `record_interaction`).
 - The wording in `data/npcs/dialogue/emma.json` is approved by the owner (2026-12-08), with the check-in's second line changed to "I'm keeping him closer from now on. We'll give your pup some room." (no unanswered question). It stays marked `_provisional` in the file until the design team signs off.
+
+## npc-m3 merged (PR #16, `e38cbf6`, 2026-12-08)
+
+Merged by the overnight coordinator under the owner's merge authorization, after coordination review R2 approved it
+(`/Users/ray/dev/puppy-companion-coordination/reply-coord-R2-premerge-pr16-0205.json`). The merged tree equals the tested candidate
+(`cfec095`): 2311 tests passed in the four groups (each count equal to the discovered methods), boot smoke clean, fresh-clone export
+check PASS. D-110 to D-112 are `active`; A-050 to A-053 stay recorded as provisional assumptions.
+
+**Non-blocking follow-ups (test strength, not reopened):**
+- `_assert_only_the_acknowledgment` compares other NPCs' keys, not their records (`tests/npc/test_npc_companion_integration.gd:214`).
+- The cleanup check accepts `excited`, so it cannot tell Cooper's idle cue from a lingering reaction (`:267`).
+- The leftover-emote check right after completion depends on timing (the closing line must be consumed first).
+- Earlier QA notes in `docs/features/npc-m3/qa.md`: retry noise for an unrecordable encounter; debug F8 does not clear Emma's
+  `completed`; `concern_open` acknowledges only `puppy_overwhelmed`.
