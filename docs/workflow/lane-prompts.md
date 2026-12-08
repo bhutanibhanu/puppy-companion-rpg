@@ -452,6 +452,13 @@ Order: assets, buses and the player node first; the volume sliders LAST, once op
 I approve design.md and progress.md, then you run uninterrupted with QA per CLAUDE.md. Stop and ask as CLAUDE.md says. Now run /pipeline audio-m1.
 ```
 
+## 2026-12-08 after opening-flow merged (PR #15): facts the next prompts need
+
+- **audio-m1** (prompt above, now unblocked on its dependency): the menus exist (`scripts/menus/`). Add Settings and the sliders to the title and the pause menu together; the pause menu really pauses the tree, so anything it opens must run `PROCESS_MODE_ALWAYS` (art's Credits panel does). Wait for `Main.game_started`, never `booted`. A test that needs a straight start sets `Main.StartMode.QUICK`. Add your own `tests/audio/` to `GROUPS_LIST` in `docs/workflow/export-check.sh`. Details: `docs/lanes/opening.md` "Status after merge".
+- **day-flow** (prompt to be written once npc-m3 has merged): it needs `game_started`, the flags `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `leash.attached`, `opening.goal_given`, and the integrator's return-to-title teardown for the end card's "back to the menu" (OQ-D29, not built).
+- **Tracked before the final release:** OQ-D31, the following puppy hidden behind a player who walks down (puppy and art).
+- **Running the suite:** `python3 -I docs/features/opening-flow/verify_groups.py [group ...]` accepts a group only when its passed count equals the discovered `func test_` count ("0 passed, 0 failed" is invalid).
+
 ## Changes from the approved plan
 
 - **2026-11-16 (spec 05, art package v1.1 approved):** the art lane's prompt (§7) is replaced by the

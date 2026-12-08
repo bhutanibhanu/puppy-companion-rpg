@@ -169,3 +169,17 @@ now replaces `quit` in every test, and the verifier would have flagged that run 
 ### Owner decision on the hidden following puppy (2026-12-08)
 
 The owner accepted it as a **tracked dependency, not a blocker for merging opening-flow**. It must be fixed before the final release by the puppy and art lanes (OQ-D31). **This lane does not change puppy positioning or rendering.**
+
+## Status after merge (2026-12-08)
+
+**Merged to `main`: PR #15, merge commit `1442c36`** (the owner's explicit OK). Verified on merged `main` after the import step: the nine groups by discovery count, **2090 passed, 0 failed** (art 164, core 189, dialogue 107, encounter 420, integration 2, npc 400, opening 159, puppy 487, world 162), boot smoke exit 0 with no `ERROR` lines. D-083 to D-089 are `active`; A-032 to A-036 stand as recorded assumptions; OQ-D22 is resolved; OQ-D29, OQ-D30 and OQ-D31 are open.
+
+**Next calls for other lanes**
+- **audio-m1:** add the Settings entry and the volume sliders to `title_screen.gd`, `pause_menu.gd` and `opening_flow.gd` as a listed change (OQ-D30). Wait for `Main.game_started`, not `booted`. The pause menu holds the lock `pause` and pauses the tree while open; its Credits panel runs `PROCESS_MODE_ALWAYS` (a Settings screen opened from it must too).
+- **day-flow:** `Leash.detach()` and `play_homecoming()` as before; return to the title needs the integrator's core teardown first (OQ-D29). `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `leash.attached` and `opening.goal_given` stay set for the whole outing. Do not call `GameState.new_game()` while a dialogue or the pause menu is open.
+- **puppy and art (before the final release):** OQ-D31, the following puppy hidden behind a player who walks down.
+- **Anyone adding a `tests/<dir>/`:** put it in `GROUPS_LIST` in `docs/workflow/export-check.sh` (`tests/core/test_export_presets.gd` fails otherwise).
+- **Anyone testing UI input:** send the key-up too, and use `Input.parse_input_event` for text fields (`tests/opening/opening_env.gd` `press` / `press_real` / `type_real`). A key-down-only test missed a real defect here.
+- **Anyone running the suite:** use `python3 -I docs/features/opening-flow/verify_groups.py [group ...]`. It runs each directory group with a real argument list and accepts it only if the passed count equals the discovered `func test_` count. In zsh an unquoted `$var` does not split into words, which produced the "0 passed, 0 failed" runs seen during this lane.
+
+QA follow-ups (non-blocking, not done): `qa.md`, "Whole-lane re-review".
