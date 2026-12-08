@@ -315,5 +315,7 @@ static func assert_routine_runs(t: TestCase, f: Dictionary, label: String) -> vo
 ## The router camera follows the player at zoom 1 with no focus anchor under the player.
 static func camera_on_player(f: Dictionary) -> bool:
 	var camera: Node = f["router"].get_camera()
-	return camera.get_target() == f["player"] and camera.zoom == Vector2.ONE \
+	# The scene's own zoom (1 outdoors; the house carries the PD-1 trial's 2, art-pass-1 T19), never a focus zoom.
+	var z: float = float(f["router"].get_scene_zoom(f["router"].get_current_scene_id()))
+	return camera.get_target() == f["player"] and camera.zoom == Vector2(z, z) \
 			and f["player"].get_node_or_null(CameraFocus.ANCHOR_NAME) == null

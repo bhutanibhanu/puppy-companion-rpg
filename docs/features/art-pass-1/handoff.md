@@ -1,44 +1,40 @@
-# Feature Handoff: art-pass-1 (PR 1 of 2: import proof)
+# Feature Handoff: art-pass-1 (PR 2 of 2: art integration)
 
-Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 (the art for every beat) · pending: PD-1 (final acceptance of the 2× indoor framing)
+Plan alignment: mvp-plan @ d2f5aac · serves AC-11, AC-12, AC-13 · beats 1–5 (the art for every beat) · pending: the export check (exports-e1); PD-1 (2× indoor framing) accepted by the owner 2026-12-07, real 16:10 unverified
 
 ## Goal
-Prove that a tile sheet, a human sheet and the Monogram font load through real Godot scene resources from a fresh clone, with the suite and boot smoke passing, and write down the reproducible import procedure (OQ-D6). PR 2 (art integration) is a separate branch after this merges.
+Put real, credited art into the first outing without changing how the game plays: tiles, people, the Retriever, emotes, the Monogram 16 UI, a Credits panel, the draft props and sofa, and the PD-1 2× indoor trial, behind the shared interfaces the other lanes published. PR 1 (#8, the import proof) is merged.
 
 ## Files changed
-Run `git diff --stat main..HEAD`. In short:
-- `assets/proof/`: `import_proof.tscn` plus the three proof files and their committed `.import` files (font import: no antialiasing, no hinting, subpixel positioning disabled).
-- `tests/art/`: `import_check.gd` (pre-check), `test_import_proof.gd` (8 tests), and the `.uid` files of those two scripts.
-- `CREDITS.md` (new): the three files with author, source, licence, version, changes.
-- `docs/lanes/art.md` (new): procedure, measured times, troubleshooting, paste-ready lines for the integrator, discovery-animal record for world-m2.
-- `docs/DECISIONS.md` (D-060, `planned`), `docs/OPEN_QUESTIONS.md` (OQ-D6 narrowed), `docs/visual-direction.md` §4, `docs/DEV_STATUS.md`.
-- `docs/features/art-pass-1/` (design, progress, state, this file).
-- No code under `scripts/`, `scenes/`, `data/` or `project.godot` changed.
+Run `git diff --stat origin/main...HEAD`. By area:
+- **Art-owned:** `assets/` (tiles, props, characters, dogs, emotes, frames, credits, ui, actors, `.import` and `.uid` files), `tests/art/`, `tests/fixtures/art/`, `CREDITS.md`.
+- **Shared, additive, listed in `docs/lanes/art.md` ("PR 2 summary"):** the three actor scenes, `world_map.gd` (+2 lines), `scene_router.gd`, `ui.gd`, `dialogue_box.gd` and `.tscn`, `data/scenes.json`, and five other-lane tests edited for the framed house or the retired graybox cue.
+- **Docs:** `docs/lanes/art.md` (the full record per task), `docs/DECISIONS.md` (D-061, D-062, D-069, D-073, `planned`), `docs/OPEN_QUESTIONS.md`, `docs/visual-direction.md`, `docs/DEV_STATUS.md`, `docs/features/art-pass-1/`.
 
 ## How to run
 ```
-perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
-perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import      # once per clone or worktree
+# the suite, by directory group, each under the 120 s alarm (never raised): tests/art/ core/ dialogue/ encounter/ integration/ npc/ puppy/ world/
+perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd -- tests/<directory>/
 perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 300
+/Applications/Godot.app/Contents/MacOS/Godot --path .          # play: the house starts at 2×, the trial on
 ```
-Fresh-clone check: `git clone <repo> <dir>`, check out `feat/art-pass-1`, run the three commands above in `<dir>`.
+To turn the 2× trial off: set `house.zoom` to `1` in `data/scenes.json` (the backdrop stays).
 
 ## Expected behavior
-- Fresh clone, import step then suite: import exit 0 in 2–3 s, `601 passed, 0 failed`, boot smoke exit 0 with zero `ERROR` lines.
-- Fresh clone without the import: `600 passed, 1 failed`; the one failure is `test_a_import_has_run` and its message names the three files and `docs/lanes/art.md`. No script error, no hang.
-- The game itself is unchanged: nothing in `scripts/`, `scenes/` or `data/` references the proof files.
+- The home, the street and the park draw with art; the player, Emma (and Mrs. Wilson when npc-m3 adds her), the Retriever and the five discovery animals show real sprites; no table or block under a discovery animal; collision and markers are exactly as before.
+- The puppy stands, sits and lies down with distinct art, shows balloons for happy and sleepy, rests a little toward the bed, and the outdoor leash line is visible; the graybox `PoseCue` is off for real art.
+- Dialogue, choices, bubbles and the toast use Monogram 16; in the house a dialogue about something in the lower half of the view appears at the top.
+- The Credits panel (`assets/credits/credits_panel.tscn`) opens and closes with Esc and names the true attribution; a test keeps it in step with `CREDITS.md`.
 
 ## Test plan
-Automated (`tests/art/test_import_proof.gd`): the pre-check on a file with no import, and on an import that points at a missing imported file; scene nodes reference the imported resources by `res://` path (Sprite2D region, AtlasTexture at pitch 17, Label size 16 with Monogram); sheet sizes 968×526 and 64×128; both `.import` files lossless with no mipmaps, project default filter Nearest and no node override; font glyphs `?`, `!`, ellipsis, em dash and the three render settings read from the loaded `FontFile`.
-Measured by hand (recorded in D-060 and `docs/lanes/art.md`): the fresh-clone chain with and without the import.
-Not covered: CI and exports (OQ-D5, OQ-D3, exports-e1); the boot smoke failing on an un-imported texture (first exercised in PR 2, when art enters actor scenes); `get_image()` pixel check is skipped when the headless renderer returns no image.
+Suite by directory group, art 164, core 170, dialogue 107, encounter 414, integration 2, npc 400, puppy 487, world 162 = 1906 passed, 0 failed; every directory run alone under `perl -e 'alarm 120; exec @ARGV'`, slowest (encounter) 93 s, the rest 0 to 17 s; boot smoke 2.5 s, exit 0, 0 ERROR lines; a fresh clone of the branch passed import (2.0 s) and the whole suite (1898 at that commit) and the boot smoke; `tests/art/` holds the checks for sheets, tiles, resolver, visuals, NPCs, UI font, the Credits panel and the credits cross-check, props, R1 and the framing trial. By hand: the owner's PD-1 in-game check (movement, scrolling, doors, leash, front door, bed, basket and bowl, window and fullscreen, 16:9 and 16:10).
 
 ## Known risks
-- **The import hang was environmental.** A stack sample showed the old `--import` blocked in a macOS camera-service call; it cleared after the owner's restart and macOS update (which of the two is not isolated). It rests on one boot session. If it returns, see `docs/lanes/art.md`.
-- **The import creates untracked files** (a `.uid` per script, `icon.svg.import`, `placeholder_tiles.png.import`). `lanes.md` §5 says to commit `.uid` files, but `main` tracks none. Left as an integrator decision; lanes should `git add` explicit paths.
-- `CLAUDE.md`, `README.md` and `lanes.md` still say headless import hangs; the integrator owns them. Paste-ready replacements are in `docs/lanes/art.md`.
+- The export check is **pending exports-e1**; the credits text is read with `FileAccess`, so an export needs `*.txt` under `assets/credits/` and the JSON data files.
+- The whole suite in one run takes about 135 s here, over the 120 s alarm in CLAUDE.md (OQ-D16). The alarm is kept: the suite is run by directory, eight groups, the slowest 93 s. Real 16:10 coverage is **unverified** (no 16:10 frame exists).
+- Screenshot pipeline: a viewport texture can lag a frame behind; the captures were checked by eye.
+- The Retriever, sofa, props and frame are drawn by script and judged by eye; Corgi, Beagle and Cooper are labelled placeholders.
 
 ## Open questions
-- **PR 1 must not merge until the owner confirms the import instructions reached the planning chat** (`docs/lanes/art.md`, "paste-ready lines").
-- Integrator: track or ignore `.uid` files (see above).
-- OQ-D6 stays open for CI and exports; mark it resolved once those have run the same step.
+Real 16:10 and fullscreen coverage of the PD-1 framing (PD-1 itself accepted 2026-12-07); the emote balloon size (options in the T16 note); the puppy spawn behind the player; bowl and leash state art (a world hook); table pieces; Corgi and Beagle art; CI and export coverage of the import step (OQ-D3, OQ-D5, OQ-D6).

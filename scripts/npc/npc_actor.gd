@@ -141,6 +141,13 @@
 ##    Interactable keeps pointing at the actor, and the new `ui` is used once it is cleared.
 ##  - Leaving the tree clears the override. The control state (T7) is not touched.
 ##
+## Notice bubble override (art-pass-1 follow-up, additive; nothing above changes for an NPC that never
+## has one). set_notice_bubble(text) replaces the def's notice_bubble for this actor: the running
+## routine at once, and every routine place_on() builds later ("" = noticing with no bubble). The def
+## and the data file are not touched. get_notice_bubble() = the override, else the def's text. The
+## encounter lane sets it to "" once the encounter is completed, so Emma does not repeat the
+## encounter's opening line to a player she has already met.
+##
 ## Queries: get_npc_id(), get_def() (a copy), get_waypoints() (a copy), get_avoid() (a copy),
 ## get_start_index(), get_state() (the routine's NpcRoutine.State), get_routine(), get_mover(),
 ## get_interactable(), get_body(), get_player_cell(), get_watched(), is_configured(),
@@ -189,6 +196,8 @@ var _watched: GridMover = null
 var _controlled: bool = false
 # Talk override (T8): the callable the Interactable's talk runs instead of her dialogue.
 var _talk_override: Callable = Callable()
+# Notice bubble override: null = the def's text, else the String to use (also "").
+var _notice_override: Variant = null
 # Re-entry (T6): the grid place_on() used, and where the NPC stood when it last left the tree.
 var _grid: WorldGrid = null
 var _last_cell: Vector2i = NO_CELL
@@ -293,7 +302,7 @@ func place_on(grid: WorldGrid, cell: Vector2i, facing: Vector2i = Vector2i.DOWN)
 	var fresh: NpcRoutine = NpcRoutine.new()
 	var settings: Variant = _def.get("routine", {})
 	if not fresh.setup(_waypoints, settings if settings is Dictionary else {}, grid, _avoid,
-			_start_index, str(_def.get("notice_bubble", ""))):
+			_start_index, get_notice_bubble()):
 		return false  # NpcRoutine.setup push_errored
 	if not get_mover().setup(grid, cell, facing):
 		return false  # GridMover.setup warned
@@ -302,6 +311,19 @@ func place_on(grid: WorldGrid, cell: Vector2i, facing: Vector2i = Vector2i.DOWN)
 	_last_cell = cell
 	_last_facing = facing
 	return true
+
+
+## The notice bubble text in force: the override when one is set, else the def's.
+func get_notice_bubble() -> String:
+	if _notice_override != null:
+		return str(_notice_override)
+	return str(_def.get("notice_bubble", ""))
+
+
+## Replaces the notice bubble for this actor (see the header). "" = noticing without a bubble.
+func set_notice_bubble(text: String) -> void:
+	_notice_override = text
+	routine.set_notice_bubble(text)
 
 
 ## The nearest cell to `from` that `actor` may stand on (see the header).

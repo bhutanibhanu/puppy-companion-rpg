@@ -22,6 +22,10 @@
 ## the press that closes a dialogue never reaches this controller (no re-trigger), and the
 ## press that opens one has already passed the facade. Facing nothing does nothing.
 ## Observe is not handled here yet.
+##
+## get_interact_target() -> Node (art-pass-1 follow-up, additive): the same lookup try_interact() does,
+## with no emission, so the E cue (interact_cue.gd) can show exactly when E would act. try_interact() is
+## now `get_interact_target()` plus the emission; its decision is unchanged.
 extends Node2D
 
 const GridMover := preload("res://scripts/core/grid_mover.gd")
@@ -91,16 +95,21 @@ func _unhandled_input(event: InputEvent) -> void:
 ## what is on the faced cell and emits Events.interaction_requested for it. Returns the target,
 ## or null (nothing there, locked, moving: no emission). Tests call this directly.
 func try_interact() -> Node:
+	var target: Node = get_interact_target()
+	if target != null:
+		Events.interaction_requested.emit(target)
+	return target
+
+
+## What E would act on right now (see try_interact), or null. Pure: nothing is emitted or changed.
+func get_interact_target() -> Node:
 	var mover: GridMover = get_mover()
 	if GameState.is_input_locked() or mover.is_moving() or mover.get_grid() == null:
 		return null
 	var world: Node = Interactable.world_of(self)
 	if world == null:
 		world = SceneRouter.get_world()
-	var target: Node = Interactable.find_at(world, mover.cell + mover.facing)
-	if target != null:
-		Events.interaction_requested.emit(target)
-	return target
+	return Interactable.find_at(world, mover.cell + mover.facing)
 
 
 ## Re-syncs `directions` with the current state of the move_* actions.

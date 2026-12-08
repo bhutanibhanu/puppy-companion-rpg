@@ -1,0 +1,18 @@
+{
+	"_note": "Test fixture for tests/art/test_discovery_ground.gd (art-pass-1b R1): a small outdoor patch with one discovery cell (object:discovery_test) and one ordinary object cell (object:thing) that is not a discovery.",
+	"legend": {
+		"g": {"tile": "grass"},
+		"t": {"tile": "tree"},
+		"p": {"tile": "path"},
+		"d": {"tile": "object", "marker": "object:discovery_test"},
+		"o": {"tile": "object", "marker": "object:thing"},
+		"s": {"tile": "grass", "marker": "spawn:start"}
+	},
+	"rows": [
+		"ttttttt",
+		"tggggot",
+		"tgpdggt",
+		"tggggst",
+		"ttttttt"
+	]
+}
