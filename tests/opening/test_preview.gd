@@ -73,7 +73,24 @@ func test_every_breed_and_fur_draws_its_sheet() -> void:
 	await _free(preview)
 
 
-func test_the_fallback_swatch_is_used_only_when_no_sheet_loads() -> void:
+func test_the_swatch_fallback_works_when_the_art_is_not_available() -> void:
+	var db: ContentDB = ContentDB.load_default()
+	var preview: Preview = _preview()
+	preview.art_available = false
+	var preset: Dictionary = db.list_presets()[0]
+	preview.show_character(preset["id"], "#c0504d", "#3a3a48", preset["skin_color"])
+	assert_eq(preview.get_shown()["source"], "swatch", "no art: the labelled swatch fallback")
+	assert_true(preview.get_visual() == null)
+	preview.show_puppy("retriever_golden", "#d9a441")
+	assert_eq(preview.get_shown()["source"], "swatch")
+	assert_eq(preview.get_shown()["fur"], "#d9a441")
+	preview.art_available = true
+	preview.show_puppy("retriever_golden", "#d9a441")
+	assert_eq(preview.get_shown()["source"], "sprite", "and the real sprite is back with the art")
+	await _free(preview)
+
+
+func test_an_unknown_preset_still_draws_arts_own_fallback_sprite() -> void:
 	var preview: Preview = _preview()
 	preview.show_character("no_such_preset_xyz", "#c0504d", "#3a3a48", "#f1c9a5")
 	# An unknown preset still draws the art lane's fallback preset, so it is a sprite, never a crash.

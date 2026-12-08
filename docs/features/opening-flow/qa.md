@@ -1,0 +1,53 @@
+# QA: opening-flow (newest round first)
+
+Reviewers (CLAUDE.md "QA reviewers"): the Sonnet verifier (an Agent subagent, review only) and Codex (`codex exec -m gpt-6-sol`, the project's working invocation), run in parallel once on the whole lane diff
+`git diff 5efcb7c..HEAD` at `a2baabe`. Test runs are accepted only with `verify_groups.py` (passed count equals the discovered `func test_` count; a "0 passed" is invalid).
+
+## Round 1 (on `a2baabe`): verifier SHIP, Codex NO_SHIP; fixed in `fix(opening-flow): QA round 1`
+
+### Verifier (Sonnet) report, summarized
+
+**Verdict: SHIP, no blockers.** It confirmed spec 08 (one draw, in `new_game.gd` only, no overlay in the normal game), spec 09 (`Leash.attach()` called on the leash dialogue's end, nothing writes the flag or clears `day1.has_leash`, source-scan test), type safety of every flag read, the gate's lock on every path, the pause menu's restore, and lane conformance (no `class_name`, `project.godot` untouched, every `.uid` committed).
+Non-blocking issues it raised, and what was done:
+
+| Finding | Action |
+|---|---|
+| `opening_flow.gd`: `GameState.new_game()` clears all locks, so the `opening` lock never held and its pop warned ("not held") | **Fixed** (the same finding is Codex's blocker, below) |
+| `home_gates.gd`: `_exit_tree` did not bump `_serial` | **Fixed** (bumps it, like the scene-change path) |
+| `_check_goal`: the goal flag was set before the wait, so a dialogue open past 60 frames lost the line for good; no tree checks after the awaits | **Fixed**: the flag is set only when the line is about to play, tree checks added; a blocked attempt leaves it unset and the next home dialogue's end retries (test) |
+| `_check_goal`: a one-frame gap without a lock (Esc could open the pause menu) | **Fixed**: the lock `opening_goal` is held from the moment the goal is due until it has played, popped on every path and at tree exit (test) |
+| `new_game.gd`: names made only of `'` or `-` accepted | **Fixed**: a name needs a letter or a number (test). Non-ASCII digits are accepted on purpose (`\p{N}`) |
+| lanes.md §10 still said `Preview (swatches, dev placeholder)` | **Fixed** |
+| Coverage gaps (the `opening` lock state, Esc in the goal gap, a long open dialogue, name edge cases, back-and-forward picker) | **Added**: five tests |
+
+### Codex report (verbatim)
+
+## Blockers
+
+- [opening_flow.gd:268](/Users/ray/dev/puppy-companion-rpg-opening-flow/scripts/menus/opening_flow.gd:268) pushes the `opening` input lock immediately before `GameState.new_game()`, which [clears every lock](/Users/ray/dev/puppy-companion-rpg-opening-flow/scripts/core/game_state.gd:58). The opening therefore does not hold its claimed lock through the intro, and its later pop warns that the reason is absent. Move the push after the reset and test that it stays held until control is handed over.
+
+## Non-blocking issues
+
+- [menu_style.gd:15](/Users/ray/dev/puppy-companion-rpg-opening-flow/scripts/menus/menu_style.gd:15) overrides the shared Monogram 16 theme with size 10 throughout the menus. Review the intended menu size and legibility.
+- The handoff’s “13 scripts” count lists 15, and [DEV_STATUS.md](/Users/ray/dev/puppy-companion-rpg-opening-flow/docs/DEV_STATUS.md) still says T19–T23 are blocked. These are documentation follow-ups; the substantive handoff claims match the diff.
+
+## Suggested tests
+
+- Assert `opening` remains held during the intro and is removed without a warning when it ends.
+- Keep another dialogue open beyond `_check_goal()`’s 60-frame wait and verify the goal line is not marked given without playing.
+- Exercise the preview’s missing-art fallback; the current fallback test uses an unknown preset that still loads a sprite.
+
+## Verdict
+
+NO_SHIP
+
+## Reasoning
+
+The opening group passed with 150 discovered and 150 passed, but those tests check the final lock state and miss the reset that removes `opening` early. The lock-order defect is a contract violation on every New Game; the other findings can follow after it is fixed.
+
+Codex's blocker was the same lock-order defect the verifier listed as non-blocking: `push_input_lock("opening")` came before `GameState.new_game()`, which clears every lock, so the intro was not held by the opening's own lock and the later pop warned. **Fixed:** the lock is pushed after `new_game()`, popped on the failure path and at tree exit; tests assert it is held through the intro (with the dialogue lock) and gone when control returns.
+Codex's non-blocking items: **menu text forced to size 10 over the shared Monogram 16** (fixed: `MenuStyle.art_font_active()`: with art's font theme the menus set no size of their own, and the creation hint wraps onto two lines; checked in a movie-mode capture, every screen fits), the stale "13 scripts" and the DEV_STATUS wording (fixed), and its suggested tests: the opening lock through the intro (added), a dialogue left open past the 60-frame wait (added), the preview's missing-art fallback (added through `Preview.art_available = false`).
+
+### Verification of the fixes (per the QA rule: targeted)
+
+The fix touches only `scripts/menus/` (no `scripts/core/`, no seam, no saved data, no other lane's paths), so the targeted rule applies: the tests for each fix (155 opening tests, `verify_groups.py` discovered = passed), all nine groups re-verified before ship, and each reviewer who raised a finding reading only the fix diff (below).

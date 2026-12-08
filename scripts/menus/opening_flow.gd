@@ -30,6 +30,8 @@ const Leash := preload("res://scripts/puppy/leash.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
 const LOCK_OPENING: String = "opening"
+## Held between the end of a home dialogue and the goal line, so nothing (the pause menu, a step) slips in.
+const LOCK_GOAL: String = "opening_goal"
 ## The dialogue that collects the leash (data/dialogue/house.json). Its end clips the leash onto the puppy.
 const LEASH_DIALOGUE: String = "house.leash"
 const HOUSE_SCENE: String = "house"
@@ -70,6 +72,7 @@ var _pause: PauseMenu = null
 var _credits: Node = null
 var _credits_source: String = ""
 var _beginning: bool = false
+var _goal_running: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
 
@@ -158,6 +161,9 @@ func _exit_tree() -> void:
 		Events.dialogue_ended.disconnect(_on_dialogue_ended)
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
+	_release_goal_lock()
+	if GameState.get_input_lock_reasons().has(LOCK_OPENING):
+		GameState.pop_input_lock(LOCK_OPENING)
 	_end_meeting(false)  # leaving the tree with Main: the world and the dog go too, nothing to hand back
 
 
@@ -265,8 +271,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 		_pause.enabled = false
 	hide_title()
 	_clear_screen()
+	GameState.new_game(profile, puppy)  # clears every lock, so the opening's own is taken AFTER it
 	GameState.push_input_lock(LOCK_OPENING)
-	GameState.new_game(profile, puppy)
 	var content: ContentDB = db if db != null else ContentDB.load_default()
 	if dog != null and dog.has_method("refresh_color"):
 		dog.call("refresh_color", content)
@@ -343,15 +349,28 @@ func _attach_leash() -> void:
 ## attached (HomeProgress.goal_ready). The flag is set before the line plays, so a second completion
 ## can never replay it. It waits a frame so it never starts inside the ending dialogue's own call stack.
 func _check_goal() -> void:
-	if not HomeProgress.goal_ready():
+	if _goal_running or not HomeProgress.goal_ready():
 		return
-	GameState.set_flag(HomeProgress.GOAL_GIVEN_FLAG, true)
+	_goal_running = true
+	GameState.push_input_lock(LOCK_GOAL)
 	await get_tree().process_frame
 	var guard: int = 0
-	while bool(_ui().call("is_dialogue_open")) and guard < 60:
+	while is_inside_tree() and bool(_ui().call("is_dialogue_open")) and guard < 60:
 		await get_tree().process_frame
 		guard += 1
-	await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", null)
+	# Mark it given only when it is about to play: a dialogue that stays open past the wait leaves the flag
+	# unset, so the next home dialogue's end tries again instead of losing the line for good.
+	var can_play: bool = is_inside_tree() and not bool(_ui().call("is_dialogue_open"))
+	if can_play:
+		GameState.set_flag(HomeProgress.GOAL_GIVEN_FLAG, true)
+		await _ui().call("play_dialogue", "opening.goal", "", PackedStringArray(["Let's take the puppy to the park."]), "opening.goal", null)
+	_release_goal_lock()
+
+
+func _release_goal_lock() -> void:
+	_goal_running = false
+	if GameState.get_input_lock_reasons().has(LOCK_GOAL):
+		GameState.pop_input_lock(LOCK_GOAL)
 
 
 ## The player left the house with the meeting still pending: give the puppy back and drop the target,

@@ -21,6 +21,9 @@ const DogVisual := preload("res://assets/actors/dog_visual.gd")
 const SCALE: int = 4
 const SIZE: Vector2 = Vector2(16 * SCALE + 16, 32 * SCALE + 16)
 
+## Tests set this false to exercise the no-art fallback (a checkout without the import step).
+var art_available: bool = true
+
 var _shown: Dictionary = {}
 var _frame: PanelContainer = null
 var _holder: Control = null
@@ -48,17 +51,18 @@ func show_character(preset_id: String, top_color: String, bottom_color: String, 
 	_profile.preset_id = preset_id
 	_profile.top_color = top_color
 	_profile.bottom_color = bottom_color
-	var visual: Node2D = PlayerVisual.new()
-	visual.set("profile", _profile)
-	visual.set("auto_advance", true)
-	var stage: Node2D = _stage(Vector2(SIZE.x * 0.5, SIZE.y - 8.0 - 8.0 * SCALE))
-	stage.add_child(visual)
-	visual.call("refresh_appearance")
-	if _has_sprites(visual):
-		_shown = {"kind": "character", "source": "sprite", "preset": preset_id, "top": top_color, "bottom": bottom_color}
-		return
-	stage.queue_free()
-	_clear()
+	if art_available:
+		var visual: Node2D = PlayerVisual.new()
+		visual.set("profile", _profile)
+		visual.set("auto_advance", true)
+		var stage: Node2D = _stage(Vector2(SIZE.x * 0.5, SIZE.y - 8.0 - 8.0 * SCALE))
+		stage.add_child(visual)
+		visual.call("refresh_appearance")
+		if _has_sprites(visual):
+			_shown = {"kind": "character", "source": "sprite", "preset": preset_id, "top": top_color, "bottom": bottom_color}
+			return
+		stage.queue_free()
+		_clear()
 	_shown = {"kind": "character", "source": "swatch", "preset": preset_id, "skin": skin_color, "top": top_color, "bottom": bottom_color}
 	_rect(Rect2(4, 0, 8, 9), skin_color)
 	_rect(Rect2(2, 9, 12, 11), top_color)
@@ -70,7 +74,7 @@ func show_puppy(fur_id: String, fur_color: String = "#808080") -> void:
 	_clear()
 	var entry: Dictionary = DogVisual.resolve_entry("fur", fur_id)
 	var sheets: Dictionary = {}
-	for pose: String in entry:
+	for pose: String in (entry if art_available else {}):
 		if pose == "label":
 			continue
 		var texture: Texture2D = Visual.load_texture(str(entry[pose]))

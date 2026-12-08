@@ -57,6 +57,8 @@ static func check_name(raw: String, default_name: String = "") -> Dictionary:
 	var pattern: RegEx = RegEx.create_from_string(NAME_PATTERN)
 	if pattern.search(name) == null:
 		return {"ok": false, "name": name, "reason": "Letters, numbers, spaces, ' and - only."}
+	if RegEx.create_from_string("[\\p{L}\\p{N}]").search(name) == null:
+		return {"ok": false, "name": name, "reason": "Use at least one letter or number."}
 	return {"ok": true, "name": name, "reason": ""}
 
 

@@ -62,6 +62,7 @@ func _exit_tree() -> void:
 		Events.player_moved.disconnect(_on_player_moved)
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
+	_serial += 1  # a resumed coroutine does nothing, as after a scene change
 	_release()
 
 

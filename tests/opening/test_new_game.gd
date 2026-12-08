@@ -128,6 +128,9 @@ func test_name_rules() -> void:
 	assert_false(NewGame.check_name("Mary-Jane O'Neil")["ok"], "16 characters is too long")
 	assert_true(NewGame.check_name("Jo-Ann O'Day")["ok"], "hyphen, apostrophe and space")
 	assert_true(NewGame.check_name("Zoë 2")["ok"], "letters of any script and digits")
+	for only_marks: String in ["'", "-", "- -", "'-'"]:
+		assert_false(NewGame.check_name(only_marks)["ok"], "a name needs a letter or a number: %s" % only_marks)
+	assert_true(NewGame.check_name("A-")["ok"])
 	for bad: String in ["{puppy}", "a\nb", "<b>", "Rex!", "x\ty", "[b]hi", "a/b"]:
 		assert_false(NewGame.check_name(bad)["ok"], "refused: %s" % bad.c_escape())
 		assert_false(String(NewGame.check_name(bad)["reason"]).is_empty(), "a reason is given")

@@ -74,6 +74,19 @@ func test_at_the_moment_control_returns_the_puppy_is_across_the_room_held_and_no
 	await env.free_all()
 
 
+func test_the_openings_own_lock_is_held_through_the_intro_and_gone_after_it() -> void:
+	var env := Env.new()
+	var log: Dictionary = await _create(env, 0)
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()))
+	assert_has(GameState.get_input_lock_reasons(), "opening", "new_game clears every lock, so the opening's lock must be taken after it (QA round 1)")
+	assert_has(GameState.get_input_lock_reasons(), "dialogue")
+	assert_true(await env.finish_dialogue())
+	assert_true(await _wait_started(env, log))
+	assert_false(GameState.get_input_lock_reasons().has("opening"), "released when control returns")
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
+	await env.free_all()
+
+
 func test_the_player_cannot_act_during_the_intro() -> void:
 	var env := Env.new()
 	var log: Dictionary = await _create(env, 0)

@@ -154,3 +154,21 @@ func test_no_screen_on_the_way_names_a_temperament_or_a_stat() -> void:
 	for word: String in BANNED:
 		assert_false(word in title_text, "the title shows no `%s`" % word)
 	await env.free_all()
+
+
+func test_going_back_and_forward_again_never_draws_until_the_final_confirm() -> void:
+	var env := Env.new()
+	var calls: Array = []
+	var screen: PuppyScreen = await _open(env, calls)
+	var opening: Node = env.main.get_opening()
+	await env.press(KEY_ESCAPE)  # back to the character screen
+	assert_true(opening.get_character_screen() != null)
+	await env.press(KEY_UP)
+	await env.press(KEY_ENTER)  # forward again with the default name
+	var again: PuppyScreen = opening.get_screen() as PuppyScreen
+	assert_true(again != null, "the puppy screen again")
+	assert_eq(calls, [], "back and forward drew nothing")
+	await env.press(KEY_UP)
+	await env.press(KEY_ENTER)
+	assert_eq(calls, [3], "only the final confirm drew, once")
+	await env.free_all()

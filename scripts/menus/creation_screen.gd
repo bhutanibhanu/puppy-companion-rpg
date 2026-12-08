@@ -247,7 +247,8 @@ func _build() -> void:
 	_name_edit.placeholder_text = _default_name
 	_name_edit.max_length = NewGame.MAX_NAME_LENGTH
 	_name_edit.custom_minimum_size = Vector2(96, 0)
-	_name_edit.add_theme_font_size_override("font_size", MenuStyle.FONT_SIZE)
+	if not MenuStyle.art_font_active():
+		_name_edit.add_theme_font_size_override("font_size", MenuStyle.FONT_SIZE)
 	_name_edit.add_theme_color_override("font_color", MenuStyle.BODY_COLOR)
 	_name_edit.add_theme_color_override("font_placeholder_color", MenuStyle.DISABLED_COLOR)
 	_name_edit.add_theme_color_override("caret_color", MenuStyle.ACCENT_COLOR)
@@ -260,7 +261,7 @@ func _build() -> void:
 	MenuStyle.style_label(_error_label, MenuStyle.ACCENT_COLOR)
 	box.add_child(_error_label)
 	var hint := Label.new()
-	hint.text = "Up/Down: row   Left/Right: change   Enter: next   Esc: back"
+	hint.text = "Up/Down: row   Left/Right: change\nEnter: next   Esc: back"
 	MenuStyle.style_label(hint, MenuStyle.DISABLED_COLOR)
 	box.add_child(hint)
 

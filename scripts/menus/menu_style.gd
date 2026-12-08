@@ -46,10 +46,22 @@ static func font_theme() -> Theme:
 	return theme if theme is Theme else null
 
 
+static var _art_font: int = -1  # -1 unknown, 0 no, 1 yes
+
+
+## True when the art lane's UI font theme exists. Then the theme's size (Monogram 16, spec 05 §4.5) applies and
+## the menus set no size of their own; without it the old 10 px default keeps the screens usable.
+static func art_font_active() -> bool:
+	if _art_font < 0:
+		_art_font = 1 if font_theme() != null else 0
+	return _art_font == 1
+
+
 ## Gives `label` the menu text look. `color` defaults to the body color.
 static func style_label(label: Label, color: Color = BODY_COLOR) -> void:
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", FONT_SIZE)
+	if not art_font_active():
+		label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

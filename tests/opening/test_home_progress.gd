@@ -154,3 +154,50 @@ func test_nothing_plays_while_anything_is_missing() -> void:
 	assert_eq(_goal_count(seen), 1)
 	_unrecord()
 	await env.free_all()
+
+
+func test_a_dialogue_that_stays_open_past_the_wait_does_not_burn_the_goal_line() -> void:
+	var env := Env.new()
+	var log: Dictionary = await env.start_game(0)
+	assert_true(log["ok"])
+	var seen: Array = _record(env)
+	GameState.set_flag("day1.met_puppy", true)
+	GameState.set_flag("day1.fed_puppy", true)
+	GameState.set_flag("day1.has_leash", true)
+	Leash.attach()
+	env.ui.say("", "Something else is still being said.", "test.long")  # stays open until dismissed
+	await env.frames(2)
+	assert_true(env.ui.is_dialogue_open())
+	Events.dialogue_ended.emit("house.leash")
+	await env.frames(80)  # past the 60-frame wait
+	assert_eq(GameState.get_flag("opening.goal_given"), null, "the line was not marked given while it could not play")
+	assert_eq(_goal_count(seen), 0)
+	assert_false(GameState.get_input_lock_reasons().has("opening_goal"), "its lock was released")
+	assert_true(await env.finish_dialogue())
+	Events.dialogue_ended.emit("house.food_bowl")  # the next home dialogue ends: it tries again and now plays
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()), "the goal plays on the retry")
+	assert_eq(env.ui.get_dialogue_id(), "opening.goal")
+	assert_true(await env.finish_dialogue())
+	assert_eq(_goal_count(seen), 1)
+	assert_eq(GameState.get_flag("opening.goal_given"), true)
+	_unrecord()
+	await env.free_all()
+
+
+func test_nothing_slips_in_between_the_ending_dialogue_and_the_goal_line() -> void:
+	var env := Env.new()
+	var log: Dictionary = await env.start_game(0)
+	assert_true(log["ok"])
+	GameState.set_flag("day1.met_puppy", true)
+	GameState.set_flag("day1.fed_puppy", true)
+	GameState.set_flag("day1.has_leash", true)
+	Leash.attach()
+	Events.dialogue_ended.emit("house.leash")
+	assert_has(GameState.get_input_lock_reasons(), "opening_goal", "held from the moment the goal is due")
+	assert_false(env.main.get_opening().get_pause_menu().can_open(), "so Esc cannot open the pause menu in the gap")
+	await env.press(KEY_ESCAPE)
+	assert_false(env.tree().paused, "no pause in the gap")
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()))
+	assert_true(await env.finish_dialogue())
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
+	await env.free_all()
