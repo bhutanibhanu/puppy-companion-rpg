@@ -432,10 +432,11 @@ func _run_finish() -> void:
 	if not _is_current(serial):
 		return
 	var home: String = _verify_home(_puppy(), pose) if settled else "none"
-	await _narrate(serial, str(_data().get_homecoming_line(home)))
+	# Sources are read once the home is verified (nothing below changes them), so the narration can name the puppy.
+	var sources: Dictionary = ReflectionSources.collect(s, _memory(), _npc_db(), _puppy_state(), home, _data() as DayData)
+	await _narrate(serial, ReflectionRules.expand(str(_data().get_homecoming_line(home)), sources, _data() as DayData))
 	if not _is_current(serial):
 		return
-	var sources: Dictionary = ReflectionSources.collect(s, _memory(), _npc_db(), _puppy_state(), home, _data() as DayData)
 	var lines: Array[String] = ReflectionRules.build(sources, _data() as DayData)
 	_record_playtime(s, sources)
 	var title: String = ReflectionRules.expand(str(_data().get_card().get("title", "")), sources, _data() as DayData)

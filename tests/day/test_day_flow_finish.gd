@@ -296,8 +296,14 @@ func _drive(r: Rig, delta: float = 0.1, steps: int = 1) -> void:
 		r.flow._process(delta)
 
 
+## The narration the player reads: the authored line with {puppy} filled in (the rig's puppy is "Biscuit").
+func _line_for_missing_puppy(home: String) -> String:
+	# With no puppy there is no name to read: the slot falls back to "your puppy".
+	return DayData.load_default().get_homecoming_line(home).replace("{puppy}", "your puppy")
+
+
 func _line_for(home: String) -> String:
-	return DayData.load_default().get_homecoming_line(home)
+	return DayData.load_default().get_homecoming_line(home).replace("{puppy}", "Biscuit")
 
 
 ## Confirms with `cfg`, ticks 7 s (past the 6 s cap), and returns the one narration text that was said.
@@ -534,7 +540,7 @@ func test_a_pose_that_arrives_late_is_waited_for() -> void:
 func test_no_puppy_at_all_is_none_and_nothing_is_raised() -> void:
 	var r := _rig({"dog": false})
 	_confirm(r)
-	assert_eq(r.ui.texts, [_line_for("none")], "none")
+	assert_eq(r.ui.texts, [_line_for_missing_puppy("none")], "none")
 	r.ui.advance()
 	_drive(r)
 	assert_eq(r.finished, 1, "the sequence still finishes")
@@ -545,7 +551,7 @@ func test_a_dog_freed_before_the_sequence_is_none_and_the_sequence_finishes() ->
 	var r := _rig()
 	r.dog.free()
 	_confirm(r)
-	assert_eq(r.ui.texts, [_line_for("none")], "none")
+	assert_eq(r.ui.texts, [_line_for_missing_puppy("none")], "none")
 	r.ui.advance()
 	_drive(r)
 	assert_eq(r.finished, 1, "finished")
@@ -559,7 +565,7 @@ func test_a_dog_freed_during_the_wait_ends_it_at_once_as_none() -> void:
 	_drive(r, 1.0, 2)
 	r.dog.free()
 	_drive(r)
-	assert_eq(r.ui.texts, [_line_for("none")], "none, without waiting for the cap")
+	assert_eq(r.ui.texts, [_line_for_missing_puppy("none")], "none, without waiting for the cap")
 	r.ui.advance()
 	_drive(r)
 	assert_eq(r.finished, 1, "finished")

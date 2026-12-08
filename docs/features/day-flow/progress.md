@@ -15,8 +15,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T10 — `DayFlow`: the confirmed sequence (see git log) (detach, homecoming, verified `home`, narration)
 - [x] T11 — `EndCard`: two beats (see git log)
 - [x] T12 — `Main._install_day()` (MENU only) and the boot checks (see git log)
-- [>] T13 — Complete-outing integration tests on the real `Main`
-- [ ] T14 — Wording pass and the keyboard-driven ending capture
+- [x] T13 — Complete-outing integration tests on the real `Main` (see git log)
+- [>] T14 — Wording pass and the keyboard-driven ending capture
 - [ ] T15 — `SceneRouter.reset_session`
 - [ ] T16 — `OpeningFlow.reset_for_title` and `HomeGates.reset`
 - [ ] T17 — `Main.return_to_title`, the signals, the puppy replacement, the card wiring
