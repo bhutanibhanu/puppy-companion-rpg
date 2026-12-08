@@ -13,7 +13,7 @@ Guard-check before each task. Merge `origin/main` at each phase boundary.
 - [x] T3 (e2fb486) — `perform` (record once, reward only if recorded) and the `npc_petting` dialogue effect
 - [x] T4 (4c61e25) — Wiring: register the effect, the puppy presenter, the repeat bubble
 - [x] T5 — Her dialogue `npc.mrs_wilson` and its content and path tests
-- [ ] T6 — Integration in the real boot path with real keys (all choices, temperaments, round trip, retry, coexistence)
+- [x] T6 — Integration in the real boot path with real keys (all choices, temperaments, round trip, retry, coexistence)
 - [ ] T7 — Movie-mode capture and `visual-check.md`
 - [ ] T8 — Docs: npc lane notes (published record shape for day-flow), lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS
 
