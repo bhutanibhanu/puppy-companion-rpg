@@ -354,3 +354,31 @@ func test_the_directors_spawn_for_gives_emma_a_bound_cooper_once() -> void:
 	assert_eq(director.get_errors(), PackedStringArray(), "no director errors")
 	director.free()
 	_free([world, ui])
+
+
+# --- His personality cues are his own, not leftovers ---------------------------------------------------------
+
+func test_a_playful_cooper_shows_an_excited_idle_cue_on_his_own() -> void:
+	# The "!" over Cooper in a play session is his playful idle behavior (flavor reaction emote "excited"), with no
+	# encounter involved: this world has none. It is the expected cue and must not be "fixed".
+	var world: Node2D = _world()
+	var ui: UIScript = _ui()
+	var emma: NpcActor = _emma(world, ui)
+	var dog: DogController = NpcCompanion.spawn(world, emma, COMPANION) as DogController
+	assert_true(dog != null, "spawned")
+	if dog == null:
+		_free([world, ui])
+		return
+	dog.auto_tick = false
+	var seen: Array[String] = []
+	for i: int in 240:
+		dog.tick(0.25)
+		var kind: String = dog.brain.get_emote_kind()
+		if not kind.is_empty() and not seen.has(kind):
+			seen.append(kind)
+		await _tree().process_frame
+	assert_true(seen.has("excited"), "his idle shows the excited cue: %s" % [seen])
+	assert_false(seen.has("uneasy"), "and never an uneasy one while calm: %s" % [seen])
+	assert_false(dog.get_node("Emote").has_theme_stylebox_override("normal"), "with the normal emote look, no encounter backing")
+	assert_false(dog.is_held(), "and not held")
+	_free([world, ui])

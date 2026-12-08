@@ -26,7 +26,7 @@
 				"check_in": {"speaker": "Emma",
 					"text": [
 						"Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up.",
-						"I'm keeping him closer from now on. Is your pup doing okay?"
+						"I'm keeping him closer from now on. We'll give your pup some room."
 					],
 					"effects": [{"npc_event": {"npc": "emma", "acknowledge": "puppy_overwhelmed"}}],
 					"next": "menu"},

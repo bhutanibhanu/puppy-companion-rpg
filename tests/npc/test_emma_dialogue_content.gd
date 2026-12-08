@@ -24,6 +24,7 @@ const CONCERN := "puppy_overwhelmed"
 const FIRST_MEETING := "Oh, hello! Is that your puppy? What a sweetheart."
 const GENERIC := "Oh, hi again! Nice day for a walk."
 const CHECK_IN := "Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up."
+const CHECK_IN_SECOND := "I'm keeping him closer from now on. We'll give your pup some room."
 const RECOVERY := "There you two are! Thank you for giving Cooper room earlier."
 const POSITIVE := "There's our little friend! Cooper, look who's here!"
 const CALM := "Hi again! Thanks for letting the dogs take their time earlier."
@@ -163,6 +164,17 @@ func test_unrecovered_overwhelmed_checks_in_once_then_settles() -> void:
 	assert_eq(memory.get_concerns("emma")[CONCERN], {"status": "open", "acknowledged": true}, "acknowledged on entering")
 	assert_eq(memory.select_variant("emma")["variant"], "outcome", "so it does not play again")
 	assert_eq(_first(_runner(w)), OVERWHELMED_LATER, "later visits: calmer, still close")
+
+
+func test_the_check_in_ends_on_a_statement_not_an_unanswered_question() -> void:
+	var w: Dictionary = _world()
+	_record(w, "OVERWHELMED", ["pushed_past_discomfort"])
+	var runner: DialogueRunner = _runner(w)
+	var panels: PackedStringArray = runner.current().get("text", PackedStringArray())
+	assert_eq(panels.size(), 2, "two panels")
+	assert_eq(str(panels[0]), CHECK_IN)
+	assert_eq(str(panels[1]), CHECK_IN_SECOND, "owner-approved wording (2026-12-08)")
+	assert_false(str(panels[1]).contains("?"), "no question the player cannot answer")
 
 
 func test_recovered_overwhelmed_says_thank_you_once_then_settles() -> void:

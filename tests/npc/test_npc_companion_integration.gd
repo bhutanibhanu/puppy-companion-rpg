@@ -190,19 +190,41 @@ func _open(f: Dictionary) -> bool:
 
 
 ## A whole repeat meeting: approach, E, answer with `picks`. Asserts the talk itself changed no stat, flag or
-## encounter (the walk to her costs the puppy energy, so the snapshot is taken right before E).
-func _talk(f: Dictionary, picks: Array[String], label: String) -> Dictionary:
+## encounter (the walk to her costs the puppy energy, so the snapshot is taken right before E) AND that Emma's memory
+## changed only by the one intended acknowledgment (`expect_ack`: the check-in or recovery line acknowledges
+## puppy_overwhelmed; every other talk changes nothing at all).
+func _talk(f: Dictionary, picks: Array[String], label: String, expect_ack: bool = false) -> Dictionary:
 	var empty: Dictionary = {"lines": [""], "menus": [], "left": picks}
 	if not await _approach(f):
 		return empty
 	var before: Dictionary = _without_npcs()
+	var memory_before: Dictionary = GameState.npcs.duplicate(true)
 	if not await _open(f):
 		assert_true(false, label + ": E opened her conversation")
 		return empty
 	var seen: Dictionary = await _converse(f, picks)
 	assert_false(f["ui"].is_dialogue_open(), label + ": the conversation closed")
 	assert_eq(_without_npcs(), before, label + ": the talk changed no stat, flag or encounter")
+	_assert_only_the_acknowledgment(memory_before, label, expect_ack)
 	return seen
+
+
+## Emma's record may differ from `before` only by `acknowledged` flipping on puppy_overwhelmed (when `expect_ack`):
+## no other NPC record, no new interaction, tag, outcome, familiarity, completed id or concern.
+func _assert_only_the_acknowledgment(before: Dictionary, label: String, expect_ack: bool) -> void:
+	var after: Dictionary = GameState.npcs.duplicate(true)
+	assert_eq(after.keys(), before.keys(), label + ": no other NPC record appeared")
+	var was: Dictionary = (before.get("emma", {}) as Dictionary).duplicate(true)
+	var now: Dictionary = (after.get("emma", {}) as Dictionary).duplicate(true)
+	var flipped: Array = []
+	var concerns: Dictionary = now.get("concerns", {})
+	for id: String in concerns:
+		var was_ack: Variant = (was.get("concerns", {}) as Dictionary).get(id, {}).get("acknowledged")
+		if concerns[id].get("acknowledged") != was_ack:
+			flipped.append(id)
+			concerns[id]["acknowledged"] = was_ack  # undo the one allowed difference, then compare the rest
+	assert_eq(now, was, label + ": nothing but an acknowledgment changed in her memory")
+	assert_eq(flipped, ["puppy_overwhelmed"] if expect_ack else [], label + ": the acknowledgment is exactly the intended one")
 
 
 ## Leaves for the house and comes back, the way the player does: Emma and Cooper are spawned anew.
@@ -238,6 +260,19 @@ func _assert_cooper_follows(f: Dictionary, label: String) -> void:
 	assert_false(cooper.is_held(), label + ": Cooper is not held")
 	assert_true(cooper.follow.get_leader() == emma.get_mover(), label + ": and bound to Emma")
 	assert_eq(NpcCompanion.find(f["router"].get_world(), "Cooper"), cooper, label + ": the one Cooper")
+
+
+## Cooper keeps his own personality cues (a playful idle "!" is expected) but nothing of the encounter: not held, the
+## encounter's dark emote backing removed, and a cue he shows is one of his idle ones.
+func _assert_no_encounter_leftovers(f: Dictionary, label: String) -> void:
+	var cooper: Node = f["emma"].get_companion()
+	if cooper == null:
+		return
+	assert_false(cooper.is_held(), label + ": Cooper is not held")
+	assert_false(cooper.get_node("Emote").has_theme_stylebox_override("normal"), label + ": no encounter emote backing left on Cooper")
+	assert_false(f["puppy"].get_node("Emote").has_theme_stylebox_override("normal"), label + ": nor on the puppy")
+	var kind: String = cooper.brain.get_emote_kind()
+	assert_true(kind in ["", "excited", "curious"], label + ": any cue he shows is his own idle cue, got '%s'" % kind)
 
 
 func _stats() -> Dictionary:
@@ -284,6 +319,7 @@ func test_a_real_declined_encounter_is_remembered_once_and_the_repeat_meeting_is
 	assert_true(record["tags"].has("greeting_declined_politely"), "the boundary tag")
 	assert_eq(GameState.encounters.keys(), [ID], "one encounter record, not touched by the memory")
 	_assert_cooper_follows(f, "right after completion")
+	_assert_no_encounter_leftovers(f, "right after completion")
 	# The repeat meeting: real steps, real keys, Emma's routine running.
 	assert_true(f["emma"].get_routine() != null and f["emma"].auto_tick, "Emma's routine is active")
 	var first: Dictionary = await _talk(f, [JUST_HI] as Array[String], "repeat 1")
@@ -336,7 +372,7 @@ func test_every_outcome_gets_its_repeat_line_by_keyboard_after_a_scene_re_entry(
 		assert_eq(record["interactions"], 1, label + ": one record from the scene-entry sync")
 		assert_eq(record["last_outcome"]["id"], outcome, label)
 		_assert_cooper_follows(f, label)
-		var talk: Dictionary = await _talk(f, [JUST_HI] as Array[String], label)
+		var talk: Dictionary = await _talk(f, [JUST_HI] as Array[String], label, outcome == "OVERWHELMED")
 		assert_eq(talk["lines"][0], c[2], label + ": the repeat line")
 		assert_eq(talk["menus"].size(), 1, label + ": the follow-up menu")
 		if outcome == "OVERWHELMED":

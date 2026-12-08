@@ -402,5 +402,4 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-8, AC-7, AC-11 · beats 3 · pen
 
 - OQ-G25: should a calm repeat conversation resolve an acknowledged open concern? Built: no (a concern resolves only by a
   recovered encounter or a later calm or positive interaction recorded through `record_interaction`).
-- The wording in `data/npcs/dialogue/emma.json`. One flagged line: the check-in ends on "Is your pup doing okay?" with no answer
-  option (`docs/features/npc-m3/visual-check.md`).
+- The wording in `data/npcs/dialogue/emma.json` is approved by the owner (2026-12-08), with the check-in's second line changed to "I'm keeping him closer from now on. We'll give your pup some room." (no unanswered question). It stays marked `_provisional` in the file until the design team signs off.

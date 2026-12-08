@@ -29,17 +29,21 @@ tests are `tests/npc/test_npc_companion_integration.gd` and the rest of `tests/n
 | The short bubble (DECLINED, frame 215) | A white speech bubble reading **"Hi again!"** over Emma as the player comes within two tiles. The puppy shows its own "?" bubble at the same time. By frame 240 the bubble is gone and by frame 262 it is replaced by the contextual "[E] Talk" cue (cooldown and cue unchanged). The invitation ("Aww, is that your puppy?") never appeared. |
 | Repeat dialogue, DECLINED (frame 420) | Box with **Emma** and "No pressure at all. Take all the time you need." Logged lines: "Hey, it's you two again! Don't worry, I'll keep Cooper over here." then that line, then the menu, then "Always nice to see you two. Enjoy the walk!". |
 | Follow-up menu (OVERWHELMED unrecovered, frame 560) | "Anything you wanted to ask?" with the menu **1. How's Cooper doing? / 2. Just saying hi.** at the right; the cursor ">" on option 2 after `move_down`. Panels fit the box. |
-| Check-in (OVERWHELMED unrecovered, frame 420) | "I'm keeping him closer from now on. Is your pup doing okay?" after "Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up." |
+| Check-in (OVERWHELMED unrecovered, frame 420) | "I'm keeping him closer from now on. We'll give your pup some room." (changed per owner review; frame taken before) after "Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up." |
 | Recovery (OVERWHELMED recovered, log only) | "There you two are! Thank you for giving Cooper room earlier." then "I keep telling him to slow down. He's trying, I promise." |
 
-## Anything odd (for your manual check)
+## Anything odd, and what became of it (owner review 2026-12-08)
 
-1. **The check-in ends on a question the player cannot answer.** "Is your pup doing okay?" is followed directly by the menu
-   ("Anything you wanted to ask?"), and neither choice answers it. The wording is the approved draft, so I left it. A two-word fix
-   would be to end the panel on a statement ("I'm keeping him closer from now on. I hope your pup is doing okay.").
-2. **A red "!" shows over Cooper** for about a second while the menu or the goodbye line is on screen (seen at DECLINED frame 570
-   and OVERWHELMED frame 560, not at the other frames I looked at). I did not trace its cause, so I can't say it is Cooper's own dog
-   brain reacting to the puppy next to him. It is not something this lane draws. Worth a look in play.
+1. **The check-in ended on a question the player could not answer.** Fixed on the owner's instruction: the second panel is now
+   "I'm keeping him closer from now on. We'll give your pup some room." (no new menu). The frame above was taken before the change.
+2. **The red "!" over Cooper is his own playful idle cue, not leftover encounter state.** Traced with a per-frame log of his
+   emote, brain state and idle action in a fresh movie-mode run (DECLINED, encounter stored as completed, so no encounter controller
+   ever existed): at t=405 `emote='!' bstate=1 kind=excited idle=hop held=false`, gone by t=480. State 1 is his idle state, `kind=excited`
+   is the playful flavor's reaction emote, and the bubble is the normal white style (the encounter's dark emote backing is not
+   applied). A headless sample of 1500 frames in the same setup showed it only intermittently, which fits a timer-driven idle cue.
+   Kept as an expected personality cue: `tests/npc/test_npc_companion.gd` pins that a calm playful Cooper shows "excited" and never
+   "uneasy" with no encounter backing, and `tests/npc/test_npc_companion_integration.gd` checks that after a real completed
+   encounter he is not held, no encounter backing is left on his or the puppy's emote, and any cue he shows is an idle one.
 3. The walk to Emma was a snap placement six tiles away (then real steps), so the first-approach walk-in from the house door was not
-   filmed; `tests/npc/test_npc_companion_integration.gd` walks the whole way on real steps and keys.
+   filmed; `tests/npc/test_npc_companion_integration.gd` walks the whole way.
 4. The recovered run was not looked at frame by frame (its logged lines match the file).

@@ -177,7 +177,7 @@ Variants in data order; exactly one `variant` condition is true for her at a tim
 
 | Variant | When | First lines (draft wording) |
 |---|---|---|
-| `concern_open` (check-in, `acknowledge puppy_overwhelmed`) | overwhelmed, not recovered | "Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up." / "I'm keeping him closer from now on. Is your pup doing okay?" |
+| `concern_open` (check-in, `acknowledge puppy_overwhelmed`) | overwhelmed, not recovered | "Oh, hey. I'm so sorry about Cooper earlier. He got way too worked up." / "I'm keeping him closer from now on. We'll give your pup some room." |
 | `concern_resolved` (recovery, `acknowledge`) | overwhelmed, then recovered | "There you two are! Thank you for giving Cooper room earlier." / "I keep telling him to slow down. He's trying, I promise." |
 | outcome `POSITIVE_GREETING` | greeted | "There's our little friend! Cooper, look who's here!" (spec 03 §8) / "He's been wagging since you two said hello." |
 | outcome `CALM_OBSERVATION` | watched | "Hi again! Thanks for letting the dogs take their time earlier." / "Cooper settled down so nicely just watching. I should try that more." |
