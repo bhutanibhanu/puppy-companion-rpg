@@ -11,7 +11,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T4 — Measure what the packer does to JSON and text, without the include filter
 - [x] T5 — Set the include filter from the measurement, re-export, re-probe
 - [x] T6 — `tests/core/test_export_presets.gd` (preset guard, runtime-file coverage, no credentials)
-- [ ] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
+- [x] T7 — `docs/workflow/export-check.sh`: the scripted chain with bounded suite groups
 - [ ] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [ ] T9 — The timed fresh-clone chain, end to end
 - [ ] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
@@ -126,7 +126,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The script SHALL never read, write or print any credentials file, SHALL write only inside the given scratch directory, and SHALL not stage or commit anything.
   - `bash -n` SHALL pass, and the script SHALL be run end to end once here against the current branch, with the result recorded (the timed run for the record is T9).
 - **Tests:** none under `tests/` (a shell script); verified by the end-to-end run, the unassigned-directory failure demonstration and the alarm-as-failure check (by running a group with a deliberately low alarm in scratch, shown once).
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). End-to-end PASS in 153 s from a fresh clone (1761 passed in 4 groups, both packs probed, exported macOS app boots). The three demonstrations (unassigned directory, alarm as failure, alarm above 120 refused) are in `measurements.md`.
 
 ### T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - **Goal:** the exported builds respond to input; a non-blank canvas is not accepted as evidence. (E-8 layers 2 and 3, §0 item 6.)

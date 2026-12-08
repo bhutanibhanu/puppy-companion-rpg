@@ -1,0 +1,214 @@
+#!/bin/bash
+# export-check.sh: the scripted part of the export chain (exports-e1, design §5), from a fresh clone.
+#
+#   docs/workflow/export-check.sh <repo path or URL> <scratch dir> [branch]
+#   docs/workflow/export-check.sh --skip-suite <repo path or URL> <scratch dir> [branch]    (development shortcut, loudly reported)
+#
+# Steps, each timed: clone, import, suite (bounded directory groups), boot smoke, export (debug and release, macOS and Web),
+# the PCK probe on both release packs, the exported macOS app's headless boot (debug and release).
+# The interactive play check (keyboard movement and an interaction) is NOT scripted: see docs/workflow/exports.md.
+#
+# Rules this script keeps:
+#   * It writes only inside <scratch dir>/ (a fresh clone, logs and unpacked builds). It never stages, commits or pushes.
+#   * Every Godot run is wrapped in `perl -e 'alarm 120; exec @ARGV'`. Exit 142 is a failure, never a pass. The alarm can
+#     only be lowered (ALARM_SECONDS, for demonstrations), never raised above 120.
+#   * It stops at the first failure and prints one summary line: `PASS` or `FAIL <step>`.
+#   * It never reads, writes or prints a credentials file. The clone has none, and no step needs one.
+#   * It leaves no Godot process running: a trap kills only the children this shell started.
+#
+# These are DEVELOPMENT builds (unsigned macOS, single-threaded Web). Passing here is not release approval.
+
+set -u
+
+GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+ALARM="${ALARM_SECONDS:-120}"
+SKIP_SUITE=0
+if [ "${1:-}" = "--skip-suite" ]; then SKIP_SUITE=1; shift; fi
+REPO="${1:-}"; SCRATCH="${2:-}"; BRANCH="${3:-}"
+
+usage() { echo "usage: $0 [--skip-suite] <repo path or URL> <scratch dir> [branch]" >&2; exit 2; }
+[ -n "$REPO" ] && [ -n "$SCRATCH" ] || usage
+case "$ALARM" in ''|*[!0-9]*) echo "ALARM_SECONDS must be a whole number" >&2; exit 2;; esac
+if [ "$ALARM" -gt 120 ]; then echo "ALARM_SECONDS may not exceed 120 (owner rule: no alarm increase)" >&2; exit 2; fi
+[ -x "$GODOT" ] || { echo "Godot not found at $GODOT (set GODOT=...)" >&2; exit 2; }
+
+# Test directory groups, one Godot process each (E-9). Every tests/<dir> that holds test files must be in exactly one group.
+# tests/encounter is the long one (about 90 s), so it runs alone.
+GROUPS_LIST=(
+  "tests/puppy/"
+  "tests/encounter/"
+  "tests/npc/"
+  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/"
+)
+
+mkdir -p "$SCRATCH" || usage
+SCRATCH="$(cd "$SCRATCH" && pwd)"
+if [ -e "$SCRATCH/clone" ]; then echo "$SCRATCH/clone already exists: pass a fresh scratch directory" >&2; exit 2; fi
+LOGS="$SCRATCH/logs"; mkdir -p "$LOGS"
+CLONE="$SCRATCH/clone"
+WORK="$SCRATCH/work"; mkdir -p "$WORK"
+
+CHILD_PIDS=""
+cleanup() { for p in $CHILD_PIDS; do kill "$p" 2>/dev/null; done; }
+trap cleanup EXIT INT TERM
+
+SUMMARY=""
+T0=$(date +%s)
+FAILED_STEP=""
+
+now() { date +%s; }
+note() { echo "[$(( $(now) - T0 ))s] $*"; }
+record() { SUMMARY="$SUMMARY$1"$'\n'; }
+
+fail() {
+  FAILED_STEP="$1"
+  echo
+  echo "$SUMMARY"
+  echo "FAIL $1"
+  exit 1
+}
+
+# godot_run <log file> <args...> : the alarm wrapper; sets RC and SECS. Exit 142 is reported as the alarm.
+godot_run() {
+  local log="$1"; shift
+  local s; s=$(now)
+  perl -e 'alarm shift; exec @ARGV' "$ALARM" "$GODOT" "$@" > "$log" 2>&1
+  RC=$?
+  SECS=$(( $(now) - s ))
+  if [ "$RC" -eq 142 ]; then echo "  (killed by the ${ALARM}s alarm: that is a FAILURE, not a pass)"; fi
+}
+
+step_ok() { record "ok   $1 (${2}s) $3"; note "ok   $1 (${2}s) $3"; }
+
+# --- 1. clone ---
+S=$(now)
+if [ -n "$BRANCH" ]; then git clone --quiet --branch "$BRANCH" "$REPO" "$CLONE" > "$LOGS/clone.log" 2>&1; else git clone --quiet "$REPO" "$CLONE" > "$LOGS/clone.log" 2>&1; fi
+RC=$?
+[ "$RC" -eq 0 ] || { cat "$LOGS/clone.log"; fail "clone"; }
+if [ -d "$CLONE/.godot" ]; then fail "clone (a fresh clone must not contain .godot/)"; fi
+step_ok "clone" $(( $(now) - S )) "$(git -C "$CLONE" rev-parse --short HEAD) $(git -C "$CLONE" rev-parse --abbrev-ref HEAD)"
+
+cd "$CLONE" || fail "clone (cd)"
+
+# --- the group check: every tests/<dir> with test files is in a group ---
+UNASSIGNED=""
+for dir in tests/*/; do
+  find "$dir" -name 'test_*.gd' | grep -q . || continue
+  in_group=0
+  for g in "${GROUPS_LIST[@]}"; do
+    for member in $g; do [ "$member" = "$dir" ] && in_group=1; done
+  done
+  [ "$in_group" -eq 1 ] || UNASSIGNED="$UNASSIGNED $dir"
+done
+if [ -n "$UNASSIGNED" ]; then
+  echo "test directories in no suite group:$UNASSIGNED"
+  echo "add each to GROUPS_LIST in docs/workflow/export-check.sh (keep every group well under the ${ALARM}s alarm)"
+  fail "suite groups (unassigned:$UNASSIGNED)"
+fi
+
+# --- 2. import ---
+godot_run "$LOGS/import.log" --headless --path . --import
+[ "$RC" -eq 0 ] || { tail -5 "$LOGS/import.log"; fail "import (exit $RC)"; }
+step_ok "import" "$SECS" "exit 0"
+
+# --- 3. suite, bounded groups ---
+TOTAL=0
+if [ "$SKIP_SUITE" -eq 1 ]; then
+  record "SKIPPED suite (--skip-suite): this run is NOT a full AC-13 check"
+  note "SKIPPED suite (--skip-suite): this run is NOT a full AC-13 check"
+else
+  i=0
+  for g in "${GROUPS_LIST[@]}"; do
+    i=$(( i + 1 ))
+    # shellcheck disable=SC2086
+    godot_run "$LOGS/suite-$i.log" --headless --path . -s tests/run_tests.gd -- $g
+    LINE=$(grep -E "^[0-9]+ passed, [0-9]+ failed" "$LOGS/suite-$i.log" | tail -1)
+    [ "$RC" -eq 0 ] || { tail -5 "$LOGS/suite-$i.log"; fail "suite group $i [$g] (exit $RC)"; }
+    P=$(echo "$LINE" | awk '{print $1}'); F=$(echo "$LINE" | awk '{print $3}')
+    [ -n "$LINE" ] && [ "$F" = "0" ] || fail "suite group $i [$g] (no 'N passed, 0 failed' line: '$LINE')"
+    TOTAL=$(( TOTAL + P ))
+    step_ok "suite group $i" "$SECS" "[$g] $LINE"
+  done
+  record "     suite total: $TOTAL passed"
+fi
+
+# --- 4. boot smoke ---
+godot_run "$LOGS/boot.log" --headless --path . --quit-after 300
+ERRS=$(grep -c "ERROR" "$LOGS/boot.log")
+[ "$RC" -eq 0 ] && [ "$ERRS" -eq 0 ] || { grep ERROR "$LOGS/boot.log" | head -5; fail "boot smoke (exit $RC, $ERRS ERROR lines)"; }
+step_ok "boot smoke" "$SECS" "exit 0, 0 ERROR lines"
+
+# --- 5. exports ---
+export_one() { # <mode debug|release> <preset> <out>
+  mkdir -p "$(dirname "$3")"
+  godot_run "$LOGS/export-$2-$1.log" --headless --path . --export-"$1" "$2" "$3"
+  [ "$RC" -eq 0 ] && [ -e "$3" ] || { grep -E "ERROR|error" "$LOGS/export-$2-$1.log" | head -5; fail "export $2 $1 (exit $RC)"; }
+  step_ok "export $2 $1" "$SECS" "$(du -sh "$(dirname "$3")" | awk '{print $1}') in $(dirname "$3")"
+}
+export_one release macOS "builds/macos/PuppyCompanionRPG-dev.zip"
+export_one debug   macOS "builds/macos/PuppyCompanionRPG-dev-debug.zip"
+export_one release Web   "builds/web/index.html"
+export_one debug   Web   "builds/web-debug/index.html"
+
+# --- 6. PCK probe on both release packs, from an empty directory, no source fallback ---
+PROBE="$CLONE/docs/workflow/export_probe.gd"
+REQUIRED="res://data/scenes.json,res://data/dialogue,res://data/npcs,res://data/npcs/emma.json,res://data/puppy/needs.json,res://data/encounters/emma_cooper/dialogue.json,res://data/maps/house.json,res://data/maps/neighborhood.json,res://scenes/world/house.tscn,res://scenes/world/neighborhood.tscn"
+
+probe_pack() { # <label> <pck>
+  local label="$1" pck="$2" empty out
+  empty=$(mktemp -d "$WORK/probe-$label.XXXXXX")
+  out="$LOGS/probe-$label.txt"
+  local s; s=$(now)
+  ( cd "$empty" && perl -e 'alarm shift; exec @ARGV' "$ALARM" "$GODOT" --headless --main-pack "$pck" -s "$PROBE" -- --expect-pack="$pck" --require-present="$REQUIRED" ) > "$out" 2>&1
+  RC=$?
+  SECS=$(( $(now) - s ))
+  if [ "$RC" -ne 0 ] || grep -q "SCRIPT ERROR" "$out" || ! grep -q "^PROBE OK" "$out" || ! grep -q "^MODE pack" "$out"; then
+    grep -E "^(FAIL|PROBE|MODE)|SCRIPT ERROR" "$out" | head -8
+    fail "probe $label (exit $RC)"
+  fi
+  step_ok "probe $label" "$SECS" "MODE pack, $(grep '^COUNT files' "$out"), PROBE OK"
+}
+
+# the same probe on the source tree, to diff the loader results against
+godot_run "$LOGS/probe-source.txt" --headless --path . -s docs/workflow/export_probe.gd
+if [ "$RC" -ne 0 ] || grep -q "SCRIPT ERROR" "$LOGS/probe-source.txt" || ! grep -q "^PROBE OK" "$LOGS/probe-source.txt"; then fail "probe source (exit $RC)"; fi
+
+unzip -q -o "builds/macos/PuppyCompanionRPG-dev.zip" -d "$WORK/macos-release" || fail "unzip macOS release"
+unzip -q -o "builds/macos/PuppyCompanionRPG-dev-debug.zip" -d "$WORK/macos-debug" || fail "unzip macOS debug"
+MAC_PCK=$(find "$WORK/macos-release" -name '*.pck' | head -1)
+[ -n "$MAC_PCK" ] || fail "probe macOS (no .pck inside the macOS zip)"
+probe_pack "macos" "$MAC_PCK"
+probe_pack "web" "$CLONE/builds/web/index.pck"
+for label in macos web; do
+  if ! diff <(grep -E '^(LOADER|SCENE)' "$LOGS/probe-source.txt") <(grep -E '^(LOADER|SCENE)' "$LOGS/probe-$label.txt") > "$LOGS/probe-diff-$label.txt"; then
+    cat "$LOGS/probe-diff-$label.txt" | head; fail "probe $label differs from the source tree (LOADER/SCENE lines)"
+  fi
+done
+record "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
+note "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
+
+# --- 7. the exported macOS app boots headless (debug and release); skipped with a clear note off Apple hardware ---
+if [ "$(uname -s)" != "Darwin" ]; then
+  record "SKIPPED exported macOS app boot (not macOS)"
+else
+  for mode in release debug; do
+    APP_DIR="$WORK/macos-$mode"
+    APP_BIN=$(find "$APP_DIR" -path '*.app/Contents/MacOS/*' -type f | head -1)
+    [ -n "$APP_BIN" ] || fail "run macOS $mode (no app binary found)"
+    s=$(now)
+    perl -e 'alarm shift; exec @ARGV' "$ALARM" "$APP_BIN" --headless --quit-after 300 > "$LOGS/run-macos-$mode.log" 2>&1
+    RC=$?
+    SECS=$(( $(now) - s ))
+    ERRS=$(grep -c -E "ERROR" "$LOGS/run-macos-$mode.log")
+    [ "$RC" -eq 0 ] && [ "$ERRS" -eq 0 ] || { grep -E "ERROR" "$LOGS/run-macos-$mode.log" | head -5; fail "run macOS $mode (exit $RC, $ERRS ERROR lines)"; }
+    step_ok "run macOS $mode (exported app, headless)" "$SECS" "exit 0, 0 ERROR lines"
+  done
+fi
+
+# --- done ---
+echo
+echo "$SUMMARY"
+note "total $(( $(now) - T0 ))s; logs in $LOGS; builds in $CLONE/builds"
+echo "NOT COVERED HERE: the keyboard-movement and interaction play check in each exported build (docs/workflow/exports.md), and E2 (real art)."
+if [ "$SKIP_SUITE" -eq 1 ]; then echo "PASS (suite skipped)"; else echo "PASS"; fi
+exit 0

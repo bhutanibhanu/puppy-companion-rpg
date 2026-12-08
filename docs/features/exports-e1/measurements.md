@@ -185,3 +185,38 @@ and not `tests/`; no shipped `.gd`/`.tscn`/`.tres`/`.json`/`.txt`/`.cfg` under `
 One mistake of mine fixed during the task: the "files scanned" sanity floor was 100 and the real count is 89, so the floor is now 50 (it only proves the scan ran).
 
 **Gate:** full grouped suite, 1761 passed (the 1750 before plus these 11), 0 failed: art 8, core 181, dialogue 107, encounter 414 (90 s), integration 2, npc 400, puppy 487, world 162.
+
+## T7: docs/workflow/export-check.sh (2026-12-07)
+
+`docs/workflow/export-check.sh [--skip-suite] <repo> <scratch dir> [branch]`: clone, import, suite in 4 bounded groups, boot smoke, export (macOS and Web, release and debug),
+the PCK probe on both release packs plus a loader/scene diff against the source tree, and the exported macOS app's headless boot (release and debug). It writes only inside the
+scratch directory, never touches a credentials file, kills only its own children on exit, and refuses an alarm above 120 s.
+
+**Suite groups (E-9):** `tests/puppy/`; `tests/encounter/` (alone, it is the 90 s one); `tests/npc/`; and `tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/`.
+A `tests/<dir>/` that holds `test_*.gd` and is in no group fails the run before the import.
+
+**End-to-end run against the committed branch** (clone of `feat/exports-e1` at `df9d202` into a fresh scratch directory, development builds):
+
+| Step | Seconds | Result |
+|---|---|---|
+| clone | 1 | no `.godot/` in the fresh clone |
+| import | 1 | exit 0 |
+| suite group 1, `tests/puppy/` | 16 | 487 passed, 0 failed |
+| suite group 2, `tests/encounter/` | 89 | 414 passed, 0 failed |
+| suite group 3, `tests/npc/` | 10 | 400 passed, 0 failed |
+| suite group 4, core, art, dialogue, world, integration | 9 | 460 passed, 0 failed |
+| boot smoke | 3 | exit 0, 0 `ERROR` lines |
+| export macOS release / debug | 5 / 5 | exit 0 (58 MB / 121 MB in `builds/macos`) |
+| export Web release / debug | 2 / 1 | exit 0 (39 MB / 38 MB) |
+| probe, macOS pack / Web pack | 0 / 1 | `MODE pack`, 37 files, `PROBE OK` |
+| probe LOADER and SCENE lines vs the source tree | 0 | identical for both packs |
+| run exported macOS app headless, release / debug | 3 / 3 | exit 0, 0 `ERROR` lines |
+| **Total** | **153 s** | `PASS`; suite total 1761 passed |
+
+**Demonstrations (each by running the script):**
+1. **Unassigned directory.** A scratch repo with one extra commit adding `tests/zzz/test_x.gd`: `FAIL suite groups (unassigned: tests/zzz/)`, exit 1, before the import ran.
+2. **Alarm is a failure.** `ALARM_SECONDS=1 ... --skip-suite`: the import was killed, the script printed "killed by the 1s alarm: that is a FAILURE, not a pass" and `FAIL import (exit 142)`.
+3. **No alarm increase.** `ALARM_SECONDS=300`: "ALARM_SECONDS may not exceed 120 (owner rule: no alarm increase)", exit 2.
+`bash -n` passes. After the runs no Godot process of this lane was running (one `Godot` process visible belongs to another lane's session in a different scratchpad and was left alone).
+
+A mistake of mine in the demonstration helper (a scratch script that joined two git commands on one line) was a typo in scratch, not in the script under test.
