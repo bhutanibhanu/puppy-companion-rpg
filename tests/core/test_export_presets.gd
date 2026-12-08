@@ -203,36 +203,41 @@ func test_credentials_files_are_absent_and_builds_are_ignored_but_gdignored() ->
 	assert_true(lines.has("export_credentials.cfg"), ".gitignore ignores export_credentials.cfg")
 
 
-## export-check.sh runs the suite in explicit groups (E-9). A tests/<dir>/ with test files that is in no group would silently never run in the
-## chain (the script fails on it, but only after a 3-minute run), so this pins the two lists together here, early.
-func test_every_test_directory_is_in_exactly_one_export_check_suite_group() -> void:
+## export-check.sh runs the suite in explicit groups (E-9), and tests/run_tests.gd keeps a file whose path CONTAINS a filter. A test file that is in
+## no group would silently never run in the chain, and one matched twice would run twice (the script fails on both, but only after a 3-minute run),
+## so this pins the two lists together here, early. The full discovery, per-method count and run-log checks are in docs/workflow/suite_groups.py.
+func test_every_test_file_is_in_exactly_one_export_check_suite_group() -> void:
 	var script: String = FileAccess.get_file_as_string(EXPORT_CHECK_PATH)
 	assert_true(script != "", "export-check.sh is readable")
 	var start: int = script.find("GROUPS_LIST=(")
 	var end: int = script.find("\n)", start)
 	assert_true(start >= 0 and end > start, "found the GROUPS_LIST block in export-check.sh")
-	var block: String = script.substr(start, end - start)
-	var regex := RegEx.new()
-	regex.compile("tests/[A-Za-z0-9_]+/")
-	var counts: Dictionary = {}
-	for hit: RegExMatch in regex.search_all(block):
-		var dir_name: String = hit.get_string()
-		counts[dir_name] = int(counts.get(dir_name, 0)) + 1
-	var dirs: PackedStringArray = DirAccess.get_directories_at("res://tests")
-	var with_tests: int = 0
-	for dir_name: String in dirs:
-		var files: PackedStringArray = []
-		_files_under("res://tests/" + dir_name, files)
-		var has_tests: bool = false
-		for file: String in files:
-			if file.get_file().begins_with("test_") and file.get_extension() == "gd":
-				has_tests = true
-				break
-		if not has_tests:
-			continue
-		with_tests += 1
-		var key: String = "tests/%s/" % dir_name
-		assert_eq(int(counts.get(key, 0)), 1, "%s is in exactly one suite group of export-check.sh" % key)
-	assert_true(with_tests >= 7, "found the test directories (%d)" % with_tests)
-	for key: String in counts:
-		assert_true(DirAccess.dir_exists_absolute("res://" + key.trim_suffix("/")), "suite group entry %s exists" % key)
+	var filters: PackedStringArray = []
+	for line: String in script.substr(start, end - start).split("\n"):
+		line = line.strip_edges()
+		if line.begins_with("\"") and line.ends_with("\"") and line.length() >= 2:
+			filters.append_array(line.substr(1, line.length() - 2).split(" ", false))
+	assert_true(filters.size() >= 5, "found the group entries (%d)" % filters.size())
+	var files: PackedStringArray = []
+	_files_under("res://tests", files)
+	var tests: PackedStringArray = []
+	for file: String in files:
+		var hidden: bool = false
+		for part: String in file.trim_prefix("res://").split("/"):
+			hidden = hidden or part.begins_with(".")
+		if not hidden and file.get_file().begins_with("test_") and file.get_extension() == "gd" and file != "res://tests/test_case.gd":
+			tests.append(file)
+	assert_true(tests.size() >= 100, "found the test files (%d)" % tests.size())
+	for filter: String in filters:
+		assert_true(filter.begins_with("tests/") and (filter.ends_with("/") or filter.ends_with(".gd")),
+			"suite group entry %s is a directory ending in '/' or a file ending in '.gd', never a bare prefix" % filter)
+		if filter.ends_with("/"):
+			assert_true(DirAccess.dir_exists_absolute("res://" + filter.trim_suffix("/")), "suite group entry %s exists" % filter)
+		else:
+			assert_true(FileAccess.file_exists("res://" + filter), "suite group entry %s exists" % filter)
+	for file: String in tests:
+		var matched: int = 0
+		for filter: String in filters:
+			if file.contains(filter):
+				matched += 1
+		assert_eq(matched, 1, "%s is matched by exactly one suite group entry of export-check.sh" % file)
