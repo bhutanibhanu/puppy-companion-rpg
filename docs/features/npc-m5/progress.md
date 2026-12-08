@@ -17,7 +17,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 - [x] T3 (this commit) — Actor and director wiring, and the real-wiring regressions of R9a condition 2
 - [x] T4 (this commit) — Four additive markers, the two new routes, and the named test edits
 - [x] T5 (this commit) — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
-- [ ] T6 — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
+- [x] T6 (this commit) — Encounter coexistence: staging avoids other NPC cells; staging availability at every Emma stop; a real actor moving into a stage path
 - [ ] T7 — Evidence: scripted movie-mode captures and a position log with both routines active
 - [ ] T8 — Docs and sync (lane notes, world table, lanes.md, technical-design, DECISIONS, OPEN_QUESTIONS, DEV_STATUS, group list), full checks
 
@@ -157,6 +157,9 @@ T4 -> T5; T6 needs T3 and T4 (Emma's new stops); T7 needs T3-T6; T8 last.
      run through the REAL controller (fixture `emma_cell` option) to the "staged" session phase. A stop with no room for a plausible approach is
      moved in the data (T4 files) before the lane ships, and the finding is recorded in `docs/lanes/npc.md`.
   The encounter groups pass (name-verified).
+- **As built (T6):** `_find_stage` adds the cells of other live NPC actors through a new private `_other_npc_cells` (Actors children with `get_npc_id`, not Emma/Cooper, on the grid). The new
+  test file is in group 3 (`export-check.sh` GROUPS_LIST and the CLAUDE.md row, equal, `--check-groups-only` passes). Availability: 79 plausible approaches over Emma's 8 stops all have a stage
+  (no stop needed moving); the three new stops stage through the real controller; a real bystander stepping onto the path mid-walk is never pushed and the gate stays BLOCKED throughout.
 
 ### T7 — Evidence
 - **Goal:** the capture/log evidence of R8 condition 4 (design §4.6).
