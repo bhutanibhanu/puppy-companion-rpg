@@ -320,3 +320,53 @@ Initial QA (one round, both reviewers on the whole lane diff): the Sonnet verifi
 
 Not changed (non-blocking, left as follow-ups): the Web debug build in a browser; the `*.txt` pattern is exercised with a synthetic path until E2; `--skip-suite` is labelled "NOT a full check" in its output.
 Full grouped suite after the fixes: **1762 passed, 0 failed** (core 182, art 8, dialogue 107, encounter 414 at 89 s, integration 2, npc 400, puppy 487, world 162).
+
+## E2 (T12): the chain on the integrated tree with real art (2026-12-07)
+
+**This is a development-build check, not release approval.** Art PR #12 (`370aadd`) is merged to `main`; opening-flow and the other gameplay lanes are not, so the build still boots the debug quick-start.
+The final playable build needs this verification again after the remaining gameplay lanes merge (owner, 2026-12-07). **26 of the 120 PNGs under `assets/` are named `PLACEHOLDER`** (Corgi, Beagle, Cooper,
+fallback dog, neutral NPC), so this is not a release candidate (spec 05 §2, 06 §2.8).
+
+**Integration.** `git fetch`: the planning docs (`mvp-plan.md`, specs, `lanes.md`, `CLAUDE.md`, `GAME_DESIGN.md`), `project.godot`, `.gitignore` and `export_presets.cfg` were unchanged on `origin/main` since the lane's base
+`c1d6593`. `origin/main` (`f50dba1`) was merged into the branch: conflicts only in `DECISIONS.md`, `OPEN_QUESTIONS.md` and `DEV_STATUS.md`, resolved by keeping both sides (main's D-073, D-074, OQ-D22 to OQ-D28 and the merged art-pass-1 row
+next to this lane's D-090 to D-098, OQ-D40 and the exports-e1 row). **The approved `import_etc2_astc=true` line is still in `project.godot`** (`grep` after the merge: line 99). `--import` after the merge: exit 0, 2 s.
+Before the import, a boot smoke on the merged tree printed 9 `ERROR` lines (the new art was not imported yet, as `docs/lanes/art.md` predicts); after the import: exit 0, 0 `ERROR` lines.
+
+**Probe extension for real art** (`export_probe.gd`, new `art` stage; identical output required for the source tree and both packs): every PNG under `assets/` loaded as a `Texture2D` with a size, every JSON under `assets/` parses, the
+Monogram font loads with glyphs, `credits.txt` holds the Frakassets and CC BY 4.0 attribution, and the credits panel scene, instantiated from the pack, shows exactly that text. First run found a probe bug of mine (the panel's `_ready` had
+not run yet when read; the probe now waits one frame). Result line in the source run, the macOS pack and the Web pack, identical: `ART textures=120/120 json=9/9 font=true credits_txt=true credits_panel=true`.
+
+**The chain** (`docs/workflow/export-check.sh` from a fresh clone of the committed branch at `dba18ec`, every Godot run under the 120 s alarm, every suite group required to run more than zero tests): **`PASS`, 185 s.**
+
+| Step | Seconds | Result |
+|---|---|---|
+| clone / import | 2 / 1 | fresh clone; exit 0 |
+| suite `tests/puppy/` | 15 | 487 passed, 0 failed |
+| suite `tests/encounter/` | **96** | 420 passed, 0 failed (**24 s under the alarm**, up from 90 s) |
+| suite `tests/npc/` | 9 | 400 passed, 0 failed |
+| suite core, art, dialogue, world, integration | 15 | **624 passed**, 0 failed (art alone is now 164) |
+| suite total | 135 | **1931 passed, 0 failed** (1750 on `main` before #12, plus art's tests and this lane's 12) |
+| boot smoke | 3 | exit 0, 0 `ERROR` lines |
+| export macOS release / debug | 5 / 6 | exit 0; zips 60,928,452 / 65,602,796 bytes |
+| export Web release / debug | 1 / 2 | exit 0; `builds/web` 40,544 KiB (`index.wasm` 39,514,754 B, `index.pck` 1,653,984 B) |
+| probe macOS pack / Web pack | 0 / 0 | `MODE pack`, **168 files** in the pack, `PROBE OK`; **all 226 source runtime files present** and every `.json` and `.txt` byte-identical; `LOADER`, `SCENE` and `ART` lines identical to the source tree |
+| Web fetch from a local server | 0 | 9 files, HTTP 200, sizes equal, `index.wasm` is `application/wasm` |
+| exported macOS app headless, release / debug | 4 / 3 | exit 0, 0 `ERROR` lines |
+| play check, exported macOS release build (scratch harness, real key events) | 6 | `PLAY OK`, same `STEP` lines as the source tree |
+
+Pack growth from the real art: `index.pck` 1,037,076 B (E1) to **1,653,984 B** (+616,908 B, +59%); pack files 37 to 168 (the 37 counted only `data/` and `assets/`; the 168 now counts the same folders: 121 `.import` entries (120 textures and the font), 26 `.json`, 1 `.txt`, 9 `.gdc` and 11 `.remap`).
+Packed art data: `assets/dogs/sheets.json` (3,746 B), `assets/emotes/emotes.json` (695 B), `assets/characters/npcs.json` (658 B) and `players.json` (952 B), `assets/credits/credits.txt` (1,438 B).
+
+**`*.txt` is needed for real, shown on the actual file.** A Web export from a scratch copy with `include_filter="*.json"` only: the pack has 167 files, the probe fails with `required file missing: res://assets/credits/credits.txt`,
+`credits.txt is missing or lacks the Frakassets / CC BY 4.0 attribution` and `the credits panel does not show credits.txt` (`ART ... credits_txt=false credits_panel=false`), and exits 1. With the committed filter all three pass.
+
+**Visible checks with real art in the exported builds** (development builds, from the fresh clone's exports):
+- **macOS app, movie-mode capture** (`--write-movie`, 90 frames, `--quit-after 90`, exit 0, 0 `ERROR` lines): the frames show the real tiles, the red-haired player sprite, bookshelves, the teal couch, props
+  and the 2x indoor framing (frame 80 viewed), not a blank or graybox scene. The puppy is hidden behind the 16x32 player at spawn (known, OQ-D22).
+- **Web build in a real browser** (Playwright Chromium, served from the fresh clone's `builds/web`): boot frame shows the same real art; keys: `F3`, `S` x3, `D` x2, `S` (turn), `E`. Overlay after the route: `scene: house`, `player: (7, 8) facing down`, `locks: dialogue`,
+  `dialogue: open`. The screenshot shows the leash dialogue ("You take the leash down from its hook. Ready for later.") in the **Monogram UI font**, the golden Retriever with a `?` emote balloon beside the player, and the props. `Enter` twice: `locks: none`, `dialogue: closed`.
+  Console: 3 messages, **0 errors, 0 warnings** (Godot version, WebGL 2.0 Compatibility, "single-threaded").
+- **Credits panel:** there is no menu entry until opening-flow merges, so it was checked the way the pack contains it: instantiated from both packs by the probe (`credits_panel=true`, text equal to `credits.txt`). Not opened by a player key.
+
+**Still unverified:** OS-level keystrokes into the macOS app's GUI window and a visible on-screen window (the movie capture renders frames, but the window itself was not looked at); the Web build beyond Chromium; performance;
+16:10 and fullscreen (PD-1's own caveat). **Not E2 scope:** audio (none yet), the opening menus and the other gameplay lanes. These builds need the chain again after those lanes merge.

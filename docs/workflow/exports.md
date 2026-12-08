@@ -4,8 +4,8 @@ _Written by exports-e1 (integrator lane), 2026-12-07. Every number below is from
 and is marked unverified where it is not._
 
 **These are development builds.** The macOS build is unsigned and not notarized, with a placeholder bundle id. The Web build is single-threaded. Nothing here is a
-release candidate or an approval to ship (any release with placeholder art needs the owner's approval, spec 05 §2 and 06 §2.8). **E2 (the same check with real art)
-is pending until art PR #12 is merged**; this document does not claim art or export integration passes.
+release candidate or an approval to ship (any release with placeholder art needs the owner's approval, spec 05 §2 and 06 §2.8). **E2 (the same check with real art) ran on 2026-12-07 on the tree integrated with art PR #12, and passed as a development-build check** (section 7); it is not a release approval, 26 of the 120 PNGs
+are `PLACEHOLDER` art, and the build must be checked again after opening-flow and the other gameplay lanes merge.
 
 ## 1. One-time setup: the export templates
 
@@ -103,15 +103,19 @@ needs neither (measured: the exported app starts with `--headless`). The Web bui
 - CI is not set up (OQ-D5, deferred by the owner, proposal in `docs/features/exports-e1/design.md` §7).
 - An exported binary ignores `-s`, which is why the play check uses a harness build.
 
-## 7. E2: the same check with real art (blocked until art PR #12 is merged)
+## 7. E2: the same check with real art (done 2026-12-07 on the tree integrated with art PR #12; repeat after the other gameplay lanes merge)
 
-1. Merge `origin/main` into the branch and run the import step (new PNGs, `.import` files and fonts).
+Steps (each was run; numbers are in `docs/features/exports-e1/measurements.md`, "E2"):
+
+1. Merge `origin/main` into the branch and run the import step (new PNGs, `.import` files and fonts). Without the import a boot smoke prints `ERROR` lines for the art. Keep `textures/vram_compression/import_etc2_astc=true` in `project.godot`.
 2. Run `tests/core/test_export_presets.gd`: it fails if a new `.txt` or other plain file is not covered by the include filter.
-3. Run `docs/workflow/export-check.sh` and compare times and sizes with section 4.
-4. Check, in the packs and in a run, that `assets/dogs/sheets.json`, `assets/emotes/emotes.json`, `assets/characters/*.json` and `assets/credits/credits.txt` are present and loaded, and look at a visible run or movie capture that sprites, the
-   Monogram font and the credits text are drawn, not blank.
-5. The result is a development-build check. The `PLACEHOLDER` art in #12 still needs the owner's approval for any release.
-6. Then OQ-D6 can be marked resolved for fresh clones and exports (CI stays under OQ-D5).
+3. Run `docs/workflow/export-check.sh` from a fresh clone of the committed tree (about 3 minutes). Every suite group must run more than zero tests. The probe now has an `art` stage: every PNG loads as a texture with a size, the JSON parses, the Monogram font loads,
+   `credits.txt` has the attribution and the credits panel shows it. Its `ART` line must equal the source tree's.
+4. Look at the exported builds: a movie-mode capture of the macOS app (`<app binary> --write-movie <dir>/f.png --fixed-fps 30 --max-fps 30 --quit-after 90`, then view a frame) and the Web build in a browser with keys (section 4).
+5. The result is a development-build check. The `PLACEHOLDER` art still needs the owner's approval for any release.
+
+Result 2026-12-07: `PASS` in 185 s, 1931 tests, 168 files per pack with all 226 source runtime files present, `ART textures=120/120 json=9/9 font=true credits_txt=true credits_panel=true` for the source tree and both packs, `index.pck` 1,653,984 bytes (was 1,037,076), real art visible in the macOS capture and the Web
+browser run, dialogue in the Monogram font, 0 console errors. `*.txt` was shown necessary on the real `credits.txt` (without it the file, and the credits panel text, are missing from the build).
 
 ## 8. Troubleshooting seen in this lane
 

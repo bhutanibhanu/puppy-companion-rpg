@@ -2,7 +2,7 @@
 
 Plan alignment: mvp-plan @ c1d6593 · serves AC-13 (and prepares AC-12's "release build", E2) · beats none (integrator lane, no player-facing change) · pending: none for this lane (PD-1 final acceptance is unrelated to the build; the `PD-6` art gate for release builds is the owner's call at E2, not here)
 
-_Lane: integrator. Branch `feat/exports-e1`, worktree `../puppy-companion-rpg-exports-e1`. Status: **checkpoint 1 approved by the owner with eight clarifications (§0), applied below. Waiting for checkpoint 2 (`progress.md`). No implementation and no template installation until that plan is approved.**_
+_Lane: integrator. Branch `feat/exports-e1`, worktree `../puppy-companion-rpg-exports-e1`. Status: **built and verified (E1 on `main` before art PR #12; E2 on the tree integrated with #12), in QA / PR, not merged.** Checkpoint 1 (eight clarifications, §0) and checkpoint 2 (the plan) were approved by the owner on 2026-12-07; this text was written before the build and is kept as designed, with what changed recorded in `measurements.md` and `docs/lanes/integrator.md`.**_
 _Sources read: CLAUDE.md, `mvp-plan.md` (all; row §7 #4, §0, §4 "Builds", §9, §10 AC-13, §7 checkpoints E1 and E2), specs 05 §2, §8.1, §8.6 and 06 §2.2, §2.7, §2.8,
 `lanes.md` (§3, §5, §6, §9), `OPEN_QUESTIONS.md` (OQ-D3, OQ-D5, OQ-D6, OQ-D16), `docs/lanes/art.md` (the import step), `.gitignore`, `project.godot`,
 `DEV_STATUS.md`, `DECISIONS.md` ids, the runtime file reads in `scripts/`, and the diff of PR #12 (`feat/art-pass-1b`, still open) against `main`._

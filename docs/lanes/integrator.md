@@ -29,7 +29,7 @@ D-090 onward, A-040 onward, OQ-D40 onward (opening-flow now uses D-083 to D-089,
   anyway (measured), and is listed in the filter as a guard.
 - **audio-m1:** audio files are Godot resources (`.ogg`, `.wav` import and pack by themselves); no filter change is expected. Unverified until an audio file exists. The single-threaded Web build is the one
   with audio risk (Godot docs); test it there.
-- **art-pass-1b (PR #12) merging:** E2 runs after it (see `docs/workflow/exports.md` §7). It adds `assets/credits/credits.txt`, which **needs** the `*.txt` pattern already in the presets.
+- **art-pass-1b (PR #12) merged:** E2 ran on the integrated tree and passed as a development-build check (`docs/workflow/exports.md` §7). `assets/credits/credits.txt` **needs** the `*.txt` pattern already in the presets; shown on the real file.
 - **Any lane adding a `tests/<dir>/`:** `export-check.sh` fails until the directory is put in a suite group (`GROUPS_LIST` in `docs/workflow/export-check.sh`), keeping each group well under the 120 s alarm.
   Today `tests/encounter/` alone takes about 90 s, 30 s under the alarm.
 - **opening-flow:** its `main.gd` / menu changes will change what boots; the play check (`docs/workflow/export_play_probe.gd`) walks the quick-start house route (spawn (5, 5), leash hook at (7, 9)) and
@@ -47,4 +47,4 @@ D-090 onward, A-040 onward, OQ-D40 onward (opening-flow now uses D-083 to D-089,
 - **Template scratch files:** the 1.2 GiB `.tpz` and 1.9 GiB unpacked copy in the session scratchpad could not be deleted by this session (the delete command was denied by the permission system). The installed templates are
   complete and verified. The owner can remove those scratch directories.
 - **macOS GUI check:** OS-level keystrokes into the exported app's window are unverified (no Accessibility or Screen Recording permission for the automation tool). One-minute manual check requested in the PR.
-- **E2:** pending art PR #12.
+- **Repeat the chain** (`docs/workflow/export-check.sh`) after opening-flow and the other gameplay lanes merge: the final playable build needs its own verification. `tests/encounter/` is now about 96 s, 24 s under the 120 s alarm: split it before it crosses.

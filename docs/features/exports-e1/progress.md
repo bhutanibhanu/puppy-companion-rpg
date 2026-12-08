@@ -16,7 +16,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T9 — The timed fresh-clone chain, end to end
 - [x] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
 - [x] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
-- [!] T12 — E2: the same chain with real art (**blocked until art PR #12 merges**)
+- [x] T12 — E2: the same chain with real art (art PR #12 merged 2026-12-07; ran on the integrated tree)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -191,4 +191,4 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The result SHALL be labelled a **development-build check** and SHALL say that the `PLACEHOLDER` art in #12 still needs the owner's approval for any release (05 §2, 06 §2.8); it SHALL NOT be described as release approval.
   - IF #12 has not merged after T11, this task SHALL stay `[!]` and the lane SHALL run QA and open an **E1-only PR** (authorized by the owner at checkpoint 2). The PR, `DEV_STATUS.md` and `exports.md` SHALL say **E2 is pending** and SHALL NOT claim that art or export integration passed. E2 continues after #12 merges through the normal branch workflow (merge `origin/main` into `feat/exports-e1` if it is still open, otherwise a follow-up branch the owner approves).
 - **Tests:** the guard in T6 is the automated part; the chain and play check are the verification.
-- **Status:** blocked (art #12 open)
+- **Status:** done 2026-12-07, **a development-build check, not release approval.** Art PR #12 merged; `origin/main` (`f50dba1`) merged into the lane (conflicts only in the three sync docs, kept both sides), import re-run (exit 0), the `import_etc2_astc` line preserved, the guard test passing on the real art. The chain from a fresh clone of the committed branch (`dba18ec`): `PASS` in 185 s, 1931 tests (every group above zero), all 226 source runtime files in both packs, `ART textures=120/120 json=9/9 font=true credits_txt=true credits_panel=true` for the source tree and both packs, the real art visible in the exported macOS app (movie capture) and in the Web build in a browser, the dialogue in the Monogram font, keys and interaction working in the Web build and in the scripted macOS play check. `*.txt` shown necessary on the real `credits.txt`. Still unverified: OS-level keystrokes into the macOS window, 16:10 and fullscreen. The final playable build needs this chain again after opening-flow and the other gameplay lanes merge.
