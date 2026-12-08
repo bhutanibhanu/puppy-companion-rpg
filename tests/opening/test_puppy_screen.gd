@@ -65,14 +65,15 @@ func test_left_right_cycle_breed_and_fur_and_the_preview_follows_the_fur() -> vo
 	var calls: Array = []
 	var screen: PuppyScreen = await _open(env, calls)
 	var db: ContentDB = ContentDB.load_default()
-	var first_fur: String = db.list_breeds()[0]["furs"][0]["color"]
-	assert_eq(screen.preview.get_shown()["fur"], first_fur)
+	var first_fur: String = db.list_breeds()[0]["furs"][0]["id"]
+	assert_eq(screen.preview.get_shown()["fur_id"], first_fur)
+	assert_eq(screen.preview.get_shown()["source"], "sprite", "the real sprite")
 	await env.press(KEY_RIGHT)  # the second breed
 	assert_eq(screen.state.get_breed()["id"], db.list_breeds()[1]["id"])
-	assert_eq(screen.preview.get_shown()["fur"], db.list_breeds()[1]["furs"][0]["color"], "the fur reset with the breed")
+	assert_eq(screen.preview.get_shown()["fur_id"], db.list_breeds()[1]["furs"][0]["id"], "the fur reset with the breed")
 	await env.press(KEY_DOWN)
 	await env.press(KEY_RIGHT)
-	assert_eq(screen.preview.get_shown()["fur"], db.list_breeds()[1]["furs"][1]["color"], "the second fur of that breed")
+	assert_eq(screen.preview.get_shown()["fur_id"], db.list_breeds()[1]["furs"][1]["id"], "the second fur of that breed")
 	assert_eq(calls, [], "browsing never draws")
 	await env.free_all()
 

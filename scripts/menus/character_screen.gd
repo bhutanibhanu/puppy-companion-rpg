@@ -31,8 +31,8 @@ func _init(creation: CreationState = null) -> void:
 
 func _update_preview() -> void:
 	if preview != null:
-		preview.show_character(String(state.get_preset().get("skin_color", "#808080")),
-				state.get_top_color(), state.get_bottom_color())
+		preview.show_character(String(state.get_preset().get("id", "")), state.get_top_color(), state.get_bottom_color(),
+				String(state.get_preset().get("skin_color", "#808080")))
 
 
 func _on_name_accepted(accepted_name: String) -> bool:

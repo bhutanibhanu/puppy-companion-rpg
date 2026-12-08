@@ -41,6 +41,7 @@ func test_new_game_opens_the_character_screen_and_the_title_steps_aside() -> voi
 	assert_true(rows[0].begins_with("> Character"), "cursor on the first row: %s" % rows[0])
 	assert_has(rows[0], db.list_presets()[0]["label"])
 	assert_eq(screen.preview.get_shown()["kind"], "character", "the picture goes through Preview")
+	assert_eq(screen.preview.get_shown()["source"], "sprite", "and it is the real sprite, not the swatch fallback")
 	await env.free_all()
 
 
@@ -60,7 +61,7 @@ func test_up_down_move_between_rows_and_left_right_cycle_and_update_the_preview(
 	var before: Dictionary = screen.preview.get_shown()
 	await env.press(KEY_RIGHT)
 	var after: Dictionary = screen.preview.get_shown()
-	assert_true(before["skin"] != after["skin"] or before["top"] != after["top"], "the swatch changed with the preset")
+	assert_true(before["preset"] != after["preset"], "the picture changed with the preset")
 	await env.press(KEY_DOWN)
 	assert_eq(screen.get_row(), 1, "down: the Top row")
 	var top_before: String = screen.preview.get_shown()["top"]

@@ -124,7 +124,7 @@ make later tests fail oddly: read the first failure.
 
 ### Known limits and follow-ups
 
-- The creation previews are swatches until T21.
+- The creation previews draw the real sprites (T21). A flat swatch is only the fallback for a checkout without the import step.
 - The gate's quiet bumps repeat while a key stays held against the door (one hint per approach, then the player bumps and steps back).
 - `HomeGates` and the goal line read the `GameState` autoload, so a test that wants a different state must set the autoload and restore it.
 - The movie-mode capture used a scratch probe that is not committed (see `visual-check.md`).

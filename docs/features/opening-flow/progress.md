@@ -54,7 +54,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
 - [x] T18 — Lane notes, contract docs and sync docs
 - [x] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [x] T20 — Credits entries (title and pause)
-- [ ] T21 — Sprite previews replace the swatches
+- [x] T21 — Sprite previews replace the swatches
 - [ ] T22 — `Leash.attach()` after collection (the last feature task)
 - [ ] T23 — Final keyboard-driven opening on the integrated build (both leash orders)
 
@@ -315,7 +315,7 @@ trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d65
   - IF art's public surface for either is missing, this task is `[!]`, the gap is relayed to art, and the swatch stays as a labelled placeholder (A-035) with the owner told it cannot ship that way (06 §2.8).
   - Texture-loading tests SHALL pass after the import step.
 - **Tests:** the preview draws a non-empty frame at the right size for each preset and each breed and fur; no `Linear` texture filter.
-- **Status:** todo
+- **Status:** done (5 preview tests + updated screen tests; PlayerVisual with injected profile and the fur sheets via DogVisual.resolve_entry, swatch only as the no-import fallback; opening 141 discovered = 141 passed)
 
 ### T22 — `Leash.attach()` after collection (the last task)
 - **Goal:** Collecting the leash clips it on (spec 09, PD-4 Option A).

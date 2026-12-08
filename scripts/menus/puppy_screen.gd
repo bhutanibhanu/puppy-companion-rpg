@@ -34,7 +34,7 @@ func _init(creation: CreationState = null) -> void:
 
 func _update_preview() -> void:
 	if preview != null:
-		preview.show_puppy(String(state.get_fur().get("color", "#808080")), String(state.get_breed().get("id", "")))
+		preview.show_puppy(String(state.get_fur().get("id", "")), String(state.get_fur().get("color", "#808080")))
 
 
 func _on_name_accepted(accepted_name: String) -> bool:
