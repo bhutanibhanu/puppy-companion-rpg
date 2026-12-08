@@ -30,7 +30,7 @@ const AsciiMap := preload("res://scripts/world/ascii_map.gd")
 
 ## SceneRouter reads the GameState autoload, so it cannot be preloaded at compile time here; it is loaded in _load_scenes.
 const ROUTER_PATH: String = "res://scripts/core/scene_router.gd"
-const STAGES: PackedStringArray = ["mode", "presence", "files", "loaders", "scenes"]
+const STAGES: PackedStringArray = ["mode", "presence", "files", "loaders", "scenes", "art"]
 
 var _fails: PackedStringArray = []
 var _stages_done: PackedStringArray = []
@@ -48,6 +48,8 @@ func _initialize() -> void:
 	_stages_done.append("loaders")
 	_load_scenes()
 	_stages_done.append("scenes")
+	await _check_art()
+	_stages_done.append("art")
 	# A script error inside a stage does not stop the run, so OK also requires every stage to have finished.
 	for stage: String in STAGES:
 		if not _stages_done.has(stage):
@@ -215,6 +217,67 @@ func _load_scenes() -> void:
 		var map: AsciiMap = AsciiMap.load_file(map_path)
 		_report("map " + map_path.get_file(), map.get_errors(), {"markers": map.get_markers().size()})
 	router.free()
+
+
+## The real art, loaded from where the probe runs (the pack, in pack mode): every PNG as a Texture2D with a size, the Monogram font as a
+## font that has glyphs, every JSON under assets/ parses, credits.txt has the attribution, and the credits panel scene shows it.
+## The printed ART line is identical for a source run and a pack run when the pack is complete (the two are diffed).
+func _check_art() -> void:
+	var files: PackedStringArray = []
+	_walk("res://assets", files)
+	var pngs: Dictionary = {}
+	var jsons: PackedStringArray = []
+	for path: String in files:
+		if path.ends_with(".png.import"):
+			pngs[path.trim_suffix(".import")] = true
+		elif path.ends_with(".png"):
+			pngs[path] = true
+		elif path.ends_with(".json"):
+			jsons.append(path)
+	var loaded: int = 0
+	var names: Array = pngs.keys()
+	names.sort()
+	for path: String in names:
+		var texture: Texture2D = load(path) as Texture2D
+		if texture == null or texture.get_width() <= 0 or texture.get_height() <= 0:
+			_fail("texture did not load with a size: " + path)
+		else:
+			loaded += 1
+	var json_ok: int = 0
+	jsons.sort()
+	for path: String in jsons:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed == null:
+			_fail("json does not parse: " + path)
+		else:
+			json_ok += 1
+	var font_ok: bool = false
+	var font: Font = load("res://assets/proof/monogram-extended.ttf") as Font
+	if font != null and font.has_char(65) and font.has_char(97):
+		font_ok = true
+	else:
+		_fail("the Monogram font did not load")
+	var credits: String = FileAccess.get_file_as_string("res://assets/credits/credits.txt")
+	var credits_ok: bool = credits.contains("Frakassets") and credits.contains("CC BY 4.0")
+	if not credits_ok:
+		_fail("credits.txt is missing or lacks the Frakassets / CC BY 4.0 attribution")
+	var panel_ok: bool = false
+	var panel_scene: PackedScene = load("res://assets/credits/credits_panel.tscn") as PackedScene
+	if panel_scene == null:
+		_fail("credits_panel.tscn did not load")
+	else:
+		var panel: Node = panel_scene.instantiate()
+		root.add_child(panel)
+		await process_frame  # its _ready (which reads credits.txt) runs once the node is in the tree
+		var text: String = str(panel.get_text())
+		panel_ok = text.contains("Frakassets") and text == credits
+		if not panel_ok:
+			_fail("the credits panel does not show credits.txt")
+		root.remove_child(panel)
+		panel.free()
+	print("ART textures=%d/%d json=%d/%d font=%s credits_txt=%s credits_panel=%s" % [loaded, names.size(), json_ok, jsons.size(), font_ok, credits_ok, panel_ok])
+	if names.is_empty():
+		_fail("no PNG textures found under res://assets")
 
 
 func _report(name: String, errors: PackedStringArray, counts: Dictionary) -> void:

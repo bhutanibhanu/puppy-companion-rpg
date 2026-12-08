@@ -204,12 +204,12 @@ MAC_PCK=$(find "$WORK/macos-release" -name '*.pck' | head -1)
 probe_pack "macos" "$MAC_PCK"
 probe_pack "web" "$CLONE/builds/web/index.pck"
 for label in macos web; do
-  if ! diff <(grep -E '^(LOADER|SCENE)' "$LOGS/probe-source.txt") <(grep -E '^(LOADER|SCENE)' "$LOGS/probe-$label.txt") > "$LOGS/probe-diff-$label.txt"; then
-    cat "$LOGS/probe-diff-$label.txt" | head; fail "probe $label differs from the source tree (LOADER/SCENE lines)"
+  if ! diff <(grep -E '^(LOADER|SCENE|ART)' "$LOGS/probe-source.txt") <(grep -E '^(LOADER|SCENE|ART)' "$LOGS/probe-$label.txt") > "$LOGS/probe-diff-$label.txt"; then
+    cat "$LOGS/probe-diff-$label.txt" | head; fail "probe $label differs from the source tree (LOADER/SCENE/ART lines)"
   fi
 done
-record "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
-note "ok   probe loader/scene lines identical to the source tree (macOS and Web packs)"
+record "ok   probe loader/scene/art lines identical to the source tree (macOS and Web packs)"
+note "ok   probe loader/scene/art lines identical to the source tree (macOS and Web packs)"
 
 # --- 6b. the Web build is served locally and every file is fetched (status, size, wasm type). It is NOT run in a browser here. ---
 WEB_PORT=$(( 18000 + RANDOM % 2000 ))
