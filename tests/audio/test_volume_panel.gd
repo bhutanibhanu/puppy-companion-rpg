@@ -276,3 +276,18 @@ func test_an_unknown_channel_changes_nothing() -> void:
 	assert_eq(director.get_level("master"), -1)
 	assert_false(FileAccess.file_exists(env.settings_path))
 	env.free_all()
+
+
+func test_the_bus_report_line_reads_the_audioserver_back() -> void:
+	var env := Env.new()
+	var director := env.make()
+	director.set_level("sfx", 4)
+	var line: String = director.bus_report("sfx")
+	assert_has(line, "level sfx=4")
+	assert_has(line, "bus SFX %.2f dB" % AudioLevels.db_for(4))
+	assert_has(line, "mute=false")
+	assert_has(director.bus_report("nope"), "no bus")
+	director.set_level("sfx", 0)
+	assert_has(director.bus_report("sfx"), "mute=true", "level 0 reads back as muted")
+	env.free_all()
+	AudioLevels.new().apply_all()

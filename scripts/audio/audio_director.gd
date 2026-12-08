@@ -114,6 +114,9 @@ func _ready() -> void:
 		levels = AudioLevels.new()
 		levels.load_from(settings_path)  # a missing file is a first run (the defaults); a bad one is reported, never fatal
 	levels.apply_all()  # reading and applying never write the file: only a change made by the player does
+	if verbose:
+		for channel: String in AudioLevels.CHANNELS:
+			print(bus_report(channel))
 	_build_players()
 	_connect(events.scene_changed, _on_scene_changed)
 	_connect(events.player_moved, _on_player_moved)
@@ -221,7 +224,20 @@ func set_level(channel: String, level: int) -> int:
 		return -1
 	levels.apply_channel(channel)
 	levels.save_to(settings_path)
+	if verbose:
+		print(bus_report(channel))
 	return levels.get_level(channel)
+
+
+## One line with a channel's level and what the AudioServer reports for its bus (the Web check reads it from the
+## browser console): `AudioDirector: level music=6 bus Music -8.87 dB mute=false`.
+func bus_report(channel: String) -> String:
+	var bus_name: String = AudioLevels.bus_for(channel)
+	var index: int = AudioServer.get_bus_index(bus_name)
+	if index < 0:
+		return "AudioDirector: level %s: no bus" % channel
+	return "AudioDirector: level %s=%d bus %s %.2f dB mute=%s" % [channel, get_level(channel), bus_name, AudioServer.get_bus_volume_db(index), str(AudioServer.is_bus_mute(index))]
+
 
 ## True between a successful `game_started` and the next `title_shown` or `reset_session()`.
 func is_armed() -> bool:
