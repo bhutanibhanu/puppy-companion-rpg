@@ -98,3 +98,7 @@ What the probe printed at the end of the run: `returned 1 card still false locks
 
 Seen, nothing changed: no new defect. The movie's `.avi` was not written (the probe's output folder did not exist, so the writer logged `ERR_UNCONFIGURED` per frame;
 the game and the PNG snapshots are unaffected). OQ-D31 was again not exercised (no outdoor walk with the camera on the following puppy).
+
+**Wording note (after QA round 1).** The frames above were captured before one wording change: the `sit` homecoming text no longer says "happy to be home" (no recorded fact supports an
+emotion). The narration now reads "Biscuit sits down beside you, home again." and card line 2 "Biscuit came home and sat down beside you." Layout is unchanged (the new texts are shorter), so
+the frames were not recaptured; the strings are asserted in `tests/day/test_day_data.gd` and `tests/day/test_outing_homecoming.gd`.

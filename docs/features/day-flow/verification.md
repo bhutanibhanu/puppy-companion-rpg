@@ -1,24 +1,24 @@
 # Verification: day-flow (T20, 2026-12-08)
 
-Run on `feat/day-flow` at the T20 capture commit (after T19), merged with `origin/main` `81e9322` (merge base equals `origin/main`; audio-m1 and npc-m3 are both in).
+Run on `feat/day-flow` after QA round 1's fixes (the numbers below are from that final run; the first run, before the fixes, was 2700 = 1763 + 62 + 350 + 159 + 366), merged with `origin/main` `81e9322` (merge base equals `origin/main`; audio-m1 and npc-m3 are both in).
 Worktree `/Users/ray/dev/puppy-companion-rpg-day-flow`, the import step done once there, idle machine (no other `run_tests` or export process active when each group
 started; the check was `pgrep -f "[G]odot.*(run_tests|export-release|write-movie)"`).
 
 ## The suite in five bounded groups
 
 Each group is its own process under `perl -e 'alarm 120; exec @ARGV'` (CLAUDE.md Commands). `docs/workflow/export-check.sh --check-groups-only` first:
-`suite groups OK: 5 groups, 169 test files, 2700 func test_ methods, each file in exactly one group`.
+`suite groups OK: 5 groups, 169 test files, 2703 func test_ methods, each file in exactly one group`.
 
 | Group | Filters | Passed | Failed | Exit | Seconds | Discovered `func test_` |
 |---|---|---|---|---|---|---|
 | 1 | `tests/puppy/ tests/npc/ tests/art/ tests/audio/ tests/dialogue/ tests/world/ tests/integration/ tests/core/` | 1763 | 0 | 0 | 68 | 1763 |
 | 2 | `tests/encounter/test_branches.gd test_controller_actions.gd test_controller_greeting.gd` | 62 | 0 | 0 | 64 | 62 |
-| 3 | the other 20 `tests/encounter/` files (the list in CLAUDE.md) | 350 | 0 | 0 | 56 | 350 |
-| 4 | `tests/opening/` | 159 | 0 | 0 | 65 | 159 |
-| 5 | `tests/day/` | 366 | 0 | 0 | 72 | 366 |
-| **Total** | | **2700** | **0** | | | **2700** |
+| 3 | the other 20 `tests/encounter/` files (the list in CLAUDE.md) | 350 | 0 | 0 | 58 | 350 |
+| 4 | `tests/opening/` | 159 | 0 | 0 | 67 | 159 |
+| 5 | `tests/day/` | 369 | 0 | 0 | 71 | 369 |
+| **Total** | | **2703** | **0** | | | **2703** |
 
-Every group passed count equals its discovered count, so no file was skipped silently. Exit 142 (the alarm) did not occur. The slowest group is 72 s, 48 s under the alarm.
+Every group passed count equals its discovered count, so no file was skipped silently. Exit 142 (the alarm) did not occur. The slowest group is 71 s, 49 s under the alarm.
 Earlier in the lane, before the split, the single `tests/encounter/` directory took about 2 minutes on this machine and the coordinator measured 117 to 120 s under contention.
 
 Boot smoke (`--headless --path . --quit-after 300`): exit 0, 2 s, **0 `ERROR` lines**.

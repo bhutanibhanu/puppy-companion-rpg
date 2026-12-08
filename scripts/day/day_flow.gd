@@ -178,6 +178,9 @@ var encounter_director: Object = null:
 
 ## The session serial (see the header). Bumped by reset().
 var _serial: int = 0
+## Set by dialogue_ended: the next tick checks the phase once more. A discovery writes its flag AFTER its dialogue has ended
+## (Discovery.interact), so the check made inside dialogue_ended cannot see it.
+var _phase_recheck: bool = false
 ## Unpaused seconds of this session, advanced only by `_process`.
 var _session_seconds: float = 0.0
 var _connected_events: Object = null
@@ -224,6 +227,9 @@ func _process(delta: float) -> void:
 	_session_seconds += delta
 	if _clock_running:
 		_clock.tick(delta)
+	if _phase_recheck:
+		_phase_recheck = false
+		refresh_phase()
 	if _prompt_state == PromptState.WAITING:
 		_tick_prompt_wait()
 	if _finish_running:
@@ -234,6 +240,7 @@ func _process(delta: float) -> void:
 ## per-session state. Flags and the world phase live in GameState and are not touched here.
 func reset() -> void:
 	_serial += 1
+	_phase_recheck = false
 	_session_seconds = 0.0
 	_close_prompt_ui()
 	_abort_finish()
@@ -311,6 +318,7 @@ func _on_dialogue_started(_id: String) -> void:
 
 func _on_dialogue_ended(_id: String) -> void:
 	refresh_phase()
+	_phase_recheck = true
 
 
 func _on_encounter_completed(_id: String, _outcome: String, _tags: PackedStringArray) -> void:

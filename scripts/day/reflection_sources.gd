@@ -53,7 +53,7 @@ static func collect(state: Object, memory: Object, npc_db: Object, puppy: Object
 
 static func _puppy(state: Object, puppy: Object, home: String) -> Dictionary:
 	var deltas: Dictionary = Outing.deltas(state.call("get_flag", Outing.SNAPSHOT_FLAG, null), puppy)
-	var puppy_name: Variant = puppy.get("name")
+	var puppy_name: Variant = puppy.get("name") if puppy != null else ""
 	return {
 		"name": puppy_name if puppy_name is String else "",
 		"has_snapshot": not deltas.is_empty(),

@@ -244,6 +244,33 @@ func test_a_discovery_flag_moves_to_exploring_on_each_rechecking_signal() -> voi
 		r.free_all()
 
 
+func test_a_flag_written_after_dialogue_ended_moves_to_exploring_on_the_next_tick() -> void:
+	# The real order of a discovery: its dialogue ends, THEN Discovery.interact writes the flag (no later signal).
+	var r := _rig()
+	_start_walk(r)
+	r.events.dialogue_ended.emit("walk.discovery.cat")
+	assert_eq(r.state.world_phase, "FIRST_EXIT", "the flag is not written yet when the dialogue ends")
+	r.state.flags["walk.discovered.cat"] = true
+	assert_eq(r.state.world_phase, "FIRST_EXIT", "and writing it alone changes nothing")
+	r.flow._process(0.0)
+	assert_eq(r.state.world_phase, "EXPLORING", "the next tick sees it")
+	assert_eq(r.phases, ["EXPLORING"], "once")
+	r.flow._process(0.0)
+	assert_eq(r.phases, ["EXPLORING"], "and the recheck is not repeated")
+	r.free_all()
+
+
+func test_reset_drops_a_pending_phase_recheck() -> void:
+	var r := _rig()
+	_start_walk(r)
+	r.events.dialogue_ended.emit("x")
+	r.flow.reset()
+	r.state.flags["walk.discovered.cat"] = true
+	r.flow._process(0.0)
+	assert_eq(r.state.world_phase, "FIRST_EXIT", "a recheck asked for by the old session does not run in the new one")
+	r.free_all()
+
+
 func test_the_park_flag_moves_to_exploring() -> void:
 	var r := _rig()
 	_start_walk(r)

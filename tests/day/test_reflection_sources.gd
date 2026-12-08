@@ -154,6 +154,15 @@ func test_no_snapshot_flag() -> void:
 	_free_nodes()
 
 
+func test_no_puppy_at_all_gives_an_empty_name_and_no_deltas() -> void:
+	var state := _fresh_state()
+	state.set_flag(Outing.SNAPSHOT_FLAG, {"bond": 1.0})
+	var out: Dictionary = ReflectionSources.collect(state, null, null, null, "bed", _data())
+	assert_eq(out["puppy"]["name"], "", "no puppy, no name (and no crash)")
+	assert_eq(out["puppy"]["deltas"], {}, "no puppy, nothing to compare with the snapshot")
+	_free_nodes()
+
+
 func test_snapshot_flag_is_a_string() -> void:
 	var state := _fresh_state()
 	state.set_flag(Outing.SNAPSHOT_FLAG, "not a snapshot")

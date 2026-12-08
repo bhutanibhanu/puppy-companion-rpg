@@ -6,8 +6,8 @@ Plan alignment: mvp-plan @ 275bf29 (design written against it; reread at `origin
 The end of the first outing: after the walk, re-entering the house asks "Done with the walk for today?"; Yes runs the verified homecoming, the four-line recorded-fact end card, "Thanks for playing" with "Back to the menu" and "Quit", and "Back to the menu" starts a genuinely fresh session (design.md, mvp-plan beats 4 and 5).
 
 ## Files changed
-101 files, 12961 insertions, 68 deletions (`git diff --stat origin/main...HEAD`). By area:
-- Day lane: `scripts/day/` (7 scripts), `data/day/day.json`, `tests/day/` (16 files, 366 tests), `tests/fixtures/day/`, `docs/lanes/day.md`, `docs/features/day-flow/` (design, progress, visual-check, verification, captures).
+About 103 files (`git diff --stat origin/main...HEAD` has the exact figure; the count moves with each commit). By area:
+- Day lane: `scripts/day/` (7 scripts), `data/day/day.json`, `tests/day/` (16 files, 369 tests), `tests/fixtures/day/`, `docs/lanes/day.md`, `docs/features/day-flow/` (design, progress, visual-check, verification, captures).
 - Core, additive: `scripts/core/main.gd` (`_install_day`, `get_day_flow`, the return-to-title API and signals), `scripts/core/scene_router.gd` (`reset_session`).
 - Opening lane's files, additive: `scripts/menus/opening_flow.gd` (`reset_for_title`, three session guards), `scripts/menus/home_gates.gd` (`reset`).
 - Tests outside the lane: `tests/core/test_session_reset.gd`, `tests/core/test_return_to_title.gd`, one assertion in `tests/core/test_main_boot.gd`, **two isolation lines in `tests/opening/test_home_gates.gd`** (owner-approved: `day1.walk_finished` set as a test precondition; no production bypass; `opening_env.gd` untouched).
@@ -27,7 +27,7 @@ The end of the first outing: after the walk, re-entering the house asks "Done wi
 - Back to the menu: a fresh session (new `GameState`, a new puppy, directors and opening state reset, home music back, gameplay sounds disarmed and re-armed by the next game, volumes untouched). Refused (false, nothing changed) while a dialogue, choice or the pause menu is open or a transition runs.
 
 ## Test plan
-Automated: 2700 passed in five groups (1763, 62, 350, 159, 366), each equal to its discovered count; boot smoke 0 `ERROR`; the whole-cycle tests in `tests/day/test_return_cycle.gd` (outing, ending, title, a different new puppy, a second game) and `tests/core/test_return_to_title.gd`; re-entry with `walk_finished` unset (prompt appears, Not yet/Esc preserve, Yes finishes once) in `tests/day/test_outing_reentry.gd` and the prompt tests; content guards in `tests/day/test_day_content.gd`.
+Automated: 2703 passed in five groups (1763, 62, 350, 159, 369), each equal to its discovered count; boot smoke 0 `ERROR`; the whole-cycle tests in `tests/day/test_return_cycle.gd` (outing, ending, title, a different new puppy, a second game) and `tests/core/test_return_to_title.gd`; re-entry with `walk_finished` unset (prompt appears, Not yet/Esc preserve, Yes finishes once) in `tests/day/test_outing_reentry.gd` and the prompt tests; content guards in `tests/day/test_day_content.gd`.
 Manual / not automated: the export check on the PR head (the split changes `export-check.sh`); a natural, untimed playthrough for AC-14 (OQ-D60); OQ-D31's outdoor walk.
 
 ## Known risks
@@ -37,7 +37,8 @@ Manual / not automated: the export check on the PR head (the split changes `expo
 
 ## Open questions
 - OQ-D60: natural playtime (AC-14) needs timed human players. No scripted duration is claimed.
-- Card line 2 repeats the narration almost word for word (asserted on purpose in `test_outing_homecoming.gd`); an owner wording choice.
+- Card line 2 and the homecoming narration say much the same thing (asserted on purpose in `test_outing_homecoming.gd`); an owner wording choice.
+- QA round 1 changed two things after the first handoff: the phase now also rechecks on the tick after `dialogue_ended` (a discovery writes its flag after its dialogue ends), and the `sit` homecoming text no longer says "happy to be home" (no recorded fact supports an emotion): narration "... sits down beside you, home again.", card "... came home and sat down beside you." See `qa.md`.
 - With no puppy in a fixture the narration says "your puppy is home with you." in lower case (edge, tests only).
 - OQ-D31 not observed or cleared in captures. The "!" emote on a lying puppy is the puppy lane's.
 - The export check was not run by this lane.

@@ -94,7 +94,7 @@ const FALLBACK_PROMPT: Dictionary = {
 const FALLBACK_HOMECOMING: Dictionary = {
 	"bed": "{puppy} wanders over to its bed and settles in to rest.",
 	"beside": "{puppy} curls up near you.",
-	"sit": "{puppy} sits down beside you, happy to be home.",
+	"sit": "{puppy} sits down beside you, home again.",
 	"none": "{puppy} is home with you.",
 }
 const FALLBACK_CARD: Dictionary = {

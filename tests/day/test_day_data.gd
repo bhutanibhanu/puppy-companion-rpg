@@ -84,7 +84,7 @@ func test_shipped_file_exposes_every_part() -> void:
 	assert_eq(data.get_prompt(), {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"})
 	assert_eq(data.get_homecoming_line("bed"), "{puppy} wanders over to its bed and settles in to rest.")
 	assert_eq(data.get_homecoming_line("beside"), "{puppy} curls up near you.")
-	assert_eq(data.get_homecoming_line("sit"), "{puppy} sits down beside you, happy to be home.")
+	assert_eq(data.get_homecoming_line("sit"), "{puppy} sits down beside you, home again.")
 	assert_eq(data.get_homecoming_line("none"), "{puppy} is home with you.")
 	assert_eq(data.get_card(), {
 		"title": "{puppy}'s first walk",

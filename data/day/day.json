@@ -8,7 +8,7 @@
 	"homecoming": {
 		"bed": "{puppy} wanders over to its bed and settles in to rest.",
 		"beside": "{puppy} curls up near you.",
-		"sit": "{puppy} sits down beside you, happy to be home.",
+		"sit": "{puppy} sits down beside you, home again.",
 		"none": "{puppy} is home with you."
 	},
 	"card": {
@@ -80,7 +80,7 @@
 			{"when": {"tags_any": ["greeted"], "tags_none": ["pushed_past_discomfort"]}, "text": "The dogs met and it went well for {puppy}."},
 			{"when": {"home": "bed"}, "text": "{puppy} came home and rested at its bed."},
 			{"when": {"home": "beside"}, "text": "{puppy} came home and curled up near you."},
-			{"when": {"home": "sit"}, "text": "{puppy} came home and sat down beside you, happy to be home."},
+			{"when": {"home": "sit"}, "text": "{puppy} came home and sat down beside you."},
 			{"when": {}, "text": "{puppy} came home with you."}
 		],
 		"changed": [

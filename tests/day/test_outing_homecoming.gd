@@ -92,8 +92,8 @@ func test_neither_high_stress_nor_low_energy_sits_by_the_player() -> void:
 	assert_true(out["ok"], label + ": the walk ended")
 	assert_eq(out["pose"], "sit", label + ": the puppy sits")
 	assert_true(_near(out["puppy_cell"], out["player_cell"]), label + ": beside the player: %s and %s" % [out["puppy_cell"], out["player_cell"]])
-	assert_eq(_plain(out["narration"]), "Biscuit sits down beside you, happy to be home.", label + ": the verified home is `sit`")
-	assert_eq(out["lines"][1], "Biscuit came home and sat down beside you, happy to be home.", label + ": the card says the same")
+	assert_eq(_plain(out["narration"]), "Biscuit sits down beside you, home again.", label + ": the verified home is `sit`")
+	assert_eq(out["lines"][1], "Biscuit came home and sat down beside you.", label + ": the card says the same")
 	await _finish(d, label)
 
 
