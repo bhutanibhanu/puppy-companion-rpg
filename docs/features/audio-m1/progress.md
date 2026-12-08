@@ -6,7 +6,7 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-12, AC-13 · beats 1–5 · pend
 
 ## Task list
 - [x] T1 (85701f9) — Lane notes, id reservations and the shared-edit rules (`docs/lanes/audio.md`, planned rows D-100.., A-042.., OQ-D41..)
-- [ ] T2 — Import the 15 audio files (`assets/audio/`), `.ogg.import` with loop on the music, `CREDITS.md` rows, `credits.txt` paragraph, credits tests
+- [x] T2 (c423a2c) — Import the 15 audio files (`assets/audio/`), `.ogg.import` with loop on the music, `CREDITS.md` rows, `credits.txt` paragraph, credits tests
 - [ ] T3 — `default_bus_layout.tres` and `AudioLevels` (pure level to dB, apply, persistence), with tests
 - [ ] T4 — `data/audio/audio.json`, `AudioCatalog` (D-027 loader), `MusicRules`, `SfxRules` (guards), the loop-seam test, with tests
 - [ ] T5 — `AudioDirector`: music and crossfade, cue and step voices, guards, session reset, play log, with tests
