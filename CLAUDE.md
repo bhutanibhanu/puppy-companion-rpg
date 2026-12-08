@@ -14,7 +14,7 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
 - **Required reading for every lane** (mvp-plan §11): the plan; the owner-decision specs
   [`06`](docs/specs/06-owner-decisions-2026-11-16.md) and
   [`07`](docs/specs/07-owner-decisions-2026-11-16.md), [`08`](docs/specs/08-owner-decisions-2026-12-03.md)
-  (temperament and stats) and [`09`](docs/specs/09-owner-decisions-2026-12-07.md) (leash attachment), the art-direction spec
+  (temperament and stats) [`09`](docs/specs/09-owner-decisions-2026-12-07.md) (leash attachment) and [`10`](docs/specs/10-owner-decisions-2026-12-07.md) (house framing accepted), the art-direction spec
   [`05`](docs/specs/05-art-direction.md) (for anything visual), and the specs your lane row cites; [`docs/workflow/lanes.md`](docs/workflow/lanes.md)
   (ownership, contracts, shared interface §11); `docs/GAME_DESIGN.md`; `docs/lanes/<lane>.md`.
 - **Precedence:** specs (a newer approved spec supersedes older requirements only where it
@@ -46,7 +46,7 @@ ten minutes that ends after coming home and reflecting on the walk (spec 06).
   `06-owner-decisions-2026-11-16.md` (the first outing), `07-owner-decisions-2026-11-16.md`
   (saving deferred, camera-fix deferred), `05-art-direction.md` (art direction, approved with art
   package v1.1, 2026-11-16), `08-owner-decisions-2026-12-03.md` (temperament assigned randomly, debug-only
-  stat controls), `09-owner-decisions-2026-12-07.md` (leash attachment, PD-4 Option A).
+  stat controls), `09-owner-decisions-2026-12-07.md` (leash attachment, PD-4 Option A), `10-owner-decisions-2026-12-07.md` (house framing accepted, PD-1).
   Confirmed gameplay summary: `docs/GAME_DESIGN.md`.
 - Code map, scene tree, data flow: `docs/technical-design.md`. Visual and sprite-sheet
   contract: `docs/visual-direction.md`. **Plan (authoritative): `docs/mvp-plan.md`.** Big decisions:
