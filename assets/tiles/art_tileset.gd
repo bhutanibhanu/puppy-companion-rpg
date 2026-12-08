@@ -51,7 +51,8 @@ const PROPS_SOURCE_ID: int = 8
 ## Cell name -> [prop file, mode]. "bottom": the prop is centred on the cell with its lowest row one
 ## pixel above the cell's bottom edge (as the package preview places it); "slice:N": the Nth 16 px
 ## slice of a prop that is a whole number of cells wide (the 3-cell doormat); "vslice:N": the Nth 16 px slice of a
-## prop that is a whole number of cells tall (the 2-cell sofa); "empty": a cell left fully transparent.
+## prop that is a whole number of cells tall (the 2-cell sofa); "cell:X,Y": the 16 px cell at column X, row Y of a prop that
+## is several cells wide and tall (the 2x2 dining table); "empty": a cell left fully transparent.
 const PROPS_CELLS: Array = [
 	["food_bowl", "res://assets/props/prop_draft_bowl_empty.png", "bottom"],
 	["pet_bed", "res://assets/props/prop_draft_dog_bed.png", "bottom"],
@@ -65,6 +66,14 @@ const PROPS_CELLS: Array = [
 	# The sofa (T18): one 16x32 prop against the left wall, drawn by its two cells (the map's two `couch` cells, top and bottom).
 	["couch", "res://assets/props/prop_draft_sofa_left.png", "vslice:0"],
 	["couch_bottom", "res://assets/props/prop_draft_sofa_left.png", "vslice:1"],
+	# The tables (art-completion T6, OQ-D23): a visible top, drawn for this project in the draft props' palette. The dining
+	# table is one 32x32 picture drawn by its four cells; the coffee table one 16x32 picture drawn by its two.
+	["table", "res://assets/props/prop_table_dining.png", "cell:0,0"],
+	["table_tr", "res://assets/props/prop_table_dining.png", "cell:1,0"],
+	["table_bl", "res://assets/props/prop_table_dining.png", "cell:0,1"],
+	["table_br", "res://assets/props/prop_table_dining.png", "cell:1,1"],
+	["coffee_top", "res://assets/props/prop_table_coffee.png", "vslice:0"],
+	["coffee_bottom", "res://assets/props/prop_table_coffee.png", "vslice:1"],
 ]
 ## Pieces that are fully transparent on purpose. They carry their id's `solid` flag but draw no pixel.
 const INVISIBLE_PIECES: Array[String] = ["object_hidden"]
@@ -250,6 +259,9 @@ static func make_props_image() -> Image:
 		if mode.begins_with("vslice:"):
 			var v: int = int(mode.get_slice(":", 1))
 			image.blit_rect(src, Rect2i(0, v * TILE_SIZE, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
+		elif mode.begins_with("cell:"):
+			var xy: PackedStringArray = mode.get_slice(":", 1).split(",")
+			image.blit_rect(src, Rect2i(int(xy[0]) * TILE_SIZE, int(xy[1]) * TILE_SIZE, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
 		elif mode.begins_with("slice:"):
 			var n: int = int(mode.get_slice(":", 1))
 			image.blit_rect(src, Rect2i(n * TILE_SIZE, 0, TILE_SIZE, TILE_SIZE), Vector2i(i * TILE_SIZE, 0))
@@ -296,7 +308,7 @@ static func _make_pieces() -> Dictionary:
 	_add(p, "window", "window", "home", _rl(216))  # arched window, lower half
 	_add(p, "furniture", "furniture", "home", _rl(841))  # bookshelf
 	_add(p, "counter", "counter", "indoor", Vector2i(5, 12))
-	_add(p, "table", "table", "indoor", Vector2i(0, 0))  # dining table, top left
+	_add(p, "table", "table", PROPS_KEY, Vector2i(10, 0))  # dining table, top left (T6: project-owned art)
 	_add(p, "couch", "couch", PROPS_KEY, Vector2i(8, 0))  # the top cell of the 16x32 sofa (T18)
 	_add(p, "houseplant", "houseplant", "indoor", Vector2i(16, 0))
 	# Shared.
@@ -358,11 +370,11 @@ static func _add_variants(p: Dictionary) -> void:
 	_add(p, "counter_mid", "counter", "indoor", Vector2i(0, 13))
 	_add(p, "counter_end_v", "counter", "indoor", Vector2i(4, 12))
 	# Tables: the dining table 2x2 (base "table" is its top left) and the coffee table 1x2.
-	_add(p, "table_tr", "table", "indoor", Vector2i(1, 0))
-	_add(p, "table_bl", "table", "indoor", Vector2i(0, 1))
-	_add(p, "table_br", "table", "indoor", Vector2i(1, 1))
-	_add(p, "coffee_top", "table", "indoor", Vector2i(5, 0))
-	_add(p, "coffee_bottom", "table", "indoor", Vector2i(5, 1))
+	_add(p, "table_tr", "table", PROPS_KEY, Vector2i(11, 0))
+	_add(p, "table_bl", "table", PROPS_KEY, Vector2i(12, 0))
+	_add(p, "table_br", "table", PROPS_KEY, Vector2i(13, 0))
+	_add(p, "coffee_top", "table", PROPS_KEY, Vector2i(14, 0))
+	_add(p, "coffee_bottom", "table", PROPS_KEY, Vector2i(15, 0))
 	_add(p, "couch_bottom", "couch", PROPS_KEY, Vector2i(9, 0))  # the bottom cell of the sofa
 	_add(p, "houseplant_b", "houseplant", "indoor", Vector2i(17, 0))
 	# Street: sidewalk curb pieces, house face and window, fence and bench parts, pond edges.

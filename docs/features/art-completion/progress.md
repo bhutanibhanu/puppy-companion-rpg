@@ -10,6 +10,6 @@ groups that its change touches (all four before every commit that touches scenes
 | T3 | **Corgi** sheets (`corgi_red`, `corgi_tricolor`), six poses | contract size, frame counts, mirror rule, own silhouette; previews looked at | done |
 | T4 | **Beagle** sheets (`beagle_tricolor`, `beagle_lemon`), six poses | as T3 | done |
 | T5 | **Cooper** sheets (`npc_cooper_*`), six poses; `sheets.json` wiring for T3–T5; the tests of design §4; credits; the silhouette comparison, the surfaces check and Cooper beside each breed from the running game | tests green, `PLACEHOLDER` only in the fallback, credits tests green, review images looked at | done |
-| T6 | **Tables (OQ-D23):** a table piece with a visible top for both tables | ids, cells, markers, solidity unchanged (`test_props.gd`, `test_tile_variants.gd`), room capture at 2× | todo |
+| T6 | **Tables (OQ-D23):** a table piece with a visible top for both tables | ids, cells, markers, solidity unchanged (`test_props.gd`, `test_tile_variants.gd`), room capture at 2× | done |
 | T7 | **Balloons (OQ-D24):** the hand-drawn 12×12 set, `EmoteIcon` position, tests, credits | same ids and interface; captures beside a dog and a person, 3× and a larger integer scale, bubble and balloon together | todo |
 | T8 | **Docs:** `docs/lanes/art.md` (T1–T7 notes, interfaces), `DECISIONS.md` (D-140+), `OPEN_QUESTIONS.md` (OQ-D23/D24/D25/D31 resolved or updated, OQ-D80+), `DEV_STATUS.md`, `visual-direction.md` | docs true to the diff | todo |

@@ -12,7 +12,7 @@ Font (CC0 1.0, credit not required, given anyway)
 Monogram by Vinícius Menézio (datagoblin), https://datagoblin.itch.io/monogram. Unmodified.
 
 Original art
-The Corgi and Beagle puppies and Cooper, the home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat), the sofa, and the house backdrop and wall frame are original pixel art made for this project.
+The Corgi and Beagle puppies and Cooper, the home props (food bowl, puppy bed, toy basket, leash hook, ball, bone and doormat), the sofa, the two tables, and the house backdrop and wall frame are original pixel art made for this project.
 
 Music and sound effects (CC0 1.0, credit not required, given anyway)
 MintoDog: "Cozy Puzzle In-Game 3" and "Cozy Puzzle In-Game 1" (the home and outdoor music), https://opengameart.org/content/cozy-puzzle-in-game-3 and https://opengameart.org/content/cozy-puzzle-in-game-1. Unmodified.
