@@ -200,7 +200,7 @@ Assets and catalog first, then the buses and the director with the `main.gd` cha
 
 DECISIONS **D-100 to D-109**, assumptions **A-042 to A-049**, open questions **OQ-D41 to OQ-D49** (the owner reserved these for this lane). I take the next free id in each range on commit; unused ids stay unused.
 
-## 10. Amendments made while building (after the owner's approval; all inside the approved scope)
+## 11. Amendments made while building (after the owner's approval; all inside the approved scope)
 
 - **T5:** the cue and step voice pools are separate (a cue never cuts a step short). The loop-seam check moved to T10 (GDScript cannot decode PCM from an Ogg stream; measured with ffmpeg).
 - **T6/T7:** the director releases its players on `tree_exiting` and waits 100 ms for the mixer (D-105); the boot smoke found a leaked playback at exit that `_exit_tree` could not stop.

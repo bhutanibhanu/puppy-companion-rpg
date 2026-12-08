@@ -133,9 +133,13 @@ func load_from(path: String = SETTINGS_PATH) -> bool:
 	return clean
 
 
-## Writes both levels to `path`. False (and a message) when the file cannot be written.
+## Writes both levels to `path`, keeping every other section and key a readable file already has (another lane
+## may keep its own settings there). An unreadable existing file is replaced. False (and a message) when the
+## file cannot be written.
 func save_to(path: String = SETTINGS_PATH) -> bool:
 	var cfg := ConfigFile.new()
+	if FileAccess.file_exists(path) and cfg.load(path) != OK:
+		cfg = ConfigFile.new()
 	for channel: String in CHANNELS:
 		cfg.set_value(SECTION, channel + "_level", get_level(channel))
 	var err: int = cfg.save(path)

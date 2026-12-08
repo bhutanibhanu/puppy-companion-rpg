@@ -148,7 +148,8 @@ func is_empty() -> bool:
 
 
 func _build(data: Dictionary, source: String) -> void:
-	if int(data.get("version", 0)) != VERSION or typeof(data.get("version", 0)) not in [TYPE_INT, TYPE_FLOAT]:
+	var version: Variant = data.get("version", 0)
+	if typeof(version) not in [TYPE_INT, TYPE_FLOAT] or int(version) != VERSION:  # the type first: int({}) is a script error
 		_report("%s: version must be %d" % [source, VERSION])
 		return
 	_crossfade_s = _read_number(data, "crossfade_s", DEFAULT_CROSSFADE_S, 0.0, MAX_CROSSFADE_S, source)

@@ -92,6 +92,7 @@ var _main: Node = null
 var _opening: Node = null
 var _encounters: Node = null
 var _built: bool = false
+var _was_paused: bool = false
 
 
 func _init() -> void:
@@ -257,9 +258,24 @@ func reset_session() -> void:
 	_scene_id = ""
 	_since_good_at = -INF
 	_encounter_done_at = -INF
-	for voice: AudioStreamPlayer in _step_voices:
-		voice.stop()
+	_stop_gameplay_voices()
 	_start_music(catalog.get_default_music())
+
+
+## Stops every voice that is playing a gameplay sound (steps, interact, good, door, the end sound). A menu sound
+## on a cue voice and the music are left alone. Called when the tree becomes paused and on a session reset, so a
+## footstep or a door started just before cannot carry on under the pause menu or into the title.
+func _stop_gameplay_voices() -> void:
+	for voice: AudioStreamPlayer in _step_voices + _cue_voices:
+		if voice.playing and bool(voice.get_meta("gameplay", false)):
+			voice.stop()
+
+
+func _process(_delta: float) -> void:
+	var paused: bool = is_inside_tree() and get_tree().paused
+	if paused and not _was_paused:
+		_stop_gameplay_voices()
+	_was_paused = paused
 
 
 ## The id of the music playing or fading in ("" before the first).
@@ -424,6 +440,7 @@ func _play(id: String) -> bool:
 	voice.stream = stream
 	voice.volume_db = float(def["volume_db"])
 	voice.pitch_scale = SfxRules.pitch_for(float(def["pitch_jitter"]), rng)
+	voice.set_meta("gameplay", str(def["kind"]) == "gameplay")
 	voice.play()
 	_log.append({"id": id, "voice": "step" if is_step else "cue", "bus": String(voice.bus), "variant": variant,
 			"pitch": voice.pitch_scale, "volume_db": voice.volume_db})

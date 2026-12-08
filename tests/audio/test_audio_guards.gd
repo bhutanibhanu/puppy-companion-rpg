@@ -228,3 +228,35 @@ func test_no_distress_or_failure_sound_exists_anywhere_in_the_director_or_the_ca
 	var source: String = FileAccess.get_file_as_string("res://scripts/audio/audio_director.gd")
 	assert_false("uneasy" in source.replace("no distress", "").replace("failure or distress", ""), "the director has no distress cue")
 	env.free_all()
+
+
+func test_a_gameplay_sound_already_playing_is_stopped_when_the_tree_pauses_and_a_menu_sound_is_not() -> void:
+	var env := Env.new()
+	var d := env.make()
+	env.events.scene_changed.emit("house")
+	env.events.scene_changed.emit("neighborhood")  # the door
+	env.events.player_moved.emit(Vector2i(1, 1))  # a step
+	d.play_menu_sound("menu_confirm")
+	assert_true(env.playing_count(d.get_step_voices()) >= 1, "a step is playing")
+	assert_true(env.playing_count(d.get_cue_voices()) >= 2, "the door and the menu sound are playing")
+	Env.tree().paused = true
+	await Env.tree().process_frame
+	await Env.tree().process_frame
+	assert_eq(env.playing_count(d.get_step_voices()), 0, "no footstep carries on under the pause menu")
+	assert_eq(env.playing_count(d.get_cue_voices()), 1, "only the menu sound is left on the cue voices")
+	assert_true(d.get_music_player().playing, "the music goes on")
+	Env.tree().paused = false
+	env.free_all()
+
+
+func test_a_reset_session_stops_a_gameplay_cue_that_was_playing_but_not_a_menu_sound() -> void:
+	var env := Env.new()
+	var d := env.make(false, false, true)
+	env.main.game_started.emit(true)
+	env.events.scene_changed.emit("house")
+	env.events.scene_changed.emit("neighborhood")  # the door
+	d.play_menu_sound("menu_move")
+	assert_eq(env.playing_count(d.get_cue_voices()), 2)
+	env.opening.title_shown.emit()
+	assert_eq(env.playing_count(d.get_cue_voices()), 1, "the door cue stopped, the menu sound plays on")
+	env.free_all()

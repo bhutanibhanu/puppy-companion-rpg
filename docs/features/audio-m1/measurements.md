@@ -54,7 +54,7 @@ Voices counted: 4 cue voices (sfx/good, sfx/encounter_done, sfx/menu_confirm, sf
 | `music/home` | 0.434 | 1.848 | 7.17 | -0.22 |
 | `music/outside` | 0.440 | 1.848 | 7.19 | -1.19 |
 
-Below 0 dBFS means no clipping at the master output for that mix at slider 10. The sample peaks above are of the decoded streams, not of what the speakers play (that depends on the machine's volume).
+Below 0 dBFS means that the offline sum of the decoded files for that chosen mix at slider 10 does not exceed full scale. It is a calculation on the files, not a capture of the master output, and it does not try every possible overlap. The sample peaks above are of the decoded streams, not of what the speakers play (that depends on the machine's volume).
 
 Reading the numbers:
 
@@ -65,7 +65,7 @@ Reading the numbers:
   The "upper bound" column adds every peak linearly as if they all fell on one sample; it is not reachable
   (the guards in `SfxRules.may_play` keep gameplay cues apart, steps are one per tile, menu sounds and gameplay steps
   do not overlap because pause suspends the steps) and is shown only so the bound is on record.
-  No clipping is measured at the master output for these mixes.
+  These offline sums do not clip. (The Web run below measured the real output of the music alone at 0.61 peak, and footsteps alone at 0.25; no run captured every voice at once.)
 - Loop seams: the sample jump across each music loop point is 6% of the file's ordinary sample-to-sample movement,
   so there is no click from a waveform discontinuity. The 50 ms RMS at the end of each track is about 9 dB below the
   50 ms at the start (the tracks end on a quieter tail and begin loud). Whether that step is audible as a "seam" is **not verified by listening**.
@@ -150,3 +150,7 @@ the headless runs and the exported apps exit clean (boot smoke 6 of 6).
 
 Suite 2217 passed, 0 failed (puppy 487, encounter 420, npc 400, core/art/dialogue/world/integration/opening/audio 910); boot smoke 0 ERROR lines;
 macOS and Web release and debug exports; probe `LOADER/SCENE/ART/AUDIO` lines identical between the source and both packs; exported macOS release and debug apps exit 0 with 0 ERROR lines; scripted play check PLAY OK.
+
+## QA round 1 fixes (after the final export-check above)
+
+Codex found two blockers and the verifier none: (1) a gameplay sound already playing was not stopped when the tree paused or the session reset (now `_stop_gameplay_voices`, tests in `test_audio_guards.gd`); (2) `AudioCatalog` raised a script error on a `version` of the wrong type (type checked first, a fuzz test over every field). The verifier's non-blocking items: `AudioLevels.save_to` now keeps other sections of `settings.cfg`, the duplicate design section number and some counts were fixed. Suite after the fixes: audio group 133 passed (suite total 2223); the final `export-check.sh` is re-run before the PR and recorded in the PR body.

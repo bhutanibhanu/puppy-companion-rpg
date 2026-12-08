@@ -172,3 +172,32 @@ func test_save_to_an_unwritable_path_reports() -> void:
 	var levels := AudioLevels.new()
 	assert_false(levels.save_to("user://no_such_folder_audio_test/settings.cfg"))
 	assert_eq(levels.get_errors().size(), 1)
+
+
+func test_saving_keeps_the_other_sections_and_keys_of_the_file() -> void:
+	var path: String = _temp_path("merge")
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "fullscreen", true)
+	cfg.set_value("audio", "future_key", "keep")
+	assert_eq(cfg.save(path), OK)
+	var levels := AudioLevels.new()
+	levels.set_level("music", 2)
+	assert_true(levels.save_to(path))
+	var after := ConfigFile.new()
+	assert_eq(after.load(path), OK)
+	assert_eq(after.get_value("video", "fullscreen"), true, "another section survives")
+	assert_eq(after.get_value("audio", "future_key"), "keep", "an unknown key in our section survives")
+	assert_eq(after.get_value("audio", "music_level"), 2, "and the level is written")
+	_cleanup()
+
+
+func test_saving_over_an_unreadable_file_replaces_it() -> void:
+	var path: String = _temp_path("garbage")
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("[[[ not a config")
+	f.close()
+	var levels := AudioLevels.new()
+	assert_true(levels.save_to(path))
+	var loaded := AudioLevels.new()
+	assert_true(loaded.load_from(path), "the replaced file reads clean")
+	_cleanup()

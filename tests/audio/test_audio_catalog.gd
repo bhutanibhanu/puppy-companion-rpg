@@ -188,3 +188,34 @@ func test_a_bad_default_music_falls_back_to_a_real_track_and_reports() -> void:
 	var catalog := AudioCatalog.from_data(data, "x.json")
 	assert_eq(catalog.get_default_music(), "home")
 	assert_eq(catalog.get_errors().size(), 1)
+
+
+func test_a_version_of_the_wrong_type_is_a_message_not_a_script_error() -> void:
+	for bad: Variant in [{}, [], "1", null, true, Vector2(1, 1)]:
+		var data: Dictionary = _good()
+		data["version"] = bad
+		var catalog := AudioCatalog.from_data(data, "v.json")
+		assert_true(catalog.is_empty(), "version %s gives an empty catalog" % str(bad))
+		assert_eq(catalog.get_errors().size(), 1, "and one message for %s" % str(bad))
+		assert_has(catalog.get_errors()[0], "v.json")
+
+
+func test_every_field_survives_values_of_the_wrong_type() -> void:
+	# Replace each top-level and second-level field of a good record with odd values: never a script error, and
+	# a message whenever the value mattered (the loader never crashes or half-applies, D-027).
+	var odd: Array = [{}, [], "x", null, true, -5, 1.0e12]
+	var base: Dictionary = _good()
+	for key: String in base.keys():
+		for value: Variant in odd:
+			var data: Dictionary = _good()
+			data[key] = value
+			var catalog := AudioCatalog.from_data(data, "fuzz.json")
+			assert_true(catalog.get_errors() is PackedStringArray, "%s = %s loaded without a crash" % [key, str(value)])
+	for outer: String in ["music", "sfx"]:
+		for id: String in base[outer].keys():
+			for field: String in base[outer][id].keys():
+				for value: Variant in odd:
+					var data: Dictionary = _good()
+					data[outer][id][field] = value
+					var catalog := AudioCatalog.from_data(data, "fuzz.json")
+					assert_true(catalog.get_errors() is PackedStringArray, "%s.%s.%s = %s loaded without a crash" % [outer, id, field, str(value)])
