@@ -39,6 +39,10 @@
 ##  returns (D-038, OQ-D13 resolved). Any other GridMover under the old world is released on
 ##  detach and comes back off the grid.
 ##
+## reset_session(while_black) (day-flow T15, additive): returns the router to its never-used state for a
+## new game (frees the world, keeps the player and persistent actors, resets the camera, runs `while_black`
+## while black). See its doc comment.
+##
 ## Ownership:
 ##  - World parent: set_world_parent(node) (T12's main scene calls it). If none is set when the
 ##    first world loads, the router creates a `World` Node2D child of itself and uses that.
@@ -332,6 +336,80 @@ func go_to(scene_id: String, spawn_id: String) -> bool:
 	GameState.pop_input_lock(LOCK_REASON)
 	_transitioning = false
 	return true
+
+
+## Returns the router to its never-used state for a new game (day-flow T15, design §10). A coroutine:
+## `await SceneRouter.reset_session(callable)`. Returns false and changes NOTHING (no fade, no free, no
+## lock) when a transition is running or the router is not in the tree. Otherwise, with the transition
+## flag set (so a concurrent go_to or reset is refused) and the `scene_transition` lock held:
+##  1. fade to black (no fade-out, a snap, when no world is loaded: the same first-call rule as go_to);
+##  2. take the player (its camera is its child) and every persistent actor out of the world WITHOUT
+##     freeing them (they are not the world's; their GridMovers release the grid), then free the world
+##     and its doors, and clear the scene id;
+##  3. put the camera back at zoom 1 with no map rect (default limits) and refresh it (D-023), and clear
+##     the player's held directions;
+##  4. call `while_black` once, synchronously, with the screen black (an invalid Callable is skipped);
+##  5. fade back, pop the lock, return true.
+## Never touches GameState beyond popping its own lock, and never emits Events.scene_changed (a reset is not
+## a scene change). The registry, errors, world parent, player, persistent actors and fade layer stay. After it
+## the next go_to takes the existing no-world path, as the first go_to.
+func reset_session(while_black: Callable = Callable()) -> bool:
+	if _transitioning:
+		push_warning("SceneRouter.reset_session: a transition is already running")
+		return false
+	if not is_inside_tree():
+		_error("reset_session: the router is not in the scene tree")
+		return false
+	_transitioning = true
+	GameState.push_input_lock(LOCK_REASON)
+	_ensure_fade()
+	if get_world() != null:
+		await _fade_to(1.0)
+	else:
+		_fade_rect.color.a = 1.0
+	_clear_world()
+	_reset_camera()
+	if is_instance_valid(_player):
+		var directions: Variant = _player.get("directions")
+		if directions is RefCounted:
+			(directions as RefCounted).call("clear")
+	if while_black.is_valid():
+		while_black.call()
+	await _fade_to(0.0)
+	GameState.pop_input_lock(LOCK_REASON)
+	_transitioning = false
+	return true
+
+
+## Detaches the player and the persistent actors that sit inside the current world (not freeing them), then
+## frees the world and its doors and clears the scene id. Nothing happens without a world.
+func _clear_world() -> void:
+	var world: Node = get_world()
+	_world = null
+	_scene_id = ""
+	if world == null:
+		return
+	var carried: Array[Node] = [_player]
+	carried.append_array(get_persistent_actors())
+	for node: Node in carried:
+		if is_instance_valid(node) and world.is_ancestor_of(node):
+			node.get_parent().remove_child(node)  # GridMover releases the grid (D-021); not freed
+	if world.get_parent() != null:
+		world.get_parent().remove_child(world)
+	world.free()
+
+
+## The camera as a never-used router has it: zoom 1, no map rect, default limits, refreshed (D-023).
+func _reset_camera() -> void:
+	if not is_instance_valid(_camera):
+		return
+	_camera.zoom = Vector2.ONE
+	_camera.map_rect = Rect2()
+	_camera.limit_left = -10000000
+	_camera.limit_top = -10000000
+	_camera.limit_right = 10000000
+	_camera.limit_bottom = 10000000
+	_camera.refresh()
 
 
 ## Returns false (with an error) if player setup fails; restores the old world and actors.
