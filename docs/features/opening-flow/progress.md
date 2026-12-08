@@ -15,6 +15,23 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-1, AC-2, AC-3, AC-4 · beats 1 �
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
+## Checkpoint (2026-12-07, after T18)
+
+**Done and committed:** T1 to T18 (HEAD `1097ec0` plus this note). Verified on the branch: `tests/opening` 129, the other groups (core, art, dialogue, world, integration) 449 together
+= 578, `tests/puppy` 487, `tests/encounter` plus `tests/npc` 814: **1879 passed, 0 failed**; boot smoke exit 0, zero `ERROR`. (A group sometimes prints `0 passed, 0 failed` once and
+passes on the rerun: a discovery glitch, not a failure of the code; read the count, not only the exit code.)
+
+**Blocked:** T19 to T23 wait for art PR #12 (the Credits panel `assets/credits/credits_panel.tscn`, the generic E cue, the new player and puppy sprites and recolor surface, the 2x indoor
+trial). PR #12 was OPEN when checked and `origin/main` had no change since c1d6593. Nothing else of this lane depends on it.
+
+**To resume** (`cd ../puppy-companion-rpg-opening-flow && claude`, then `/pipeline`):
+1. `git fetch origin`, run the planning-docs diff (mvp-plan §11), confirm art #12 is merged into `origin/main`. If it is not, stop again (this checkpoint stands).
+2. T19: `git merge origin/main`, delete untracked `.uid` files that collide (`git clean -n -- '*.uid'`), re-run the import step, the suite groups and the boot smoke. Renumber D-/A-/OQ- ids if
+   art or exports-e1 merged first (lanes.md §7). Confirm the cue on the bowl, the hook and the first-meeting target with a capture.
+3. T20 Credits entries (title and pause; the panel needs `process_mode = ALWAYS` from outside so it works over the pause menu), T21 sprite previews in `scripts/menus/preview.gd`
+   (the only file that draws them), T22 `Leash.attach()` in `OpeningFlow._on_dialogue_ended` for `house.leash` before `_check_goal()` (the LAST feature task), T23 the final
+   keyboard-driven run in both leash orders, then QA (Verifier subagent plus Codex, once, per CLAUDE.md), `DEV_STATUS.md`, `/ship` (open the PR, do not merge).
+
 ## Task list
 
 - [x] T1 — Reconcile ids and prove the `AUTO` start-mode detection
@@ -35,7 +52,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T16 — Pause menu (Resume, Credits seam, Quit)
 - [x] T17 — Feeding guard, the full-flow test and the visual check
 - [x] T18 — Lane notes, contract docs and sync docs
-- [ ] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
+- [!] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [ ] T20 — Credits entries (title and pause)
 - [ ] T21 — Sprite previews replace the swatches
 - [ ] T22 — `Leash.attach()` after collection (the last feature task)
@@ -276,7 +293,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - The `house` framing (2× trial) SHALL not break the screens or the first spawn (the visual check is repeated for the house frames).
   - DECISIONS ids are renumbered if art or exports merged first (lanes.md §7).
 - **Tests:** the suite groups and the boot smoke.
-- **Status:** blocked until art #12 is on `main`
+- **Status:** BLOCKED (checked 2026-12-07 after T18: art PR #12 is OPEN, `origin/main` is still c1d6593, so no Credits panel, no interact cue, no new player visuals). Checkpointed per the owner (no further permission needed); resume below.
 
 ### T20 — Credits entries (title and pause)
 - **Goal:** Credits opens the art panel from both menus, keyboard only.
