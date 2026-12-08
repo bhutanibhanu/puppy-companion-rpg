@@ -4,7 +4,7 @@ Source: https://frakassets.itch.io/free-pets-pack
 Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Changes: The Retriever puppies (golden and cream) are redrawn from the Frakassets Shiba frames: ears, tail, body and outlines redrawn, the fur recoloured, and new sit and uneasy poses added. The fallback dog, shown only when a fur has no art of its own, is the Shiba frames recoloured, with frames and outlines unchanged. The five discovery animals in the park and the neighbourhood (hedgehog, cat, duckling, frog and bunny) are shown unmodified.
 
-Tiles, people and emotes (CC0 1.0, credit not required, given anyway)
+Tiles and people (CC0 1.0, credit not required, given anyway)
 Kenney (Kenney Vleugels, www.kenney.nl): the Roguelike, Roguelike Indoor and Roguelike Modern City tile packs. The tile sheets have a colour grade baked in.
 cyanowl: "32 pixel human sprites", https://opengameart.org/content/32-pixel-human-sprites. Recomposed into 16x32 sheets for the player and the neighbours.
 

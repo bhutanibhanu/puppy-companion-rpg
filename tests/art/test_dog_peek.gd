@@ -161,20 +161,29 @@ func test_after_a_real_walk_down_the_following_dog_is_above_the_person_and_peeks
 	assert_eq(dog.get_mover().cell, Vector2i(5, 5), "following unchanged")
 
 
-func test_cooper_drawn_above_people_also_slides_aside_instead_of_covering_a_face() -> void:
+func test_cooper_drawn_above_people_is_left_alone() -> void:
 	_cleanup()
 	var grid: WorldGrid = WorldGrid.from_cells(Rect2i(0, 0, 12, 10))
 	var actors: Node2D = _actors()
 	var human: Node2D = _human(actors, grid, Vector2i(5, 4))
 	var dog: DogController = _dog(actors, grid, human, Vector2i(5, 3))
-	dog.z_index = 1  # what the encounter's spawner gives Cooper: he draws above every person
+	dog.z_index = 1  # what Cooper has (the encounter's spawner, the companion): he draws above every person
 	var visual: DogVisual = _visual(dog)
 	visual.advance(1.0)
-	assert_eq(visual.get_covering_actor(), human, "the person in front overlaps Cooper's picture")
-	assert_eq(visual.get_peek_offset(), DogVisual.PEEK_PX, "so he stands beside her head, not on her face")
+	assert_eq(visual.get_covering_actor(), null, "nothing draws over Cooper, so nothing covers him (design 3)")
+	assert_eq(visual.get_peek_offset(), 0, "he is left alone, even with the person on the cell below him")
 	assert_eq(dog.z_index, 1, "his z_index is never touched")
 	assert_eq(visual.z_index, 0)
+	# A dog that draws below a person at a higher z_index is covered however the cells lie (the depth rule is the draw order).
+	dog.z_index = 0
+	human.z_index = 1
+	visual.advance(1.0)
+	assert_eq(visual.get_covering_actor(), human, "a person drawn after the dog covers it")
+	assert_eq(visual.get_peek_offset(), DogVisual.PEEK_PX, "so the dog peeks")
+	assert_eq(human.z_index, 1, "the person's z_index is never touched")
+	human.z_index = 0
 	# Cooper beside or below a person: nothing changes.
+	dog.z_index = 1
 	for cell in [Vector2i(4, 3), Vector2i(6, 3), Vector2i(5, 2)]:
 		assert_true(human.get_node("GridMover").place(cell), "place %s" % cell)
 		visual.advance(1.0)

@@ -675,15 +675,18 @@ the dog's cell centre) and was not needed.
   `settled_position()`, and the switch `peek_enabled` / `peek_px`. Only the layer sprite moves (it adds to the bed-rest nudge):
   `Visual.position`, `get_rect()` (the bubble anchor), `Body`, the grid, occupancy, facing, the trail, the leash line and every `z_index`
   are untouched. No puppy, encounter or core file changed.
-- **Cooper:** `z_index` 1 already draws him above every person, so he was never hidden, but on the cell above Emma he was painted over her
-  face (captured). The same rule slides him beside her head; his `z_index` is not touched.
+- **Cooper:** `z_index` 1 draws him above every person, so he is never hidden and the rule leaves him alone (design §3): "behind" means drawn
+  after the dog (a higher `z_index`, or the same `z_index` and a larger y). **Finding for the owner (OQ-D81):** on the cell above Emma he is
+  painted over her face (captured in T2 with a version of the rule that also slid him aside; that version was dropped to keep the design).
+  The fix belongs to the NPC lane or the owner (Cooper's `z_index` 1 comes from `scripts/npc/npc_companion.gd`); the art-side switch is one clause of
+  `DogVisual.stands_in_front`.
 - `assets/actors/emote_icon.gd`: the balloon follows the peek (it read over the person's head otherwise).
 - **Contexts captured with the rule on:** the homecoming "curl near you" (stress 90, the puppy lying on the cell above the player): 0.88–0.91
   on every frame; the encounter test scene, staged, talking, choice 3 and after (827 of 830 frames at 1.00; the 3 below were the frames right
-  after the probe teleported the puppy); forced: the puppy above the player during the encounter 1.00, Cooper above Emma beside her head.
-- **What stays:** the leash line still starts at the dog's cell centre, behind the player, while the puppy peeks (the line is the puppy lane's;
+  after the probe teleported the puppy); forced: the puppy above the player during the encounter 1.00.
+- **What stays:** `get_rect()` (so the `UI.bubble` anchor) does not follow the peek: a bubble on a peeking dog sits 12 px off its picture (no bubble is put on the puppy in play). The leash line still starts at the dog's cell centre, behind the player, while the puppy peeks (the line is the puppy lane's;
   art may restyle or switch it off, not move it). Beside a wall the peeked picture overlaps the wall's edge by up to 12 px while it lasts.
-- Tests: `tests/art/test_dog_peek.gd` (9): the peek and what it leaves alone, the ease, the real trail after a walk down, Cooper, the cases
+- Tests: `tests/art/test_dog_peek.gd` (9): the peek and what it leaves alone, the ease, the real trail after a walk down, Cooper (left alone; the depth rule), the cases
   that must not peek, the side, the bed nudge, and every fur's idle frame beside every person picture (players, Emma, Mrs. Wilson) at least
   70% uncovered (measured: the lowest is the beagle at 0.74, so the bar is 0.70).
 

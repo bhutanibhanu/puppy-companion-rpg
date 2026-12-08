@@ -28,12 +28,11 @@
 ##
 ## Peek (art-completion, OQ-D31, D-140): a dog standing BEHIND a taller actor whose picture overlaps it slides its picture sideways
 ## by `peek_px` whole pixels, eased at PEEK_RATE_PX_S, and slides back when the overlap ends. The case it exists for: the following
-## puppy one cell above a player who walks down, which the y-sorted `Actors` draws under the player (hidden). It also keeps Cooper
-## (`z_index` 1, set by the encounter's spawner, so he draws above every person) from being painted over Emma's face when he stands
-## on the cell above her. 12 px was measured in the real game: about 93% of the puppy shows beside the player's head (8 px left 59%).
+## puppy one cell above a player who walks down, which the y-sorted `Actors` draws under the player (hidden). Cooper (`z_index` 1, so
+## he already draws above every person) is left alone: nothing draws over him, so nothing hides him (design §3). 12 px was measured in the real game: about 93% of the puppy shows beside the player's head (8 px left 59%).
 ## "Taller actor" = a sibling of this dog's actor with a `Visual` whose `frame_size.y` is larger than the dog's (the player, Emma,
-## Mrs. Wilson). "Behind and overlapping" = that sibling is lower on the screen (a larger y, nearer the viewer) or draws after the dog
-## (a higher `z_index`), and its picture rectangle overlaps the dog's resting picture by at least PEEK_MIN_OVERLAP of the dog's frame.
+## Mrs. Wilson). "Behind and overlapping" = that sibling draws after the dog: a higher `z_index`, or the same `z_index` and lower on
+## the screen (a larger y, the y-sort's depth), and its picture rectangle overlaps the dog's resting picture by at least PEEK_MIN_OVERLAP of the dog's frame.
 ## Positions are where each actor is settling (the GridMover's target cell), so the peek starts with the step that leads behind the
 ## person. The side is away from that actor's centre (fixed while a peek lasts; PEEK_DEFAULT_SIDE when exactly centred). Only the
 ## layer sprite moves (like the bed-rest nudge, with which it adds up): this node's `position`, `get_rect()` (the bubble anchor),
@@ -195,10 +194,12 @@ func get_covering_actor() -> Node2D:
 	return best
 
 
-## True when `other` stands in front of `actor`: lower on the screen (a larger y, `other_y` and `actor_y` in the shared parent's
-## space, the y-sort's depth) or drawn after it (a higher `z_index`).
+## True when `other` is drawn after `actor` (in front of it): a higher `z_index`, or the same `z_index` and a larger y (`other_y`
+## and `actor_y` in the shared parent's space, the y-sort's depth). A dog at a higher `z_index` than `other` is never covered by it.
 static func stands_in_front(other: Node2D, actor: Node2D, other_y: float, actor_y: float) -> bool:
-	return other_y > actor_y or other.z_index > actor.z_index
+	if other.z_index != actor.z_index:
+		return other.z_index > actor.z_index
+	return other_y > actor_y
 
 
 ## Where `node` is settling in its parent's space: the centre of the cell its placed GridMover holds (the step target while it
