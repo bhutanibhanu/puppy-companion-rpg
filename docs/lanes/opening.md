@@ -75,6 +75,7 @@ OQ-D29 and OQ-D30 (`docs/OPEN_QUESTIONS.md`). The code is the truth: each script
 | `tests/dialogue/test_content_house.gd` | `test_leash_wording_leaves_oq_g14_open` became `test_leash_wording_says_it_clips_on_spec_09`. | The old test pinned the open question. | dialogue |
 | `tests/world/test_walk_content.gd` | The "no other id appeared" count ignores ids whose source is `opening.json`. | Three new ids exist. | world |
 | `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3 | The `Main` row and the `scripts/menus/` rows. | Protocol step 4. | integrator |
+| `docs/workflow/export-check.sh` (integrator-owned) | One token: `tests/opening/` added to the last suite group of `GROUPS_LIST`. | `tests/core/test_export_presets.gd` (exports-e1, PR #14) fails for any `tests/<dir>/` that is in no suite group; `docs/lanes/integrator.md` says the lane adding the directory adds it. Triggers the whole-lane review rule (done: `qa.md`). | integrator |
 
 ### Published for other lanes: what `booted` and `game_started` mean now
 
