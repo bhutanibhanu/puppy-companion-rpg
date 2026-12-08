@@ -342,5 +342,64 @@ unchanged except where this section says so._
 ### Backlog (kept for a later npc milestone)
 
 - The four npc-m1 cleanup items listed above (owner decision 6).
-- Recording `met` when an ordinary production conversation ends (npc-m3, owner decision 5).
+- ~~Recording `met` when an ordinary production conversation ends (npc-m3, owner decision 5).~~ Done in npc-m3 (D-112).
 - Test hygiene: none outstanding.
+
+## npc-m3: Cooper permanent, outcome to memory, production dialogue wiring (2026-12-08)
+
+Plan alignment: mvp-plan @ 275bf29 · serves AC-8, AC-7, AC-11 · beats 3 · pending: PD-2 (item 4 only, not taken). Design:
+`docs/features/npc-m3/design.md`; owner decisions D1-D6 are in its §9. Decision ids D-110..D-112, A-050..A-053; questions OQ-D27
+(resolved) and OQ-G25.
+
+### What shipped
+
+- **S6, Cooper permanent (D-110).** `data/npcs/emma.json` has `companion` `{name, temperament, color}` (`NpcDB` validates it).
+  `NpcDirector.spawn_for` calls `NpcCompanion.spawn` after Emma is placed: one NPC-mode `DogController` per world, a bound
+  follower, on the first free neighbour cell that is not a door or spawn cell. `NpcActor.get_companion()` exposes him (null
+  once freed). `CompanionKeeper` (child of Cooper) puts him back after a rolled-back swap. The encounter's `dog` section is kept
+  and pinned equal to `companion`.
+- **S7, outcome to memory (D-111).** `NpcEncounterMemory.sync` records ONE interaction per encounter from the stored outcome and
+  tags, idempotent by `event_id` (the encounter id). Table: `POSITIVE_GREETING` positive, familiarity comfortable (Emma and
+  Cooper); `CALM_OBSERVATION` and `SUCCESSFUL_INTERVENTION` calm, met; `DECLINED` calm, no familiarity change, never a concern;
+  `OVERWHELMED` stressful with concern `puppy_overwhelmed`, met. Two boundary tags are added from the encounter's tags:
+  `greeting_declined_politely` (from `declined_politely`) and `requested_more_space` (from `stepped_back`).
+- **`resolves` (D-111), a documented extension of npc-m2's `record_interaction`.** Optional key `resolves: Array[String]`
+  (snake_case concern ids). Each must be the interaction's own `concern` or already open, otherwise the whole call is rejected
+  with nothing written. The named concerns are stored `{resolved, acknowledged: false}` in the same single store. Concerns that
+  are not named are never touched. A recovered OVERWHELMED encounter is therefore one record (`interactions` +1, the actual
+  outcome and tone kept) whose first repeat line is the recovery line. Calls without `resolves` behave as before.
+- **Production wiring (D-112).** `NpcMemoryWiring` (child of `NpcDirector`, created in its `_ready`): registers the `npc`
+  condition and `npc_event` effect, builds one `DialogueDB` from `data/dialogue/*.json` plus `data/npcs/dialogue/*.json` and
+  assigns it to the dialogue director while its `db` is null (so the lazy default load never runs), records `met` on
+  `Events.dialogue_ended("npc.<id>")` for NPCs the `NpcDB` knows, syncs the encounter on `encounter_completed` and on each scene
+  entry, and sets `repeat_notice_bubble` ("Hi again!") one frame after a scene change once the encounter is completed. No
+  `main.gd` edit. Safe with a standalone, injected or freed director, and it disconnects everything on teardown.
+- **Emma's lines.** `data/npcs/dialogue/emma.json`, dialogue id `npc.emma`: first meeting, check-in, recovery, the five outcomes,
+  a generic repeat line, and the follow-up menu ("Anything you wanted to ask?": How's Cooper doing? / Just saying hi., Esc the
+  same) with five tag-chosen replies. Provisional wording for the design team. `data/npcs/emma.json` `lines` is only the fallback
+  now ("Oh, hello there! Cooper and I are just out for a walk.").
+
+### Behaviour notes
+
+- A repeat talk records nothing and changes no stat. The only write is `acknowledge` on the check-in or recovery node, so each
+  plays once.
+- `met` is recorded for every `npc.<id>` conversation of a known NPC, including the placeholder-line path, and never for
+  `house.*`, `puppy.*` or `emma_cooper.*`.
+- The "Hi again!" bubble never replays the invitation. The 8 s cooldown, notice radius 2, 0.30 s pace and the contextual E cue are
+  unchanged.
+- No phase-based route changes: day-flow owns the world phase (LATER_WALK on completion).
+
+### For other lanes
+
+- **encounter:** see "npc-m3 changes to this lane" in `docs/lanes/encounter.md`.
+- **day-flow:** Emma's memory now holds the encounter (`GameState.npcs["emma"]`, `completed` has `emma_cooper`); read it through
+  `NpcMemory`. The world phase is still yours to write.
+- **puppy:** `NpcMemory.get_familiarity("emma" | "cooper")` now changes after an encounter (see the table).
+- **npc-m4 and later NPCs:** put dialogue in `data/npcs/dialogue/<id>.json` with id `npc.<id>` and the wiring records `met` and
+  loads it with no further code. A real second NPC with its own outcome needs its own sync (only Emma's encounter has one).
+
+### Open for the design team
+
+- OQ-G25: should a calm repeat conversation resolve an acknowledged open concern? Built: no (a concern resolves only by a
+  recovered encounter or a later calm or positive interaction recorded through `record_interaction`).
+- The wording in `data/npcs/dialogue/emma.json` is approved by the owner (2026-12-08), with the check-in's second line changed to "I'm keeping him closer from now on. We'll give your pup some room." (no unanswered question). It stays marked `_provisional` in the file until the design team signs off.

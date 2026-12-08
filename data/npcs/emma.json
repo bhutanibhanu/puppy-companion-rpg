@@ -1,12 +1,14 @@
 {
-	"_note": "PLACEHOLDER NPC data (npc-m1, design §1). Emma alone, without Cooper (A-018); her lines and bubble are placeholder text, and dialogue_id is reserved for the dialogue lane (01 §8). Waypoints are world-m1's waypoint:* markers (D-035, docs/lanes/world.md); the graybox cell fallbacks were dropped when world-m1 merged (A-015). Routine numbers are provisional tuning (A-016). step_time_s 0.30 is a provisional walking pace (owner decision 7), judged in play (A-021). Routes restart from the first free waypoint on each scene entry (A-017).",
+	"_note": "NPC data (npc-m1, design §1). npc-m3 (S6) gives her a permanent companion, Cooper (the same body as the encounter data's dog, a test pins it), and a short repeat_notice_bubble shown once the encounter is completed (D-074 keeps the invitation bubble silent). Her `lines` are the placeholder fallback only: her real lines are data/npcs/dialogue/emma.json (dialogue id npc.emma). Waypoints are world-m1's waypoint:* markers (D-035, docs/lanes/world.md); the graybox cell fallbacks were dropped when world-m1 merged (A-015). Routine numbers are provisional tuning (A-016). step_time_s 0.30 is a provisional walking pace (owner decision 7), judged in play (A-021). Routes restart from the first free waypoint on each scene entry (A-017).",
 	"id": "emma",
 	"name": "Emma",
 	"scene": "neighborhood",
 	"color": "#c0607a",
 	"dialogue_id": "npc.emma",
-	"lines": ["Oh, hi there! Lovely day for a walk."],
+	"lines": ["Oh, hello there! Cooper and I are just out for a walk."],
 	"notice_bubble": "Aww, is that your puppy? He's adorable!",
+	"repeat_notice_bubble": "Hi again!",
+	"companion": {"name": "Cooper", "temperament": "playful", "color": "#c8a064"},
 	"step_time_s": 0.30,
 	"route": [
 		{"marker": "waypoint:park_bench", "wait_s": 4.0, "activity": "sit", "face": "down"},

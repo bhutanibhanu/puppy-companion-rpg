@@ -22,6 +22,12 @@
 ##   dialogue_id   String (default "", reserved for the dialogue lane)
 ##   lines         Array of non-empty Strings (default [], placeholder lines)
 ##   notice_bubble String (default "")
+##   repeat_notice_bubble String (default ""; npc-m3): the short bubble the NPC shows a player she has already
+##                 met, applied by NpcMemoryWiring once her encounter is completed ("" = none, she stays silent)
+##   companion     Object {name, temperament, color} (optional; npc-m3, S6): the NPC's dog. `name` a non-empty
+##                 String, `temperament` a snake_case String (a content test cross-checks it against
+##                 data/puppy/temperaments.json), `color` "#rrggbb" (lower-cased). NpcDirector spawns him beside
+##                 the NPC as her bound follower (scripts/npc/npc_companion.gd). A def without it has no key.
 ##   step_time_s   Number > 0 and <= MAX_STEP_TIME_S (a bool is not a number), seconds per tile
 ##                 (default DEFAULT_STEP_TIME_S, GridMover's own step time; npc-m2 T8)
 ##   routine       Object of ROUTINE_DEFAULTS keys, each optional (default filled in)
@@ -32,6 +38,7 @@
 ##
 ## Normalized def (what get_def / list_for_scene return, deep copies, no comment keys):
 ##   {id, name, scene, color, dialogue_id, lines: Array[String], notice_bubble,
+##    repeat_notice_bubble, companion (only when the file has one: {name, temperament, color}),
 ##    step_time_s: float (always present, DEFAULT_STEP_TIME_S when the file has none),
 ##    route: [{marker: String ("" if absent), cell: Vector2i (WorldGrid.NO_CELL if absent),
 ##             wait_s: float, activity: String ("idle" if absent), face: String ("" if absent)}],
@@ -97,7 +104,8 @@ const ROUTINE_DEFAULTS: Dictionary = {
 }
 const REQUIRED_KEYS: Array[String] = ["id", "name", "scene", "route"]
 const NPC_KEYS: Array[String] = ["id", "name", "scene", "color", "dialogue_id", "lines",
-		"notice_bubble", "step_time_s", "route", "routine"]
+		"notice_bubble", "repeat_notice_bubble", "companion", "step_time_s", "route", "routine"]
+const COMPANION_KEYS: Array[String] = ["name", "temperament", "color"]
 const WAYPOINT_KEYS: Array[String] = ["marker", "cell", "wait_s", "activity", "face"]
 const MIN_WAYPOINTS: int = 2
 const WAYPOINT_PREFIX: String = "waypoint:"
@@ -334,6 +342,7 @@ func _normalize(d: Dictionary, errs: PackedStringArray) -> Dictionary:
 		"dialogue_id": _opt_string(d, "dialogue_id", errs),
 		"lines": [] as Array[String],
 		"notice_bubble": _opt_string(d, "notice_bubble", errs),
+		"repeat_notice_bubble": _opt_string(d, "repeat_notice_bubble", errs),
 		"step_time_s": DEFAULT_STEP_TIME_S,
 		"route": [] as Array[Dictionary],
 		"routine": ROUTINE_DEFAULTS.duplicate(true),
@@ -344,6 +353,10 @@ func _normalize(d: Dictionary, errs: PackedStringArray) -> Dictionary:
 			def["color"] = color.to_lower()
 		else:
 			errs.append("color must be \"#rrggbb\", got %s" % _fmt(color))
+	if d.has("companion"):
+		var companion: Dictionary = _normalize_companion(d["companion"], errs)
+		if not companion.is_empty():
+			def["companion"] = companion
 	if d.has("step_time_s"):
 		var step: Variant = d["step_time_s"]
 		if _is_number(step) and float(step) > 0.0 and float(step) <= MAX_STEP_TIME_S:
@@ -380,6 +393,33 @@ func _normalize(d: Dictionary, errs: PackedStringArray) -> Dictionary:
 				if routine.has(key):
 					_normalize_routine_value(routine[key], key, def["routine"], errs)
 	return def
+
+
+## The normalized companion, or {} after appending its problems to errs.
+func _normalize_companion(value: Variant, errs: PackedStringArray) -> Dictionary:
+	if not value is Dictionary:
+		errs.append("companion must be an object, got %s" % _fmt(value))
+		return {}
+	var c: Dictionary = value
+	var before: int = errs.size()
+	_check_keys(c, COMPANION_KEYS, "companion", errs)
+	var out: Dictionary = {}
+	var name: Variant = c.get("name")
+	if name is String and not name.strip_edges().is_empty():
+		out["name"] = name
+	else:
+		errs.append("companion: name must be a non-empty string, got %s" % _fmt(name))
+	var temperament: Variant = c.get("temperament")
+	if temperament is String and _is_snake_case(temperament):
+		out["temperament"] = temperament
+	else:
+		errs.append("companion: temperament must be a snake_case string, got %s" % _fmt(temperament))
+	var color: Variant = c.get("color")
+	if color is String and _is_hex_color(color):
+		out["color"] = color.to_lower()
+	else:
+		errs.append("companion: color must be \"#rrggbb\", got %s" % _fmt(color))
+	return out if errs.size() == before else {}
 
 
 func _normalize_waypoint(value: Variant, loc: String, errs: PackedStringArray) -> Dictionary:
@@ -473,6 +513,15 @@ static func _is_number(value: Variant) -> bool:
 ## An int, or a float with no fractional part (JSON numbers parse as floats).
 static func _is_int(value: Variant) -> bool:
 	return value is int or (value is float and is_finite(value) and value == floorf(value))
+
+
+static func _is_snake_case(text: String) -> bool:
+	if text.is_empty() or not text[0] in "abcdefghijklmnopqrstuvwxyz":
+		return false
+	for ch: String in text:
+		if not ch in "abcdefghijklmnopqrstuvwxyz0123456789_":
+			return false
+	return true
 
 
 static func _is_hex_color(text: String) -> bool:

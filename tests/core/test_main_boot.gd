@@ -306,7 +306,12 @@ func test_main_installs_the_dialogue_director_while_it_lives() -> void:
 	assert_eq(UI.get_meta(DialogueDirector.HANDLER_META, 0), director.get_instance_id(),
 			"the handler is this director's")
 	assert_false(director.is_running())
-	assert_true(director.db == null, "no dialogue files read at boot (lazy DB)")
+	# npc-m3 (D-112): the NpcDirector's memory wiring fills the DB eagerly at boot so the `npc` rules are on it
+	# before the director's own lazy default load could run (owner decision D3/D5, no main.gd edit).
+	assert_true(director.db != null, "the NpcMemoryWiring filled the DB at boot")
+	assert_true(director.db.get_rules().has_condition("npc"), "with the npc condition registered")
+	assert_true(director.db.get_rules().has_effect("npc_event"), "and the npc_event effect")
+	assert_eq(director.db.get_errors(), PackedStringArray(), "the real dialogue data loads with zero errors")
 	assert_eq(UI.is_built(), autoload_ui_built, "registering the handler built nothing")
 	assert_eq(UI.get_child_count(), autoload_ui_children)
 	main.call("_install_dialogue")

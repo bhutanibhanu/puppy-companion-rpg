@@ -113,7 +113,7 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["scene"], "neighborhood")
 	assert_eq(emma["color"], "#c0607a")
 	assert_eq(emma["dialogue_id"], "npc.emma")
-	assert_eq(emma["lines"], ["Oh, hi there! Lovely day for a walk."] as Array[String])
+	assert_eq(emma["lines"], ["Oh, hello there! Cooper and I are just out for a walk."] as Array[String])
 	assert_eq(emma["notice_bubble"], "Aww, is that your puppy? He's adorable!")
 	assert_eq(emma["route"].size(), 5)
 	# Markers only: the graybox cell fallbacks were dropped once world-m1's markers merged (A-015).

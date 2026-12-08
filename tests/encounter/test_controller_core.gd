@@ -17,7 +17,7 @@ const DECLINE: String = "No thanks, let's give them space"
 const WATCH: String = "Let's just watch from a distance"
 const ASK_EXPERIENCE: String = "Has Cooper met puppies before?"
 const ASK_EXCITED: String = "Why is Cooper so excited?"
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const L: Vector2i = Vector2i.LEFT
 const NO_LOCKS: PackedStringArray = []
 

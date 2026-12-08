@@ -28,12 +28,12 @@ const EncounterDirector := preload("res://scripts/encounter/encounter_director.g
 const EncounterController := preload("res://scripts/encounter/encounter_controller.gd")
 const EncounterFixture := preload("res://tests/encounter/encounter_fixture.gd")
 const Flow := preload("res://tests/encounter/encounter_flow.gd")
-const TempCooper := preload("res://scripts/encounter/temp_cooper_spawner.gd")
+const NpcCompanion := preload("res://scripts/npc/npc_companion.gd")
 const NpcActor := preload("res://scripts/npc/npc_actor.gd")
 const WorldGrid := preload("res://scripts/core/world_grid.gd")
 
 const NO_LOCKS: PackedStringArray = []
-const NORMAL_LINE: String = "Oh, hi there! Lovely day for a walk."
+const NORMAL_LINE: String = "Oh, hello there! Cooper and I are just out for a walk."
 const ROLLBACK_REGISTRY: String = "res://tests/encounter/rollback_scenes.json"
 
 
@@ -76,7 +76,7 @@ func _refresh(f: Dictionary) -> void:
 	emma.auto_tick = false  # parked: the test ticks her
 	emma.get_mover().step_time = EncounterFixture.STEP_TIME
 	f["emma"] = emma
-	var cooper: Node = TempCooper.find(f["world"])
+	var cooper: Node = NpcCompanion.find(f["world"], "Cooper")
 	cooper.set("auto_tick", false)
 	cooper.get_mover().step_time = EncounterFixture.STEP_TIME
 	f["cooper"] = cooper
@@ -276,7 +276,7 @@ func test_one_cooper_per_world_across_a_scene_reentry() -> void:
 	var world: Node = router.get_world()
 	assert_true(world != old_world, "a new world")
 	assert_eq(_cooper_count(world), 1, "exactly one Cooper in the new world")
-	var cooper: Node = TempCooper.find(world)
+	var cooper: Node = NpcCompanion.find(world, "Cooper")
 	assert_true(cooper != null and cooper.get_instance_id() != old_cooper_id, "a new Cooper")
 	assert_true(world.call("get_grid").has_actor(cooper), "he is on the new grid")
 	var in_tree: int = 0
@@ -297,7 +297,7 @@ func test_the_real_boot_path_decline_completes_through_mains_director() -> void:
 	assert_true(c != null and not c.is_torn_down(), "the neighborhood load built the encounter")
 	assert_eq(d.get_children().size(), 1, "one controller under Main's director")
 	assert_true(f["emma"].has_talk_override(), "Emma's override is set by Main's director")
-	assert_eq(TempCooper.find(f["world"]), f["cooper"], "one Cooper, the director's")
+	assert_eq(NpcCompanion.find(f["world"], "Cooper"), f["cooper"], "one Cooper, the director's")
 	var signals: Array = []
 	d.encounter_completed.connect(func(id: String, outcome: String, tags: PackedStringArray) -> void:
 		signals.append([id, outcome, Array(tags)]))
