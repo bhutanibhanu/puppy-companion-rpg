@@ -43,7 +43,7 @@ GROUPS_LIST=(
   "tests/puppy/"
   "tests/encounter/"
   "tests/npc/"
-  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/ tests/opening/"
+  "tests/core/ tests/art/ tests/dialogue/ tests/world/ tests/integration/ tests/opening/ tests/audio/"
 )
 
 mkdir -p "$SCRATCH" || usage
