@@ -640,3 +640,49 @@ Merged by the lane chat on the owner's explicit instruction ("merge and do post 
 - Puppy hidden behind the player at the first spawn: the placement requirement is relayed to opening-flow (OQ-D22). Plain tan tables (OQ-D23, finish before the final release). Oversized emote balloons, a 12×12 redraw (OQ-D24). Corgi, Beagle, Cooper and the fallback still placeholders (OQ-D25).
 - Emma's repeat-meeting wording (OQ-D27, npc-m3) and the E cue's reach and opening-flow hints (OQ-D28). opening-flow already starts its own questions at OQ-D29, so there is no id collision.
 - Bowl and leash state art needs a world hook; the toast can overlap a top-anchored dialogue; `docs/workflow/lanes.md` §10 and §11 and `technical-design.md` need the integrator's updates (the paste-ready requests are in "PR 2 summary" and "Owner playtest 2 follow-up" above). The reviewers' non-blocking suggestions (an absolute camera-centre value in `test_scene_router.gd`, a cue test across a real scene transition, the cue returning after an encounter ends by a non-completed path) stay as follow-ups.
+
+# art-completion (2026-12-08, `feat/art-completion`)
+
+Lane design and plan: `docs/features/art-completion/`. Evidence (captures, enlargements, probe logs) stays outside the repo in
+`~/dev/puppy-companion-art-work/art-completion/` (`cap/`, `review/`, `tools/`).
+
+## T1 (2026-12-08): OQ-D31 measured in the real game
+
+Method: a scratch probe (`tools/peek_probe.gd`, from `docs/workflow/capture_probe.gd`) runs Main in QUICK mode in movie mode (real window, 30 fps),
+places the player and the puppy, then walks with real `move_*` input. On every frame it computes the share of the puppy's opaque picture pixels
+that no person picture drawn after it covers (the real sprites, regions, positions and draw order). Frames checked with `frame_check.gd` (OK) and
+looked at enlarged. Surfaces: honey wood and rug (house, 2×), grass, the park path, the path, sidewalk and road (neighborhood, 1×).
+
+| Candidate | Walk down (5 surfaces): worst frame / frames under half | Up, left, right (7 walks) |
+|---|---|---|
+| C0, today | **0.00** / 9 per walk (the whole stop after the walk: the puppy catches up to the cell above the player's feet and vanishes) | 1.00 |
+| C1, sideways peek 8 px | 0.32–0.38 / 2; at rest 0.59 (a sliver behind the head) | 1.00 |
+| C1, 10 px | 0.54 / 0; at rest 0.79 | 1.00 |
+| **C1, 12 px (chosen)** | **0.66 / 0; at rest 0.93** (face, ears and body beside the player's head) | 1.00 |
+| C3, peek 8 px and draw above | 0.63–0.68 / 0, but the dog is painted over the player's face (wrong depth) | 1.00 |
+
+C2 (draw above only) puts the whole dog on the player's head, the same wrong depth as C3 without the sideways room, so it was not pursued.
+While walking the puppy trails two cells behind and is visible in every variant; the problem is the stop. Detection uses the movers' target
+cells, so the slide starts with the puppy's last step instead of after it. C4 (a leash-line cue) needs a puppy-lane change (the line starts at
+the dog's cell centre) and was not needed.
+
+## T2 (2026-12-08): the peek rule (D-140), visual only
+
+- `assets/actors/dog_visual.gd`: a dog whose cell is behind (above) a taller actor's picture slides its picture `PEEK_PX` = 12 px sideways,
+  eased at 96 px/s, away from that actor's centre (east when centred), and back when the overlap ends. Taller = a sibling with a `Visual`
+  whose `frame_size.y` is larger; behind = that sibling is lower on screen or has a higher `z_index`; overlap ≥ 25% of the dog's frame,
+  from the movers' target cells. New public reads: `get_peek_offset()`, `get_covering_actor()`, static `stands_in_front()` and
+  `settled_position()`, and the switch `peek_enabled` / `peek_px`. Only the layer sprite moves (it adds to the bed-rest nudge):
+  `Visual.position`, `get_rect()` (the bubble anchor), `Body`, the grid, occupancy, facing, the trail, the leash line and every `z_index`
+  are untouched. No puppy, encounter or core file changed.
+- **Cooper:** `z_index` 1 already draws him above every person, so he was never hidden, but on the cell above Emma he was painted over her
+  face (captured). The same rule slides him beside her head; his `z_index` is not touched.
+- `assets/actors/emote_icon.gd`: the balloon follows the peek (it read over the person's head otherwise).
+- **Contexts captured with the rule on:** the homecoming "curl near you" (stress 90, the puppy lying on the cell above the player): 0.88–0.91
+  on every frame; the encounter test scene, staged, talking, choice 3 and after (827 of 830 frames at 1.00; the 3 below were the frames right
+  after the probe teleported the puppy); forced: the puppy above the player during the encounter 1.00, Cooper above Emma beside her head.
+- **What stays:** the leash line still starts at the dog's cell centre, behind the player, while the puppy peeks (the line is the puppy lane's;
+  art may restyle or switch it off, not move it). Beside a wall the peeked picture overlaps the wall's edge by up to 12 px while it lasts.
+- Tests: `tests/art/test_dog_peek.gd` (9): the peek and what it leaves alone, the ease, the real trail after a walk down, Cooper, the cases
+  that must not peek, the side, the bed nudge, and every fur's idle frame beside every person picture (players, Emma, Mrs. Wilson) at least
+  75% uncovered.

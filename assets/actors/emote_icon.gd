@@ -4,7 +4,8 @@
 ## in the scene). While the label is visible with a text:
 ##   - a text listed in `assets/emotes/emotes.json` shows the 16x16 Kenney balloon;
 ##   - any other text shows the text itself (a small outlined label), so nothing is ever lost.
-## The icon rises with the hidden `Body` (the dog's hop) and is whole-pixel placed.
+## The icon rises with the hidden `Body` (the dog's hop), slides with the dog picture's sideways peek (art-completion, OQ-D31) and
+## is whole-pixel placed.
 ## The balloons carry no temperament: they repeat the glyph the label shows.
 extends Node2D
 
@@ -79,8 +80,16 @@ func sync() -> void:
 	_text.visible = not text.is_empty() and texture == null
 	if _text.visible:
 		_text.text = text
-	if is_instance_valid(_body):
-		position = (_body.position - _body_rest).round()
+	var raised: Vector2 = (_body.position - _body_rest).round() if is_instance_valid(_body) else Vector2.ZERO
+	position = raised + Vector2(_peek_offset(), 0)
+
+
+## The sideways peek of the dog's picture (art-completion, OQ-D31: `DogVisual.get_peek_offset()`), so the balloon stays over the
+## dog's head while its picture slides out from behind a person; 0 without a sibling `Visual` that peeks.
+func _peek_offset() -> int:
+	var actor: Node = get_parent()
+	var visual: Node = actor.get_node_or_null("Visual") if actor != null else null
+	return int(visual.call("get_peek_offset")) if visual != null and visual.has_method("get_peek_offset") else 0
 
 
 ## "" when nothing shows, else the label text this icon is showing (as a balloon or as text).
