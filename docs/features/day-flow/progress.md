@@ -7,8 +7,8 @@ _Plan generated 2026-12-08 from design.md (checkpoint 1 approved with amendments
 - [x] T2 — `Outing`: flags, snapshot, milestones, phase rule (and the `tests/day/` group entry) (01059cf)
 - [x] T3 — `DayData` loader and the `data/day/day.json` skeleton (see git log)
 - [x] T4 — `ReflectionSources`: tolerant collection of the published sources (see git log)
-- [>] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks)
-- [ ] T6 — The authored wording and its fact-guard content tests
+- [x] T5 — `ReflectionRules`: the engine (conditions, slots, four lines, fallbacks) (see git log)
+- [>] T6 — The authored wording and its fact-guard content tests
 - [ ] T7 — `PlaytimeClock`
 - [ ] T8 — `DayFlow` core: first exit, snapshot, phases
 - [ ] T9 — `DayFlow`: the end-of-walk prompt
