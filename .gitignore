@@ -4,7 +4,9 @@
 *.translation
 export.cfg
 export_credentials.cfg
-builds/
+# Exports go to builds/. Its tracked .gdignore keeps Godot from scanning and importing the exported PNGs there.
+builds/*
+!builds/.gdignore
 
 # OS / editors
 .DS_Store
