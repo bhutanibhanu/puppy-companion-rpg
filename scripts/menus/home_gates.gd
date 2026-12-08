@@ -15,7 +15,8 @@
 ## Holding the key toward the door: one hint per approach. After a hint the gate is DISARMED. While
 ## disarmed a step onto the door is still blocked and stepped back, silently (no second hint). It re-arms
 ## when the player finishes a step onto a cell other than the step-back cell, or when no movement key is
-## held. A step onto the door while one is already being handled is ignored, so two hints never overlap.
+## held AND the player has settled off the door (a bump still in flight when the key is released is the
+## same approach). A step onto the door while one is already being handled is ignored, so two hints never overlap.
 ##
 ## The lock is popped on every path: the step back finished, refused (the cell above is blocked, then the
 ## player is placed there if possible, else left), the dialogue returning without a result, a scene change
@@ -70,7 +71,14 @@ func _process(_delta: float) -> void:
 	for action: StringName in MOVE_ACTIONS:
 		if Input.is_action_pressed(action):
 			return
-	_armed = true  # no movement key is held: the next approach gets its hint
+	# No key is held, but the player may still be finishing the bump that was already under way (a step
+	# onto the door in flight): that is the same approach, so wait until they are idle and off the door.
+	var player: Node = _router().call("get_player") if _router() != null else null
+	if player != null and is_instance_valid(player) and player.has_method("get_mover"):
+		var mover: Object = player.call("get_mover")
+		if bool(mover.call("is_moving")) or mover.get("cell") in _front_door_cells():
+			return
+	_armed = true  # no movement key is held and the player has settled: the next approach gets its hint
 
 
 ## True while a block is being handled (the lock is held).

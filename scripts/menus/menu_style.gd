@@ -61,7 +61,7 @@ static func make_layer(layer_name: String) -> Dictionary:
 	layer.layer = MENU_LAYER
 	var root := Control.new()
 	root.name = "Root"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var theme: Theme = font_theme()
 	if theme != null:

@@ -51,6 +51,15 @@ func test_the_puppy_screen_follows_the_character_screen_with_breed_and_fur_rows(
 	await env.free_all()
 
 
+func test_the_screen_fills_the_viewport() -> void:
+	var env := Env.new()
+	var calls: Array = []
+	var screen: PuppyScreen = await _open(env, calls)
+	await env.frames(2)
+	assert_eq(screen.size, screen.get_viewport_rect().size, "the screen fills the viewport")
+	await env.free_all()
+
+
 func test_left_right_cycle_breed_and_fur_and_the_preview_follows_the_fur() -> void:
 	var env := Env.new()
 	var calls: Array = []

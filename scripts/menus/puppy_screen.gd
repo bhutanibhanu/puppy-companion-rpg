@@ -19,6 +19,7 @@ var picker: Callable = Callable()
 
 
 func _init(creation: CreationState = null) -> void:
+	super()  # the base fills the parent (anchors and offsets)
 	name = "PuppyScreen"
 	state = creation if creation != null else CreationState.new()
 	initial_name = state.puppy_name

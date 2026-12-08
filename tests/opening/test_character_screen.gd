@@ -44,6 +44,16 @@ func test_new_game_opens_the_character_screen_and_the_title_steps_aside() -> voi
 	await env.free_all()
 
 
+func test_the_screen_fills_the_viewport_and_centers_its_content() -> void:
+	var env := Env.new()
+	var screen: CharacterScreen = await _open(env)
+	await env.frames(2)
+	assert_eq(screen.size, screen.get_viewport_rect().size, "the screen fills the viewport (found by the movie-mode capture)")
+	var panel_center: Vector2 = screen.preview.get_global_rect().get_center()
+	assert_true(panel_center.x > 20.0 and panel_center.y > 20.0, "the content is not in the top-left corner: %s" % panel_center)
+	await env.free_all()
+
+
 func test_up_down_move_between_rows_and_left_right_cycle_and_update_the_preview() -> void:
 	var env := Env.new()
 	var screen: CharacterScreen = await _open(env)

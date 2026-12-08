@@ -14,6 +14,7 @@ var state: CreationState = null
 
 
 func _init(creation: CreationState = null) -> void:
+	super()  # the base fills the parent (anchors and offsets)
 	name = "CharacterScreen"
 	state = creation if creation != null else CreationState.new()
 	initial_name = state.player_name

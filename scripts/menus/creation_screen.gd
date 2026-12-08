@@ -37,6 +37,12 @@ var _error_label: Label = null
 var _built: bool = false
 
 
+func _init() -> void:
+	# Fill the parent through anchors AND offsets (set_anchors_preset alone leaves a zero-size rect).
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
 ## Subclasses call this once, before the screen enters the tree.
 func _setup(title: String, rows: Array[Dictionary], default_name: String) -> void:
 	_title_text = title
@@ -45,8 +51,6 @@ func _setup(title: String, rows: Array[Dictionary], default_name: String) -> voi
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	_refresh()
 
@@ -202,11 +206,11 @@ func _build() -> void:
 	var backdrop := ColorRect.new()
 	backdrop.name = "Backdrop"
 	backdrop.color = MenuStyle.BACKDROP_COLOR
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var columns := HBoxContainer.new()
