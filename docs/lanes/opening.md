@@ -57,3 +57,74 @@ above collects the leash and which plausible paths do not.
 Art PR #12 keeps **OQ-D27 and OQ-D28**. opening-flow's development-question ids start at **OQ-D29** (up to OQ-D39), below exports-e1's OQ-D40
 reservation. No `OPEN_QUESTIONS.md` row had been written yet, so only the notes in this file, `design.md` §13 and `progress.md` T1 were renumbered.
 Decisions D-083 to D-089 and assumptions A-032 to A-039 are unchanged. The art worktree was not touched.
+
+## opening-flow as built (T1 to T18; T19 to T23 follow the art merge)
+
+Design: `docs/features/opening-flow/design.md`. Plan and status: `docs/features/opening-flow/progress.md`. Visual check:
+`docs/features/opening-flow/visual-check.md`. Decisions D-083 to D-089, assumptions A-032 to A-036 (`docs/DECISIONS.md`, `planned (opening-flow)`).
+OQ-D29 and OQ-D30 (`docs/OPEN_QUESTIONS.md`). The code is the truth: each script's header comment is its full contract.
+
+### Contract changes (lanes.md §6)
+
+| File | Exact change | Why | Lanes affected |
+|---|---|---|---|
+| `scripts/core/main.gd` (opening owns the `_ready()` body) | `enum StartMode { AUTO, MENU, QUICK }`, `start_mode`, `ui` (injectable), `user_args`, signal `game_started(ok)`, `get_opening()`, `_install_opening()`, static `resolve_mode` and `wants_overlay`, user args `--quick-start` and `--debug-overlay`. `Main` hands `ui` to the dialogue, npc and encounter directors. The install order (`WindowFit.fit`, `_install_dialogue()`, `_install_npcs()`, `_install_encounters()`, first `go_to`), `router`, `get_router()` and every other getter are unchanged. | The real game starts at a menu. The overlay prints temperament and raw stats (spec 08). | integrator, puppy, encounter (their boot tests resolve to QUICK through `AUTO`, no edit), day-flow and audio-m1 (read the next section) |
+| `tests/core/test_main_boot.gd` | The walkthrough sets `start_mode = Main.StartMode.QUICK` explicitly. Nothing else. | The brief: update it when `main.gd` changes. | integrator |
+| `data/dialogue/house.json` | `house.leash` wording only (the clip-on line and the already-clipped line, spec 09, OQ-G14). The flag, the stats (none) and the temperament reactions are unchanged; a test compares every other entry with `main`. | Spec 09 settled it. | dialogue |
+| `data/dialogue/opening.json` | New file: `opening.intro`, `opening.front_door.meet_first`, `opening.goal`. | Intro, the meeting hint and the goal line. | dialogue |
+| `tests/dialogue/test_content_house.gd` | `test_leash_wording_leaves_oq_g14_open` became `test_leash_wording_says_it_clips_on_spec_09`. | The old test pinned the open question. | dialogue |
+| `tests/world/test_walk_content.gd` | The "no other id appeared" count ignores ids whose source is `opening.json`. | Three new ids exist. | world |
+| `docs/workflow/lanes.md` §10, `docs/technical-design.md` §3 | The `Main` row and the `scripts/menus/` rows. | Protocol step 4. | integrator |
+
+### Published for other lanes: what `booted` and `game_started` mean now
+
+- **`booted(ok)`** means "boot wiring done". In **QUICK** that is after the first `go_to` (as before). In **MENU** it is when the title is up: **no world, no
+  player in the tree, no puppy in the tree, no scene id, `GameState` untouched.**
+- **`game_started(ok)`** means "the first `go_to` of a game finished and the player can act". QUICK fires it right after `booted`. MENU fires it after a New Game:
+  after the swap, the puppy's placement and the intro dialogue, with no input lock held (`ok` is false if the swap failed; the title comes back).
+- **day-flow and audio-m1:** wait for `game_started`, not `booted`. Code that must run in both modes works with `game_started`.
+- Tests that need a straight start use `Main.StartMode.QUICK` (or rely on `AUTO` under the runner, which resolves to QUICK because `current_scene` is null
+  there; verified at T1). `-- --quick-start` forces it in a real run, `-- --debug-overlay` adds the F3 overlay to MENU.
+
+### Needs from other lanes (dependencies published)
+
+- **Return to the title (day-flow beat 5, "Thanks for playing, back to the menu").** Not built here and not buildable without core: it needs the loaded world,
+  the router's persistent player and camera, the persistent puppy, the three directors' per-world state and `GameState` torn down, and neither
+  `scene_router.gd` nor `main.gd` has an API for it. **Owner of the work: the integrator** (a contract change to `scene_router.gd` and `main.gd`, lanes.md §3 and
+  §6). **Consumer: day-flow.** Until it exists the end card can offer Quit only. Recorded as OQ-D29. The title is built with `OpeningFlow.show_title()`
+  so a teardown has a place to land.
+- **audio-m1:** the Settings entry and the volume sliders go on the title and in the pause menu together, as a listed change in `scripts/menus/`
+  (`title_screen.gd`, `pause_menu.gd`, `opening_flow.gd`). Neither menu lists Settings today (OQ-D30).
+- **day-flow:** call `Leash.detach()` and the puppy's `play_homecoming()` as before. `day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `opening.goal_given`
+  stay set for the whole outing. The pause menu holds the lock `pause` and pauses the tree while open; nothing in day-flow should run through a pause.
+
+### How the opening works (as built)
+
+`Main` (MENU) installs `OpeningFlow` after the three directors. Title (New Game, Continue greyed, Credits, Quit) -> `CharacterScreen` -> `PuppyScreen`
+(the temperament is drawn once, by `NewGame.create_puppy`, when the name is confirmed) -> `begin_game`: `GameState.new_game`, the dog refreshed,
+`go_to("house", "start")`, `FirstSpawn` places the puppy (never the player's cell or the one above; the house start gives (8,5)) and the flow holds it, a
+`FirstMeeting` Interactable is added to it, `opening.intro` plays, the lock `opening` is released, `game_started(true)`. E on the puppy plays
+`puppy.first_meeting`; when it ends the flow releases the hold it took and frees the target. `HomeGates` blocks the door while the meeting, the food or the leash
+is missing. `opening.goal` plays once when all three are done and the leash is attached (T22 wires the attach).
+
+### Hold ownership, stated plainly
+
+The dog's API cannot tell the opening's hold from another caller's. The flow records only that it called `hold()` on a puppy that was not already held, and
+it releases only then, only while the puppy is still held. It claims nothing about a hold anyone else takes later. Its cleanup runs on the meeting ending, on a
+scene change away from the house, and when it leaves the tree (it does not release at tree exit: the world and the dog go with Main).
+
+### Tests (`tests/opening/`)
+
+`test_leash_reachability` (5), `test_start_modes` (7), `test_new_game` (11), `test_menu_list` (10), `test_title_screen` (7), `test_creation_state` (8),
+`test_character_screen` (9), `test_puppy_screen` (7), `test_first_spawn` (7), `test_opening_dialogue` (7), `test_begin_game` (6), `test_first_meeting` (13),
+`test_home_progress` (7), `test_home_gates` (13), `test_pause_menu` (9), `test_opening_flow` (3): 129 at T17 (the per-file counts are as of T17). The shared environment `opening_env.gd` boots the real
+`Main` with a fresh router and UI, drives real held movement and real key events. Run the lane with
+`godot --headless --path . -s tests/run_tests.gd -- tests/opening` (about 10 s). A failing test that aborts before `free_all()` can leave a Main behind and
+make later tests fail oddly: read the first failure.
+
+### Known limits and follow-ups
+
+- The creation previews are swatches until T21.
+- The gate's quiet bumps repeat while a key stays held against the door (one hint per approach, then the player bumps and steps back).
+- `HomeGates` and the goal line read the `GameState` autoload, so a test that wants a different state must set the autoload and restore it.
+- The movie-mode capture used a scratch probe that is not committed (see `visual-check.md`).

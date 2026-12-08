@@ -132,10 +132,13 @@ owner (see the note at the top).
 | `scripts/encounter/temp_cooper_spawner.gd` | RefCounted (static), TEMPORARY | Spawns Cooper as an NPC-mode `DogController` beside Emma, one per world, bound as her follower. npc-m3 deletes it (S6). | `spawn(world, emma, db) -> Node`, `find(world)`. | encounter (removed by npc) |
 | `scripts/encounter/cooper_keeper.gd` | Node (child of Cooper), TEMPORARY | After a failed scene swap is rolled back, puts Cooper back on the grid beside Emma as her bound follower. npc-m3 inherits the job. | `static attach(dog, emma)`, `get_errors`. | encounter (inherited by npc) |
 | `scripts/encounter/encounter_test.gd` (`scenes/debug/encounter_test.tscn`) | Node (debug scene root) | Boots the real game, goes to the neighborhood, places the player beside Emma. Keys F6 temperament, F7 stat preset, F8 restart, F9 reload `tuning.json`. Not the main scene. | `boot()`, `cycle_temperament()`, `cycle_stats()`, `restart_encounter()`, `reload_tuning(path)`, `is_ready_to_play()`. | encounter |
+| `scripts/menus/new_game.gd` | RefCounted (D-027 loader style) | Builds the player's profile and the puppy for a new game and assigns the temperament exactly once through an injected picker (D-084). Name rules. Contains no random call. | `NewGame.new(db)`, `create_profile`, `create_puppy`, `ensure_temperament`, `get_errors`, static `check_name`. | opening |
+| `scripts/menus/opening_flow.gd` (+ `title_screen.gd`, `character_screen.gd`, `puppy_screen.gd`, `creation_screen.gd`, `creation_state.gd`, `preview.gd`, `menu_list.gd`, `menu_style.gd`) | Node (child of Main in MENU mode) and its screens | The real game's beginning: title, character and puppy creation (keyboard only, no temperament shown), then `begin_game`: new game, the house, the puppy placed by `FirstSpawn` and held, the intro, `game_started`. | see lanes.md §10 and each header | opening |
+| `scripts/menus/first_spawn.gd`, `first_meeting.gd`, `home_progress.gd`, `home_gates.gd` | static helpers and a Node | The puppy's first cell (never the player's or the one above), the first-meeting target, what is missing before leaving (meet, food, leash), and the front-door gate on `Events.player_moved` (D-085). | see each header | opening |
+| `scripts/menus/pause_menu.gd` | Node (child of the flow) | Esc in play: Resume, Credits, Quit; really pauses the tree and restores its state (D-088). | `open`, `close`, `is_open`, `can_open`, `set_list_active`, signals `opened`, `closed`, `credits_requested`. | opening |
 | `tools/make_placeholder_tiles.gd` | SceneTree script | Writes `assets/tiles/placeholder_tiles.png` from `TILES` (art reference only. The game never loads it). | `godot --headless --path . -s tools/make_placeholder_tiles.gd [-- <out>]` | world / art |
 
-Empty lane folders (`.gitkeep`): `scripts/menus/`, `assets/characters/`,
-`assets/props/`.
+Empty lane folders (`.gitkeep`): `assets/characters/`, `assets/props/`.
 
 ### 3.4 Scenes
 

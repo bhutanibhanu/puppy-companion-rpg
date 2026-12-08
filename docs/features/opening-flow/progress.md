@@ -34,7 +34,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - [x] T15 — Door gate with real held movement
 - [x] T16 — Pause menu (Resume, Credits seam, Quit)
 - [x] T17 — Feeding guard, the full-flow test and the visual check
-- [ ] T18 — Lane notes, contract docs and sync docs
+- [x] T18 — Lane notes, contract docs and sync docs
 - [ ] T19 — Merge art #12 and verify the interact cue (blocked until art #12 is on `main`)
 - [ ] T20 — Credits entries (title and pause)
 - [ ] T21 — Sprite previews replace the swatches
@@ -263,7 +263,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `DECISIONS.md` SHALL carry D-083 to D-087 and A-032 to A-035 as `planned (opening-flow)`; `OPEN_QUESTIONS.md` SHALL carry any new question, with the return-to-title dependency recorded as a development question.
   - The ids SHALL be re-checked against `origin/main` and the other branches just before this commit.
 - **Tests:** none, docs. The `tests/core` group stays green (docs are not tests, but the lanes.md edit is checked by the suite's doc cross-checks if any).
-- **Status:** todo
+- **Status:** done (docs: lane notes, DECISIONS D-083..D-089 and A-032..A-036 (planned), OQ-D29 and OQ-D30, lanes.md section 10, technical-design section 3; DEV_STATUS is updated before ship)
 
 ### T19 — Merge art #12 and verify the interact cue
 - **Goal:** Bring in the Credits panel, the generic E cue and the new player visuals, and confirm nothing in this lane broke.
