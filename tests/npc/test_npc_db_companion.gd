@@ -129,7 +129,7 @@ func test_emmas_companion_temperament_is_a_real_temperament() -> void:
 
 
 func test_the_dialogue_subfolder_is_not_read_as_npc_data() -> void:
-	# data/npcs/dialogue/ holds Emma's lines (T8); NpcDB.load_default lists only the top level.
+	# data/npcs/dialogue/ holds the NPC lines (and npc-m4 adds data/npcs/petting/); NpcDB.load_default lists only the top level.
 	var db: NpcDB = NpcDB.load_default()
-	assert_eq(db.list_ids(), PackedStringArray(["emma"]))
+	assert_eq(db.list_ids(), PackedStringArray(["emma", "mrs_wilson"]), "Emma and (npc-m4) Mrs. Wilson")
 	assert_eq(db.get_errors(), PackedStringArray())

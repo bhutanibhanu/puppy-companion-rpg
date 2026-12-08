@@ -107,7 +107,7 @@ func _sources(waypoints: Array) -> Array[String]:
 func test_emma_loads_with_zero_errors() -> void:
 	var db: NpcDB = NpcDB.load_default()
 	assert_eq(db.get_errors(), PackedStringArray())
-	assert_eq(db.list_ids(), PackedStringArray(["emma"]))
+	assert_eq(db.list_ids(), PackedStringArray(["emma", "mrs_wilson"]), "Emma and (npc-m4) Mrs. Wilson")
 	var emma: Dictionary = db.get_def("emma")
 	assert_eq(emma["name"], "Emma")
 	assert_eq(emma["scene"], "neighborhood")
@@ -127,7 +127,7 @@ func test_emma_loads_with_zero_errors() -> void:
 	assert_eq(emma["routine"], {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0,
 			"resume_delay_s": 0.5, "blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2})
 	assert_eq(db.get_source("emma"), "res://data/npcs/emma.json")
-	assert_eq(db.list_for_scene("neighborhood").size(), 1)
+	assert_eq(db.list_for_scene("neighborhood").size(), 2, "Emma and Mrs. Wilson")
 	assert_eq(db.list_for_scene("house").size(), 0)
 
 
