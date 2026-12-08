@@ -149,3 +149,18 @@ A zero count is an invalid run, never a pass. `docs/features/opening-flow/verify
 **the passed count equals the number of `func test_` methods found in that group's files** (`python3 -I docs/features/opening-flow/verify_groups.py [group ...]`, about 3 minutes in all; the
 encounter group alone takes about 95 s of the 120 s alarm). Another observed case: a test that really quits the tree makes the runner exit 0 with no summary line (found in T23); `opening_env.gd`
 now replaces `quit` in every test, and the verifier would have flagged that run (no summary, count short).
+
+## Verification pass after exports (2026-12-08): leak report, name field, relays
+
+### Leak report (the `test_begin_game.gd` run: 8 passed, 0 failed, then "12 ObjectDB instances were leaked at exit" and "1 resources still in use")
+
+- **Cause: the test fixture, not production code.** `tests/opening/opening_env.gd` stored a lambda in `_inject` that captured the `Env` itself (`func(...): inject_ui()`), so every `Env` (a RefCounted) and the
+  script `opening_env.gd` it pins stayed alive in a reference cycle until exit. `--verbose` listed exactly RefCounted objects, one `GDScript` (ref count 4) and one `GDScriptNativeClass`, no Node; the count matched the number of `Env`s created per file (4 in `test_start_modes` gave 6 = 4 + the script + its native class; `test_title_screen` 7 gave 9; `test_pause_menu` 10 gave 12), and "Resource still in use: res://tests/opening/opening_env.gd" named it.
+  The few extra instances in `test_begin_game` (12) and `test_first_meeting` (16) are the same cycle plus the `start_game` lambdas.
+- **Fix:** `free_all()` sets `_inject = Callable()` after disconnecting it. Every affected file now ends with no warning, and no group run prints a leak line any more (before, a group printed 91).
+- **Production lifecycle checked:** the real game played start to finish in movie mode and quit through `quit()` printed no leak warning, and the boot smoke is clean. No production code was changed for this.
+
+### Relays
+
+- **For puppy and art (not fixed here):** the following puppy is hidden behind a player who walks down (the trail puts it on the cell above the player's feet, covered by the 16×32 sprite, and the leash line with it). Evidence: `visual-check.md` section 3. Options for the owners: the follow cell prefers a side cell when the leader walks down (puppy), or dogs draw above an overlapping human (art). Not decided here.
+- **For the integrator:** `docs/workflow/export-check.sh` `GROUPS_LIST` now includes `tests/opening/` (a one-token change, as `docs/lanes/integrator.md` prescribes for a lane that adds a test directory).

@@ -52,3 +52,35 @@ file 62, not 67); frames were read by looking, not by index.
 - The pause menu is small beside the 2x house (it does not scale with the indoor zoom). It stays readable.
 - Not seen: a following puppy hidden under the player outdoors; Emma and the discoveries were not part of this walk.
 - 16:10 and fullscreen are still unverified (OQ-D26, art's).
+
+## Section 3: the owner-skipped playtest, done by the lane (2026-12-08, after PR #14 exports merged into the lane)
+
+**Method.** The NORMAL game, no test harness: a scratch probe (not committed) loads the project's main scene with `change_scene_to_file` (so `Main` is the current scene and
+`AUTO` resolves to the title by itself, no start mode forced, overlay absent) and presses only real key events through `Input.parse_input_event` (the path a keyboard takes: W, A, S, D, the
+arrow keys, Enter, E, Esc, 1 to 3, typed letters, with a key-up after every key-down). Normal actors and routines run (Emma walks her route, the puppy follows). It teleports nothing, calls no
+interaction handler and resets nothing; it only READS state (cells, flags, locks) to decide when to press the next key and to print evidence. Movie mode, 480×270, about 1900 frames per run. Two full runs: leash
+collected last, and leash collected first. The probe window is set always-on-top: **a covered macOS window stops rendering and the movie then repeats one stale frame** (two earlier runs were
+discarded for that; the final clean run has one identical stretch only: the 150 frames the game was paused).
+
+| Area | What the capture and the printed state show |
+|---|---|
+| Title, Credits | Title with New Game, Continue greyed, Credits, Quit; no overlay, no Settings. Credits opens art's panel (attribution text), Esc closes it, the cursor is where it was. |
+| Creation, previews | Character and puppy screens centered, Monogram 16, real sprites that change with the preset, the clothing colors, the breed and the fur. No temperament word, no stat. The typed names reach the intro ("You did it, Maple. Waffles is officially yours."). The temperament was drawn once (printed from state, never on screen). |
+| First spawn, meeting, following | The puppy is visible three cells east of the player at control, shows its "?" emote, and the E cue shows on it. The meeting plays, then the puppy follows (beside the player when walking sideways). |
+| Leaving early | Both hints in the real game, one per approach: `opening.front_door.meet_first` ("Waffles is still waiting for a proper hello..."), then the "both missing" hint, the leash hint ("Hold on. You'll want the leash...") or the food hint ("...the empty food bowl. Breakfast first, maybe.") as it applies. Holding S through the hint, its dismissal and 40 more frames: **0 new dialogues, scene stays `house`, no stuck lock** (`["opening_gate", "dialogue"]` while the hint is up, `[]` after). |
+| Both orders | Collected last and collected first both end with `fed`, `leash`, `leash.attached` and `opening.goal_given` true. The dialogue order in the real game: leash last `…bowl, hint, leash, goal`; leash first `…leash, hint, bowl, goal`. **The goal plays exactly once** in each, and a repeat visit afterwards replays nothing. |
+| Pause | Esc pauses (`paused = true`, lock `pause`). Emma `can_process()` false and her cell unchanged over 5 seconds; the 150 frames are **byte-identical** (same md5). Credits opens over the paused game and Esc returns to the pause menu; Resume restores control (`paused = false`, no lock) and the player and Emma move again (`Emma (14,16) -> (9,16)`). |
+| Leaving with the leash | Outside, walking sideways, the puppy is beside the player and the leash line is drawn between them. |
+
+**Defects found by this pass, and what was done**
+
+1. **Typing in the name field failed after arrow-key navigation** (fixed). Going to the name row with the arrow keys left the `LineEdit` focused but not editing (`is_editing()` false), so typed letters vanished: the puppy
+   name "Waffles" never arrived and the intro said "Biscuit". The key-up of the arrow reached the field. My tests missed it because they pushed key-downs only to the viewport. Fix: the name row consumes the arrow keys'
+   key-ups, calls `edit()` after taking focus, and Down now wraps; `Env.press` sends a key-up too and `press_real` / `type_real` use `Input.parse_input_event`. The new regression test fails on the old code and passes on the fix.
+2. **The dialogue box covered the player** (fixed): the gate hint, the intro and the goal line had no `source`, so art's top-anchor rule never fired and the bottom box hid the player standing at the bottom of the 2× house. They now pass the player as `source`; a test checks the hint box is at the top and returns to the bottom.
+3. **`tests/opening/` was missing from the export check's suite groups** (fixed): after exports (PR #14) merged, `tests/core/test_export_presets.gd` failed for it (PR #15 as shipped would have failed `main`'s suite). Added to `GROUPS_LIST` in `docs/workflow/export-check.sh` (the rule is in `docs/lanes/integrator.md`).
+4. **Test-fixture leak** (fixed): see "Leak report" in `docs/lanes/opening.md`.
+
+**Found and NOT fixed here (another lane's code): the following puppy is hidden when the player walks down.** The trail puts the puppy on the cell the player just left, which is the cell directly above the player's feet when walking
+down, and the 16×32 player sprite covers it (and the leash line with it). Measured: after leaving the house the player stood at (5,12) and the puppy at (5,11); the enlarged frame shows no puppy at all. It is the same cause as OQ-D22 (the first spawn) but in
+follow placement, `scripts/puppy/trail_follow.gd` / `dog_controller.gd` (puppy) and the draw order of the actors (art, `Visual`), which this lane does not own, so it is relayed in `docs/lanes/opening.md`. It was known as a limitation ("hidden when directly behind or above the player", `docs/lanes/puppy.md`) and is not caused by this PR. When walking sideways the puppy and the leash line are visible.
