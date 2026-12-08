@@ -91,7 +91,7 @@
 			{"when": {"delta": {"social_comfort": "up"}}, "text": "{puppy} is a little easier around other dogs than before the walk."},
 			{"when": {"delta": {"confidence": "up"}}, "text": "{puppy} is a little bolder about new things than before the walk."},
 			{"when": {"delta": {"bond": "up"}}, "text": "{puppy} feels a little closer to you after the walk."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true, "met": true}}}, "text": "{puppy} has met Mrs. Wilson, and she is a familiar face now."},
+			{"when": {"npc": {"mrs_wilson": {"exists": true}}, "familiarity": {"mrs_wilson": "met"}}, "text": "{puppy} has met Mrs. Wilson, and she is a familiar face now."},
 			{"when": {"discoveries": "some"}, "text": "The neighborhood feels a bit more familiar now, with {found} to look out for."},
 			{"when": {"tags_any": ["declined_politely", "watched_from_distance", "ended_early", "asked_owner", "stepped_back", "walked_away"]}, "text": "Taking things at a pace that suits {puppy} is a fine way to begin."},
 			{"when": {"outcome": ["DECLINED", "CALM_OBSERVATION"]}, "text": "Taking things at a pace that suits {puppy} is a fine way to begin."},
