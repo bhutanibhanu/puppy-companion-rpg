@@ -87,7 +87,7 @@ Every puppy fur and Cooper is drawn for this game. The **Retriever** (golden and
 
 | Asset | Author | Source | Licence | Version | Files | Changes | Credited in game |
 |---|---|---|---|---|---|---|---|
-| Emote balloons, style 1 (white balloon with tail): ?, !, ..., heart, zzz, music | Kenney (Kenney Vleugels, www.kenney.nl) | Emotes Pack, https://opengameart.org/content/emotes-pack | CC0 1.0 (credit not required, given anyway) | Emotes Pack, style 1 (art package v1.1 `source/kenney-emotes/style1`) | `assets/emotes/emote_question.png`, `assets/emotes/emote_exclamation.png`, `assets/emotes/emote_dots3.png`, `assets/emotes/emote_heart.png`, `assets/emotes/emote_sleep.png`, `assets/emotes/emote_music.png` (16×16 each) | none (unmodified) | Credits panel (T17) |
+| Emote balloons, 12×12 (white balloon with a tail): ?, !, ..., heart, zzz, music (**original**) | Original pixel art made for this project (art lane, art-completion T7) | Drawn by script for this project on a 12×12 grid; no pixels from any pack. They replace the Kenney Emotes Pack's 16×16 balloons (art-pass-1 T11), which are no longer shipped | Project-owned original art | draft, 2026-12-08 | `assets/emotes/emote_question.png`, `assets/emotes/emote_exclamation.png`, `assets/emotes/emote_dots3.png`, `assets/emotes/emote_heart.png`, `assets/emotes/emote_sleep.png`, `assets/emotes/emote_music.png` (12×12 each) | none (original; no third-party content) | Credits panel (T17), as project art |
 
 ## Project-owned files under `assets/` (code and scenes, no third-party content)
 

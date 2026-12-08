@@ -154,7 +154,7 @@ func test_every_dog_sheet_has_the_contract_size_alpha_and_frame_count() -> void:
 						opaque += 1
 			assert_true(opaque > 0, "row %d of %s is not empty" % [row, path])
 	for path in BALLOON.values():
-		assert_eq((load(path) as Texture2D).get_size(), Vector2(16, 16), path)
+		assert_eq((load(path) as Texture2D).get_size(), Vector2(12, 12), path)  # art-completion T7 (OQ-D24): 12x12, was 16x16
 
 
 func test_each_fur_id_shows_its_sheet_from_sheets_json() -> void:

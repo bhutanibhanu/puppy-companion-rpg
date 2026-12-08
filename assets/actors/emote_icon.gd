@@ -2,7 +2,7 @@
 ## It MIRRORS the label and changes nothing about it: the label keeps its text, its `visible` flag and
 ## `get_emote_text()` exactly as `dog_controller.gd` sets them (the label itself is drawn fully transparent
 ## in the scene). While the label is visible with a text:
-##   - a text listed in `assets/emotes/emotes.json` shows the 16x16 Kenney balloon;
+##   - a text listed in `assets/emotes/emotes.json` shows the 12x12 balloon (hand-drawn for this project, art-completion T7, OQ-D24);
 ##   - any other text shows the text itself (a small outlined label), so nothing is ever lost.
 ## The icon rises with the hidden `Body` (the dog's hop), slides with the dog picture's sideways peek (art-completion, OQ-D31) and
 ## is whole-pixel placed.
@@ -13,8 +13,9 @@ const Visual := preload("res://assets/actors/visual.gd")
 const UiFont := preload("res://assets/ui/ui_font.gd")
 
 const MAP_PATH: String = "res://assets/emotes/emotes.json"
-## Top-left of the 16x16 balloon relative to the actor origin: above the head, tail pointing down.
-const BALLOON_POS: Vector2 = Vector2(-8, -22)
+## Top-left of the 12x12 balloon relative to the actor origin: above the head, tail pointing down, the tail tip where the
+## 16x16 balloon's was (6 px above the origin), centred on the dog.
+const BALLOON_POS: Vector2 = Vector2(-6, -18)
 ## The fallback text sits where the original 24x12 label was.
 const TEXT_RECT: Rect2 = Rect2(-12, -24, 24, 13)
 
