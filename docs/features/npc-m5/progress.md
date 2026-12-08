@@ -13,7 +13,7 @@ task, one progress line per task. Merge `origin/main` at each phase boundary and
 
 ## Task list
 - [x] T1 (this commit) — Routine: the `greeting_authorizer`, `Greet` verdicts, `wants_greeting`, `is_player_near`, `end_notice` (pure FSM, no gate yet)
-- [ ] T2 — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
+- [x] T2 (this commit) — `NpcConversationGate`: live checks, synchronous `claim`, `spent` approaches, hush support (imports the routine's constants)
 - [ ] T3 — Actor and director wiring, and the real-wiring regressions of R9a condition 2
 - [ ] T4 — Four additive markers, the two new routes, and the named test edits
 - [ ] T5 — Route-separation data tests, the long two-NPC simulation and the encounterability scenarios
