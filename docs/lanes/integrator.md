@@ -20,7 +20,7 @@ No `scripts/core/` change, no autoload, no `class_name`.
 
 ### Ids claimed (collision notes)
 
-D-090 onward, A-040 onward, OQ-D40 onward (opening-flow plans D-083 to D-087, A-032 to A-035, OQ-D27 onward; art-pass-1b has D-069 to D-073 and OQ-D22 to OQ-D26). Whoever merges second renumbers.
+D-090 onward, A-040 onward, OQ-D40 onward (opening-flow now uses D-083 to D-089, A-032 to A-039 and OQ-D29 to OQ-D39; art-pass-1b has D-069 to D-073 and OQ-D22 to OQ-D26). Whoever merges second renumbers.
 
 ### What the next chats need
 

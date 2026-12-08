@@ -15,7 +15,7 @@ Plan alignment: mvp-plan @ c1d6593 · serves AC-13 · beats none · pending: non
 - [x] T8 — Play check in the exported builds: boot, keyboard movement, one interaction (macOS and Web)
 - [x] T9 — The timed fresh-clone chain, end to end
 - [x] T10 — `docs/workflow/exports.md`, `lanes.md` §9, `README.md`, `docs/lanes/integrator.md`
-- [ ] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
+- [x] T11 — Sync docs: DECISIONS (D-090+), OPEN_QUESTIONS (OQ-D3, D5, D6, D40), DEV_STATUS
 - [!] T12 — E2: the same chain with real art (**blocked until art PR #12 merges**)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -178,7 +178,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - WHEN the ids are compared with `origin/main` and with the opening-flow and art-pass-1b branches at this point, no id SHALL collide; any collision SHALL be renumbered and noted.
   - The phase-boundary check (`git fetch`, the diff of planning docs against the alignment sha) SHALL be run and its result recorded before this task is marked done.
 - **Tests:** none, docs; the suite stays green.
-- **Status:** todo
+- **Status:** done 2026-12-07 (commit below in the log). DECISIONS D-090 to D-098 and A-040, A-041 (all `planned (exports-e1)`); OPEN_QUESTIONS: OQ-D3 resolved, OQ-D5 deferred note, OQ-D6 and OQ-D16 updated, OQ-D40 added; DEV_STATUS row and environment line. Phase-boundary check at T11: `git fetch` and the planning-docs diff against `c1d6593` showed no change on `origin/main`; PR #12 still open. Id check against `origin/main` and the opening-flow and art-pass-1b worktrees: no collision (opening-flow now uses D-083 to D-089, A-032 to A-039, OQ-D29 to OQ-D39, and honors D-090 onward; stale notes here corrected).
 
 ### T12 — E2: the same chain with real art (blocked until art PR #12 merges)
 - **Goal:** repeat the chain with real art, as a development-build check. (design §8, §0 item 7.)
