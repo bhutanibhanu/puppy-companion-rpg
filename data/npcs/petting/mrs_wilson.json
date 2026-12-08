@@ -1,0 +1,32 @@
+{
+	"_provisional": true,
+	"_note": "Mrs. Wilson's petting scene (npc-m4, design §4; spec 03 §9; read by scripts/npc/npc_petting.gd). Not NPC data: NpcDB reads only the top level of data/npcs/. Every number is provisional (A-002, A-100, A-101): Stress 50 is the puppy lane's stress_high and Confidence 40 its discovery 'go' line; letting the puppy sniff first is a little more forgiving (30). Temperament only picks the emote (spec 08 §2): the outcome depends on Stress and Confidence alone. The reward is the approved ceiling (+1 Bond, +1 Confidence, once, comfortable petting only). Nothing here is ever a concern: declining and a puppy that holds back are respected outcomes (spec 03 §5, §9).",
+	"npc": "mrs_wilson",
+	"event_id": "mrs_wilson_petting",
+	"stress_uneasy_at": 50,
+	"reward": {"bond": 1, "confidence": 1},
+	"choices": {
+		"approach_slowly": {
+			"min_confidence": 40,
+			"comfortable": {"outcome": "petted_slowly", "tone": "positive",
+				"tags": ["puppy_enjoyed_petting", "asked_to_go_slowly"], "familiarity": "comfortable"},
+			"uneasy": {"outcome": "puppy_avoided_petting", "tone": "calm",
+				"tags": ["puppy_avoided_petting", "asked_to_go_slowly"], "familiarity": "met"}
+		},
+		"sniff_first": {
+			"min_confidence": 30,
+			"comfortable": {"outcome": "petted_after_sniff", "tone": "positive",
+				"tags": ["puppy_enjoyed_petting", "let_puppy_sniff_first"], "familiarity": "comfortable"},
+			"uneasy": {"outcome": "puppy_avoided_petting", "tone": "calm",
+				"tags": ["puppy_avoided_petting", "let_puppy_sniff_first"], "familiarity": "met"}
+		},
+		"decline": {
+			"always": {"outcome": "declined_politely", "tone": "calm",
+				"tags": ["petting_declined_politely"], "familiarity": ""}
+		}
+	},
+	"emotes": {
+		"comfortable": {"curious": "curious", "cautious": "happy", "playful": "excited", "default": "happy"},
+		"uneasy": {"default": "uneasy"}
+	}
+}
