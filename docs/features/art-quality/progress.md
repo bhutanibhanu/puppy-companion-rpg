@@ -45,7 +45,7 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
 - **Tests:** new `tests/art/test_preview_framing.gd` (every preset and fur, plus the swatch fallback still inside); `tests/opening/` groups
   pass unchanged.
 
-### T3. Publish the pose and prop proposal for home-actions — [ ]
+### T3. Publish the pose and prop proposal for home-actions — [x] (`docs/lanes/art.md` "For home-actions"; awaiting L4)
 - **Do:** `docs/lanes/art.md` section "For home-actions (art-quality proposal, 2026-12-08)" with design §6's finite set: per pose the
   facings, frame count, timing, sheet name, the state that would show it, which already exists; per prop the states and both delivery forms
   (atlas piece + standalone PNG). Status line: "proposal, awaiting L4's agreement; final sheet format published after it".
