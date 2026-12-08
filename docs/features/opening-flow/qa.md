@@ -51,3 +51,12 @@ Codex's non-blocking items: **menu text forced to size 10 over the shared Monogr
 ### Verification of the fixes (per the QA rule: targeted)
 
 The fix touches only `scripts/menus/` (no `scripts/core/`, no seam, no saved data, no other lane's paths), so the targeted rule applies: the tests for each fix (155 opening tests, `verify_groups.py` discovered = passed), all nine groups re-verified before ship, and each reviewer who raised a finding reading only the fix diff (below).
+
+### Result of the targeted verification (reading only the fix diff `a2baabe..8f6cb95`)
+
+- **Codex: SHIP, no blockers.** One non-blocking note: no test exercises the `opening` lock's failure path or its tree-exit cleanup.
+- **Verifier (Sonnet): SHIP, no blockers.** Every round-1 item confirmed fixed and tested. Non-blocking: the two `pop_input_lock(LOCK_OPENING)` calls were still unconditional (a double pop with a warning if Main is freed during the intro, and a late `game_started`), the goal coroutine can resume after the tree exit (a guarded no-op), `art_font_active()` caches in a static so only the art-present branch is testable, and no test for tree exit during the goal wait.
+- **Follow-up taken after both SHIPs** (small, tested, no shared behavior): `_release_opening_lock()` pops only when held on the success, failure and tree-exit paths, and `begin_game` returns without `game_started` when Main was freed during the intro; new test `test_main_freed_during_the_intro_leaves_no_lock_and_no_late_game_started`. Opening group: 156 discovered = 156 passed.
+- **Left as follow-ups (non-blocking, recorded):** a test for tree exit during the goal wait; the static font cache cannot be flipped in a test (the no-art branch is covered by reading); the `opening` failure-path lock is covered by the existing failed-swap test asserting an empty lock set.
+
+**Overall: SHIP from both reviewers after one fix round (of at most two).**

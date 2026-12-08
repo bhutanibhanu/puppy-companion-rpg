@@ -150,3 +150,18 @@ func test_no_debug_overlay_and_no_stat_ui_exist_in_menu_mode() -> void:
 	for node: Node in env.tree().root.find_children("DebugOverlay*", "", true, false):
 		assert_true(false, "a debug overlay node exists: %s" % node.get_path())
 	await env.free_all()
+
+
+func test_main_freed_during_the_intro_leaves_no_lock_and_no_late_game_started() -> void:
+	var env := Env.new()
+	var log: Dictionary = await _create(env, 0)
+	assert_true(await env.wait_until(func() -> bool: return env.ui.is_dialogue_open()), "the intro is open")
+	assert_has(GameState.get_input_lock_reasons(), "opening")
+	env.main.queue_free()
+	await env.frames(4)
+	assert_false(GameState.get_input_lock_reasons().has("opening"), "the opening's lock went with the flow")
+	await env.finish_dialogue(10)
+	await env.frames(4)
+	assert_eq(log["started"], [], "no game_started after Main was freed")
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
+	await env.free_all()

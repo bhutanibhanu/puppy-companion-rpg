@@ -162,8 +162,7 @@ func _exit_tree() -> void:
 	if Events.scene_changed.is_connected(_on_scene_changed):
 		Events.scene_changed.disconnect(_on_scene_changed)
 	_release_goal_lock()
-	if GameState.get_input_lock_reasons().has(LOCK_OPENING):
-		GameState.pop_input_lock(LOCK_OPENING)
+	_release_opening_lock()
 	_end_meeting(false)  # leaving the tree with Main: the world and the dog go too, nothing to hand back
 
 
@@ -279,18 +278,25 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	var ok: bool = await _router().call("go_to", HOUSE_SCENE, HOUSE_SPAWN)
 	if not ok:
 		push_error("OpeningFlow: could not enter %s/%s: %s" % [HOUSE_SCENE, HOUSE_SPAWN, _router().call("get_errors")])
-		GameState.pop_input_lock(LOCK_OPENING)
+		_release_opening_lock()
 		_beginning = false
 		show_title()
 		game_started.emit(false)
 		return
 	_place_and_hold_puppy()
 	await _ui().call("play_dialogue", "opening.intro", "", PackedStringArray(["Welcome home."]), "opening.intro", null)
-	GameState.pop_input_lock(LOCK_OPENING)
+	if not is_inside_tree():
+		return  # Main was freed during the intro: the world, the dog and this flow are gone, nothing to hand back
+	_release_opening_lock()
 	_beginning = false
 	if _pause != null:
 		_pause.enabled = true
 	game_started.emit(true)
+
+
+func _release_opening_lock() -> void:
+	if GameState.get_input_lock_reasons().has(LOCK_OPENING):
+		GameState.pop_input_lock(LOCK_OPENING)
 
 
 ## True while the opening still holds the puppy (the first meeting has not released it yet).
