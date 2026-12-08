@@ -145,3 +145,8 @@ closing); it was not reproduced on any fresh load and is listed as a follow-up i
 Movie mode (`--write-movie`) uses its own WAV audio driver, which mixes per frame: the 100 ms exit wait does not release
 playbacks there (an `ERROR: resources still in use at exit` line at the end of a movie capture). The normal windowed run,
 the headless runs and the exported apps exit clean (boot smoke 6 of 6).
+
+## Final `export-check.sh` (clone at `10a0e1a`, 287 s): PASS
+
+Suite 2217 passed, 0 failed (puppy 487, encounter 420, npc 400, core/art/dialogue/world/integration/opening/audio 910); boot smoke 0 ERROR lines;
+macOS and Web release and debug exports; probe `LOADER/SCENE/ART/AUDIO` lines identical between the source and both packs; exported macOS release and debug apps exit 0 with 0 ERROR lines; scripted play check PLAY OK.

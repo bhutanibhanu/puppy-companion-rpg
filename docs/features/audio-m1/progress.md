@@ -17,7 +17,7 @@ Plan alignment: mvp-plan @ 275bf29 · serves AC-12, AC-13 · beats 1–5 · pend
 - [x] T10 (05483b3, de58277) — Measured audio checks: clipping (files and an offline worst-case mix), loop and playback state, volume controls
 - [x] T11 (de58277; the final `export-check.sh` run is recorded in measurements.md) — Web and macOS verification: the browser run (AudioContext state, console, bus read-back, pack size), the final `export-check.sh`, a movie-mode capture of the Settings panel
 - [x] T12 — Sync docs: DECISIONS, OPEN_QUESTIONS, assumptions, `DEV_STATUS.md`, `technical-design.md` row, `docs/lanes/audio.md` (contract changes, day-flow note, follow-ups including the `.playwright-mcp/` cleanup)
-- [ ] T13 — Handoff, QA (verifier and Codex), at most 2 fix rounds, `/ship` (PR opened, **not merged**)
+- [ ] T13 (handoff written, QA next) — Handoff, QA (verifier and Codex), at most 2 fix rounds, `/ship` (PR opened, **not merged**)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 

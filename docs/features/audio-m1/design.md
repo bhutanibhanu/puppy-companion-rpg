@@ -199,3 +199,10 @@ Assets and catalog first, then the buses and the director with the `main.gd` cha
 ## 11. Reserved ids
 
 DECISIONS **D-100 to D-109**, assumptions **A-042 to A-049**, open questions **OQ-D41 to OQ-D49** (the owner reserved these for this lane). I take the next free id in each range on commit; unused ids stay unused.
+
+## 10. Amendments made while building (after the owner's approval; all inside the approved scope)
+
+- **T5:** the cue and step voice pools are separate (a cue never cuts a step short). The loop-seam check moved to T10 (GDScript cannot decode PCM from an Ogg stream; measured with ffmpeg).
+- **T6/T7:** the director releases its players on `tree_exiting` and waits 100 ms for the mixer (D-105); the boot smoke found a leaked playback at exit that `_exit_tree` could not stop.
+- **T9:** the director owns the levels (`settings_path`, `levels`, `get_level`, `set_level`); `Main.audio_settings_path` is a test hook; `OpeningFlow.audio` carries the director to the Settings screen; the panel draws on layer 13 with a 0.75 dim (a movie-mode capture showed it hidden under the title at layer 12). The Settings entry sits between Continue and Credits on the title and between Resume and Credits on the pause menu.
+- **T11:** in the Web build the director prints one `AudioDirector:` line per music start and per level change with the bus volume read back (`bus_report`), which the browser check reads.
