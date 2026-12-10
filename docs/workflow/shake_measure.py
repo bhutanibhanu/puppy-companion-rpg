@@ -30,7 +30,9 @@ Method
   Refusals instead of a false zero: the reference profile must have texture (mean absolute step between neighbouring entries
   between entries one game pixel apart >= --min-texture, default 0.5 grey levels), and every match must be unambiguous: the best shift's error must beat the best
   error among shifts at least 2 px away from it by a margin (>= --min-margin, default 0.5 grey levels, and >= 20 percent of that
-  second error). A refused frame makes the run exit 3 with the frame index and reason.
+  second error), and must beat both neighbouring shifts by 10 percent of their error (a tie between s and s+1 means a
+  half-pixel blend, so the whole-pixel answer would be a guess). A refused frame makes the run exit 3 with the frame index
+  and reason.
   Duplicates: a frame whose full decoded picture is byte-identical to the previous one is marked `dup`. It is not an
   independent observation (not counted as an event, not measured), but its timestamp still counts in a pop's duration.
 
@@ -50,6 +52,7 @@ import tempfile
 MIN_TEXTURE = 0.5
 MIN_MARGIN = 0.5
 REL_MARGIN = 0.2
+ADJ_REL = 0.1  # the best shift must also beat both neighbouring shifts by 10% of their error (a tie = half-pixel ambiguity)
 POP_FRAMES = 6
 
 
@@ -105,7 +108,8 @@ def texture(profile_bands, step=1):
 
 def match(ref, cur, rng):
     """Best shift s (cur[i] ~ ref[i - s], i.e. content moved by +s) in [-rng, rng] over all bands; returns
-    (s, best_err, second_err) where second_err is the best error among shifts at least 2 px from s."""
+    (s, best_err, second_err, adj_err) where second_err is the best error among shifts at least 2 px from s and adj_err
+    the best error of the two shifts next to s (inf if none)."""
     n = len(ref[0])
     errs = {}
     for s in range(-rng, rng + 1):
@@ -121,13 +125,20 @@ def match(ref, cur, rng):
     best = min(errs, key=lambda k: (errs[k], abs(k)))
     far = [e for k, e in errs.items() if abs(k - best) >= 2]
     second = min(far) if far else float("inf")
-    return best, errs[best], second
+    near = [e for k, e in errs.items() if abs(k - best) == 1]
+    adj = min(near) if near else float("inf")
+    return best, errs[best], second, adj
 
 
-def confident(best_err, second_err, min_margin):
+def confident(best_err, second_err, min_margin, adj_err=float("inf")):
+    """(ok, margin): the best shift must beat the shifts >= 2 px away by min_margin and REL_MARGIN, and must not tie a
+    neighbouring shift (adj_err - best_err >= ADJ_REL * adj_err): a tie means the content sits between two shifts
+    (a half-pixel blend), so the 1-px answer would be a guess."""
     if second_err == float("inf"):
         return False, 0.0
     margin = second_err - best_err
+    if adj_err != float("inf") and (adj_err - best_err) < max(1e-9, ADJ_REL * adj_err):
+        return False, adj_err - best_err
     return (margin >= min_margin and margin >= REL_MARGIN * second_err), margin
 
 
@@ -136,20 +147,20 @@ def measure_pair(ref, cur, w, h, rng):
     both share at that vertical offset, then vertical again with the horizontal offset (one refinement), so a move on one
     axis does not blur the other axis' profiles. Returns (dx, dy, (best, second) for x, (best, second) for y)."""
     sx = 0
-    sy, ey, e2y = match(row_bands(ref, w, h, 0, w), row_bands(cur, w, h, 0, w), rng)
+    sy, ey, e2y, a2y = match(row_bands(ref, w, h, 0, w), row_bands(cur, w, h, 0, w), rng)
     for _ in range(2):
         lo, hi = max(0, sy), min(h, h + sy)
         cr = col_bands(cur, w, lo, hi)
         rr = col_bands(ref, w, lo - sy, hi - sy)
-        sx, ex, e2x = match(rr, cr, rng)
+        sx, ex, e2x, a2x = match(rr, cr, rng)
         c0, c1 = max(0, sx), min(w, w + sx)
         rc = row_bands(cur, w, h, c0, c1)
         rf = row_bands(ref, w, h, c0 - sx, c1 - sx)
-        new_sy, ey, e2y = match(rf, rc, rng)
+        new_sy, ey, e2y, a2y = match(rf, rc, rng)
         if new_sy == sy:
             break
         sy = new_sy
-    return sx, sy, (ex, e2x), (ey, e2y)
+    return sx, sy, (ex, e2x, a2x), (ey, e2y, a2y)
 
 
 # ---------------------------------------------------------------- analysis (streaming; also used by the self-test)
@@ -190,9 +201,9 @@ class Analyzer:
             self.last = (0, 0)
             self.rows.append({"i": i, "t": t, "dup": False, "dx": 0, "dy": 0, "mx": None, "my": None})
             return
-        sx, sy, (ex, e2x), (ey, e2y) = measure_pair(self.ref, roi, w, h, self.rng)
-        oky, my = confident(ey, e2y, self.min_margin)
-        okx, mx = confident(ex, e2x, self.min_margin)
+        sx, sy, (ex, e2x, a2x), (ey, e2y, a2y) = measure_pair(self.ref, roi, w, h, self.rng)
+        oky, my = confident(ey, e2y, self.min_margin, a2y)
+        okx, mx = confident(ex, e2x, self.min_margin, a2x)
         if not (oky and okx):
             raise Refusal(3, "ambiguous match at frame %d (t=%s): dy=%d margin %.3f, dx=%d margin %.3f (min %.3f, %d%% of "
                              "second)" % (i, t, sy, my, sx, mx, self.min_margin, int(REL_MARGIN * 100)))
@@ -480,6 +491,14 @@ def self_test():
         failures.append("periodic not refused")
     except Refusal as e:
         check("periodic exit 3", e.code == 3)
+    # 9b. a half-pixel blend (the frame between offsets 0 and 1, as a resampled picture) ties two adjacent shifts: refused
+    a, b = frame(0, 0), frame(0, 1)
+    blend = bytes((x + y + 1) // 2 for x, y in zip(a, b))
+    try:
+        analyse([a, blend], [0.0, 0.1], W, rect)
+        failures.append("adjacent tie (half-pixel blend) not refused")
+    except Refusal as e:
+        check("adjacent tie exit 3", e.code == 3)
     # 9. both axes at once
     r = run([(0, 0), (2, -1), (0, 0)])
     check("both axes", len(r["pops"]) == 1 and r["pops"][0]["peak_dx"] == 2 and r["pops"][0]["peak_dy"] == -1)

@@ -14,7 +14,7 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T8 (see git log) — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
 - [x] T9 (see git log) — Docs, contract-change listing, status, full gates
 - [x] F1 — QA round 1 (Codex blocker 1): the bias only on CLAMPED odd axes, never on a free one
-- [ ] F2 — QA round 1 (Codex blocker 2): shake_measure.py refuses a tie between adjacent shifts; evidence re-checked
+- [x] F2 — QA round 1 (Codex blocker 2): shake_measure.py refuses a tie between adjacent shifts; evidence re-checked
 - [ ] F3 — AFTER re-captured on the F1 code (fullscreen movie, screen recording, house, odd width)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -242,8 +242,12 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 ### F2 — QA round 1, Codex blocker 2: adjacent ties refused
 - **Fix:** `match()` also returns the best neighbouring error; `confident()` refuses when the best shift does not beat a
   neighbour by 10 % of its error (ADJ_REL). Self-test 9b: a half-pixel blend is refused (fails with the check disabled).
-- **Re-check:** every committed report re-run with the new tool and the same arguments, compared line by line.
-- **Status:** todo
+- **Re-check:** every committed report re-run with the new tool and the same arguments, compared line by line
+  (scratch `qa1/recheck.py`, output `qa1/recheck-f2.out`): 25 of 26 identical, no refusal. `owner-clip2.txt` differed only
+  in the x-margin column of its pop frames (same dx/dy, events, pops, summary); the pre-F2 tool (93763dc) gives the same
+  output as the new one, so the committed report predates the T3 decode change, not F2. Refreshed with the current output.
+  Self-test OK; with the adjacent check disabled it fails on 9b (teeth).
+- **Status:** done
 
 ### F3 — AFTER re-captured on the F1 code
 - **Goal:** the AFTER evidence was captured with the constant bias; re-run the fullscreen south walk (movie and screen
