@@ -62,7 +62,7 @@ var db: Object = null
 var sequences_path: String = HomeSequences.DATA_PATH
 ## Test switch: every step answers DONE at once (no walking). Default false: production uses the real driver.
 var fixture_instant: bool = false
-## An explicit TEST switch too (default 1.0, production never sets it): multiplies the sequence clock only (waits, the cap). The real driver still moves
+## An explicit TEST switch too (default 1.0, production never sets it): multiplies the sequence clock only (the waits; the cap is scaled with it, so it stays the same real time). The real driver still moves
 ## the actors on real steps and plays its real motions, so a test can run the production sequences without sitting through their waits.
 var tick_scale: float = 1.0
 ## A Callable(ctx: Dictionary) -> driver object, replacing the real driver (tests). Invalid = HomeDriver.
@@ -237,7 +237,7 @@ func _start_run(seq_id: String) -> void:
 	_props.bind(_world())
 	_ctx["snapshot"] = _props.snapshot()
 	_driver = _make_driver()
-	_seq = HomeSequence.new(variant.get("steps", []), _driver, _seqs.get_cap_s())
+	_seq = HomeSequence.new(variant.get("steps", []), _driver, _seqs.get_cap_s() * maxf(tick_scale, 1.0))  # the cap stays in real seconds when a test speeds the clock up
 	_started_count += 1
 	_commit_waits = 0
 	set_process(true)

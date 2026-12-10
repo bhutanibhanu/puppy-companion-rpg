@@ -257,6 +257,9 @@ func walk_to(target: Vector2i) -> bool:
 	var world: Node = router.get_world()
 	var grid: Object = world.call("get_grid")
 	var avoid: Array[Vector2i] = DogController.door_cells(world)
+	var dog: DogController = puppy()
+	if is_instance_valid(dog) and dog.is_held() and dog.get_mover().cell != target:
+		avoid.append(dog.get_mover().cell)  # a held puppy does not swap places: the walk goes around it, as a player would
 	var path: Array[Vector2i] = GridPath.find_path(grid, player_cell(), target, avoid)
 	for cell: Vector2i in path:
 		var step: Vector2i = cell - player_cell()

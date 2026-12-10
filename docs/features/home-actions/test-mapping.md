@@ -55,6 +55,8 @@ Nothing is deleted without a row. A test that proves production behaviour throug
 | New (not pinned): `tests/opening/test_home_guidance.gd` (pure lines and the node in a MENU game; 6 tests). `scripts/menus/opening_flow.gd` installs `HomeGuide`; no existing test touches it. The door-hint, interact-cue and gate tests are unchanged and green. | | | added by T10 |
 | `tests/npc/test_mrs_wilson_dialogue.gd::NARRATION` (the six temperament lines the puppy's petting outcome shows) | The old lines: sniffs her hand, leans in, wiggles and nudges, steps back, shrinks back, skips behind you. | The lines now name the emote the scene draws (`?`, `<3`, `!`, `...`) and say it stays by the player: the puppy does not move in that scene (audit in `docs/lanes/opening.md`). Every rule, outcome, tag, reward, memory and cooldown assertion in `tests/npc/` and `tests/encounter/` is untouched. | **adapted** (strings only) |
 | New (not pinned): `tests/opening/test_home_outdoor_readability.gd` (4 tests): sha256 pins of the seven untouched outdoor data files, the dialogue file equal to a copy from before the edit except the eight lines (`tests/fixtures/opening/mrs_wilson_dialogue_before.json`), each line names its emote and no undrawn action | | | added by T11 |
+| `tests/opening/opening_env.gd::walk_to` (shared helper) | Plans a path around door cells only. | Also around a HELD puppy (it does not swap places); no test asserted the helper. | helper only |
+| New (not pinned): `tests/opening/test_home_prep_flow.gd` (production path, 3 tests) | | | added by T12 |
 | New (not pinned): `tests/opening/test_home_first_meeting.gd` (real driver, production data; 5 tests) | | | added by T7 |
 
 ## Known set still to be scanned (design §6), filled in by the task that touches each

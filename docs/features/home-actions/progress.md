@@ -17,7 +17,7 @@ committed once verified._
 - [x] T9 (see git log) — Rest: walk to the bed, turn, lie down
 - [x] T10 (see git log) — Preparation guidance (unordered checklist)
 - [x] T11 (see git log) — Outdoor social readability: audit first, then narrow narration/timing changes
-- [ ] T12 — End-to-end through the real keyboard path, captures and evidence
+- [x] T12 (see git log) — End-to-end through the real keyboard path, captures and evidence
 - [ ] T13 — Docs, contract list, published facts, full gates, handoff
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
@@ -256,6 +256,9 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Captures at normal pace of every sequence and choice, a second New Game, contact sheets, `frame_check` OK, the frames inspected and listed with the beat each shows (approach, hesitation, retreat, contact,
     bowl full then empty, hook empty, preview, ball in flight, lying down). Anything not clearly shown is reported, not claimed.
 - **Tests/evidence:** the file and `evidence/README.md` with paths and checks.
+- **Outcome:** `test_home_prep_flow.gd` (production path, three orders, real keys, real driver, real steps; the sequence clock runs 4x and the cap is scaled with it so it stays 8 real seconds).
+  Fixes found on the way: `opening_env.walk_to` goes around a held puppy (a held puppy does not swap places); the door cell is not turned toward at the end (a ready door opens). Second New Game
+  captured. `evidence/README.md` lists every sheet, the beat it shows and what is NOT clearly shown.
 
 ### T13 — Docs, contract list, published facts, full gates, handoff
 - **Depends on:** all. **Files:** `docs/lanes/opening.md` (notes, **Contract changes**, the published facts and their meaning, sequences, lifecycle table, QUICK path), `docs/DECISIONS.md` (D-210..
