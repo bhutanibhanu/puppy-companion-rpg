@@ -81,6 +81,14 @@ changed by art. A chained step (a held key, a trail step within 0.05 s) continue
 cycle. A step that a controller starts inside `step_finished` also keeps the walk: the
 Visual stops only when the mover is no longer moving.
 
+**Phase lock (art-quality T7, D-201):** a chained step restarts the frame clock at its half
+of the cycle: the first step of a walk shows frame 0 at its start, the next frame
+`frames / 2`, then 0 again, and so on. Measured in the running game, a chained 0.15 s step
+lasts 10 frames of 1/60 s (the next step starts one frame after the last finishes), so an
+unlocked cycle drifted about one frame every two steps (step-start frames 0, 4, 0, 5, 1, 6, 2
+for the 8-frame walk). With the lock each contact frame lands on a step start; the last frame
+of a step may show one rendered frame longer.
+
 Non-walk poses use `frame_times[pose]`. That is either one number of seconds per frame,
 or one positive number per frame (for example an idle that holds its rest frame and
 blinks briefly). A malformed value falls back to 0.2 s per frame with one warning.

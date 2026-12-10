@@ -11,7 +11,7 @@ cap = sys.argv[1]
 prefix = sys.argv[2] if len(sys.argv) > 2 else ''
 recs = [json.loads(l) for l in open(os.path.join(cap, 'log.jsonl'))]
 fps = 60.0
-for actor in ('player', 'puppy'):
+for actor in ('player', 'puppy', 'cooper'):
     print(f'== {actor}')
     seg = None
     last_cell = None

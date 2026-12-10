@@ -6,7 +6,12 @@
 ##                                         frame shows `2 * step_time / walk_frame_count` seconds, where `step_time` is
 ##                                         read from that mover at that moment (so a slower mover has a slower cycle:
 ##                                         Emma's 0.30 s steps, npc-m2). A 4-frame walk keeps the old `step_time / 2`
-##                                         exactly; a 6-frame dog walk is `step_time / 3`; an 8-frame walk `step_time / 4`;
+##                                         exactly; a 6-frame dog walk is `step_time / 3`; an 8-frame walk `step_time / 4`.
+##                                         The cycle is PHASE-LOCKED to the steps (art-quality T7, D-201): the first step of
+##                                         a walk starts at frame 0, every chained step at frame (k % 2) * frames / 2 with a
+##                                         fresh frame clock, so a foot contact lands on each step start even when the mover
+##                                         leaves a frame between steps (a real chained step lasts about 10 frames of 1/60 s
+##                                         for a 0.15 s `step_time`, and an unlocked cycle drifted a frame every two steps);
 ##  - `GridMover.step_finished`         -> the idle pose, unless the next step has already started (a listener
 ##                                         connected before this node, such as a controller that rebinds after a scene
 ##                                         change, may start it inside the same signal; `is_moving()` is then true and
@@ -78,8 +83,7 @@ var _walking: bool = false
 var _walk_frame_s: float = 0.075
 var _step_left: float = 0.0  # time left before the step is assumed finished (see STEP_SLACK_S)
 var _since_finish: float = INF
-var _resume_col: int = 0  # where the last walk stopped, for a chained step
-var _resume_clock: float = 0.0
+var _step_index: int = 0  # steps since the walk began (a chained step after a stop within CHAIN_GRACE_S counts on)
 var _forced_pose: String = ""  # a pose set by set_pose() that holds until the next step or clear_pose()
 var _warned_holds: Dictionary = {}  # pose -> true once a malformed hold was reported
 
@@ -348,13 +352,26 @@ func _start_walk() -> void:
 	var chained: bool = _since_finish <= CHAIN_GRACE_S
 	_since_finish = INF
 	if _walking:
-		return  # a step that starts while one runs (a swap) keeps the cycle
+		# a step that starts while one runs (a swap, or a controller that started it inside step_finished) is the
+		# next step of the same walk
+		_step_index += 1
+		_lock_phase()
+		return
 	_walking = true
 	_show_pose(POSE_WALK)
 	if chained:
-		_col = mini(_resume_col, maxi(_frame_count() - 1, 0))
-		_clock = _resume_clock
-		_apply()
+		_step_index += 1
+		_lock_phase()
+	else:
+		_step_index = 0
+
+
+## The walk frame for the current step: the first frame of the cycle's half that this step owns, with a fresh clock.
+func _lock_phase() -> void:
+	var count: int = _frame_count()
+	_col = floori(float((_step_index % STEPS_PER_CYCLE) * count) / float(STEPS_PER_CYCLE)) if count > 0 else 0
+	_clock = 0.0
+	_apply()
 
 
 func _stop_walk() -> void:
@@ -362,8 +379,6 @@ func _stop_walk() -> void:
 		return
 	_walking = false
 	_since_finish = 0.0
-	_resume_col = _col
-	_resume_clock = _clock
 	_show_pose(_forced_pose if not _forced_pose.is_empty() else POSE_IDLE)
 
 

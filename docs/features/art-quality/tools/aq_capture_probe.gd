@@ -4,7 +4,9 @@
 ##
 ##   heavy-lease.sh art-quality:cap -- perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --path . \
 ##     -s docs/features/art-quality/tools/aq_capture_probe.gd --write-movie <out>/f.png --fixed-fps 60 --quit-after 9000 \
-##     -- --aq-out=<out>
+##     -- --aq-out=<out> [--aq-rights=N]
+##
+## --aq-rights=N: how many Right presses on the puppy screen's breed row (0 Retriever, 1 Corgi, 2 Beagle, the default).
 ##
 ## Path: the probe calls change_scene_to_file(main.tscn), so Main is the current scene and starts in MENU mode (the title).
 ## Then: New Game -> character screen (male_light, default colours; held so the preview's idle animates) -> puppy screen
@@ -16,7 +18,7 @@
 ##
 ## Output (<out> from --aq-out): f########.png frames (movie mode), log.jsonl (one JSON object per frame: phase, segment label,
 ## scene, viewport/stretch/zoom, the player's and puppy's cell, facing, Visual pose/row/col, screen-space sprite origins and
-## whether they are whole pixels, the layer sprites' texture filters), preview.jsonl (the creation preview's picture extents
+## whether they are whole pixels, the layer sprites' texture filters; the NPC dog Cooper as "cooper" when present), preview.jsonl (the creation preview's picture extents
 ## against its laid-out content rect, every frame while a creation screen is up) and events.txt (phase changes, timings).
 ## Nothing is preloaded at the top (autoloads are not registered yet when -s scripts compile).
 extends SceneTree
@@ -40,12 +42,15 @@ var _events: FileAccess = null
 var _held: String = ""
 var _taps: Array = []  # [frame, kind, value]
 var _stage: int = 0
+var _rights: int = 2
 
 
 func _initialize() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--aq-out="):
 			_out = a.substr(9)
+		elif a.begins_with("--aq-rights="):
+			_rights = clampi(int(a.substr(12)), 0, 2)
 	if _out.is_empty():
 		push_error("aq_capture_probe: pass -- --aq-out=<dir>")
 		quit(2)
@@ -146,13 +151,22 @@ func _find_script(from: Node, suffix: String) -> Node:
 
 
 func _puppy() -> Node2D:
+	return _dog(false)
+
+
+## The NPC dog (Cooper) in the current world, or null (logged as "cooper" so his walk cadence can be checked, R9c 4).
+func _npc_dog() -> Node2D:
+	return _dog(true)
+
+
+func _dog(npc: bool) -> Node2D:
 	var world: Node = _router().call("get_world") if _router() != null else null
 	if world == null:
 		return null
 	var actors: Node = world.get_node_or_null("Actors")
 	for c: Node in (actors.get_children() if actors != null else []):
 		var s: Script = c.get_script() as Script
-		if s != null and s.resource_path.ends_with("dog_controller.gd") and not bool(c.get("npc_mode")):
+		if s != null and s.resource_path.ends_with("dog_controller.gd") and bool(c.get("npc_mode")) == npc:
 			return c as Node2D
 	return null
 
@@ -285,7 +299,8 @@ func _process(_delta: float) -> bool:
 			if _stage == 1:
 				_wait = 30
 			elif _stage <= 3:
-				_tap_key(KEY_RIGHT)  # retriever -> corgi -> beagle
+				if _stage - 1 <= _rights:
+					_tap_key(KEY_RIGHT)  # retriever -> corgi -> beagle
 				_wait = 20
 			elif _stage == 4:
 				_wait = 120  # the Beagle preview idles for 2 s
@@ -435,6 +450,9 @@ func _log_frame() -> void:
 	var d: Node2D = _puppy() if r != null else null
 	if d != null and d.is_inside_tree():
 		rec["puppy"] = _actor_rec(d, canvas)
+	var npc_dog: Node2D = _npc_dog() if r != null else null
+	if npc_dog != null and npc_dog.is_inside_tree():
+		rec["cooper"] = _actor_rec(npc_dog, canvas)
 	_log.store_line(JSON.stringify(rec))
 	_log_preview()
 

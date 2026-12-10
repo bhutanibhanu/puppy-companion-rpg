@@ -498,3 +498,37 @@ func test_a_step_started_by_an_earlier_listener_inside_step_finished_keeps_the_w
 	mover.step_finished.disconnect(controller)
 	mover.release()
 	actor.free()
+
+
+func test_the_walk_cycle_is_phase_locked_to_each_step_start_when_real_steps_run_long() -> void:
+	# Measured in the running game (art-quality T7): a chained 0.15 s step lasts 10 frames of 1/60 s, because the next
+	# step starts one frame after the last finishes. Unlocked, an 8-frame cycle drifted (step-start frames 0, 4, 0, 5, 1,
+	# 6, 2). Locked, every even step starts at frame 0 and every odd step at frame 4, at 60 fps or at any frame rate.
+	var actor: Node2D = _actor_n(8, 4)
+	var visual: Visual = _visual(actor)
+	var at_start: Array[int] = []
+	for step in 8:
+		_begin_step(actor)
+		at_start.append(visual.get_col())
+		for i in 10:  # the step runs 10 frames, then finishes and the held key starts the next one at once
+			visual.advance(1.0 / 60.0)
+		_end_step(actor)
+	assert_eq(at_start, [0, 4, 0, 4, 0, 4, 0, 4] as Array[int], "a contact frame at every step start")
+	actor.free()
+
+
+func test_a_step_started_inside_step_finished_also_locks_the_phase() -> void:
+	# The order after a scene change (T1): the controller starts the next step inside step_finished, before this
+	# Visual's own handler, so step_started arrives while the walk still runs.
+	var actor: Node2D = _actor_n(6, 8)
+	var visual: Visual = _visual(actor)
+	var mover: GridMover = _mover(actor)
+	_begin_step(actor)
+	visual.advance(0.21)  # a long step: the unlocked cycle would be at frame 4 already
+	mover.step_started.emit(Vector2i.ZERO, R)  # the next step, started first
+	assert_eq(visual.get_col(), 3, "the second step of a 6-frame cycle starts at frame 3")
+	assert_eq(visual.get_pose(), "walk")
+	visual.advance(0.21)
+	mover.step_started.emit(Vector2i.ZERO, R)
+	assert_eq(visual.get_col(), 0, "the third step starts the cycle again")
+	actor.free()

@@ -100,3 +100,15 @@ come from the same pipeline. The before capture shows it too: `captures/before/s
 with the face on the left. The sample `male_light` now has the right row facing right and the left row as its mirror
 (`tests/art/test_sprite_standard.gd` checks the eye side). The other presets and the NPCs keep the swap until
 Phase B, which applies the same rule.
+
+## 6. Found while capturing the sample (T7): the walk cycle drifted against the steps — **confirmed, fixed**
+
+The T7 "after" log (`captures/after/log.jsonl.gz`, `tools/cadence.py`) showed the walk frame at each step start running
+0, 4, 0, 5, 1, 6, 2 for the 8-frame player walk and 0, 3, 0, 4, 1 for the 6-frame dog walk, instead of 0, 4, 0, 4 and
+0, 3, 0, 3. Cause (the same log): a chained 0.15 s step lasts 10 rendered frames at 60 fps (cell changes every 10 frames),
+because the next step starts one frame after the last finishes; the T4 cycle was timed from `step_time` only, so it ran
+ahead by about one frame every two steps and the foot contacts slid off the step starts. Fix (`visual.gd`, D-201 "phase
+lock"): every chained step restarts the frame clock at its half of the cycle. Tests: `tests/art/test_visual.gd`
+`test_the_walk_cycle_is_phase_locked_to_each_step_start_when_real_steps_run_long` and
+`test_a_step_started_inside_step_finished_also_locks_the_phase` (both fail on the T4 code). The final "after" captures
+are taken with the lock.
