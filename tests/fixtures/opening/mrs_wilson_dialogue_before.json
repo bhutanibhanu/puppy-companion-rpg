@@ -1,0 +1,80 @@
+{
+	"_provisional": true,
+	"_note": "Mrs. Wilson's conversation (npc-m4 T5, design §5; dialogue id npc.mrs_wilson, the id her data names; spec 03 §9). PROVISIONAL handcrafted wording for the owner and design team to review (spec 01 §8). Loaded by NpcMemoryWiring with the `npc` condition, the `npc_event` effect and (npc-m4) the `npc_petting` effect registered. Exactly one `variant` condition is true for her at a time (npc-m2 select_variant), so the variants do not rank one another, except that the catch-all outcome entry stays after the specific ones. The first meeting is the default start. Each choice has ONE effect, npc_petting: it records the scene once (event mrs_wilson_petting) and gives the one small reward only when that record is new, so no line here can pay twice, and every repeat line has no effect at all. Esc at the question is 'no answer yet' (nothing recorded; the next talk asks again, A-102). The next node after a choice is picked from the RECORDED outcome (tone positive = the puppy enjoyed it, outcome puppy_avoided_petting, or declined_politely), and the puppy's narration line from its temperament: style only, never success (spec 08). Tone rules (specs 02, 03): no numbers, ratings or safety labels; nothing blames the player or the puppy; declining and a puppy that holds back are reasonable choices. No {puppy} or {player} token and no learned name: she never asks for one, so no learned_* tag exists.",
+	"dialogues": [
+		{
+			"id": "npc.mrs_wilson",
+			"start": "ask",
+			"variants": [
+				{"if": {"npc": "mrs_wilson", "variant": "outcome", "tone": "positive"}, "start": "repeat_enjoyed"},
+				{"if": {"npc": "mrs_wilson", "variant": "outcome", "outcome": "puppy_avoided_petting"}, "start": "repeat_avoided"},
+				{"if": {"npc": "mrs_wilson", "variant": "outcome", "outcome": "declined_politely"}, "start": "repeat_declined"},
+				{"if": {"npc": "mrs_wilson", "variant": "outcome"}, "start": "repeat_declined"},
+				{"if": {"npc": "mrs_wilson", "variant": "met"}, "start": "ask_again"}
+			],
+			"nodes": {
+				"ask": {"speaker": "Mrs. Wilson", "text": "Oh, aren't you precious! May I pet your puppy?",
+					"choices": [
+						{"text": "Sure. Please go slowly.", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "approach_slowly"}}], "next": "after_choice"},
+						{"text": "Could you let it sniff your hand first?", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "sniff_first"}}], "next": "after_choice"},
+						{"text": "Sorry, not today. It's still settling in.", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "decline"}}], "next": "reply_declined"}
+					],
+					"cancel_next": "not_now"},
+				"ask_again": {"speaker": "Mrs. Wilson", "text": "Oh, hello again! May I pet your puppy now?",
+					"choices": [
+						{"text": "Sure. Please go slowly.", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "approach_slowly"}}], "next": "after_choice"},
+						{"text": "Could you let it sniff your hand first?", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "sniff_first"}}], "next": "after_choice"},
+						{"text": "Sorry, not today. It's still settling in.", "effects": [{"npc_petting": {"npc": "mrs_wilson", "choice": "decline"}}], "next": "reply_declined"}
+					],
+					"cancel_next": "not_now"},
+				"not_now": {"speaker": "Mrs. Wilson", "text": "Oh, of course. Another time, perhaps!"},
+
+				"after_choice": {"next": [
+					{"to": "enjoy_curious", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "tone": "positive"}, {"temperament": "curious"}]}},
+					{"to": "enjoy_cautious", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "tone": "positive"}, {"temperament": "cautious"}]}},
+					{"to": "enjoy_playful", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "tone": "positive"}, {"temperament": "playful"}]}},
+					{"to": "enjoy_default", "if": {"npc": "mrs_wilson", "variant": "outcome", "tone": "positive"}},
+					{"to": "avoid_curious", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "outcome": "puppy_avoided_petting"}, {"temperament": "curious"}]}},
+					{"to": "avoid_cautious", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "outcome": "puppy_avoided_petting"}, {"temperament": "cautious"}]}},
+					{"to": "avoid_playful", "if": {"all": [{"npc": "mrs_wilson", "variant": "outcome", "outcome": "puppy_avoided_petting"}, {"temperament": "playful"}]}},
+					{"to": "avoid_default", "if": {"npc": "mrs_wilson", "variant": "outcome", "outcome": "puppy_avoided_petting"}},
+					{"to": "reply_declined"}
+				]},
+
+				"enjoy_curious": {"text": "Your puppy sniffs her hand all over, then leans in for a scratch behind the ears.", "next": "reply_by_outcome"},
+				"enjoy_cautious": {"text": "Your puppy watches her for a moment, then slowly leans in and lets her pet it.", "next": "reply_by_outcome"},
+				"enjoy_playful": {"text": "Your puppy wiggles up to her, tail wagging, and nudges her hand for more.", "next": "reply_by_outcome"},
+				"enjoy_default": {"text": "Your puppy sniffs her hand, then leans in and lets her pet it.", "next": "reply_by_outcome"},
+				"avoid_curious": {"text": "Your puppy sniffs the air, then steps back and stays close to you instead.", "next": "reply_avoided"},
+				"avoid_cautious": {"text": "Your puppy shrinks back against your leg. It would rather not be touched right now.", "next": "reply_avoided"},
+				"avoid_playful": {"text": "Your puppy skips behind you, too unsure today to say hello up close.", "next": "reply_avoided"},
+				"avoid_default": {"text": "Your puppy steps back and stays close to you. It would rather not be touched right now.", "next": "reply_avoided"},
+
+				"reply_by_outcome": {"next": [
+					{"to": "reply_sniff", "if": {"npc": "mrs_wilson", "variant": "outcome", "outcome": "petted_after_sniff"}},
+					{"to": "reply_slowly"}
+				]},
+				"reply_slowly": {"speaker": "Mrs. Wilson", "text": [
+					"Oh, what soft ears! Thank you for letting me go slowly.",
+					"What a sweet little one."
+				]},
+				"reply_sniff": {"speaker": "Mrs. Wilson", "text": [
+					"Oh, how lovely! Thank you for letting it say hello first.",
+					"What a sweet little one."
+				]},
+				"reply_avoided": {"speaker": "Mrs. Wilson", "text": [
+					"That's quite all right. Some little ones like to take their time.",
+					"I'll just wave from here."
+				]},
+				"reply_declined": {"speaker": "Mrs. Wilson", "text": [
+					"Quite right. Little ones should get to decide.",
+					"Enjoy your walk, you two!"
+				]},
+
+				"repeat_enjoyed": {"speaker": "Mrs. Wilson", "text": "Hello again, you two! Thank you for letting me say hello earlier. Such soft ears!"},
+				"repeat_avoided": {"speaker": "Mrs. Wilson", "text": "Hello again! I'll just wave from here. Some little ones like to take their time."},
+				"repeat_declined": {"speaker": "Mrs. Wilson", "text": "Hello again, you two! Enjoy your walk."}
+			}
+		}
+	]
+}

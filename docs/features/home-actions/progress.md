@@ -16,7 +16,7 @@ committed once verified._
 - [x] T8 (see git log) — Toy play: ball roll and chase, tug with the bone
 - [x] T9 (see git log) — Rest: walk to the bed, turn, lie down
 - [x] T10 (see git log) — Preparation guidance (unordered checklist)
-- [ ] T11 — Outdoor social readability: audit first, then narrow narration/timing changes
+- [x] T11 (see git log) — Outdoor social readability: audit first, then narrow narration/timing changes
 - [ ] T12 — End-to-end through the real keyboard path, captures and evidence
 - [ ] T13 — Docs, contract list, published facts, full gates, handoff
 
@@ -242,6 +242,10 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   **before any edit**. Any change is a string or a timing already in data; a test proves outcomes, effects, tags, rewards, memory, cooldowns, staging and success paths are byte-identical before and after; existing
   encounter and npc tests unchanged and green. A needed rule, staging or behaviour change: `END_STATE: NEEDS_DECISION` with the question in the status file. If already readable: close with a note and no code.
 - **Tests/evidence:** the audit; encounter/npc groups green.
+- **Outcome:** audit committed first (`docs/lanes/opening.md`, 2c52064): Emma/Cooper observation lines are pinned to the drawn cues by `encounter_observe.gd`, so they were already readable; Emma's
+  and Mrs. Wilson's spoken lines are speech. Mismatch found only in Mrs. Wilson's petting narration (eight temperament lines), which claimed sniffing, leaning, wiggling and stepping back although
+  the scene only calls `react(emote)`. Reworded those eight strings (`data/npcs/dialogue/mrs_wilson.json`); no rule, staging or timing change, no `NEEDS_DECISION`. Seven other outdoor data files are
+  pinned byte-identical by hash. Pinned old strings in `test_mrs_wilson_dialogue.gd` follow the new wording (mapping row).
 
 ### T12 — End-to-end through the real keyboard path, captures and evidence
 - **Depends on:** T5 to T10 (T11 if it changed code). **Files:** `tests/opening/test_home_prep_flow.gd`, `docs/features/home-actions/evidence/`.
