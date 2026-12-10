@@ -358,7 +358,7 @@ func test_every_closing_and_home_line_passes_the_linter() -> void:
 
 
 ## QA round 1: whatever combination of the three measured stats moved, the line keeps EVERY moved stat (a first-match rule must not
-## swallow a simultaneous change), and a stat that did not move is not named. Bond and energy stay out (bond alone is its own rule).
+## swallow a simultaneous change). Only the moved stats are asserted present (unmoved ones are not asserted absent). Bond and energy stay out (bond alone is its own rule).
 func test_every_combination_of_stress_confidence_and_social_changes_keeps_each_moved_stat() -> void:
 	var moves_for: Dictionary = {"up": 6.0, "down": -6.0}
 	var words: Dictionary = {

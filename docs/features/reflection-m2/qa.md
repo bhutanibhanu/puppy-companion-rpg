@@ -2,6 +2,12 @@
 
 Newest round on top. Both reviewers were told the lane is deliberately partial and T10 is out of scope.
 
+## Round 1 targeted verification (fix commit 5820014, each reviewer reading only its own fix diff)
+
+- Codex on the mixed-stress `changed` rules: **SHIP**, no blockers (non-blocking: a test comment overclaimed, fixed).
+- Sonnet verifier on the marker glyph fix: **SHIP**, no blockers (parsed the TTF cmap: "O", "o", space present; "●", "○" absent; the font-coverage test checks the real production font; no other non-ASCII glyph drawn by the card).
+- Verdict after round 1: SHIP (one fix round used of two).
+
 ## Round 1 (whole lane diff at 067880b), fixes in the next commit
 
 ### Codex (gpt-6-sol): NO_SHIP
