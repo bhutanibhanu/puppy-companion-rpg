@@ -35,7 +35,7 @@
 ##     1 to MAX_PAGE_LINES non-empty lines). True only while the card is open, on beat 1 and not yet paged, with valid pages;
 ##     otherwise false and the summary lines stay readable. It swaps beat 1's content in place in the same frame, pushes NO
 ##     lock (`day_end` stays pushed once by show()), emits NO `beat_changed` (get_beat() is 1 on every page, 2 on Thanks) and
-##     emits `page_changed(0, count)`. Each page shows its title, its lines, a dots marker ("● ○ ○", never digits; hidden for
+##     emits `page_changed(0, count)`. Each page shows its title, its lines, a dots marker ("O o o", never digits; hidden for
 ##     one page) and one entry "Continue"; the last page's Continue gives Thanks.
 ##   Reveal: line n of a page fades in from n * REVEAL_STEP over REVEAL_FADE seconds (options reveal_step / reveal_fade; a
 ##     reveal_step of 0 shows everything at once). The first activation during a reveal completes the page and does not
@@ -68,8 +68,9 @@ const REVEAL_STEP: float = 0.40
 const REVEAL_FADE: float = 0.20
 const DEBOUNCE_SECONDS: float = 0.15
 const THANKS_GUARD_SECONDS: float = 0.40
-const DOT_ON: String = "●"
-const DOT_OFF: String = "○"
+## The page marker uses glyphs the shipped UI font (monogram) contains; "●" and "○" are NOT in it (QA round 1: a Web build has no system fallback).
+const DOT_ON: String = "O"
+const DOT_OFF: String = "o"
 
 signal beat_changed(beat: int)
 signal closed

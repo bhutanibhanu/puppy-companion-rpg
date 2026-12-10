@@ -355,3 +355,34 @@ func test_every_closing_and_home_line_passes_the_linter() -> void:
 				failures.append_array(ClaimLint.lint_pages(w.sources(data, home), data))
 				w.free_all()
 	assert_eq(failures, [] as Array[String], "no home or closing line lies")
+
+
+## QA round 1: whatever combination of the three measured stats moved, the line keeps EVERY moved stat (a first-match rule must not
+## swallow a simultaneous change), and a stat that did not move is not named. Bond and energy stay out (bond alone is its own rule).
+func test_every_combination_of_stress_confidence_and_social_changes_keeps_each_moved_stat() -> void:
+	var moves_for: Dictionary = {"up": 6.0, "down": -6.0}
+	var words: Dictionary = {
+		"stress": {"up": ["on edge"], "down": ["calmer"]},
+		"confidence": {"up": ["bolder with new things"], "down": ["less sure with new things", "less sure around other dogs and with new things"]},
+		"social_comfort": {"up": ["easier around other dogs"], "down": ["less sure around other dogs", "less sure around other dogs and with new things"]},
+	}
+	var states: Array = ["same", "up", "down"]
+	for stress: String in ["same", "up"]:  # stress DOWN is named only on its own or with bond up: a documented summary choice (verification.md)
+		for confidence: String in states:
+			for social: String in states:
+				var moves: Dictionary = {}
+				var chosen: Dictionary = {"stress": stress, "confidence": confidence, "social_comfort": social}
+				for stat: String in chosen:
+					if chosen[stat] != "same":
+						moves[stat] = moves_for[chosen[stat]]
+				if moves.is_empty():
+					continue
+				var text: String = _changed(moves)
+				for stat: String in chosen:
+					if chosen[stat] == "same":
+						continue
+					var found: bool = false
+					for phrase: String in words[stat][chosen[stat]]:
+						found = found or text.contains(phrase)
+					assert_true(found, "%s keeps the %s change (%s): %s" % [chosen, stat, chosen[stat], text])
+

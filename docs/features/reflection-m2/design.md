@@ -2,7 +2,7 @@
 
 Plan alignment: mvp-plan @ 88919da · serves AC-10 (the reflection names what the player actually did; a peaceful or "leave" walk ends satisfyingly), AC-9 (the homecoming line stays the verified one) · beats 4, 5 (return home, reflect) · pending: none that blocks the build. Owner authority for this lane: `docs/specs/11-owner-polish-pass-2026-12-08.md` §5 (polish lane 5), approved at scope level (R8 condition 7) and revised after the plan review R9d (conditions 1 to 6, answered point by point in the status file). The home section's completed-action facts come from L4 `home-actions` and are a **closing gate** (§6).
 
-**Status:** PLAN_READY, revision 2 (R9d). Nothing is built. Branch `feat/reflection-m2`, worktree `../puppy-companion-rpg-reflection-m2`, from `main` at `16255dc`. Ids reserved for this lane: D-220..D-229, A-140..A-144, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
+**Status:** BUILT as a deliberately PARTIAL lane (T1 to T9 and T11; T10, the L4 completed-action facts, is deferred by the owner, 2026-12-09). Plan revision 2 (R9d), wording review R11a applied. Branch `feat/reflection-m2`, worktree `../puppy-companion-rpg-reflection-m2`, from `main` at `16255dc`. Ids reserved for this lane: D-220..D-229, A-140..A-144, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
 
 ## 1. Goal and hard rules
 
@@ -81,7 +81,7 @@ Rules inside each list are first-match, ordered so that **outcome precedence can
 | `CALM_OBSERVATION`, `ended_early`, no `greeted` | "You ended the meeting before {puppy} and {cooper} said hello." (with `approached_gradually`: "You began a slow hello, then ended the meeting before …"; with `watched_from_distance`: "You and {puppy} watched from a distance, then you ended the meeting …") | silent (or only the familiarity sentence when recorded) | none |
 | `CALM_OBSERVATION`, `walked_away`, no `greeted` | "You and {puppy} walked away from {emma_and_cooper}." (with `approached_gradually`: "You began a slow hello, then you and {puppy} walked away …") | silent (or only the familiarity sentence when recorded) | none |
 | `DECLINED`, `declined_politely` | "You (asked Emma about {cooper}, then) chose to give {puppy} some space from {cooper} for now." | "That is a fair choice: nothing was pushed." (no familiarity: none recorded) | "Another day, you could watch from a distance first with Q and see how {puppy} feels." |
-| `OVERWHELMED`, `pushed_past_discomfort`, no `recovered` | "You chose to continue the greeting after {puppy} showed signs of unease." (with `noticed_discomfort`: "You stepped in early when {puppy} looked uneasy, then later chose to continue …") | "It became too much for {puppy}." | "Next time, giving {puppy} room as soon as it looks uneasy can keep a meeting comfortable." |
+| `OVERWHELMED`, `pushed_past_discomfort`, no `recovered` | "You chose to continue the greeting after {puppy} showed signs of unease." | "It became too much for {puppy}." | "Next time, giving {puppy} room as soon as it looks uneasy can keep a meeting comfortable." |
 | `OVERWHELMED`, `pushed_past_discomfort`, `recovered` (by any action; also with `ended_early`) | same | "It became too much for {puppy} at one point, and you stepped in to help it recover." (+ "Later, {puppy} and {cooper} did say hello." only with `greeted`) | same |
 | encounter not completed (Esc, never started) | page skipped | page skipped | `still_out` names Emma and Cooper |
 
@@ -108,7 +108,7 @@ Rules inside each list are first-match, ordered so that **outcome precedence can
 
 ## 4. Presentation, reveal and input
 
-Pages as in §3.2; the title; a navigation marker of dots ("● ○ ○ ○", never digits); the lines. Lines are *logical*: one line may wrap to several rows at the card's 464-wide panel.
+Pages as in §3.2; the title; a navigation marker of dots ("O o o o", never digits; only glyphs the production font contains, test-checked); the lines. Lines are *logical*: one line may wrap to several rows at the card's 464-wide panel.
 
 **Reveal (exact).** Line *n* (from 0) starts fading in at *n* × 0.40 s and takes 0.20 s, so a page of 4 lines is complete after 1.40 s and a page of 2 after 0.60 s. A `reveal_seconds = 0` option (tests, and the default for a card without a tween) shows everything at once.
 

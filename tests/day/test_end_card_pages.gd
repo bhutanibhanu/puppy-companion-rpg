@@ -14,6 +14,7 @@
 extends "res://tests/test_case.gd"
 
 const EndCard := preload("res://scripts/day/end_card.gd")
+const MenuStyle := preload("res://scripts/menus/menu_style.gd")
 const DayData := preload("res://scripts/day/day_data.gd")
 const Env := preload("res://tests/opening/opening_env.gd")
 
@@ -224,11 +225,11 @@ func test_the_dots_marker_follows_the_page_and_is_never_digits() -> void:
 	card.set_pages(_pages(3), NO_REVEAL)
 	var dots: Label = card.get_dots_label()
 	assert_true(dots != null and dots.visible)
-	assert_eq(dots.text, "● ○ ○")
+	assert_eq(dots.text, "O o o")
 	_activate(card)
-	assert_eq(dots.text, "○ ● ○")
+	assert_eq(dots.text, "o O o")
 	_activate(card)
-	assert_eq(dots.text, "○ ○ ●")
+	assert_eq(dots.text, "o o O")
 	for c: String in "0123456789":
 		assert_false(dots.text.contains(c), "no digit")
 	_activate(card)
@@ -586,3 +587,14 @@ func _notification(what: int) -> void:
 		for node: Node in _extras:
 			if is_instance_valid(node):
 				node.free()
+
+
+## QA round 1: the page marker must be drawable by the PRODUCTION font itself (the Web build has no system font to fall back to).
+func test_the_page_marker_glyphs_exist_in_the_production_font() -> void:
+	var theme: Theme = MenuStyle.font_theme()
+	assert_true(theme != null and theme.default_font != null, "the production font theme loads")
+	if theme == null or theme.default_font == null:
+		return
+	for glyph: String in [EndCard.DOT_ON, EndCard.DOT_OFF, " "]:
+		for i: int in glyph.length():
+			assert_true(theme.default_font.has_char(glyph.unicode_at(i)), "the production font has the marker glyph U+%04X" % glyph.unicode_at(i))

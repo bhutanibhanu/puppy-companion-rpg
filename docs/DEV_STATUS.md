@@ -325,7 +325,7 @@ Design `docs/features/reflection-m2/design.md`, evidence `verification.md`, word
 - **The card is paged:** up to four content pages (Before the walk, Emma and Cooper, Along the way, Looking back; unvisited scenes are skipped, a quiet outing is two pages), then the existing Thanks beat. Dots mark the page, lines reveal one by one (0.40 s apart; the first Enter completes the reveal, the next advances), a 0.15 s debounce, and a 0.40 s guard before Back/Quit on Thanks. Esc does nothing.
 - **Truth:** every sentence comes from a recorded fact (the encounter outcome and tags, each NPC's own familiarity, the five home flags, the stats delta since the first exit). Observation alone never says "stayed calm" or "nothing was pushed"; confidence and dog-social comfort stay apart; no stat, temperament, number or reward is shown; Emma's dog is told apart from a puppy named Cooper.
 - **Partial:** home lines are choice level only ("chose to play with", "took the leash", the puppy "lay down beside its bed"). The puppy's actual response at home needs home-actions (L4) to publish completed-action facts (OQ-D144); T10 consumes them later.
-- **Tests:** 527 in `tests/day/` (the claim linter, golden files, the all-subset and name-hazard tests, five real-path outings through the real Main, the paged card and its hand-off); the group took 93 s of the 120 s alarm (OQ-D143).
+- **Tests:** 529 in `tests/day/` (the claim linter, golden files, the all-subset and name-hazard tests, five real-path outings through the real Main, the paged card and its hand-off); the group took 93 s of the 120 s alarm (OQ-D143).
 
 ## What works: camera-fix, the southern-edge shake (merged PR #22, 37a3805)
 

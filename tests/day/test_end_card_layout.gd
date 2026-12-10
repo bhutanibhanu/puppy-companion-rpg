@@ -19,7 +19,7 @@ const LAYER_SIZE: Vector2 = Vector2(480.0, 270.0)
 ## Room kept clear above and below the panel inside the 270-pixel layer.
 const MARGIN: float = 8.0
 const WIDE_NAME: String = "WWWWWWWWWWWW"
-const DOTS: String = "● ○ ○ ○"
+const DOTS: String = "O o o o"
 
 var _extras: Array[Node] = []
 

@@ -91,7 +91,7 @@ func _assert_pages_shape(shown: Array[Dictionary], label: String, name: String) 
 		last_index = int(page["index"])
 		assert_true(str(page["title"]) in TITLES, label + ": a known title: " + str(page["title"]))
 		assert_true(page["lines"].size() >= 1 and page["lines"].size() <= 4, label + ": one to four lines on " + str(page["title"]))
-		assert_eq(str(page["dots"]).count("●"), 1, label + ": the dots mark one page")
+		assert_eq(str(page["dots"]).count(EndCard.DOT_ON), 1, label + ": the dots mark one page")
 		for line: String in page["lines"]:
 			assert_true(line.strip_edges() != "", label + ": a non-empty line on " + str(page["title"]))
 			var lower: String = line.to_lower().replace(name.to_lower(), "")
