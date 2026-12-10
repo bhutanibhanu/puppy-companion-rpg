@@ -69,7 +69,9 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
 - **Tests:** `tests/art/test_visual.gd` (existing cadence tests kept for 4 frames; new: 6, 8 frames, per-frame holds, a chained step with
   8 frames), `test_npc_visual.gd` cadence tests still pass; groups 1–5 pass.
 
-### T5. Human sample: `male_light` to the standard — [ ]
+### T5. Human sample: `male_light` to the standard — [x] (D-202; humans.py; side views now face the way they walk, findings §5)
+- **Built:** groups 1–5 name-verified 2897/0 on the branch merged with main 37a3805 (camera-fix), boot smoke 0 ERROR. Doc image folders
+  `captures/`, `sample/`, `source/` carry an empty `.gdignore` (the day-flow precedent), so Godot generates no `.import` files for them.
 - **Do:** a committed generator (`docs/features/art-quality/tools/humans.py`) that reads the cyanowl CC0 source frames (the needed source
   files copied to `docs/features/art-quality/source/cyanowl/`, credited) and writes the five `player_male_light_*_{walk,idle}.png` layers:
   re-fit 34 → 32 px at the neck and shin, the 8-frame walk (down and up from the 8-frame cycles, sides from the smooth side strip, right =

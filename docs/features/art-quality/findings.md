@@ -88,3 +88,15 @@ engineering aid, R9c condition 1). Median ratio / share of edge pixels under 1.5
    the Visual and starts the next step inside `step_finished` (the real order after a scene change).
 4. Improve the source art (T5, T6): the outline matters most for the light presets, Emma and Mrs. Wilson; the re-fit, 8-frame walk,
    a real idle (breath and blink) and readable faces and back views matter for everyone.
+
+## 5. Found while building the sample (T5): the human side views face backwards — **confirmed**
+
+cyanowl's side figure faces right: the eye and the nose bump sit in the front half of the head, and in the smooth
+side strip the fists swing ahead on the right. The package fit took the four right-facing side frames as the "left"
+row and mirrored them into the "right" row. So in the shipped sheets a person walking left faces right, and the
+reverse. Measured on the eye pixels of each walk sheet's side rows (frame 0, top 16 rows). The left row's eye is in
+the right half (x 7–10 of 16) for `female_light`, Emma and Mrs. Wilson. The dark presets use other eye colours and
+come from the same pipeline. The before capture shows it too: `captures/before/strip_out_right_4x.png` walks right
+with the face on the left. The sample `male_light` now has the right row facing right and the left row as its mirror
+(`tests/art/test_sprite_standard.gd` checks the eye side). The other presets and the NPCs keep the swap until
+Phase B, which applies the same rule.

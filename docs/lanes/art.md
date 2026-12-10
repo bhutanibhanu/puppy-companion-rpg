@@ -785,6 +785,21 @@ the player controller's `step_finished` handler ran before the Visual's and star
 The Visual now stops the walk only when the mover is not moving. Tests: `tests/art/test_visual.gd` (8 new) and
 `test_dog_visual.gd` (the dog cadence at 0.30 s is now 0.10 s per frame). `docs/visual-direction.md` §3 updated.
 
+### T5 (2026-12-08): the human sample `male_light` (D-202)
+
+`docs/features/art-quality/tools/humans.py` regenerates all five `player_male_light_*` layers from the CC0 cyanowl
+sources in `docs/features/art-quality/source/cyanowl/`. Run it with `python3 -I docs/features/art-quality/tools/humans.py`,
+then do the import step. Walk 8 frames (128×128), idle 4 frames (64×128) with per-frame holds in `players.json`
+`frame_times` (`PlayerVisual.preset_frame_times`). There is a selective dark outline, a 34→32 fit at the neck and shin,
+and side rows that face the way they walk. Found while building it: every other human sheet has the side views
+swapped (findings §5; Phase B). The other presets, Emma and Mrs. Wilson are unchanged. Tests:
+`tests/art/test_sprite_standard.gd`, and `test_player_visual.gd` (sizes from each sheet; the composite reference in
+`tests/fixtures/art/`). Views: `docs/features/art-quality/sample/`.
+
+Doc images are not game assets: `docs/features/art-quality/{captures,sample,source}/` each hold an empty `.gdignore`
+(as `docs/features/day-flow/captures/` does), so Godot never imports them and no `.import` files are generated or
+committed there. The "commit every `.import`" rule covers the files the game loads. The exports already exclude `docs/*`.
+
 ### For home-actions (art-quality proposal, 2026-12-08)
 
 **Status: proposal, awaiting L4's agreement. The final sheet format is published after it** (R8 condition 5, R9c 6).
