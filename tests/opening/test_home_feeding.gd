@@ -291,17 +291,15 @@ func test_the_production_sequences_and_dialogues_agree_for_every_variant() -> vo
 	assert_eq(rec["result"], "house.food_bowl_ate")
 	assert_eq(rec["done_flag"], FED)
 	var first: Dictionary = db.get_dialogue("house.food_bowl_ate")["nodes"][db.get_dialogue("house.food_bowl_ate")["start"]]
-	var set_flags: Dictionary = {}
-	for effect: Dictionary in first.get("effects", []):
-		if effect.has("set_flag"):
-			set_flags[effect["set_flag"]] = effect.get("value", true)
-	assert_eq(set_flags.get(FED), true, "the result's first node sets the done flag")
+	assert_false(first.has("effects"), "the result's first node is text only (round 3): the effects live in the sequence data")
 	for temperament: String in ["default", "curious", "cautious", "playful"]:
 		var variant: Dictionary = seqs.variant_for("feed", temperament)
 		assert_eq(variant["facts"], {"home.fed.result": "ate"}, "%s: the facts it publishes" % temperament)
+		var effects: Array = seqs.effects_for("feed", variant)
+		assert_eq(effects[0], {"set_flag": FED}, "%s: the commit sets the done flag first" % temperament)
 		for fact: String in variant["facts"]:
-			assert_eq(set_flags.get(fact), variant["facts"][fact], "%s: %s is set by the result's first node" % [temperament, fact])
-	assert_eq(first["effects"].filter(func(e: Dictionary) -> bool: return e.has("stats"))[0]["stats"], {"energy": 10.0, "bond": 2.0})
+			assert_true({"set_flag": fact, "value": variant["facts"][fact]} in effects, "%s: %s is written by the commit" % [temperament, fact])
+		assert_eq(variant["stats"], {"energy": 10.0, "bond": 2.0}, "%s: the breakfast numbers" % temperament)
 
 
 func test_the_temperament_variants_differ_in_what_the_sprites_can_show() -> void:

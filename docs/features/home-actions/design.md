@@ -348,3 +348,13 @@ New art of any kind; an art-lane pose or prop request; the outdoor `kneel()` toa
    identity, all groups before each required commit, synchronized commands, `fixture_instant` explicit and default false; production MENU and QUICK tests must also
    prove the real driver ran. Test-mapping table preserves semantic assertions.
 7. The coordinator relays the fact meanings to reflection (kneel = legacy "stay still", `came_over_with_hop`). Art stays stopped: no pose requests, no art generation.
+
+## 12. Round 3 (owner-authorized, R10e): result effects bound to the run's game, lock ownership captured at pre-arm
+
+- **Result effects (supersedes the "result dialogue's first node applies the effects" wording of §3.1 and §11.2).** The completion effects (done flag, stat deltas, published facts) are authored in
+  `data/opening/home_actions.json` (`stats` per variant, plus the existing `done_flag` and `facts`; `HomeSequences.effects_for` builds the ordered list) and applied by `HomeActions._commit_effects` one at a time
+  through `DialogueRules`, checking the run's session, `GameState.puppy` and `flags` objects and the run id **before each effect**. The result dialogues in `house.json` and `puppy.json` are text only and are
+  shown only after every effect landed and was read back. Rollback stays run-scoped (captured objects only); a dead game gets no rollback, no remaining effect and no text. An interrupted same-session result
+  keeps what was committed. No dialogue-engine, `scripts/core/` or other unlisted seam is touched.
+- **Lock ownership.** `_on_dialogue_started` pushes `home_action` only when it is not already held and records the flags object of that game; `_release_lock` and the liveness checks pop or trust the lock only
+  while that game is current. Regressions in `tests/opening/test_home_actions_lifecycle.gd` use the reused `home_action` reason.

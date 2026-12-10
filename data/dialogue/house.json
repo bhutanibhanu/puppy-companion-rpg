@@ -49,26 +49,11 @@
 		},
 		{
 			"id": "house.food_bowl_ate",
-			"_note": "The RESULT of the breakfast action, played by HomeActions after the sequence was shown. Its first node holds every effect (the same flag and the same stat numbers as before, plus the published fact home.fed.result = ate), which the commit block reads back. The text says only what the sprites showed: the puppy walked to the bowl and ate until it was empty; the second line adds the shown difference of the temperament (curious: a stop with a question mark; cautious: a wait; playful: one hop).",
+			"_note": "The RESULT of the breakfast action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (the same flag and the same stat numbers as before, plus the published fact home.fed.result = ate) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the puppy walked to the bowl and ate until it was empty; the second line adds the shown difference of the temperament (curious: a stop with a question mark; cautious: a wait; playful: one hop).",
 			"start": "ate",
 			"nodes": {
 				"ate": {
 					"text": "{puppy} walks to the bowl and eats until it is empty.",
-					"effects": [
-						{
-							"set_flag": "day1.fed_puppy"
-						},
-						{
-							"stats": {
-								"energy": 10,
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.fed.result",
-							"value": "ate"
-						}
-					],
 					"next": [
 						{
 							"if": {
@@ -187,30 +172,11 @@
 		},
 		{
 			"id": "house.toy_tug_played",
-			"_note": "The RESULT of the tug action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = tug and home.toy.result = played), which the commit block reads back. The text says only what the sprites showed: the bone sprite and the puppy nudging back and forth and a hop at the end; no rope, no growl. The temperament line adds the shown difference only.",
+			"_note": "The RESULT of the tug action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = tug and home.toy.result = played) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the bone sprite and the puppy nudging back and forth and a hop at the end; no rope, no growl. The temperament line adds the shown difference only.",
 			"start": "played",
 			"nodes": {
 				"played": {
 					"text": "You and {puppy} pull on the bone toy for a while.",
-					"effects": [
-						{
-							"set_flag": "day1.played_with_puppy"
-						},
-						{
-							"stats": {
-								"bond": 3,
-								"energy": -8
-							}
-						},
-						{
-							"set_flag": "home.toy.choice",
-							"value": "tug"
-						},
-						{
-							"set_flag": "home.toy.result",
-							"value": "played"
-						}
-					],
 					"next": [
 						{
 							"if": {
@@ -248,31 +214,11 @@
 		},
 		{
 			"id": "house.toy_ball_played",
-			"_note": "The RESULT of the ball action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = ball and home.toy.result = played). The text says only what the sprites showed: the ball rolls, the puppy walks after it, the ball rolls back toward the player and the puppy follows it; no racing, pouncing or sniffing. The temperament line adds the shown difference only.",
+			"_note": "The RESULT of the ball action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = ball and home.toy.result = played). The text says only what the sprites showed: the ball rolls, the puppy walks after it, the ball rolls back toward the player and the puppy follows it; no racing, pouncing or sniffing. The temperament line adds the shown difference only.",
 			"start": "played",
 			"nodes": {
 				"played": {
 					"text": "{puppy} goes after the ball and brings it back toward you.",
-					"effects": [
-						{
-							"set_flag": "day1.played_with_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2,
-								"energy": -6,
-								"stress": -2
-							}
-						},
-						{
-							"set_flag": "home.toy.choice",
-							"value": "ball"
-						},
-						{
-							"set_flag": "home.toy.result",
-							"value": "played"
-						}
-					],
 					"next": [
 						{
 							"if": {
@@ -355,26 +301,11 @@
 		},
 		{
 			"id": "house.bed_rested",
-			"_note": "The RESULT of the rest action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.puppy_rested, the A-009 numbers, the fact home.rest.result = rested), which the commit block reads back. The text says only what the sprites showed: the puppy walked to the bed, turned on the spot, lay down with a sleepy mark and got up again (no circling three times, snoring or kicking the blanket). The temperament line adds the shown difference only.",
+			"_note": "The RESULT of the rest action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.puppy_rested, the A-009 numbers, the fact home.rest.result = rested) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the puppy walked to the bed, turned on the spot, lay down with a sleepy mark and got up again (no circling three times, snoring or kicking the blanket). The temperament line adds the shown difference only.",
 			"start": "rested",
 			"nodes": {
 				"rested": {
 					"text": "{puppy} turns around, lies down and falls asleep.",
-					"effects": [
-						{
-							"set_flag": "day1.puppy_rested"
-						},
-						{
-							"stats": {
-								"energy": 15,
-								"stress": -5
-							}
-						},
-						{
-							"set_flag": "home.rest.result",
-							"value": "rested"
-						}
-					],
 					"next": [
 						{
 							"if": {

@@ -7,6 +7,7 @@ const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
 const GameStateScript := preload("res://scripts/core/game_state.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const HomeCommit := preload("res://tests/opening/home_commit.gd")
 
 const HOUSE_PATH: String = "res://data/dialogue/house.json"
 const HOUSE_IDS: Array[String] = [
@@ -146,9 +147,12 @@ func test_bowl_fill_only_asks_and_the_result_sets_the_flag_and_stats() -> void:
 	assert_eq(_gain(before, _stats(gs)), {}, "the ask alone changes no stat")
 	_advance_lines(r)
 	assert_true(r.is_finished())
-	# The result, played after the shown sequence, holds the reward (same flag, same numbers as before).
+	# The result text, played after the shown sequence, is text only (round 3): the reward (same flag, same numbers as before) is applied by the commit block.
 	var r2 := DialogueRunner.new(_db(), gs)
 	assert_true(r2.start(BOWL_RESULT))
+	assert_eq(gs.get_flag(FED), null, "the result text writes nothing")
+	assert_eq(_gain(before, _stats(gs)), {}, "and changes no stat")
+	assert_true(HomeCommit.apply(gs, "feed"), "the commit block's effects")
 	assert_eq(gs.get_flag(FED), true)
 	assert_eq(gs.get_flag("home.fed.result"), "ate")
 	assert_eq(_gain(before, _stats(gs)), {"energy": 10.0, "bond": 2.0})
@@ -162,6 +166,8 @@ func test_bowl_result_on_fresh_stats_clamps_energy() -> void:
 	_walk(r, BOWL_ASK, 0)
 	assert_eq(gs.get_flag(FED), null, "asking alone does not feed")
 	_walk(r, BOWL_RESULT)
+	assert_eq(gs.get_flag(FED), null, "the result text writes nothing")
+	HomeCommit.apply(gs, "feed")
 	var after: Dictionary = _stats(gs)
 	assert_eq(gs.get_flag(FED), true)
 	assert_eq(after["bond"], before["bond"] + 2.0, "bond +2")
@@ -184,6 +190,7 @@ func test_bowl_second_run_takes_the_fed_variant() -> void:
 	var r := DialogueRunner.new(_db(), gs)
 	_walk(r, BOWL_ASK, 0)
 	_walk(r, BOWL_RESULT)
+	HomeCommit.apply(gs, "feed")
 	var before: Dictionary = _snapshot(gs)
 	var walk: Dictionary = _walk(r, BOWL_ASK, 0)
 	assert_eq(walk["trail"], PackedStringArray(["already_fed"]))
@@ -273,6 +280,9 @@ func test_toy_basket_asks_and_the_result_sets_the_flag_stats_and_facts() -> void
 		assert_eq(_gain(before, _stats(gs)), {}, "the ask alone changes no stat")
 		var result := DialogueRunner.new(_db(), gs)
 		assert_true(result.start(row[2]))
+		assert_eq(gs.get_flag(PLAYED), null, "the result text writes nothing")
+		assert_eq(_gain(before, _stats(gs)), {}, "and changes no stat")
+		assert_true(HomeCommit.apply(gs, row[1]), "the commit block's effects")
 		assert_eq(gs.get_flag(PLAYED), true)
 		assert_eq(_gain(before, _stats(gs)), row[3], "the A-009 numbers")
 		assert_eq(gs.get_flag("home.toy.choice"), row[4])
@@ -339,6 +349,8 @@ func test_bed_nap_asks_and_the_result_sets_the_flag_stats_and_fact() -> void:
 	walk = _walk(DialogueRunner.new(_db(), gs), BED_RESULT)
 	assert_eq(walk["trail"], PackedStringArray(["rested", "cautious"]))
 	assert_has(walk["text"], "turns around, lies down and falls asleep")
+	assert_eq(gs.get_flag(RESTED), null, "the result text writes nothing")
+	HomeCommit.apply(gs, "rest")
 	assert_eq(gs.get_flag(RESTED), true)
 	assert_eq(gs.get_flag("home.rest.result"), "rested")
 	assert_eq(_gain(before_stats, _stats(gs)), {"energy": 15.0, "stress": -5.0})
@@ -411,6 +423,16 @@ func test_door_hint_variants() -> void:
 
 
 # --- Generic guards ---
+
+## Round 3: every RESULT dialogue is text only. The completion effects (done flag, stat deltas, published facts) live in data/opening/home_actions.json and are
+## applied by HomeActions' commit block one at a time with the run's game checked before each, so no dialogue effect can reach a replaced game.
+func test_result_dialogues_are_text_only() -> void:
+	var db: DialogueDB = _db()
+	for id: String in ["house.food_bowl_ate", "house.leash_clipped", "house.toy_tug_played", "house.toy_ball_played", "house.bed_rested",
+			"puppy.first_meeting_kneel", "puppy.first_meeting_call", "puppy.first_meeting_space"]:
+		var nodes: Dictionary = db.get_dialogue(id)["nodes"]
+		for node_id: String in nodes:
+			assert_false((nodes[node_id] as Dictionary).has("effects"), "%s/%s has no effects (text only)" % [id, node_id])
 
 ## Every house dialogue, walked twice taking the first visible choice: the second run changes no
 ## puppy stat (rewarding paths are guarded by their day1.* flag variant).

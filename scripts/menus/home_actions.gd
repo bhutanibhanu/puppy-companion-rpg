@@ -31,6 +31,7 @@ const HomeProps := preload("res://scripts/menus/home_props.gd")
 const HomeDriver := preload("res://scripts/menus/home_driver.gd")
 const LeashCommit := preload("res://scripts/menus/leash_commit.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const DialogueRules := preload("res://scripts/dialogue/dialogue_rules.gd")
 
 const LOCK_ACTION: String = "home_action"
 const REQUEST_FLAG: String = "home.request"
@@ -62,8 +63,9 @@ var db: Object = null
 var sequences_path: String = HomeSequences.DATA_PATH
 ## Test switch: every step answers DONE at once (no walking). Default false: production uses the real driver.
 var fixture_instant: bool = false
-## An explicit TEST switch too (default 1.0, production never sets it): multiplies the sequence clock only (the waits; the cap is scaled with it, so it stays the same real time). The real driver still moves
-## the actors on real steps and plays its real motions, so a test can run the production sequences without sitting through their waits.
+## An explicit TEST switch too (default 1.0, production never sets it): multiplies the sequence clock (the waits, `HomeProps.tick` for the prop glide and nudges, and the driver's facing timing; the cap is scaled with it, so it stays the same real time).
+## The real driver still moves the actors on real grid steps, so a test can run the production sequences without sitting through their waits. Above 1.0 it is an accelerated integration
+## test, not a normal-pace outing.
 var tick_scale: float = 1.0
 ## A Callable(ctx: Dictionary) -> driver object, replacing the real driver (tests). Invalid = HomeDriver.
 var driver_factory: Callable = Callable()
@@ -78,6 +80,9 @@ var _run_id: int = 0
 var _session: int = 0
 var _armed_ask: String = ""
 var _lock_owned: bool = false
+## The game (its flags object, replaced by every `new_game()`) the pre-armed lock was pushed in: lock presence is not ownership, so a lock named `home_action` of another
+## game is never popped by this acquisition (round 3).
+var _lock_flags: Dictionary = {}
 var _ctx: Dictionary = {}
 var _seq: HomeSequence = null
 var _driver: Object = null
@@ -189,9 +194,11 @@ func _on_dialogue_started(id: String) -> void:
 	if _phase != IDLE or _seqs.ids_for_ask(id).is_empty():
 		return
 	_armed_ask = id
-	if not GameState.get_input_lock_reasons().has(LOCK_ACTION):
-		GameState.push_input_lock(LOCK_ACTION)
+	if GameState.get_input_lock_reasons().has(LOCK_ACTION):
+		return  # held by someone else: not this acquisition's, never popped here
+	GameState.push_input_lock(LOCK_ACTION)
 	_lock_owned = true
+	_lock_flags = GameState.flags
 
 
 func _on_dialogue_ended(id: String) -> void:
@@ -359,13 +366,16 @@ func _commit_preconditions() -> bool:
 	return not (typeof(done) == TYPE_BOOL and done)
 
 
-## Data-effect sequences: start the result dialogue un-awaited (its first node applies the flags, stats and facts on start), then read them
-## back. Returns false (everything this run changed rolled back, the text dismissed) when the proof fails.
+## Data-effect sequences (round 3): the completion effects (done flag, stat deltas, published facts: `HomeSequences.effects_for`) are applied HERE, one at a time,
+## through `DialogueRules`, and the run's game is checked BEFORE each one. A `new_game()` fired from inside an effect (the old puppy's `stat_changed`, say) therefore
+## receives none of the remaining effects, no rollback write and no result text; only after every effect landed and was read back is the (text-only) result dialogue
+## played. Returns false (everything this run changed rolled back) when the proof fails, true otherwise (a dead game is ended by the caller, writing nothing more).
 func _commit_effects() -> bool:
 	var rec: Dictionary = _ctx["rec"]
 	var variant: Dictionary = _ctx["variant"]
 	var puppy_state: PuppyState = _ctx["puppy_state"]
 	var flags: Dictionary = _ctx["flags"]
+	var effects: Array = _seqs.effects_for(str(_ctx["seq_id"]), variant)
 	var keys: Array[String] = [str(rec["done_flag"])]
 	for fact: Variant in (variant.get("facts", {}) as Dictionary):
 		keys.append(str(fact))
@@ -375,13 +385,19 @@ func _commit_effects() -> bool:
 	var before_stats: Dictionary = {}
 	for stat: String in PuppyState.STATS:
 		before_stats[stat] = puppy_state.get_stat(stat)
-	_play_result()
-	if not _session_alive():
-		return true  # new_game() ran inside the effects: the old game's state is gone, nothing to prove or undo (the caller ends it dead)
+	var rules := DialogueRules.new()
+	var run: int = _run_id
+	for effect: Variant in effects:
+		if not _session_alive() or run != _run_id or _phase != COMMITTING:
+			return true  # the game changed under an effect: none of the rest belongs to the new game, and nothing is rolled back into it
+		rules.apply(effect, GameState)
+	if not _session_alive() or run != _run_id or _phase != COMMITTING:
+		return true
 	var proved: bool = _is_true(flags.get(str(rec["done_flag"]), null))
 	for fact: Variant in (variant.get("facts", {}) as Dictionary):
 		proved = proved and flags.get(str(fact), null) == (variant["facts"] as Dictionary)[fact]
 	if proved:
+		_play_result()
 		return true
 	for key: String in keys:  # run-scoped rollback, on the captured objects only
 		if before_flags[key] == null:
@@ -392,7 +408,6 @@ func _commit_effects() -> bool:
 		var delta: float = puppy_state.get_stat(stat) - float(before_stats[stat])
 		if not is_zero_approx(delta):
 			puppy_state.set_stat(stat, puppy_state.get_stat(stat) - delta)
-	_dismiss_result()
 	return false
 
 
@@ -455,9 +470,12 @@ func _cleanup(outcome: String) -> void:
 	run_finished.emit(seq_id, outcome)
 
 
+## Pops the lock this acquisition pushed, and only while it is still that one: the same game (the flags object captured at the push) and the reason still held.
+## After a `new_game()` the old acquisition's cleanup never pops a `home_action` lock of the new game.
 func _release_lock() -> void:
-	var owned: bool = _lock_owned
+	var owned: bool = _lock_owned and is_same(GameState.flags, _lock_flags)
 	_lock_owned = false
+	_lock_flags = {}
 	if owned and GameState.get_input_lock_reasons().has(LOCK_ACTION):
 		GameState.pop_input_lock(LOCK_ACTION)
 
@@ -496,7 +514,7 @@ func _session_alive() -> bool:
 func _alive() -> bool:
 	if _ctx.is_empty() or not _session_alive():
 		return false
-	if not _lock_owned or not GameState.get_input_lock_reasons().has(LOCK_ACTION):
+	if not _lock_still_ours():
 		return false
 	var node: Variant = _ctx["dog"]
 	if not is_instance_valid(node) or node != dog or not (node as Node).is_inside_tree():
@@ -506,12 +524,18 @@ func _alive() -> bool:
 	return _scene_id() == str(_ctx["scene"])
 
 
+## The lock this acquisition pushed is still held in the game it was pushed in.
+func _lock_still_ours() -> bool:
+	return _lock_owned and is_same(GameState.flags, _lock_flags) and GameState.get_input_lock_reasons().has(LOCK_ACTION)
+
+
 ## A run whose game is gone (new_game or a reset) is dropped before anything else arms.
 func _drop_if_dead() -> void:
 	if _phase != IDLE and not _alive():
 		_cleanup("dead" if not _session_alive() else "cancelled")
-	elif _phase == IDLE and _lock_owned and not GameState.get_input_lock_reasons().has(LOCK_ACTION):
-		_lock_owned = false  # new_game() cleared our lock: it is not ours to pop any more
+	elif _phase == IDLE and _lock_owned and not _lock_still_ours():
+		_lock_owned = false  # new_game() cleared our lock (and a new game may hold its own of the same name): it is not ours to pop any more
+		_lock_flags = {}
 
 
 # --- Helpers -------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ extends "res://tests/test_case.gd"
 const HomeActions := preload("res://scripts/menus/home_actions.gd")
 const HomeSequence := preload("res://scripts/menus/home_sequence.gd")
 const LeashCommit := preload("res://scripts/menus/leash_commit.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
 const Leash := preload("res://scripts/puppy/leash.gd")
 const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
@@ -257,10 +258,16 @@ func test_a_failed_proof_rolls_back_only_what_the_run_changed_and_is_blocked() -
 	var puppy: Object = GameState.puppy
 	puppy.energy = 40.0
 	var energy_before: float = puppy.energy
-	await _ask(env, 2)  # t.bad: its result node sets the done flag and stats but not the published fact
+	# t.bad: while the effects apply, a competing writer undoes the done flag (its stat effect fires `stat_changed`), so the read-back proof fails.
+	var clobber := func(_stat: String, _old: float, _new: float) -> void:
+		GameState.flags.erase("day1.t_bad_done")
+	puppy.stat_changed.connect(clobber)
+	await _ask(env, 2)
 	var actions: HomeActions = _actions(env)
 	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	puppy.stat_changed.disconnect(clobber)
 	assert_eq(actions.get_last_outcome(), "blocked")
+	assert_eq(_flag("home.t.bad.result"), null, "the fact this run wrote is rolled back too")
 	assert_eq(_flag("day1.t_bad_done"), null, "the flag this run set is rolled back")
 	assert_eq(puppy.energy, energy_before, "the actual stat delta is reverted")
 	assert_eq(_flag("keep.me"), "yes", "an unrelated flag is untouched")
@@ -430,6 +437,81 @@ func test_reset_and_a_new_game_mid_run_leave_no_trace_in_the_new_game() -> void:
 	assert_true(GameState.get_input_lock_reasons().has("other"), "a lock of the new game is not popped")
 	assert_false((env["dog"] as DogController).is_held(), "the dead run still releases its own lease")
 	GameState.pop_input_lock("other")
+	await _drop(env)
+
+
+## While the effects of a completed run apply, the OLD puppy's first stat change starts a new game with a valid replacement puppy, its own flags and its OWN
+## `home_action` lock (the same reason): the regression of round 3 (R10e points 1 and 2). `state` records what the new game looked like at that moment.
+func _reset_on_first_stat_change(state: Dictionary) -> void:
+	var old: Object = GameState.puppy
+	var handler := func(_stat: String, _old: float, _new: float) -> void:
+		if state.get("fired", false):
+			return
+		state["fired"] = true
+		GameState.new_game(null, PuppyState.from_balance())
+		GameState.set_flag("new.keep", "session-two")
+		GameState.push_input_lock(LOCK)
+		state["new_puppy"] = GameState.puppy
+		state["new_stats"] = GameState.puppy.to_dict()
+	old.stat_changed.connect(handler)
+
+
+func test_a_reset_during_an_actual_result_effect_gives_the_new_game_nothing_of_the_old_run() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var ui: UIScript = env["ui"]
+	var state: Dictionary = {}
+	_reset_on_first_stat_change(state)
+	await _ask(env, 1)
+	assert_true(await _until(func() -> bool: return state.get("fired", false)), "the reset fired from inside the stat effect")
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	assert_eq(actions.get_last_outcome(), "dead")
+	assert_eq(_flag("day1.t_done"), null, "no done flag reached the new game (the effect after the reset was never applied)")
+	assert_eq(_flag("home.t.result"), null, "no published fact reached the new game")
+	assert_eq(_flag("new.keep"), "session-two", "the new game's own flag is untouched")
+	assert_eq(GameState.puppy, state["new_puppy"], "the replacement puppy is still the game's puppy")
+	assert_eq(GameState.puppy.to_dict(), state["new_stats"], "no old reward or rollback reached the new puppy")
+	assert_false(ui.is_dialogue_open(), "no old result text over the new game")
+	assert_true(ui.get_dialogue_id() != "t.result", "and it is not the old result")
+	assert_true(GameState.get_input_lock_reasons().has(LOCK), "the new game's own home_action lock is not popped by the old run")
+	assert_false((env["dog"] as DogController).is_held(), "the dead run still released its lease")
+	GameState.pop_input_lock(LOCK)
+	await _drop(env)
+
+
+func test_a_dead_run_never_pops_a_home_action_lock_of_the_new_game() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	await _ask(env, 1)
+	assert_eq(actions.get_phase(), HomeActions.ACTING)
+	GameState.new_game(null, PuppyState.from_balance())  # clears every lock and replaces puppy and flags
+	GameState.push_input_lock(LOCK)  # the new game's own lock, the SAME reason the old run pre-armed
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	assert_eq(actions.get_last_outcome(), "dead")
+	assert_true(GameState.get_input_lock_reasons().has(LOCK), "the same-named lock of the new game stays held")
+	GameState.pop_input_lock(LOCK)
+	assert_false((env["dog"] as DogController).is_held())
+	await _drop(env)
+
+
+func test_an_interrupted_result_text_keeps_the_committed_result_of_its_own_game() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var puppy: Object = GameState.puppy
+	puppy.energy = 40.0
+	var energy_before: float = puppy.energy
+	await _ask(env, 1)
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.COMMITTED))
+	assert_eq((env["ui"] as UIScript).get_dialogue_id(), "t.result", "the result text is open")
+	var energy_after: float = puppy.energy
+	assert_true(energy_after > energy_before)
+	assert_true(await _go(env["router"], "neighborhood", "from_house"))  # the text is interrupted by leaving the house
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	assert_eq(actions.get_last_outcome(), "committed")
+	assert_eq(_flag("day1.t_done"), true, "the committed done flag stays")
+	assert_eq(_flag("home.t.result"), "ok", "the committed fact stays")
+	assert_eq(puppy.energy, energy_after, "the committed stats stay and are not applied twice")
+	assert_false(GameState.get_input_lock_reasons().has(LOCK))
 	await _drop(env)
 
 

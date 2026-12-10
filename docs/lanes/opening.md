@@ -227,8 +227,11 @@ The preparation path is an unordered, read-only checklist ("Before the walk (any
 
 **Ask, act, result (D-229).** The ask node records transient flag `home.request` (a sequence id from `data/opening/home_actions.json`); `HomeActions` (a child of `Main`, D-232)
 pre-arms input lock `home_action` at the ask's `dialogue_started`, takes a hold lease on the puppy (owned, or borrowed from the opening's hold at a recorded generation),
-runs the tick-driven `HomeSequence` through `HomeDriver` and `HomeProps`, then runs one synchronous commit block, then shows the result dialogue whose first node applies
-flags, stats and `home.*` facts (verified by read-back). Phases: IDLE, ACTING, COMMITTING, COMMITTED, CLEANUP.
+runs the tick-driven `HomeSequence` through `HomeDriver` and `HomeProps`, then runs one synchronous commit block: **round 3** the completion effects (the done flag, the stat deltas and the
+published facts, from `data/opening/home_actions.json`: `HomeSequences.effects_for`) are applied by `HomeActions` itself, one at a time through `DialogueRules`, with the run's game (session id, the
+captured `GameState.puppy` and `flags` objects) checked **before each effect**: a `new_game()` fired from inside an effect (the old puppy's `stat_changed`) receives none of the remaining effects, no
+rollback write and no result text. Only after every effect landed and was read back is the **text-only** result dialogue shown. The pre-armed `home_action` lock records the game it was pushed
+in (the flags object) and its cleanup pops it only while that game is still current, so a same-named lock of a new game is never popped. Phases: IDLE, ACTING, COMMITTING, COMMITTED, CLEANUP.
 
 **Lifecycle (each row has a test, mainly `tests/opening/test_home_actions_lifecycle.gd`):**
 
@@ -251,7 +254,7 @@ committed leash leaves the hook empty and every later house entry derives it fro
 
 **QUICK, debug and test paths.** `Main._install_home_actions()` runs before the mode branch, so QUICK and MENU both have an executor. QUICK commits the leash through the
 static `LeashCommit`; MENU through `OpeningFlow.commit_leash_clip`, so the opening stays the only caller of `Leash.attach()` (spec 09). Test switches: `fixture_instant`,
-`tick_scale` (it also scales the cap, so the cap stays real seconds), `OpeningEnv` `home_instant` (default true) and `home_tick_scale`, `get_last_driver_kind()`.
+`tick_scale` (it scales the sequence waits, `HomeProps.tick` and the facing timing, and the cap with them so the cap stays real seconds; a test above 1.0 is an accelerated integration test, not a normal-pace outing), `OpeningEnv` `home_instant` (default true) and `home_tick_scale`, `get_last_driver_kind()`.
 
 **Published facts (written only inside the commit block, so only on completion; meanings for reflection T10, OQ-D144, D-233):**
 

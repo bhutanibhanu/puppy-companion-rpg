@@ -8,6 +8,7 @@ const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
 const GameStateScript := preload("res://scripts/core/game_state.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const HomeCommit := preload("res://tests/opening/home_commit.gd")
 
 const PUPPY_PATH: String = "res://data/dialogue/puppy.json"
 const HOOD_PATH: String = "res://data/dialogue/neighborhood.json"
@@ -121,6 +122,10 @@ func _meet(db: DialogueDB, temperament: String, pick: int) -> Dictionary:
 	walk["trail"] = result["trail"]
 	walk["text"] = result["text"]
 	walk["last"] = result["last"]
+	# Round 3: the result text writes nothing; the commit block's effects (data/opening/home_actions.json) carry the flag, the numbers and the facts.
+	walk["met_after_result_text"] = gs.get_flag(MET)
+	walk["gain_after_result_text"] = _gain(before, _stats(gs))
+	assert_true(HomeCommit.apply(gs, "meet_" + OPTIONS[pick]), "the commit block's effects")
 	walk["gain"] = _gain(before, _stats(gs))
 	walk["met"] = gs.get_flag(MET)
 	walk["choice_fact"] = gs.get_flag("home.first_meeting.choice")
@@ -198,6 +203,8 @@ func test_matrix_flag_effects_and_reactions() -> void:
 			assert_eq(walk["met_after_ask"], null, "%s: the ask alone does not meet" % label)
 			assert_eq(walk["gain_after_ask"], {}, "%s: the ask alone gives no stat" % label)
 			assert_eq(walk["trail"], PackedStringArray([temperament]), label)
+			assert_eq(walk["met_after_result_text"], null, "%s: the result text alone writes no flag (round 3)" % label)
+			assert_eq(walk["gain_after_result_text"], {}, "%s: the result text alone gives no stat" % label)
 			assert_eq(walk["met"], true, "%s sets %s" % [label, MET])
 			assert_eq(walk["gain"], EXPECTED[option][temperament], "%s effects" % label)
 			assert_eq(walk["choice_fact"], option, "%s: the choice fact" % label)
@@ -279,7 +286,8 @@ func test_repeat_run_takes_the_again_variant_with_no_effects() -> void:
 		var gs: Node = _state(temperament)
 		var r := DialogueRunner.new(db, gs)
 		_walk(r, MEET, 2)
-		_walk(DialogueRunner.new(db, gs), RESULTS["space"], 0)  # what the commit block does after the shown sequence
+		_walk(DialogueRunner.new(db, gs), RESULTS["space"], 0)  # the result text after the shown sequence
+		HomeCommit.apply(gs, "meet_space")  # and what the commit block writes
 		var before: Dictionary = _snapshot(gs)
 		var walk: Dictionary = _walk(r, MEET, 0)
 		assert_eq(walk["trail"], PackedStringArray(["again"]), "%s: repeat variant" % temperament)

@@ -9,6 +9,7 @@
 				"default": {
 					"result_fact": "ok",
 					"facts": {"home.t.result": "ok"},
+					"stats": {"energy": 10, "bond": 2},
 					"steps": [{"op": "wait", "s": 0.2}, {"op": "mark", "id": "waited"}]
 				}
 			}
@@ -21,6 +22,7 @@
 				"default": {
 					"result_fact": "ok",
 					"facts": {"home.t.bad.result": "ok"},
+					"stats": {"energy": 5},
 					"steps": [{"op": "wait", "s": 0.2}]
 				}
 			}

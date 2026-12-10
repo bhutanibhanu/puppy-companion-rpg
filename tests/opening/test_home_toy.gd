@@ -294,18 +294,16 @@ func test_the_production_sequences_and_dialogues_agree_for_every_variant() -> vo
 		assert_eq(rec["done_flag"], PLAYED)
 		var nodes: Dictionary = db.get_dialogue(row[1])["nodes"]
 		var first: Dictionary = nodes[db.get_dialogue(row[1])["start"]]
-		var set_flags: Dictionary = {}
-		for effect: Dictionary in first.get("effects", []):
-			if effect.has("set_flag"):
-				set_flags[effect["set_flag"]] = effect.get("value", true)
-		assert_eq(set_flags.get(PLAYED), true, "%s: the result's first node sets the done flag" % row[0])
+		assert_false(first.has("effects"), "%s: the result's first node is text only (round 3): the effects live in the sequence data" % row[0])
 		for temperament: String in ["default", "curious", "cautious", "playful"]:
 			var variant: Dictionary = seqs.variant_for(row[0], temperament)
 			assert_eq(variant["facts"], {"home.toy.choice": row[2], "home.toy.result": "played"}, "%s %s: the facts it publishes" % [row[0], temperament])
+			var effects: Array = seqs.effects_for(row[0], variant)
+			assert_eq(effects[0], {"set_flag": PLAYED}, "%s %s: the commit sets the done flag first" % [row[0], temperament])
 			for fact: String in variant["facts"]:
-				assert_eq(set_flags.get(fact), variant["facts"][fact], "%s %s: %s is set by the result's first node" % [row[0], temperament, fact])
+				assert_true({"set_flag": fact, "value": variant["facts"][fact]} in effects, "%s %s: %s is written by the commit" % [row[0], temperament, fact])
+			assert_eq(variant["stats"], row[3], "%s %s: the A-009 numbers" % [row[0], temperament])
 			assert_true(HomeSequences.declared_cost(variant["steps"]) <= 6.0, "%s %s: the declared cost leaves time to walk" % [row[0], temperament])
-		assert_eq(first["effects"].filter(func(e: Dictionary) -> bool: return e.has("stats"))[0]["stats"], row[3])
 
 
 func test_the_temperament_variants_differ_in_what_the_sprites_can_show() -> void:

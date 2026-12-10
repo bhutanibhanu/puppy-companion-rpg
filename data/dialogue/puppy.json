@@ -70,7 +70,7 @@
 		},
 		{
 			"id": "puppy.first_meeting_kneel",
-			"_note": "The RESULT of the first meeting, choice `kneel` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and its effects (the flag, the stat numbers of A-011, the two published facts) are applied on start, which the commit block reads back. The text says only what the sprites showed (proximity and a friendly response, not touch).",
+			"_note": "The RESULT of the first meeting, choice `kneel` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and the node is text only: the flag, the stat numbers of A-011 and the two published facts are applied by HomeActions' commit block from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed (proximity and a friendly response, not touch).",
 			"variants": [
 				{
 					"if": {
@@ -94,95 +94,22 @@
 			"start": "default",
 			"nodes": {
 				"curious": {
-					"text": "{puppy} walks over, stops once to look at you, then comes close and looks up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 3
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "kneel"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over"
-						}
-					]
+					"text": "{puppy} walks over, stops once to look at you, then comes close and looks up at you."
 				},
 				"cautious": {
-					"text": "{puppy} steps closer, steps back, then walks over slowly and looks up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2,
-								"stress": -1
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "kneel"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "hesitated_then_came"
-						}
-					]
+					"text": "{puppy} steps closer, steps back, then walks over slowly and looks up at you."
 				},
 				"playful": {
-					"text": "{puppy} hops once, walks over and comes close, looking up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "kneel"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over_with_hop"
-						}
-					]
+					"text": "{puppy} hops once, walks over and comes close, looking up at you."
 				},
 				"default": {
-					"text": "{puppy} walks over, comes close and looks up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "kneel"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over"
-						}
-					]
+					"text": "{puppy} walks over, comes close and looks up at you."
 				}
 			}
 		},
 		{
 			"id": "puppy.first_meeting_call",
-			"_note": "The RESULT of the first meeting, choice `call` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and its effects (the flag, the stat numbers of A-011, the two published facts) are applied on start, which the commit block reads back. The text says only what the sprites showed (proximity and a friendly response, not touch).",
+			"_note": "The RESULT of the first meeting, choice `call` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and the node is text only: the flag, the stat numbers of A-011 and the two published facts are applied by HomeActions' commit block from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed (proximity and a friendly response, not touch).",
 			"variants": [
 				{
 					"if": {
@@ -206,95 +133,22 @@
 			"start": "default",
 			"nodes": {
 				"curious": {
-					"text": "{puppy} stops, curious, then walks over and comes close, looking up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "call"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over"
-						}
-					]
+					"text": "{puppy} stops, curious, then walks over and comes close, looking up at you."
 				},
 				"cautious": {
-					"text": "{puppy} waits a moment, then comes over slowly and sits by your feet.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 1,
-								"confidence": 1
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "call"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over_slowly"
-						}
-					]
+					"text": "{puppy} waits a moment, then comes over slowly and sits by your feet."
 				},
 				"playful": {
-					"text": "{puppy} hops once, walks over and sits by your feet.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 3
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "call"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over_with_hop"
-						}
-					]
+					"text": "{puppy} hops once, walks over and sits by your feet."
 				},
 				"default": {
-					"text": "{puppy} walks over and sits by your feet.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "call"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over"
-						}
-					]
+					"text": "{puppy} walks over and sits by your feet."
 				}
 			}
 		},
 		{
 			"id": "puppy.first_meeting_space",
-			"_note": "The RESULT of the first meeting, choice `space` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and its effects (the flag, the stat numbers of A-011, the two published facts) are applied on start, which the commit block reads back. The text says only what the sprites showed (proximity and a friendly response, not touch).",
+			"_note": "The RESULT of the first meeting, choice `space` (home-actions T7), played by HomeActions after the sequence was shown. The start node is picked by temperament, and the node is text only: the flag, the stat numbers of A-011 and the two published facts are applied by HomeActions' commit block from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed (proximity and a friendly response, not touch).",
 			"variants": [
 				{
 					"if": {
@@ -318,91 +172,16 @@
 			"start": "default",
 			"nodes": {
 				"curious": {
-					"text": "{puppy} walks to the far side of the room and back toward you, then looks up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 1,
-								"confidence": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "space"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "explored_then_came"
-						}
-					]
+					"text": "{puppy} walks to the far side of the room and back toward you, then looks up at you."
 				},
 				"cautious": {
-					"text": "{puppy} watches you for a while, then comes over slowly and looks up at you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 3,
-								"stress": -1
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "space"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over_slowly"
-						}
-					]
+					"text": "{puppy} watches you for a while, then comes over slowly and looks up at you."
 				},
 				"playful": {
-					"text": "{puppy} walks to the far side of the room, hops once, then comes to your side.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 1,
-								"confidence": 1
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "space"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "explored_then_came"
-						}
-					]
+					"text": "{puppy} walks to the far side of the room, hops once, then comes to your side."
 				},
 				"default": {
-					"text": "{puppy} walks over and stops beside you.",
-					"effects": [
-						{
-							"set_flag": "day1.met_puppy"
-						},
-						{
-							"stats": {
-								"bond": 2
-							}
-						},
-						{
-							"set_flag": "home.first_meeting.choice",
-							"value": "space"
-						},
-						{
-							"set_flag": "home.first_meeting.result",
-							"value": "came_over"
-						}
-					]
+					"text": "{puppy} walks over and stops beside you."
 				}
 			}
 		}

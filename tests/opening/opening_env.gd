@@ -30,7 +30,8 @@ var player: PlayerController = null
 ## `fixture_instant` is set after boot, so each action finishes in a few frames with no walking. A test about the sequence itself, or about
 ## production behaviour, sets it false BEFORE boot() and so runs the real driver (the executor's own `get_last_driver_kind()` says which ran).
 var home_instant: bool = true
-## With `home_instant` false: the sequence clock runs this many times faster (HomeActions.tick_scale); steps and motions stay real. 1.0 = production pace.
+## With `home_instant` false: the sequence clock runs this many times faster (HomeActions.tick_scale). The scaled clock reaches the sequence waits AND `HomeProps.tick` (prop glide, nudges) and
+## the driver's facing timing; only the grid movers' own steps stay real. A test with a scale above 1.0 is an ACCELERATED INTEGRATION test, not a normal-pace outing. 1.0 = production pace.
 var home_tick_scale: float = 1.0
 var saved_state: Dictionary = {}
 ## How many times the game was asked to quit (the real quit is replaced in every test).

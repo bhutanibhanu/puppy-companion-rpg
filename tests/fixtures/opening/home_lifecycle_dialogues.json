@@ -35,11 +35,6 @@
 			"nodes": {
 				"r": {
 					"text": "It is done.",
-					"effects": [
-						{"set_flag": "day1.t_done"},
-						{"stats": {"energy": 10, "bond": 2}},
-						{"set_flag": "home.t.result", "value": "ok"}
-					],
 					"next": "more"
 				},
 				"more": {"text": "A second result line."}
@@ -50,8 +45,7 @@
 			"start": "r",
 			"nodes": {
 				"r": {
-					"text": "It is half done.",
-					"effects": [{"set_flag": "day1.t_bad_done"}, {"stats": {"energy": 5}}]
+					"text": "It is half done."
 				}
 			}
 		},

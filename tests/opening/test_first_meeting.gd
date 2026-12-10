@@ -12,6 +12,7 @@ const FirstMeeting := preload("res://scripts/menus/first_meeting.gd")
 const FirstSpawn := preload("res://scripts/menus/first_spawn.gd")
 const DialogueDB := preload("res://scripts/dialogue/dialogue_db.gd")
 const DialogueRunner := preload("res://scripts/dialogue/dialogue_runner.gd")
+const HomeCommit := preload("res://tests/opening/home_commit.gd")
 
 const NO_LOCKS: PackedStringArray = []
 const MET: String = "day1.met_puppy"
@@ -186,6 +187,8 @@ func test_each_option_gets_a_reaction_that_differs_by_temperament() -> void:
 			assert_true(result.start("puppy.first_meeting_" + ["kneel", "call", "space"][option]))
 			var last: String = " ".join(result.current().get("text", PackedStringArray()))
 			finals.append(last)
+			assert_eq(gs.get_flag(MET), null, "%s option %d: the result text alone writes nothing (round 3)" % [temperament, option])
+			assert_true(HomeCommit.apply(gs, "meet_" + ["kneel", "call", "space"][option]), "the commit block's effects")
 			assert_eq(gs.get_flag(MET), true, "%s option %d sets the flag" % [temperament, option])
 			gs.free()
 		assert_true(finals[0] != finals[1] and finals[1] != finals[2] and finals[0] != finals[2],

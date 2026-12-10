@@ -12,6 +12,10 @@
 					"facts": {
 						"home.fed.result": "ate"
 					},
+					"stats": {
+						"energy": 10,
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "prop",
@@ -74,6 +78,10 @@
 					"result_fact": "ate",
 					"facts": {
 						"home.fed.result": "ate"
+					},
+					"stats": {
+						"energy": 10,
+						"bond": 2
 					},
 					"steps": [
 						{
@@ -151,6 +159,10 @@
 					"facts": {
 						"home.fed.result": "ate"
 					},
+					"stats": {
+						"energy": 10,
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "prop",
@@ -221,6 +233,10 @@
 					"result_fact": "ate",
 					"facts": {
 						"home.fed.result": "ate"
+					},
+					"stats": {
+						"energy": 10,
+						"bond": 2
 					},
 					"steps": [
 						{
@@ -500,6 +516,9 @@
 						"home.first_meeting.choice": "kneel",
 						"home.first_meeting.result": "came_over"
 					},
+					"stats": {
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -548,6 +567,9 @@
 					"facts": {
 						"home.first_meeting.choice": "kneel",
 						"home.first_meeting.result": "came_over"
+					},
+					"stats": {
+						"bond": 3
 					},
 					"steps": [
 						{
@@ -610,6 +632,10 @@
 					"facts": {
 						"home.first_meeting.choice": "kneel",
 						"home.first_meeting.result": "hesitated_then_came"
+					},
+					"stats": {
+						"bond": 2,
+						"stress": -1
 					},
 					"steps": [
 						{
@@ -699,6 +725,9 @@
 						"home.first_meeting.choice": "kneel",
 						"home.first_meeting.result": "came_over_with_hop"
 					},
+					"stats": {
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -758,6 +787,9 @@
 						"home.first_meeting.choice": "call",
 						"home.first_meeting.result": "came_over"
 					},
+					"stats": {
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -814,6 +846,9 @@
 					"facts": {
 						"home.first_meeting.choice": "call",
 						"home.first_meeting.result": "came_over"
+					},
+					"stats": {
+						"bond": 2
 					},
 					"steps": [
 						{
@@ -875,6 +910,10 @@
 					"facts": {
 						"home.first_meeting.choice": "call",
 						"home.first_meeting.result": "came_over_slowly"
+					},
+					"stats": {
+						"bond": 1,
+						"confidence": 1
 					},
 					"steps": [
 						{
@@ -954,6 +993,9 @@
 						"home.first_meeting.choice": "call",
 						"home.first_meeting.result": "came_over_with_hop"
 					},
+					"stats": {
+						"bond": 3
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -1021,6 +1063,9 @@
 						"home.first_meeting.choice": "space",
 						"home.first_meeting.result": "came_over"
 					},
+					"stats": {
+						"bond": 2
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -1069,6 +1114,10 @@
 					"facts": {
 						"home.first_meeting.choice": "space",
 						"home.first_meeting.result": "explored_then_came"
+					},
+					"stats": {
+						"bond": 1,
+						"confidence": 2
 					},
 					"steps": [
 						{
@@ -1127,6 +1176,10 @@
 					"facts": {
 						"home.first_meeting.choice": "space",
 						"home.first_meeting.result": "came_over_slowly"
+					},
+					"stats": {
+						"bond": 3,
+						"stress": -1
 					},
 					"steps": [
 						{
@@ -1198,6 +1251,10 @@
 						"home.first_meeting.choice": "space",
 						"home.first_meeting.result": "explored_then_came"
 					},
+					"stats": {
+						"bond": 1,
+						"confidence": 1
+					},
 					"steps": [
 						{
 							"op": "wait",
@@ -1266,6 +1323,10 @@
 						"home.toy.choice": "tug",
 						"home.toy.result": "played"
 					},
+					"stats": {
+						"bond": 3,
+						"energy": -8
+					},
 					"steps": [
 						{
 							"op": "sprite",
@@ -1320,6 +1381,10 @@
 					"facts": {
 						"home.toy.choice": "tug",
 						"home.toy.result": "played"
+					},
+					"stats": {
+						"bond": 3,
+						"energy": -8
 					},
 					"steps": [
 						{
@@ -1384,6 +1449,10 @@
 						"home.toy.choice": "tug",
 						"home.toy.result": "played"
 					},
+					"stats": {
+						"bond": 3,
+						"energy": -8
+					},
 					"steps": [
 						{
 							"op": "sprite",
@@ -1446,6 +1515,10 @@
 					"facts": {
 						"home.toy.choice": "tug",
 						"home.toy.result": "played"
+					},
+					"stats": {
+						"bond": 3,
+						"energy": -8
 					},
 					"steps": [
 						{
@@ -1512,6 +1585,11 @@
 						"home.toy.choice": "ball",
 						"home.toy.result": "played"
 					},
+					"stats": {
+						"bond": 2,
+						"energy": -6,
+						"stress": -2
+					},
 					"steps": [
 						{
 							"op": "sprite",
@@ -1565,6 +1643,11 @@
 					"facts": {
 						"home.toy.choice": "ball",
 						"home.toy.result": "played"
+					},
+					"stats": {
+						"bond": 2,
+						"energy": -6,
+						"stress": -2
 					},
 					"steps": [
 						{
@@ -1628,6 +1711,11 @@
 						"home.toy.choice": "ball",
 						"home.toy.result": "played"
 					},
+					"stats": {
+						"bond": 2,
+						"energy": -6,
+						"stress": -2
+					},
 					"steps": [
 						{
 							"op": "sprite",
@@ -1689,6 +1777,11 @@
 					"facts": {
 						"home.toy.choice": "ball",
 						"home.toy.result": "played"
+					},
+					"stats": {
+						"bond": 2,
+						"energy": -6,
+						"stress": -2
 					},
 					"steps": [
 						{
@@ -1752,6 +1845,10 @@
 					"result_fact": "rested",
 					"facts": {
 						"home.rest.result": "rested"
+					},
+					"stats": {
+						"energy": 15,
+						"stress": -5
 					},
 					"steps": [
 						{
@@ -1818,6 +1915,10 @@
 					"facts": {
 						"home.rest.result": "rested"
 					},
+					"stats": {
+						"energy": 15,
+						"stress": -5
+					},
 					"steps": [
 						{
 							"op": "walk",
@@ -1890,6 +1991,10 @@
 					"result_fact": "rested",
 					"facts": {
 						"home.rest.result": "rested"
+					},
+					"stats": {
+						"energy": 15,
+						"stress": -5
 					},
 					"steps": [
 						{
@@ -1959,6 +2064,10 @@
 					"result_fact": "rested",
 					"facts": {
 						"home.rest.result": "rested"
+					},
+					"stats": {
+						"energy": 15,
+						"stress": -5
 					},
 					"steps": [
 						{

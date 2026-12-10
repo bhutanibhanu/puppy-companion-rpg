@@ -229,21 +229,19 @@ func test_the_production_sequence_and_dialogues_agree_for_every_variant() -> voi
 	assert_eq(rec["result"], "house.bed_rested")
 	assert_eq(rec["done_flag"], RESTED)
 	var first: Dictionary = db.get_dialogue("house.bed_rested")["nodes"][db.get_dialogue("house.bed_rested")["start"]]
-	var set_flags: Dictionary = {}
-	for effect: Dictionary in first.get("effects", []):
-		if effect.has("set_flag"):
-			set_flags[effect["set_flag"]] = effect.get("value", true)
-	assert_eq(set_flags.get(RESTED), true, "the result's first node sets the done flag")
+	assert_false(first.has("effects"), "the result's first node is text only (round 3): the effects live in the sequence data")
 	var shapes: Dictionary = {}
 	for temperament: String in ["default", "curious", "cautious", "playful"]:
 		var variant: Dictionary = seqs.variant_for("rest", temperament)
 		assert_eq(variant["facts"], {"home.rest.result": "rested"})
+		var effects: Array = seqs.effects_for("rest", variant)
+		assert_eq(effects[0], {"set_flag": RESTED}, "%s: the commit sets the done flag first" % temperament)
 		for fact: String in variant["facts"]:
-			assert_eq(set_flags.get(fact), variant["facts"][fact], "%s: %s is set by the result's first node" % [temperament, fact])
+			assert_true({"set_flag": fact, "value": variant["facts"][fact]} in effects, "%s: %s is written by the commit" % [temperament, fact])
 		assert_true(HomeSequences.declared_cost(variant["steps"]) <= 6.0, "%s: the declared cost leaves time to walk" % temperament)
 		var ops: PackedStringArray = []
 		for step: Dictionary in variant["steps"]:
 			ops.append("%s:%s" % [step["op"], step.get("kind", step.get("pose", step.get("s", "")))])
 		shapes[",".join(ops)] = temperament
+		assert_eq(variant["stats"], {"energy": 15.0, "stress": -5.0}, "%s: the nap's numbers" % temperament)
 	assert_eq(shapes.size(), 4, "four different sequences: %s" % [shapes.values()])
-	assert_eq(first["effects"].filter(func(e: Dictionary) -> bool: return e.has("stats"))[0]["stats"], {"energy": 15.0, "stress": -5.0})

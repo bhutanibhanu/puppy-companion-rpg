@@ -106,6 +106,32 @@ func test_each_kind_of_bad_record_is_reported() -> void:
 		assert_eq(loader.get_ids().size(), 0, name + " keeps nothing")
 
 
+## Round 3: the completion effects are plain `DialogueRules` effects in the order the result used to apply them: the done flag, the stat deltas, then each fact.
+func test_effects_for_orders_the_done_flag_the_stats_then_the_facts() -> void:
+	var loader := HomeSequences.new()
+	assert_true(loader.load_file())
+	var feed: Array = loader.effects_for("feed", loader.variant_for("feed", "curious"))
+	assert_eq(feed, [{"set_flag": "day1.fed_puppy"}, {"stats": {"energy": 10.0, "bond": 2.0}}, {"set_flag": "home.fed.result", "value": "ate"}])
+	var meet: Array = loader.effects_for("meet_kneel", loader.variant_for("meet_kneel", "cautious"))
+	assert_eq(meet.size(), 4, "the done flag, the stats, the choice and the result fact")
+	assert_eq(meet[0], {"set_flag": "day1.met_puppy"})
+	assert_eq(meet[1], {"stats": {"bond": 2.0, "stress": -1.0}})
+	assert_eq(meet[2], {"set_flag": "home.first_meeting.choice", "value": "kneel"})
+	assert_eq(meet[3], {"set_flag": "home.first_meeting.result", "value": "hesitated_then_came"})
+	var leash: Array = loader.effects_for("leash", loader.variant_for("leash", "default"))
+	assert_eq(leash, [{"set_flag": "day1.has_leash"}, {"set_flag": "home.leash.result", "value": "clipped"}], "the leash has no stats")
+	assert_eq(loader.effects_for("nope", {}), [], "an unknown sequence has no effects")
+
+
+func test_a_bad_stats_entry_is_reported_and_keeps_nothing() -> void:
+	for body: String in ['"stats": {"mood": 3}', '"stats": {"bond": "lots"}', '"stats": [1]']:
+		var text: String = '{"cap_s": 8.0, "sequences": {"s": {"ask": "a", "result": "r", "done_flag": "f", "variants": {"default": {"result_fact": "x", %s, "steps": [{"op": "wait", "s": 0.5}]}}}}}' % body
+		var loader := HomeSequences.new()
+		assert_false(loader.load_file(_tmp("bad_stats", text)), body)
+		assert_eq(loader.get_ids().size(), 0, "%s: nothing kept" % body)
+		assert_true(loader.get_errors().size() > 0 and "stats" in loader.get_errors()[0], "%s: the message names stats" % body)
+
+
 func test_the_declared_cost_counts_waits_bobs_and_jiggles() -> void:
 	var steps: Array = [{"op": "wait", "s": 1.0}, {"op": "bob", "count": 3, "px": 2}, {"op": "jiggle", "count": 2}, {"op": "hop"}]
 	assert_eq(snappedf(HomeSequences.declared_cost(steps), 0.001), 2.5)

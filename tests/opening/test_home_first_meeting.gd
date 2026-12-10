@@ -215,15 +215,14 @@ func test_every_meeting_sequence_pairs_with_its_result_dialogue_and_differs_by_t
 			var variant: Dictionary = seqs.variant_for(id, temperament)
 			var start: String = temperament if temperament != "default" else "default"
 			var first: Dictionary = dialogue["nodes"][start]
-			var set_flags: Dictionary = {}
-			for effect: Dictionary in first.get("effects", []):
-				if effect.has("set_flag"):
-					set_flags[effect["set_flag"]] = effect.get("value", true)
-			assert_eq(set_flags.get("day1.met_puppy"), true, "%s/%s: the result's first node sets the done flag" % [choice, temperament])
+			assert_false(first.has("effects"), "%s/%s: the result node is text only (round 3): the effects live in the sequence data" % [choice, temperament])
+			var effects: Array = seqs.effects_for(id, variant)
+			assert_eq(effects[0], {"set_flag": "day1.met_puppy"}, "%s/%s: the commit sets the done flag first" % [choice, temperament])
+			assert_true(effects[1].has("stats") and not (effects[1]["stats"] as Dictionary).is_empty(), "%s/%s: a stat gain follows" % [choice, temperament])
 			assert_eq(variant["facts"].get("home.first_meeting.choice"), choice)
 			assert_eq(variant["facts"].get("home.first_meeting.result"), variant["result_fact"], "%s/%s: the data result id equals the fact" % [choice, temperament])
 			for fact: String in variant["facts"]:
-				assert_eq(set_flags.get(fact), variant["facts"][fact], "%s/%s: %s is set by the result's first node" % [choice, temperament, fact])
+				assert_true({"set_flag": fact, "value": variant["facts"][fact]} in effects, "%s/%s: %s is written by the commit" % [choice, temperament, fact])
 			assert_false(str(first["text"]).is_empty())
 			var ops: PackedStringArray = []
 			for step: Dictionary in variant["steps"]:

@@ -1,7 +1,7 @@
 # home-actions evidence (T3 to T12)
 
-Every capture is a real window run (`--write-movie`, 30 fps, no `--headless`), production data, the real driver at **normal pace** (the real-keyboard tests use a 4x sequence clock; these
-captures do not), judged frame by frame. `frame_check.gd` on the capture folders of T7 to T12: `frame_check: OK` (every last frame has content). Sheets are crops of the 480x270 viewport.
+Every capture is a real window run (`--write-movie`, 30 fps, no `--headless`), production data, the real driver at **normal pace** (the real-keyboard tests, `home_tick_scale` 4, are ACCELERATED integration tests: the scaled clock also drives the prop glide, the nudges and the facing timing, only the grid steps stay real; these
+captures run at the normal clock), judged frame by frame. `frame_check.gd` on the capture folders of T7 to T12: `frame_check: OK` (every last frame has content). Sheets are crops of the game's viewport (480 wide; the height follows the window, project `expand` behaviour, so 270 at the default window and more when stretched, camera-fix measured 480x301 fullscreen).
 Anything not clearly shown is listed under "Not clearly shown".
 
 | File | Run | Beats shown (what a reader can see in the frames) |
@@ -25,7 +25,10 @@ Anything not clearly shown is listed under "Not clearly shown".
 - The tug's **nudge** and the puppy's **one-pixel jiggle** (too small for a still; the tests assert the sprite offset and the motion).
 - The ball is small at this scale; it reads as a moving dot, which is the existing `prop_draft_ball.png`.
 - The player sprite has no nudge, so the tug moves only the bone and the puppy; the text says so ("You and {puppy} pull on the bone toy").
-- 2x window framing: the viewport is 480x270 at any window size (integer stretch), so a second size adds nothing to the framing.
+- Other window sizes: not captured. The viewport height follows the window (project `expand`; 480x301 fullscreen was measured by camera-fix), so framing at another size is not claimed. The native display/fullscreen
+  gap and a full normal-pace outing remain separate open items.
+- The tug stills show the bone on the floor and a stationary player: they do not by themselves show two-party pulling. The motion claim rests on the bone nudge and the puppy's jiggle (asserted by tests as offsets),
+  and a short normal-pace motion check is still part of visual acceptance.
 
 ## Tests that pin the same beats
 

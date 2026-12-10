@@ -6,9 +6,11 @@
 ## File shape:
 ##   {"cap_s": 8.0, "sequences": {"<id>": {"ask": "<dialogue id>", "result": "<dialogue id>", "done_flag": "<flag>",
 ##       "variants": {"default": {...}, "curious": {...}, "cautious": {...}, "playful": {...}}}}}
-## A variant: {"result_fact": "<String the commit publishes for this sequence>", "facts": {"<home.* fact>": "<value>", ...}, "steps": [ {"op": ...}, ... ]}.
+## A variant: {"result_fact": "<String the commit publishes for this sequence>", "facts": {"<home.* fact>": "<value>", ...}, "stats": {"<stat>": <delta>, ...}, "steps": [ {"op": ...}, ... ]}.
+## `stats` (optional) are the stat deltas of the completed action. The completion effects (the done flag, `stats`, then each fact, see `effects_for`) are applied by `HomeActions`
+## itself, one at a time, with the run's game checked before each (round 3); the result dialogue is text only.
 ## `result_fact` is the value of the sequence's `home.*.result` fact (the data test pairs it with the result dialogue node). `facts` is the whole set of
-## home.* facts the result dialogue writes (checked against the dialogue data by tests). A `default` variant is required; a temperament without its own
+## home.* facts the commit block writes (the data tests pair them with the result dialogue text). A `default` variant is required; a temperament without its own
 ## variant uses `default` (`variant_for`).
 ##
 ## Ops (design 4.1) and their parameters (all validated here):
@@ -29,6 +31,7 @@
 extends RefCounted
 
 const Self := preload("res://scripts/menus/home_sequences.gd")
+const PuppyState := preload("res://scripts/core/puppy_state.gd")
 
 const DATA_PATH: String = "res://data/opening/home_actions.json"
 const DEFAULT_CAP_S: float = 8.0
@@ -137,6 +140,24 @@ func validate_against(db: Object) -> PackedStringArray:
 	return out
 
 
+## The completion effects of a sequence for `variant` (as `variant_for` returned it), in the order the result used to apply them: the done flag, the stat
+## deltas (when the variant has `stats`), then each published fact. Plain `DialogueRules` effect dictionaries ({"set_flag": id}, {"stats": {...}},
+## {"set_flag": id, "value": v}). `HomeActions` applies them itself, one at a time, checking the run's game before each (round 3: the result dialogue is text only).
+func effects_for(id: String, variant: Dictionary) -> Array:
+	var out: Array = []
+	if not _sequences.has(id):
+		return out
+	out.append({"set_flag": str((_sequences[id] as Dictionary)["done_flag"])})
+	var stats: Variant = variant.get("stats", {})
+	if stats is Dictionary and not (stats as Dictionary).is_empty():
+		out.append({"stats": (stats as Dictionary).duplicate(true)})
+	var facts: Variant = variant.get("facts", {})
+	if facts is Dictionary:
+		for fact: Variant in (facts as Dictionary):
+			out.append({"set_flag": str(fact), "value": (facts as Dictionary)[fact]})
+	return out
+
+
 ## The estimated declared cost of `steps` (waits, bobs, jiggles), seconds. Static: tests and the loader use it.
 static func declared_cost(steps: Array) -> float:
 	var total: float = 0.0
@@ -218,6 +239,13 @@ func _validate_variant(where: String, record: Variant) -> void:
 		_errors.append("%s: `result_fact` must be a non-empty string" % where)
 	if not variant.get("facts", {}) is Dictionary:
 		_errors.append("%s: `facts` must be an object" % where)
+	var stats: Variant = variant.get("stats", {})
+	if not stats is Dictionary:
+		_errors.append("%s: `stats` must be an object of stat deltas" % where)
+	else:
+		for stat: Variant in (stats as Dictionary):
+			if not str(stat) in PuppyState.STATS or not _is_number((stats as Dictionary)[stat]):
+				_errors.append("%s: `stats` entry \"%s\" must name a puppy stat (%s) with a number" % [where, str(stat), ", ".join(PuppyState.STATS)])
 	var steps: Variant = variant.get("steps")
 	if not steps is Array or (steps as Array).is_empty():
 		_errors.append("%s: `steps` must be a non-empty array" % where)

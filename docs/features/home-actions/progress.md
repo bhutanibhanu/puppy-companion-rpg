@@ -170,7 +170,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Checkpoint outcome (attempt 2 of 2 used):** attempt 1 showed the hook emptying and the preview line, but the line was faint after a short beat and the clip moment had no
   reaction; the default and curious variants now add one `excited` reaction right after the preview. `evidence/t6-leash-contact.png`: red ring on the hook, then the empty hook, `?`
   then `!`, the line from the collar to the player's hand, gone with the result text. Side changes: the house derives the hook from `day1.has_leash` on every entry (`HomeActions`
-  on `scene_changed`); `tick_scale` (a test knob like `fixture_instant`, default 1.0) lets the real-driver tests run the production sequences 4 times faster with real steps.
+  on `scene_changed`); `tick_scale` (a test knob like `fixture_instant`, default 1.0) lets the real-driver tests run the production sequences 4 times faster: the scaled clock drives the waits, `HomeProps.tick` and the facing timing, the grid steps stay real. Those are accelerated integration tests, not normal-pace outings.
   Group times at this gate: g1 94, g2 64, g3 62, g4 92, g5 98 (g4 at the edge of the ~95 s ask line: the next slices keep their real-driver runs few).
 
 ### T7 — First meeting: three choices, temperament choreography, ask/result split
@@ -275,7 +275,11 @@ The ids were D-210..OQ-D135 in the plan; the next free ids at T13 were D-229 and
 ## QA and fix slots (filled during Verify + QA)
 - [x] F1 (0e5c1de) — Codex round 1 blocker 1: a `new_game()` while an ask menu is open no longer starts a run in the new game (null puppy guard, stale request consumed, lock not popped); test added.
 - [x] F2 (see git log) — verifier follow-ups 1 and 2 (taken although non-blocking, both tiny): `HomeGuide` hides once `day1.walk_started` is true (the pre-walk checklist never returns after the outing; asserted in `test_home_guidance.gd`); the old game's result text is dismissed before a dead cleanup.
-- Not done: Codex blocker 2 (a `stat_changed` listener calling `new_game()` during the result effects): no listener does this and CLAUDE.md forbids `new_game()` while a dialogue is open; the run already ends dead through `_session_alive()`. See `qa.md`.
+- [x] F3 (aa55a53) — the exported play check follows the ask, act, result leash flow (coordinator's fresh-clone gate on 4534134).
+- [x] F4 (round 3, owner-authorized; the third round, beyond the two the QA rule allows; see `qa.md`) — R10e points 1 to 3: the completion effects are applied by `HomeActions` one at a time with the run's game checked
+  before each (the result dialogues are text only; `stats` moved into `data/opening/home_actions.json`), the `home_action` lock records the game it was pushed in and is popped only while that game is current;
+  regressions use a reset from the old puppy's `stat_changed` with a valid replacement puppy and the reused `home_action` reason; the rationale and evidence wording are corrected in `qa.md` and `evidence/README.md`.
+- Superseded by F4: Codex round-1 blocker 2 (a `stat_changed` listener calling `new_game()` during the result effects) was first dismissed as out of scope, which R10e rejected; F4 fixes it. See `qa.md`.
 - Original slot text: fix tasks from the one initial whole-lane review (Sonnet verifier and Codex in parallel); at most two fix rounds; whole-shared-diff coverage when a fix touches `dog_controller.gd`,
   `art_tileset.gd`, `main.gd`, the dialogue data or the published facts; then the exact integrated candidate (all groups, boot, exports) before the coordinator's pre-merge request.
 
