@@ -8,6 +8,9 @@ tool reports are in `matrix/`, the per-state origin tables in `matrix/origins-by
 `matrix/framecheck.txt` (`frame_check: OK 120 frames`, 12 folders). Movie commands use
 `cap.sh <name> 120 <window> <timeline> [rect]` (the T4 command shape, `before.md`).
 
+QA round 1 fix F1 (4afa6d5, bias only while clamped): the south edge (movie and screen recording), the odd width and the house
+round trip were re-captured on that code with the same commands; every result is the same (`after.md`, last section; `f3/`).
+
 | case | command (window, timeline) | logged window / view / scale | tool (frames) | clamped-axis origin (log) |
 |---|---|---|---|---|
 | **South edge, up/down, stops, taps, reversals** (the owner's case) | fullscreen, `south_updown` (T7 `A120`, `A30`) | 3024×1898 fullscreen / 480×301 / 6× | 0 clamp pops (was 131 and 15) | y −147 on every clamped frame (raw −147.015625 ± 1 ulp) |

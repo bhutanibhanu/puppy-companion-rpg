@@ -49,3 +49,22 @@ The fix changes no scaling, filtering or snap setting (`project.godot` untouched
 (nearest, no resampling: the 301-tall view is center-cropped by the movie writer); the screen recordings show the 6× picture with
 hard 6-px pixel steps (the crop above). `after-frame800-4x.png` (A120 frame 800, the player at the south edge, 4× nearest):
 hard pixel edges, no blending. frame_check: `frame_check: OK 120 frames` over 12 AFTER folders (`matrix/framecheck.txt`).
+
+## Re-captured on the clamp-only code (QA round 1 fix F1, 4afa6d5; 2026-12-09)
+
+The runs above used the first fix (a constant 1/64-px bias on every odd axis). After F1 (the bias only while the axis is clamped
+or pinned) the same commands were run again on 4afa6d5 (same probe, timelines, sizes, ROIs and tool arguments; every Godot run
+leased, `caffeinate -d -u`, 0 undrawn iterations in every measured part). Reports in `f3/`, the log summary in
+`f3/F3-log-summary.txt`, frame check `f3/framecheck.txt` (`frame_check: OK 30 frames`, 3 movie folders).
+
+| case | before F1 (constant bias) | **after F1 (clamp-only)** |
+|---|---|---|
+| fullscreen `south_updown`, movie 120 fps (`A120` → `F3A120`), 1342 frames, 3024×1898 / 480×301 / 6× | 0 clamp pops; 1 six-frame 3-px excursion during a reversal while following | **the same**: 0 clamp pops, the same excursion (raw origin −131.28, not clamped) |
+| the same, real screen recording of a non-movie run (`R1` → `F3R1`, edge segment 5.5–13.2 s) | 0 events in 443 recorded frames | **0 events in 442 recorded frames** |
+| clamped rows' snapped origin y (log) | −147 on every clamped row (raw −147.015625 ± 1 ulp) | **−147 on all 1300 (movie) / 1241 (recording) clamped rows**, raw −147.015625 ± 1 ulp |
+| free rows' raw origin y | half pixel minus 1/64 (e.g. −145.515625) | **exact half pixels (−145.500000)**: no bias while the view follows |
+| odd width 481 at the east edge (`MO` → `F3MO`, 2886×1620 window) | 0 events; x −287 on all 767 rows | **the same**: 0 events, x −287 (raw −287.015625) on all 767 rows |
+| house at zoom 2 ↔ neighborhood (`MH3` → `F3MH3`) | in-house 0 one-frame pops, 1 six-frame reversal excursion; house again 0 pops, 33 pans | **the same counts**; snapped origins by scene identical (house x 32, y 64 / −51 / 7 / −25; neighborhood 0, −17) |
+| drawn player position on free axes (snapped origin + zoom × floor(player + 0.5)) | south walk y 151, x 240; house y 150/151/152 (the unfixed `MH0` has the same three values: the engine's own sub-pixel follow at zoom 2) | **identical distributions** |
+
+So F1 keeps every clamped-axis result and leaves the free axes exactly as the engine draws them without any bias.

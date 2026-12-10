@@ -15,7 +15,7 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T9 (see git log) — Docs, contract-change listing, status, full gates
 - [x] F1 — QA round 1 (Codex blocker 1): the bias only on CLAMPED odd axes, never on a free one
 - [x] F2 — QA round 1 (Codex blocker 2): shake_measure.py refuses a tie between adjacent shifts; evidence re-checked
-- [ ] F3 — AFTER re-captured on the F1 code (fullscreen movie, screen recording, house, odd width)
+- [x] F3 — AFTER re-captured on the F1 code (fullscreen movie, screen recording, house, odd width)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -253,4 +253,7 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Goal:** the AFTER evidence was captured with the constant bias; re-run the fullscreen south walk (movie and screen
   recording), the house at 2x and the odd width on the clamp-only code, and check the rendered player position on free axes
   from the logs (snapped origin + zoom x floor(player + 0.5)).
-- **Status:** todo
+- **Status:** done. `evidence/after.md` (last section) and `evidence/f3/`: F3A120 0 clamp pops (1342 frames), F3R1 screen
+  recording 0 events (442 recorded frames), F3MO 0 events, F3MH3 the same counts and identical snapped origins by scene; clamped
+  rows −147 throughout, free rows exact half pixels (no bias); drawn player positions on free axes identical to before.
+  frame_check OK; frames looked at (house at 2x, fullscreen recording peeks).
