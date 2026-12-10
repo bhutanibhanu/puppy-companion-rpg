@@ -35,6 +35,13 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - The real combination POSITIVE_GREETING + `noticed_discomfort` + `stepped_back` (stepped in early, then greeted) is reachable and has its own rule ("You stepped in early when {puppy} looked uneasy, then went on to say hello.").
 - CALM_OBSERVATION covers 11 combinations (watching, walking away, ending early, asking Emma to hold the dog without uneasiness); none proves calm.
 
+## Emma page evidence (T4)
+
+`tests/day/test_reflection_emma.gd` (16 tests): the 19 real histories pin the exact `emma_chose`, `emma_result` and `emma_next` sentences; CALM_OBSERVATION histories say none of calm / relaxed / settled / nothing was pushed / went well / comfortable; recovery by Give room, Ask Emma and End reads identically and names no action; recovery wording only with `recovered`; "Later … did say hello" only with `greeted`; "after all" only after watching; an ended meeting claims no greeting; DECLINED has no familiarity (the real record is empty); Emma's familiarity comes only from her own record and needs both her and Cooper's entries; no since-the-first-exit wording on this page; no Emma page without an encounter; an unknown outcome or tag gets the neutral line and no result claim; a puppy named Cooper makes Emma's dog "Emma's dog" / "Emma and her dog".
+- Precedence "relief then a later overwhelm reads as overwhelmed" is checked on a hand-edited copy of a real overwhelmed record (that history is unreachable, see the T3 findings).
+- Wording change found while reading the real output: "You ended the meeting before {puppy} and {cooper} met" sat next to "{puppy} knows Emma and Cooper a little now" (the recorded familiarity after watching), which read as a contradiction. It is now "…before {puppy} and {cooper} said hello". CALM_OBSERVATION with walked away or ended early and NO familiarity record stays silent in `emma_result`.
+- Migration rows "moved to T4" (per-tag and per-outcome, combinations, recovery wording) are satisfied by this file.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.
