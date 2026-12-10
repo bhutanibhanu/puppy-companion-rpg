@@ -318,3 +318,33 @@ Godot runs through the heavy lease.
 
 New art of any kind; an art-lane pose or prop request; the outdoor `kneel()` toast wording (puppy lane, listed as OQ-D136); reflection content and
 `home_facts.gd` (reflection-owned); camera; NPC routes; audio; save/load; new stats, rewards or currency; declaring the overall polish pass finished.
+
+## 11. R9e2 binding clarifications (approval of 3f84d1d, 2026-12-10)
+
+1. **Main lifetime wiring (approved, listed in the PR, lanes contract notes and integrator notes).** `_install_home_actions()` creates the one executor in
+   `_ready` for both modes (after `_install_encounters()`); `get_home_actions()`. Main calls `_install_opening()` **after** that, and `_reset_for_return()` replaces
+   `_puppy`: so (a) after `_install_opening()` Main binds the MENU opening and committer (`home_actions.bind_opening(_opening)`), (b) `_reset_for_return()` rebinds
+   the new puppy before new interactions are possible (`home_actions.rebind_puppy(new_puppy)`, which also resets state). No other core edit; day/audio/opening
+   order, signals and the four autoloads untouched. Tests: QUICK, MENU, title-to-game, return-to-title to a second New Game with the new puppy instance, one executor
+   and one set of listeners (no duplicates, no stale state).
+2. **Commit (supersedes the order in 3.1 where they differ).** `_commit()` sets phase COMMITTING **first**, before any effect or UI call, so synchronous re-entry
+   cannot start a second commit. Preconditions: the actual dialogue director is not running **and** the UI shows no dialogue and is not choosing. The effectful first
+   result node is accepted only with synchronous effect entry **proved by read-back** (the done flag, the facts and the stat deltas read back from the captured
+   state/puppy); launching a coroutine is not success. A failed commit never lets the result text survive (the un-awaited dialogue is dismissed). Compensation is
+   **run-scoped**: only the flags this run set and the actual stat deltas it applied, on the captured state and puppy objects, never a global `GameState` snapshot.
+   Session, run id and lease are revalidated around every re-entrant boundary; a `new_game()` callback during effect application receives no remaining old-game
+   effects and no rollback writes. Lock presence is not ownership: each run captures a **session id, the state object and the puppy identity**.
+3. **Leash (approved).** One implementation: the opening-owned `LeashCommit` helper; MENU calls `OpeningFlow.commit_leash_clip`, QUICK uses the same helper. The
+   old result-end `_attach_leash` is retired so it cannot replay. If a newly attached leash must be compensated, use `Leash.detach()` with the captured old state,
+   never a direct flag write and never on a pre-existing or new-session leash.
+4. **Lease (narrow, additive).** Distinct lease token plus hold generation; overlapping acquisitions are refused; invalidated on every takeover and exit path.
+   `OpeningFlow` checks its **recorded generation** when it finally releases its own hold (not `_own_hold and is_held`). A stale lease release is inert for ALL newer
+   resources (pose, hop, bob, preview, hold). A borrowed opening lease never changes or releases the underlying hold; after a feeding or leash action the waiting
+   `sit` pose is restored only if the opening still owns the same generation and the meeting is still pending; a foreign takeover is neither restored over nor released.
+5. Truthful labels and meanings, fixed sprite sizes, real steps, outcome-based props, pause-bound motion, the pre-armed ask lock, unordered preparation and the
+   non-cancellable first meeting are unchanged. T5 and T6 readability are **real gates** (judge normal-pace motion and placement at game scale; an emote alone never
+   counts as a motion). T11 stays an audit with exact data paths and no encounter/NPC rule or staging change.
+6. The group split is **not** blanket-approved: T0 measures and, if needed, submits the exact minimal split to the coordinator. 120 s cap, exact file/method
+   identity, all groups before each required commit, synchronized commands, `fixture_instant` explicit and default false; production MENU and QUICK tests must also
+   prove the real driver ran. Test-mapping table preserves semantic assertions.
+7. The coordinator relays the fact meanings to reflection (kneel = legacy "stay still", `came_over_with_hop`). Art stays stopped: no pose requests, no art generation.
