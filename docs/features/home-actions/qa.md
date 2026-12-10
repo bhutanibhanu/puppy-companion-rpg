@@ -1,5 +1,9 @@
 # home-actions QA (newest round on top)
 
+## Owner decision after round 4 (2026-12-10, coordinator)
+
+The owner accepted the three Codex round-4 findings as open follow-ups instead of a fifth round, and asked to merge PR #25 on that basis, subject to the coordination reviewer's approval. This overrides the Codex NO_SHIP on the owner's authority; it is not a Codex SHIP. All three need a listener that starts a new game, resets `HomeActions` or changes scene from inside a home action's result effects or text, which no code does today. They are recorded as OQ-D147 in `docs/OPEN_QUESTIONS.md`. The sixth gate (exact-head fresh-clone `export-check.sh`) is run by the coordinator on the head that carries this note.
+
 ## Round 4 (2026-12-10, owner-authorized, scoped ONLY to the two Codex round-3 blockers): NOT SHIPPABLE, Codex NO_SHIP again
 
 **Fix F5 (commit f3a5f83), `scripts/menus/home_actions.gd` only plus tests and docs:**
