@@ -1,0 +1,862 @@
+{
+ "fps": 60,
+ "note": "every captured frame (60 fps movie mode) of a logical crop; scale with nearest neighbour",
+ "sequences": [
+  {
+   "id": "walk_house_start",
+   "seg": "walk:house_start",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1093,
+   "last": 1207,
+   "crop": [
+    212,
+    75,
+    120,
+    184
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_house_start_before.png",
+     "t0": 18.217,
+     "t1": 20.117
+    },
+    "after": {
+     "file": "walk_house_start_after.png",
+     "t0": 18.217,
+     "t1": 20.117
+    }
+   }
+  },
+  {
+   "id": "stand_house_start",
+   "seg": "stand:house_start",
+   "kind": "stand (idle)",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1163,
+   "last": 1254,
+   "crop": [
+    276,
+    75,
+    56,
+    180
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_house_start_before.png",
+     "t0": 19.383,
+     "t1": 20.9
+    },
+    "after": {
+     "file": "stand_house_start_after.png",
+     "t0": 19.383,
+     "t1": 20.9
+    }
+   }
+  },
+  {
+   "id": "walk_house_down",
+   "seg": "walk:house_down",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1255,
+   "last": 1339,
+   "crop": [
+    276,
+    43,
+    80,
+    176
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_house_down_before.png",
+     "t0": 20.917,
+     "t1": 22.317
+    },
+    "after": {
+     "file": "walk_house_down_after.png",
+     "t0": 20.917,
+     "t1": 22.317
+    }
+   }
+  },
+  {
+   "id": "stand_house_down",
+   "seg": "stand:house_down",
+   "kind": "stand (idle)",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1295,
+   "last": 1386,
+   "crop": [
+    276,
+    69,
+    80,
+    117
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_house_down_before.png",
+     "t0": 21.583,
+     "t1": 23.1
+    },
+    "after": {
+     "file": "stand_house_down_after.png",
+     "t0": 21.583,
+     "t1": 23.1
+    }
+   }
+  },
+  {
+   "id": "walk_house_left",
+   "seg": "walk:house_left",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1387,
+   "last": 1471,
+   "crop": [
+    180,
+    98,
+    172,
+    120
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_house_left_before.png",
+     "t0": 23.117,
+     "t1": 24.517
+    },
+    "after": {
+     "file": "walk_house_left_after.png",
+     "t0": 23.117,
+     "t1": 24.517
+    }
+   }
+  },
+  {
+   "id": "stand_house_left",
+   "seg": "stand:house_left",
+   "kind": "stand (idle)",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1427,
+   "last": 1518,
+   "crop": [
+    180,
+    98,
+    116,
+    120
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_house_left_before.png",
+     "t0": 23.783,
+     "t1": 25.3
+    },
+    "after": {
+     "file": "stand_house_left_after.png",
+     "t0": 23.783,
+     "t1": 25.3
+    }
+   }
+  },
+  {
+   "id": "walk_house_up",
+   "seg": "walk:house_up",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1519,
+   "last": 1603,
+   "crop": [
+    180,
+    75,
+    88,
+    184
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_house_up_before.png",
+     "t0": 25.317,
+     "t1": 26.717
+    },
+    "after": {
+     "file": "walk_house_up_after.png",
+     "t0": 25.317,
+     "t1": 26.717
+    }
+   }
+  },
+  {
+   "id": "stand_house_up",
+   "seg": "stand:house_up",
+   "kind": "stand (idle)",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1559,
+   "last": 1650,
+   "crop": [
+    180,
+    75,
+    56,
+    180
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_house_up_before.png",
+     "t0": 25.983,
+     "t1": 27.5
+    },
+    "after": {
+     "file": "stand_house_up_after.png",
+     "t0": 25.983,
+     "t1": 27.5
+    }
+   }
+  },
+  {
+   "id": "walk_house_right",
+   "seg": "walk:house_right",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1651,
+   "last": 1735,
+   "crop": [
+    148,
+    75,
+    184,
+    152
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_house_right_before.png",
+     "t0": 27.517,
+     "t1": 28.917
+    },
+    "after": {
+     "file": "walk_house_right_after.png",
+     "t0": 27.517,
+     "t1": 28.917
+    }
+   }
+  },
+  {
+   "id": "stand_house_right",
+   "seg": "stand:house_right",
+   "kind": "stand (idle)",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1691,
+   "last": 1782,
+   "crop": [
+    215,
+    75,
+    117,
+    120
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_house_right_before.png",
+     "t0": 28.183,
+     "t1": 29.7
+    },
+    "after": {
+     "file": "stand_house_right_after.png",
+     "t0": 28.183,
+     "t1": 29.7
+    }
+   }
+  },
+  {
+   "id": "stand_out_start",
+   "seg": "stand:out_start",
+   "kind": "stand (idle)",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 1983,
+   "last": 2074,
+   "crop": [
+    58,
+    74,
+    44,
+    60
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_out_start_before.png",
+     "t0": 33.05,
+     "t1": 34.567
+    },
+    "after": {
+     "file": "stand_out_start_after.png",
+     "t0": 33.05,
+     "t1": 34.567
+    }
+   }
+  },
+  {
+   "id": "walk_out_right",
+   "seg": "walk:out_right",
+   "kind": "walk + stop",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2075,
+   "last": 2169,
+   "crop": [
+    58,
+    74,
+    124,
+    60
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_out_right_before.png",
+     "t0": 34.583,
+     "t1": 36.15
+    },
+    "after": {
+     "file": "walk_out_right_after.png",
+     "t0": 34.583,
+     "t1": 36.15
+    }
+   }
+  },
+  {
+   "id": "stand_out_right",
+   "seg": "stand:out_right",
+   "kind": "stand (idle)",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2125,
+   "last": 2216,
+   "crop": [
+    123,
+    74,
+    59,
+    60
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_out_right_before.png",
+     "t0": 35.417,
+     "t1": 36.933
+    },
+    "after": {
+     "file": "stand_out_right_after.png",
+     "t0": 35.417,
+     "t1": 36.933
+    }
+   }
+  },
+  {
+   "id": "walk_out_down",
+   "seg": "walk:out_down",
+   "kind": "walk + stop",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2217,
+   "last": 2301,
+   "crop": [
+    138,
+    75,
+    56,
+    74
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_out_down_before.png",
+     "t0": 36.95,
+     "t1": 38.35
+    },
+    "after": {
+     "file": "walk_out_down_after.png",
+     "t0": 36.95,
+     "t1": 38.35
+    }
+   }
+  },
+  {
+   "id": "stand_out_down",
+   "seg": "stand:out_down",
+   "kind": "stand (idle)",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2257,
+   "last": 2348,
+   "crop": [
+    154,
+    90,
+    40,
+    59
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_out_down_before.png",
+     "t0": 37.617,
+     "t1": 39.133
+    },
+    "after": {
+     "file": "stand_out_down_after.png",
+     "t0": 37.617,
+     "t1": 39.133
+    }
+   }
+  },
+  {
+   "id": "walk_out_left",
+   "seg": "walk:out_left",
+   "kind": "walk + stop",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2349,
+   "last": 2433,
+   "crop": [
+    90,
+    105,
+    102,
+    60
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_out_left_before.png",
+     "t0": 39.15,
+     "t1": 40.55
+    },
+    "after": {
+     "file": "walk_out_left_after.png",
+     "t0": 39.15,
+     "t1": 40.55
+    }
+   }
+  },
+  {
+   "id": "stand_out_left",
+   "seg": "stand:out_left",
+   "kind": "stand (idle)",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2389,
+   "last": 2480,
+   "crop": [
+    90,
+    105,
+    58,
+    60
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_out_left_before.png",
+     "t0": 39.817,
+     "t1": 41.333
+    },
+    "after": {
+     "file": "stand_out_left_after.png",
+     "t0": 39.817,
+     "t1": 41.333
+    }
+   }
+  },
+  {
+   "id": "walk_out_up",
+   "seg": "walk:out_up",
+   "kind": "walk + stop",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2481,
+   "last": 2565,
+   "crop": [
+    90,
+    74,
+    44,
+    123
+   ],
+   "runs": {
+    "before": {
+     "file": "walk_out_up_before.png",
+     "t0": 41.35,
+     "t1": 42.75
+    },
+    "after": {
+     "file": "walk_out_up_after.png",
+     "t0": 41.35,
+     "t1": 42.75
+    }
+   }
+  },
+  {
+   "id": "stand_out_up",
+   "seg": "stand:out_up",
+   "kind": "stand (idle)",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2521,
+   "last": 2612,
+   "crop": [
+    90,
+    74,
+    28,
+    90
+   ],
+   "runs": {
+    "before": {
+     "file": "stand_out_up_before.png",
+     "t0": 42.017,
+     "t1": 43.533
+    },
+    "after": {
+     "file": "stand_out_up_after.png",
+     "t0": 42.017,
+     "t1": 43.533
+    }
+   }
+  },
+  {
+   "id": "cooper",
+   "seg": "Cooper trailing Emma (outdoors)",
+   "kind": "NPC dog walk",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2149,
+   "last": 2328,
+   "crop": [
+    218,
+    217,
+    108,
+    53
+   ],
+   "runs": {
+    "after": {
+     "file": "cooper_after.png",
+     "t0": 35.817,
+     "t1": 38.8
+    }
+   }
+  },
+  {
+   "id": "corgi_walk_house_down",
+   "seg": "Corgi (untouched art) walk:house_down",
+   "kind": "walk + stop",
+   "scene": "house",
+   "zoom": [
+    2.0,
+    2.0
+   ],
+   "first": 1255,
+   "last": 1339,
+   "crop": [
+    276,
+    43,
+    80,
+    176
+   ],
+   "runs": {
+    "after": {
+     "file": "corgi_walk_house_down_after.png",
+     "t0": 20.917,
+     "t1": 22.317
+    }
+   }
+  },
+  {
+   "id": "corgi_walk_out_right",
+   "seg": "Corgi (untouched art) walk:out_right",
+   "kind": "walk + stop",
+   "scene": "neighborhood",
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "first": 2075,
+   "last": 2169,
+   "crop": [
+    58,
+    74,
+    124,
+    60
+   ],
+   "runs": {
+    "after": {
+     "file": "corgi_walk_out_right_after.png",
+     "t0": 34.583,
+     "t1": 36.15
+    }
+   }
+  }
+ ],
+ "details": [
+  {
+   "seg": "walk:house_start",
+   "frame": 1127,
+   "file": "ba_walk_house_start_1127_6x.png",
+   "crop": [
+    212,
+    75,
+    120,
+    184
+   ]
+  },
+  {
+   "seg": "stand:house_start",
+   "frame": 1208,
+   "file": "ba_stand_house_start_1208_6x.png",
+   "crop": [
+    276,
+    75,
+    56,
+    180
+   ]
+  },
+  {
+   "seg": "walk:house_down",
+   "frame": 1274,
+   "file": "ba_walk_house_down_1274_6x.png",
+   "crop": [
+    276,
+    43,
+    80,
+    176
+   ]
+  },
+  {
+   "seg": "stand:house_down",
+   "frame": 1340,
+   "file": "ba_stand_house_down_1340_6x.png",
+   "crop": [
+    276,
+    69,
+    80,
+    117
+   ]
+  },
+  {
+   "seg": "walk:house_left",
+   "frame": 1406,
+   "file": "ba_walk_house_left_1406_6x.png",
+   "crop": [
+    180,
+    98,
+    172,
+    120
+   ]
+  },
+  {
+   "seg": "stand:house_left",
+   "frame": 1472,
+   "file": "ba_stand_house_left_1472_6x.png",
+   "crop": [
+    180,
+    98,
+    116,
+    120
+   ]
+  },
+  {
+   "seg": "walk:house_up",
+   "frame": 1538,
+   "file": "ba_walk_house_up_1538_6x.png",
+   "crop": [
+    180,
+    75,
+    88,
+    184
+   ]
+  },
+  {
+   "seg": "stand:house_up",
+   "frame": 1604,
+   "file": "ba_stand_house_up_1604_6x.png",
+   "crop": [
+    180,
+    75,
+    56,
+    180
+   ]
+  },
+  {
+   "seg": "walk:house_right",
+   "frame": 1670,
+   "file": "ba_walk_house_right_1670_6x.png",
+   "crop": [
+    148,
+    75,
+    184,
+    152
+   ]
+  },
+  {
+   "seg": "stand:house_right",
+   "frame": 1736,
+   "file": "ba_stand_house_right_1736_6x.png",
+   "crop": [
+    215,
+    75,
+    117,
+    120
+   ]
+  },
+  {
+   "seg": "stand:out_start",
+   "frame": 2028,
+   "file": "ba_stand_out_start_2028_6x.png",
+   "crop": [
+    58,
+    74,
+    44,
+    60
+   ]
+  },
+  {
+   "seg": "walk:out_right",
+   "frame": 2099,
+   "file": "ba_walk_out_right_2099_6x.png",
+   "crop": [
+    58,
+    74,
+    124,
+    60
+   ]
+  },
+  {
+   "seg": "stand:out_right",
+   "frame": 2170,
+   "file": "ba_stand_out_right_2170_6x.png",
+   "crop": [
+    123,
+    74,
+    59,
+    60
+   ]
+  },
+  {
+   "seg": "walk:out_down",
+   "frame": 2236,
+   "file": "ba_walk_out_down_2236_6x.png",
+   "crop": [
+    138,
+    75,
+    44,
+    74
+   ]
+  },
+  {
+   "seg": "stand:out_down",
+   "frame": 2302,
+   "file": "ba_stand_out_down_2302_6x.png",
+   "crop": [
+    154,
+    90,
+    40,
+    59
+   ]
+  },
+  {
+   "seg": "walk:out_left",
+   "frame": 2368,
+   "file": "ba_walk_out_left_2368_6x.png",
+   "crop": [
+    90,
+    105,
+    102,
+    60
+   ]
+  },
+  {
+   "seg": "stand:out_left",
+   "frame": 2434,
+   "file": "ba_stand_out_left_2434_6x.png",
+   "crop": [
+    90,
+    105,
+    58,
+    60
+   ]
+  },
+  {
+   "seg": "walk:out_up",
+   "frame": 2500,
+   "file": "ba_walk_out_up_2500_6x.png",
+   "crop": [
+    90,
+    74,
+    44,
+    123
+   ]
+  },
+  {
+   "seg": "stand:out_up",
+   "frame": 2566,
+   "file": "ba_stand_out_up_2566_6x.png",
+   "crop": [
+    90,
+    74,
+    28,
+    90
+   ]
+  }
+ ]
+}

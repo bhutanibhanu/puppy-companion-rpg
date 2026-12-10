@@ -1,5 +1,6 @@
 ## The art-owned `Visual` on its own (art-pass-1 T9): the frame row follows the facing, the walk cadence is
-## read from the mover (step_time / 2 per frame, doubling at 0.30 s), idle comes back after a step, the
+## read from the mover (one walk cycle spans two steps, art-quality T4 / D-201: step_time / 2 per frame for the
+## 4-frame sheets here, doubling at 0.30 s; step_time / 3 for 6 frames, / 4 for 8), idle comes back after a step, the
 ## sprite follows the hidden Body's hop offset, Body and FacingIndicator are never written, positions are
 ## whole pixels. A pass against the hidden rectangle alone would prove nothing, so every check reads the
 ## Visual's own frame (row, column, pose, region of each layer sprite).
@@ -334,4 +335,220 @@ func test_it_unbinds_from_the_mover_when_it_leaves_the_tree() -> void:
 	assert_false(mover.step_started.is_connected(visual._on_step_started))
 	_tree().root.add_child(actor)
 	assert_true(mover.step_started.is_connected(visual._on_step_started), "bound again on re-entry")
+	actor.free()
+
+
+# --- art-quality T4 (D-201): one walk cycle spans two steps, per-frame holds, the signal order ---------------
+
+## The fixture actor with one layer whose walk has `walk_cols` frames and whose idle has `idle_cols`.
+func _actor_n(walk_cols: int, idle_cols: int = 2, step_time: float = 0.15) -> Node2D:
+	var actor: Node2D = FixtureScene.instantiate()
+	_tree().root.add_child(actor)
+	(actor.get_node("GridMover") as GridMover).step_time = step_time
+	_visual(actor).add_layer("body", {"walk": _sheet(walk_cols), "idle": _sheet(idle_cols)})
+	return actor
+
+
+## Columns shown at each multiple of `dt` (the first entry is before any time passes).
+func _cols(visual: Visual, dt: float, n: int) -> Array[int]:
+	var out: Array[int] = [visual.get_col()]
+	for i in n:
+		visual.advance(dt)
+		out.append(visual.get_col())
+	return out
+
+
+func test_a_four_frame_walk_keeps_todays_cadence_exactly() -> void:
+	var actor: Node2D = _actor_n(4)
+	var visual: Visual = _visual(actor)
+	_begin_step(actor)
+	assert_eq(visual._walk_frame_s, 0.075, "2 * 0.15 / 4 = step_time / 2, the old FRAMES_PER_STEP = 2")
+	actor.free()
+
+
+func test_a_six_frame_dog_walk_spans_two_steps() -> void:
+	var actor: Node2D = _actor_n(6)
+	var visual: Visual = _visual(actor)
+	_begin_step(actor)
+	assert_true(absf(visual._walk_frame_s - 0.05) < EPS, "2 * 0.15 / 6 = step_time / 3")
+	visual.advance(0.049)
+	assert_eq(visual.get_col(), 0)
+	visual.advance(0.002)
+	assert_eq(visual.get_col(), 1, "0.051 s")
+	visual.advance(0.1)
+	assert_eq(visual.get_col(), 3, "0.151 s: the second step starts at frame 3, half the cycle")
+	_end_step(actor)
+	_begin_step(actor)  # chained
+	visual.advance(0.148)
+	assert_eq(visual.get_col(), 5, "0.299 s: the last frame")
+	visual.advance(0.002)
+	assert_eq(visual.get_col(), 0, "0.301 s: two steps = one whole cycle")
+	actor.free()
+
+
+func test_an_eight_frame_walk_spans_two_steps_and_a_chained_step_continues_it() -> void:
+	var actor: Node2D = _actor_n(8, 4)
+	var visual: Visual = _visual(actor)
+	_begin_step(actor)
+	assert_true(absf(visual._walk_frame_s - 0.0375) < EPS, "2 * 0.15 / 8 = step_time / 4")
+	assert_eq(_cols(visual, 0.0376, 4), [0, 1, 2, 3, 4] as Array[int], "four frames per step")
+	_end_step(actor)
+	_begin_step(actor)  # a held key: the same moment
+	assert_eq(visual.get_col(), 4, "the second step continues at frame 4")
+	visual.advance(0.0376 * 4)
+	assert_eq(visual.get_col(), 0, "and ends the cycle")
+	_end_step(actor)
+	assert_eq(visual.get_pose(), "idle")
+	assert_eq(visual.get_frame_count(), 4, "the 4-frame idle")
+	actor.free()
+
+
+func test_an_eight_frame_walk_scales_with_a_slower_mover() -> void:
+	var actor: Node2D = _actor_n(8, 2, 0.30)  # Emma's 0.30 s steps
+	var visual: Visual = _visual(actor)
+	_begin_step(actor)
+	assert_true(absf(visual._walk_frame_s - 0.075) < EPS, "2 * 0.30 / 8")
+	actor.free()
+
+
+func test_per_frame_holds_show_each_frame_for_its_own_time() -> void:
+	var actor: Node2D = _actor_n(4, 3)
+	var visual: Visual = _visual(actor)
+	visual.frame_times = {"idle": [0.3, 0.1, 0.2]}
+	assert_eq(visual.get_pose(), "idle")
+	visual.advance(0.299)
+	assert_eq(visual.get_col(), 0, "frame 0 holds 0.3 s")
+	visual.advance(0.002)
+	assert_eq(visual.get_col(), 1, "0.301 s")
+	visual.advance(0.1)
+	assert_eq(visual.get_col(), 2, "0.401 s: frame 1 held 0.1 s")
+	visual.advance(0.2)
+	assert_eq(visual.get_col(), 0, "0.601 s: the cycle (0.6 s) wrapped")
+	actor.free()
+
+
+func test_a_plain_number_hold_still_works() -> void:
+	var actor: Node2D = _actor_n(4, 3)
+	var visual: Visual = _visual(actor)
+	visual.frame_times = {"idle": 0.25}
+	assert_eq(_cols(visual, 0.2501, 3), [0, 1, 2, 0] as Array[int])
+	actor.free()
+
+
+func test_malformed_holds_fall_back_to_the_default_seconds() -> void:
+	var bad: Array = [[], [0.3, 0.1], [0.3, -0.1, 0.2], [0.3, 0.0, 0.2], [0.3, NAN, 0.2], [0.3, INF, 0.2], ["a", 0.1, 0.2], -1.0, 0.0, NAN, "x"]
+	for value: Variant in bad:
+		var actor: Node2D = _actor_n(4, 3)
+		var visual: Visual = _visual(actor)
+		visual.frame_times = {"idle": value}
+		visual.advance(Visual.DEFAULT_FRAME_S - 0.001)
+		assert_eq(visual.get_col(), 0, "%s: still frame 0 just before the default" % [value])
+		visual.advance(0.002)
+		assert_eq(visual.get_col(), 1, "%s: the default %s s per frame" % [value, Visual.DEFAULT_FRAME_S])
+		actor.free()
+
+
+func test_a_large_dt_advances_deterministically_and_boundedly() -> void:
+	var a: Node2D = _actor_n(4, 3)
+	var b: Node2D = _actor_n(4, 3)
+	_visual(a).frame_times = {"idle": [0.3, 0.1, 0.2]}
+	_visual(b).frame_times = {"idle": [0.3, 0.1, 0.2]}
+	var start: int = Time.get_ticks_msec()
+	_visual(a).advance(1.0e9 + 0.35)
+	assert_true(Time.get_ticks_msec() - start < 50, "a huge dt does not loop frame by frame")
+	_visual(b).advance(1.0e9 + 0.35)
+	assert_eq(_visual(a).get_col(), _visual(b).get_col(), "the same dt gives the same frame")
+	var c: Node2D = _actor_n(4, 3)
+	_visual(c).frame_times = {"idle": [0.3, 0.1, 0.2]}
+	_visual(c).advance(6.0 + 0.35)  # ten whole cycles and 0.35 s
+	assert_eq(_visual(c).get_col(), 1, "ten cycles drop out; 0.35 s is inside frame 1")
+	a.free()
+	b.free()
+	c.free()
+
+
+## The outdoor bug (T1, findings.md): after a scene change the controller's step_finished handler runs BEFORE the
+## Visual's (the Visual rebinds after it), starts the next step inside the signal, and the Visual then stopped the
+## walk, so the player glided in the idle pose. A step that is already running when step_finished reaches the
+## Visual must keep the walk.
+func test_a_step_started_by_an_earlier_listener_inside_step_finished_keeps_the_walk() -> void:
+	var actor: Node2D = _actor_n(8, 4)
+	var visual: Visual = _visual(actor)
+	var mover: GridMover = _mover(actor)
+	var grid := WorldGrid.new(Rect2i(0, 0, 6, 1))
+	assert_true(mover.setup(grid, Vector2i(0, 0), R))
+	var steps: Array[int] = [0]
+	var controller := func(_cell: Vector2i) -> void:
+		if steps[0] < 1:
+			steps[0] += 1
+			mover.try_step(R)  # a held key: the controller starts the next step at once
+	mover.step_finished.connect(controller)
+	visual.bind(mover, actor.get_node("Body") as Control)  # the Visual's handlers now run AFTER the controller's
+	assert_true(mover.try_step(R))
+	assert_eq(visual.get_pose(), "walk")
+	visual.advance(0.0376 * 4)
+	assert_eq(visual.get_col(), 4)
+	mover._finish_step(mover.cell)  # what the tween's callback does at the end of the step
+	assert_true(mover.is_moving(), "the controller started the next step inside the signal")
+	assert_eq(visual.get_pose(), "walk", "the walk goes on (it used to show idle while moving)")
+	assert_true(visual.is_walking())
+	assert_eq(visual.get_col(), 4, "the cycle continues")
+	mover._finish_step(mover.cell)  # the second step ends with no key held
+	assert_eq(visual.get_pose(), "idle", "then idle")
+	mover.step_finished.disconnect(controller)
+	mover.release()
+	actor.free()
+
+
+func test_the_walk_cycle_is_phase_locked_to_each_step_start_when_real_steps_run_long() -> void:
+	# Measured in the running game (art-quality T7): a chained 0.15 s step lasts 10 frames of 1/60 s, because the next
+	# step starts one frame after the last finishes. Unlocked, an 8-frame cycle drifted (step-start frames 0, 4, 0, 5, 1,
+	# 6, 2). Locked, every even step starts at frame 0 and every odd step at frame 4, at 60 fps or at any frame rate.
+	var actor: Node2D = _actor_n(8, 4)
+	var visual: Visual = _visual(actor)
+	var at_start: Array[int] = []
+	for step in 8:
+		_begin_step(actor)
+		at_start.append(visual.get_col())
+		for i in 10:  # the step runs 10 frames, then finishes and the held key starts the next one at once
+			visual.advance(1.0 / 60.0)
+		_end_step(actor)
+	assert_eq(at_start, [0, 4, 0, 4, 0, 4, 0, 4] as Array[int], "a contact frame at every step start")
+	actor.free()
+
+
+func test_a_step_started_inside_step_finished_also_locks_the_phase() -> void:
+	# The order after a scene change (T1): the controller starts the next step inside step_finished, before this
+	# Visual's own handler, so step_started arrives while the walk still runs.
+	var actor: Node2D = _actor_n(6, 8)
+	var visual: Visual = _visual(actor)
+	var mover: GridMover = _mover(actor)
+	_begin_step(actor)
+	visual.advance(0.21)  # a long step: the unlocked cycle would be at frame 4 already
+	mover.step_started.emit(Vector2i.ZERO, R)  # the next step, started first
+	assert_eq(visual.get_col(), 3, "the second step of a 6-frame cycle starts at frame 3")
+	assert_eq(visual.get_pose(), "walk")
+	visual.advance(0.21)
+	mover.step_started.emit(Vector2i.ZERO, R)
+	assert_eq(visual.get_col(), 0, "the third step starts the cycle again")
+	actor.free()
+
+
+func test_a_walk_that_resumes_after_a_short_pause_uses_the_other_foot() -> void:
+	# Cooper trailing Emma (T7 log): 0.15 s steps every ~0.32 s, so each step is a new walk. It must alternate the two
+	# halves of the cycle (other diagonal pair), not repeat frames 0-2 on every step. A long pause starts over.
+	var actor: Node2D = _actor_n(6, 8)
+	var visual: Visual = _visual(actor)
+	var at_start: Array[int] = []
+	for step in 4:
+		_begin_step(actor)
+		at_start.append(visual.get_col())
+		visual.advance(0.15)
+		_end_step(actor)
+		assert_eq(visual.get_pose(), "idle", "the stand shows during the pause")
+		visual.advance(0.17)
+	assert_eq(at_start, [0, 3, 0, 3] as Array[int], "the legs alternate across paused steps")
+	visual.advance(0.5)
+	_begin_step(actor)
+	assert_eq(visual.get_col(), 0, "after a longer pause the walk starts on the first foot")
 	actor.free()

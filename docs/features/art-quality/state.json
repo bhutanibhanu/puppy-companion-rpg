@@ -1,0 +1,8 @@
+{
+  "slug": "art-quality",
+  "phase": "shipping-partial",
+  "gate": "Owner stopped the art lane 2026-12-10: Phase A (the R11b-approved sample) merges as is; Phase B stored on wip/art-quality-phase-b, unverified. See stop-handoff.md.",
+  "branch": "feat/art-quality",
+  "worktree": "/Users/ray/dev/puppy-companion-rpg-art-quality",
+  "updated": "2026-12-10T06:00:00Z"
+}
