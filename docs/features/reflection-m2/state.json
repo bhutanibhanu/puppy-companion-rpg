@@ -1,8 +1,8 @@
 {
   "slug": "reflection-m2",
-  "phase": "planned",
+  "phase": "built",
   "branch": "feat/reflection-m2",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-reflection-m2",
-  "updated": "2026-12-08T18:00:00Z",
-  "gate": "PLAN_READY: waiting for the coordination reviewer's plan answer; nothing is built"
+  "updated": "2026-12-09T22:05:00Z",
+  "gate": "PARTIAL: T1-T9 and T11 built; T10 (L4 completed home facts) deferred by owner decision 2026-12-09; QA round 1 next"
 }
