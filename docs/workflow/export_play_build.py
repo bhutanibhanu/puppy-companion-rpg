@@ -15,8 +15,7 @@ src = (proj / "docs/workflow/export_play_probe.gd").read_text()
 
 src = src.replace("extends SceneTree", "extends Node", 1)
 src = src.replace("func _initialize() -> void:", "func _ready() -> void:", 1)
-src = src.replace("root.add_child(_main)", "get_tree().root.add_child(_main)")
-src = src.replace('root.get_node_or_null("UI")', 'get_tree().root.get_node_or_null("UI")')
+src = re.sub(r"(?<![\w.])root\.", "get_tree().root.", src)  # root.add_child(...), root.get_node_or_null("UI") and ("GameState")
 src = re.sub(r"(?<![\w.])create_timer\(", "get_tree().create_timer(", src)
 src = re.sub(r"(?<![\w.])quit\(", "get_tree().quit(", src)
 

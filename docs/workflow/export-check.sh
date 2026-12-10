@@ -310,7 +310,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
   ERRS=$(grep -c "ERROR" "$LOGS/play-run.log")
   if ! grep -q "^PLAY OK" "$LOGS/play-run.log" || [ "$ERRS" -ne 0 ]; then grep -E "^(STEP|CHECK|PLAY)|ERROR" "$LOGS/play-run.log" | head -20; fail "play check (exported build, $ERRS ERROR lines)"; fi
   if ! diff <(grep -E '^(STEP|PLAY)' "$LOGS/play-source.log") <(grep -E '^(STEP|PLAY)' "$LOGS/play-run.log") > "$LOGS/play-diff.txt"; then head "$LOGS/play-diff.txt"; fail "play check (exported route differs from source)"; fi
-  step_ok "play check, exported macOS build (release)" "$PLAY_SECS" "S x3, D x2, E opens 'house.leash', Enter x2 closes it: PLAY OK, same STEP lines as the source tree"
+  step_ok "play check, exported macOS build (release)" "$PLAY_SECS" "S x3, D x2, E opens the ask 'house.leash', Enter closes it, the sequence runs, 'house.leash_clipped' opens, Enter closes it, day1.has_leash and leash.attached true: PLAY OK, same STEP lines as the source tree"
 else
   record "SKIPPED play check (not macOS)"
 fi
