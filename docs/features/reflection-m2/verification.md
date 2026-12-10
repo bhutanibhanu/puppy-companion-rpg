@@ -10,6 +10,31 @@ Evidence and the test-migration table (R9d2 condition 3: every retained behavior
 - A `CALM_OBSERVATION` outcome never licenses "stayed calm" or "nothing was pushed" (R9d2 condition 1): the shipped Emma rules say only "There was no greeting this time", "watched from a distance", "walked away", "ended the meeting" (each with its tag as proof). Real history found while migrating `test_complete_outing`: walking away mid-greeting records `CALM_OBSERVATION` with `approached_gradually` + `walked_away`, so a "let it close the distance one step at a time" sentence would have been a false claim for it; the rule is now `You began a slow hello, then you and {puppy} walked away from {emma_and_cooper}.`
 - `{puppy}` falls back to "your puppy" and is capitalized only at the start of a sentence ("Your puppy came home with you."); an owner-entered name is never changed.
 
+## Truth gate evidence (T3)
+
+Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dynamic layer over rendered lines through `explain`), `tests/day/reflection_fixtures.gd` (19 named histories driven through the REAL `EncounterSession` with the shipped tuning, recorded by the real `EncounterRules.complete`, `NpcEncounterMemory.sync`, `NpcMemory`, `NpcPetting`), `tests/day/test_claim_lint.gd` (20 tests), `tests/day/test_reflection_truth.gd` (11 tests). The linter is a regression aid, not a proof of all language; the human wording review of `card-samples.md` stays the gate.
+
+**The linter on the pre-T2 `day.json`** (commit d4e0768, four lists `did/responded/changed/next`): 45 violations, run on 2026-12-09 by a one-off scratch test (not kept). By kind:
+- 36 "Emma has one dog" (`both dogs` / `the dogs`, in `did`, `responded`, `next`).
+- 3 dead Mrs. Wilson rules in `did[22]`/`did[23]`: tags `greeting_declined_politely`, `requested_more_space`, tone `stressful` (she can never carry them).
+- `responded[6]`, `responded[7]`: "it went well" without `greeted`.
+- `changed[0]`, `[1]`, `[3]`, `[7]`: Emma "comfortable" / "knows" and Mrs. Wilson "familiar face" without the familiarity proof in the `when`.
+- `next[3]`: "give {puppy} more room" without `stepped_back`; `next[4]`, `next[5]`: `{missing_hint}` outside the walk line; `next[6]`: "the park" without `park: true`.
+
+**The linter on the T3 data**: 0 violations (static over every rule and the home phrases, titles and fragments; dynamic over the 19 histories at four homes, and over Mrs. Wilson's six real outcomes times ten delta shapes). During T3 the linter found 4 problems of its own wording: an over-broad "stayed calm" pattern matched "was fine with that" (the linter was changed, not the data), and one line, "Whenever {puppy} seems at ease, you could let it sniff her hand first.", read as a state claim and was reworded to "Another time, you could let {puppy} sniff her hand first and go on only if it wants to."
+
+**Mutation checks** (`test_claim_lint.gd`): a lying rule for each of the 43 claim families is named by the static layer with no `when`, and the same lie rendered against an empty record is named by the dynamic layer; each family's licensing `when` is accepted; a `when` that does not GUARANTEE the fact (two-tag `tags_any`, a wider outcome list, the other petting tag, `unfamiliar` for "familiar face") is still a lie; CALM_OBSERVATION alone licenses neither "stayed calm" nor "nothing was pushed" (R9d2 condition 1); confidence up never licenses "easier around other dogs", social comfort up never licenses "bolder", one or three same stats never license "much the same"; delta wording off the `changed` line; a real overwhelmed history with `recovered` or the outcome stripped from the sources loses the wording. None of these read a golden file.
+
+**Names** (`test_a_puppy_name_never_trips_the_linter`): Cooper, cooper, Bond, Calm, Calmer, Stress, R2D2, twelve full-width characters, Japanese, Émile, "Mrs. Wilson" produce no violation (the name is replaced by a placeholder before matching); for a puppy named Cooper Emma's dog is "Emma's dog" / "Emma and her dog" in every rendered line.
+
+**Real-session pins** (`test_reflection_truth.gd`): the outcome, tags and `recovered` of each of the 19 histories (A-140: `pushed_past_discomfort` only in OVERWHELMED and never from a Continue at tier 0; A-140b: `recovered` from Give room / Ask Emma / End after the limit, never from walking away, and never without the limit; A-141: `noticed_discomfort` needs unease and an action before the limit). The 13-tag vocabulary is pinned against `EncounterDB.get_tags()`.
+
+**Reachability findings** (a seeded random search over the real session, 30000 histories at three tiers, 37 distinct outcome and tag combinations; plus 60000 histories that open with Give room or Ask Emma at tier 1):
+- **Relief then a later overwhelm is not reachable.** None of the 60000 relief-first histories ended OVERWHELMED (all ended POSITIVE_GREETING or SUCCESSFUL_INTERVENTION with `noticed_discomfort`). `test_relief_before_the_limit_never_turns_into_an_overwhelmed_history` pins this with a bounded search (2000 histories). The Emma rule for `OVERWHELMED` + `pushed_past_discomfort` + `noticed_discomfort` was therefore deleted from `day.json` (it could not be tested with a real history); the generic "chose to continue" overwhelmed rules stay.
+- **A second overwhelm after a recovery** is reachable but carries the same tags as one (`pushed_past_discomfort`, `recovered`), so it needs no extra wording and no new tag.
+- The real combination POSITIVE_GREETING + `noticed_discomfort` + `stepped_back` (stepped in early, then greeted) is reachable and has its own rule ("You stepped in early when {puppy} looked uneasy, then went on to say hello.").
+- CALM_OBSERVATION covers 11 combinations (watching, walking away, ending early, asking Emma to hold the dog without uneasiness); none proves calm.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.

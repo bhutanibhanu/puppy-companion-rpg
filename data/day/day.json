@@ -73,7 +73,6 @@
 			{"when": {"encounter": "not_completed"}, "text": "", "optional": true},
 			{"when": {"outcome": "DECLINED", "tags_all": ["declined_politely"]}, "text": "You {checked}, then chose to give {puppy} some space from {cooper} for now."},
 			{"when": {"outcome": "DECLINED", "tags_all": ["declined_politely"]}, "text": "You chose to give {puppy} some space from {cooper} for now."},
-			{"when": {"outcome": "OVERWHELMED", "tags_all": ["pushed_past_discomfort", "noticed_discomfort"]}, "text": "You stepped in early when {puppy} looked uneasy, then later chose to continue the greeting after {puppy} showed signs of unease."},
 			{"when": {"outcome": "OVERWHELMED", "tags_all": ["pushed_past_discomfort"]}, "text": "You chose to continue the greeting after {puppy} showed signs of unease."},
 			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted", "noticed_discomfort"]}, "text": "You stepped in early when {puppy} looked uneasy, then went on to say hello."},
 			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["approached_gradually", "walked_away"], "tags_none": ["greeted"]}, "text": "You began a slow hello, then you and {puppy} walked away from {emma_and_cooper}."},
@@ -151,7 +150,7 @@
 			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_after_sniff"}}}, "text": "Asking her to go slowly is another way to say hello."},
 			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["asked_to_go_slowly"]}}}, "text": "Letting {puppy} sniff her hand first may make it easier, and waving hello is fine too."},
 			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["let_puppy_sniff_first"]}}}, "text": "Going at {puppy}'s own pace is fine, and waving hello is too."},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "declined_politely"}}}, "text": "Whenever {puppy} seems at ease, you could let it sniff her hand first."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "declined_politely"}}}, "text": "Another time, you could let {puppy} sniff her hand first and go on only if it wants to."},
 			{"when": {"npc": {"mrs_wilson": {"met": true}}}, "text": "If you chat again, you can answer her question about petting {puppy}."},
 			{"when": {}, "text": "", "optional": true}
 		],
