@@ -15,7 +15,7 @@ The owner stopped the art lane on 2026-12-10. In their words, they "don't see mu
 | The standard written down | `standard.md` | – |
 | Before and after sheets, captures, and the owner preview page | `sample/`, `captures/`, `sample-preview.html` | – |
 
-Frame sizes are unchanged: humans 16×32 and dogs 16×16, with rows down, left, right, up. The cast now mixes styles. The `male_light` player and the Beagle use the new standard, and every other preset, NPC and breed keeps its earlier sheets. Those older sheets play under the new two-step walk timing (D-201), so their legs move at half the previous rate. That effect was disclosed in the sample review using the Corgi evidence.
+Frame sizes are unchanged: humans 16×32 and dogs 16×16, with rows down, left, right, up. The cast now mixes styles. The `male_light` player and the Beagle use the new standard, and every other preset, NPC and breed keeps its earlier sheets. Those older sheets play under the new two-step walk timing (D-201): a walk frame lasts 2 × step_time / frame count. Older 4-frame human and NPC walks keep their previous timing (step_time / 2). The 6-frame dog walks now complete one cycle in two steps instead of three, so they move a little faster. The sample review disclosed this effect using the Corgi evidence.
 
 Reviews:
 - The coordination reviewer approved the sample as a delegated standard in R11b on 2026-12-09.
