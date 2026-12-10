@@ -86,7 +86,9 @@ func test_no_encounter_at_all_cautious() -> void:
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
 	assert_eq(out["title"], "Biscuit's first walk", label + ": the card title")
-	_line_has(lines, 0, "said hello to Biscuit", label)
+	_line_has(lines, 0, "Biscuit", label)
+	_line_has(lines, 0, "fed it", label)  # the real opening completed the feeding (home-actions published home.fed.result = ate)
+	_line_has(lines, 0, "clipped the leash on it", label)  # and the leash (home.leash.result = clipped)
 	for index: int in 3:
 		assert_false(str(lines[index]).contains("dogs") or str(lines[index]).contains("Emma"), label + ": line %d claims no dogs: %s" % [index + 1, lines[index]])
 	_line_has(lines, 3, "say hello to Emma and Cooper", label)

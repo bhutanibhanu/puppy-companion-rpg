@@ -200,6 +200,13 @@ func set_home_facts(ids: Array) -> void:
 		state.set_flag(HomeFacts.FLAGS[id], true)
 
 
+## Writes home-actions' PUBLISHED completed-action facts the way its commit block does (T10): {detail id: value}, the ids of
+## `HomeFacts.DETAIL_IDS` (meeting_choice, meeting_result, fed_result, toy_choice, toy_result, rest_result, leash_result).
+func set_home_details(details: Dictionary) -> void:
+	for id: String in details:
+		state.set_flag(HomeFacts.DETAIL_FLAGS[id], details[id])
+
+
 func find(ids: Array) -> void:
 	for id: Variant in ids:
 		state.set_flag(Outing.DISCOVERED_PREFIX + str(id), true)

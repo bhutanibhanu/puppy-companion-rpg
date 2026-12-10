@@ -302,7 +302,7 @@ func _cycle(label: String, a: Dictionary, a_encounter: bool, b: Dictionary, b_no
 	if a_encounter:
 		assert_true(str(a_lines[0]).contains("some space from Cooper"), label + " game 1: the card claims the declined encounter: " + str(a_lines[0]))
 	else:
-		assert_true(str(a_lines[0]).contains("said hello to"), label + " game 1: the card claims a quiet walk: " + str(a_lines[0]))
+		assert_true(str(a_lines[0]).contains("fed it") and str(a_lines[0]).contains("clipped the leash on it"), label + " game 1: the card claims the home actions that really completed: " + str(a_lines[0]))
 	assert_true(_stale_flags().size() >= 5, label + " game 1: the game holds day1, walk and opening flags: " + str(_stale_flags()))
 	assert_has(_stale_flags(), "day1.walk_finished", label + " game 1: the walk is finished")
 	assert_eq(GameState.encounters.is_empty(), not a_encounter, label + " game 1: an encounter record exists exactly when it was played")
@@ -460,7 +460,7 @@ func _cycle(label: String, a: Dictionary, a_encounter: bool, b: Dictionary, b_no
 		assert_false(str(out_2["title"]).contains(str(a["name"])), label + " game 2: and not puppy A")
 		for line: Variant in b_lines:
 			assert_false(str(line).contains(str(a["name"])), label + " game 2: no line names puppy A: " + str(line))
-		assert_true(str(b_lines[0]).contains("said hello to"), label + " game 2: line 1 is the quiet walk of a game with no encounter: " + str(b_lines[0]))
+		assert_true(str(b_lines[0]).contains("fed it") and str(b_lines[0]).contains("clipped the leash on it"), label + " game 2: line 1 names the home actions of game 2 (no encounter): " + str(b_lines[0]))
 		for index: int in 3:
 			assert_false(str(b_lines[index]).contains("dogs") or str(b_lines[index]).contains("Emma"), label + " game 2: line %d claims no dogs: %s" % [index + 1, b_lines[index]])
 		assert_true(str(b_lines[3]).contains("say hello to Emma and Cooper"), label + " game 2: line 4 is the no-encounter close: " + str(b_lines[3]))

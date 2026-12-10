@@ -276,8 +276,26 @@ static func _prep(sources: Dictionary, data: DayData) -> String:
 	var parts: Array[String] = []
 	for item: Dictionary in data.get_home_items():
 		if _is_true(facts.get(item["id"])):
-			parts.append(expand(str(item["first"] if parts.is_empty() else item["phrase"]), sources, data))
+			var chosen: Dictionary = _home_wording(item, sources)
+			parts.append(expand(str(chosen["first"] if parts.is_empty() else chosen["phrase"]), sources, data))
 	return _join_naturally(parts)
+
+
+## The wording of one home item: the first variant whose `when` details ALL match home-actions' completed-action details of the
+## sources (HomeFacts.collect_details: valid published values only, "" = none), else the item itself (the choice-level phrase).
+static func _home_wording(item: Dictionary, sources: Dictionary) -> Dictionary:
+	var details: Dictionary = _dict(sources.get("home_details"))
+	for variant: Variant in item.get("variants", []):
+		if not variant is Dictionary:
+			continue
+		var when: Dictionary = variant["when"]
+		var all: bool = not when.is_empty()
+		for key: Variant in when:
+			if str(details.get(key, "")) != str(when[key]):
+				all = false
+		if all:
+			return variant
+	return item
 
 
 ## What the player did before deciding, from the two recorded tags (each tag proves exactly its phrase).

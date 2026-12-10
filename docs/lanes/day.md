@@ -66,22 +66,22 @@ day-flow reads `GameState.encounters`, the flag `encounter.emma_cooper.tags`, NP
 
 ## reflection-m2 (polish lane 5): published for home-actions (L4) and the coordinator
 
-Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229, A-140..A-144, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
+Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229 and D-240..D-241, A-140..A-144 and A-148, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
 
-### Requested of home-actions: the completed-action facts the ending reads (proposal, OQ-D144; L4's own names win)
+### home-actions' completed-action facts, consumed by T10 (D-233, D-240; the names below are L4's own)
 
 The ending describes home preparation only from recorded facts and must not claim an action that was cancelled, blocked or only narrated. Today's flags (`day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `day1.played_with_puppy`, `day1.puppy_rested`) say the player took that action, not which option, and `day1.has_leash` means "collected" only (never "attached"). Please publish, written **only when the sequence completed** (a cancelled or blocked sequence writes nothing; a repeat writes nothing new; a flag with a value uses the existing `set_flag` + `value`):
 
-| Fact (proposed name) | Values | Lets the card say |
+| Fact (published name) | Values | The card says |
 |---|---|---|
-| `home.first_meeting.choice` | `kneel`, `call`, `space` | which way the player said hello |
-| `home.first_meeting.result` | L4's short ids (for example `came_over`) | what the puppy visibly did |
-| `home.fed.result` | `ate` | that it ate from the bowl |
-| `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | which toy, and that play happened |
-| `home.rest.result` | `rested` | that it rested |
-| `home.leash.result` | `clipped` | that the leash was clipped on (replaces "took the leash") |
+| `home.first_meeting.choice` | `kneel`, `call`, `space` | "stayed still and watched" (`kneel`), "called", "gave ... some room and watched" |
+| `home.first_meeting.result` | `came_over`, `came_over_slowly`, `hesitated_then_came`, `came_over_with_hop`, `explored_then_came` | "come over" plus "", "slowly", "after hesitating", "with a hop", "after exploring a little" |
+| `home.fed.result` | `ate` | "fed it" |
+| `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | "played tug with it" / "played ball with it" |
+| `home.rest.result` | `rested` | "watched it lie down for a nap" |
+| `home.leash.result` | `clipped` | "clipped the leash on it" (replaces "took the leash") |
 
-reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes whatever names L4 publishes. The lane closes only after this integration is verified with cancelled, blocked and repeated actions (design §6).
+reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes exactly the names L4 published. The lane closed with this integration verified with cancelled, blocked and repeated actions (design §6).
 
 ### Contract changes (built, additive, all inside the day lane; none in `scripts/core/`; PARTIAL PR, T10 deferred)
 
@@ -90,4 +90,4 @@ reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and wri
 - `ReflectionRules.build_pages(sources, data, explain)`; `ReflectionRules.build` kept as the bounded four-line summary.
 - `DayData`: the twelve line ids (`LINES`, `PAGES`, `NEXT_LINES`), `get_page_title`, `get_next_max`, `get_home_items` (now `{id, phrase, first}`), `get_phrase`; the `data/day/day.json` schema (`pages`, `home_items`, `phrases`, the `reflection` rule lists). New `scripts/day/home_facts.gd` (reads the five flags, writes none).
 - Integrator paths: none changed (`GROUPS_LIST` already lists `tests/day/` as a whole directory). Test files outside `tests/day/`: `tests/core/test_return_to_title.gd` (walks the pages before Back) and `tests/fixtures/day/*.json` (the new schema).
-- Open for L4: the completed-action facts above (OQ-D144); until then home lines say only what the five flags prove.
+- T10 (second PR, completes the lane): `HomeFacts.collect_details(facts, state)` (read-only) reads L4's published `home.*` facts (`home.first_meeting.choice` `kneel` (the legacy "Stay still" id) | `call` | `space`, `home.first_meeting.result`, `home.fed.result`, `home.toy.choice`, `home.toy.result`, `home.rest.result`, `home.leash.result`) and `ReflectionSources.collect` adds `home_details`; `DayData` `home_items` entries gain `variants` (`when` details, `phrase`, `first`); `ReflectionRules` picks the first fully matching variant, else the choice-level phrase. Additive, inside the day lane; no write, no `scripts/core/` change, no home-actions path touched. Test files joined `GROUPS_LIST` and CLAUDE.md (D-241). A detail counts only with its own action's `day1.*` flag, so an action that was cancelled, blocked, capped or never done makes no claim.

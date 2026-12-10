@@ -230,5 +230,5 @@ func test_a_quiet_outing_is_two_pages() -> void:
 	var text: String = _all_text(shown)
 	for word: String in ["didn't", "did not", "missed", "never"]:
 		assert_false(text.contains(word), label + ": no list of absences (%s)" % word)
-	assert_true(text.contains("said hello to Biscuit"), label + ": the home page is told")
+	assert_true(text.contains("fed it") and text.contains("clipped the leash on it"), label + ": the home page names the home actions that really completed")
 	await _end(d, label)

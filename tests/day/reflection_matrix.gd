@@ -45,6 +45,11 @@ const SPECS: Array[Dictionary] = [
 	{"id": "F17c", "title": "Name hazard: Calm", "scenario": "uneasy_end", "wilson": [], "facts": [], "finds": [], "park": false, "snapshot": true, "effects": true, "home": "bed", "name": "Calm"},
 	{"id": "F17d", "title": "Name hazard: twelve wide characters", "scenario": "asked_watched_then_greet", "wilson": ["sniff_first", 0.0, 80.0], "facts": ALL_FACTS, "finds": ALL_FINDS, "park": true, "snapshot": true, "effects": true, "home": "beside", "name": "WWWWWWWWWWWW"},
 	{"id": "F17e", "title": "Name hazard: non-Latin", "scenario": "watch_then_say_hi", "wilson": ["decline", 0.0, 50.0], "facts": ["leash"], "finds": [], "park": false, "snapshot": true, "effects": true, "home": "sit", "name": "ビスケット"},
+	{"id": "F18", "title": "Home actions all completed (stayed still, tug)", "scenario": "greet_gradually", "wilson": [], "facts": ALL_FACTS, "finds": [], "park": false, "snapshot": true, "effects": true, "home": "bed", "details": {"meeting_choice": "kneel", "meeting_result": "hesitated_then_came", "fed_result": "ate", "toy_choice": "tug", "toy_result": "played", "rest_result": "rested", "leash_result": "clipped"}},
+	{"id": "F19", "title": "Home actions all completed (called, ball)", "scenario": "", "wilson": [], "facts": ALL_FACTS, "finds": [], "park": false, "snapshot": true, "effects": false, "home": "beside", "details": {"meeting_choice": "call", "meeting_result": "came_over_slowly", "fed_result": "ate", "toy_choice": "ball", "toy_result": "played", "rest_result": "rested", "leash_result": "clipped"}},
+	{"id": "F20", "title": "Home actions: gave room, then only the meal and the leash", "scenario": "", "wilson": [], "facts": ["met", "fed", "leash"], "finds": [], "park": false, "snapshot": true, "effects": false, "home": "sit", "details": {"meeting_choice": "space", "meeting_result": "explored_then_came", "fed_result": "ate", "leash_result": "clipped"}},
+	{"id": "F21", "title": "Cancelled or blocked home actions: details with no completed flag say nothing", "scenario": "", "wilson": [], "facts": [], "finds": [], "park": false, "snapshot": true, "effects": false, "home": "bed", "details": {"meeting_choice": "kneel", "meeting_result": "came_over", "fed_result": "ate", "toy_choice": "tug", "toy_result": "played", "rest_result": "rested", "leash_result": "clipped"}},
+	{"id": "F22", "title": "Partial facts fall back to the choice-level wording", "scenario": "", "wilson": [], "facts": ALL_FACTS, "finds": [], "park": false, "snapshot": true, "effects": false, "home": "bed", "details": {"meeting_choice": "call", "toy_result": "played", "fed_result": "ate"}},
 ]
 
 
@@ -53,6 +58,7 @@ static func build(spec: Dictionary, data: DayData) -> Dictionary:
 	var w := Fixtures.new()
 	w.state.puppy.name = str(spec.get("name", "Biscuit"))
 	w.set_home_facts(spec["facts"])
+	w.set_home_details(spec.get("details", {}))
 	var snapshot: bool = spec["snapshot"]
 	if snapshot:
 		w.snapshot_and_move({})
@@ -170,6 +176,11 @@ static func _recorded(built: Dictionary) -> String:
 		if id in spec["facts"]:
 			facts.append({"met": "S", "fed": "B", "played": "P", "rested": "N", "leash": "L"}[id])
 	bits.append("home: %s" % (" ".join(facts) if not facts.is_empty() else "nothing recorded"))
+	if not (spec.get("details", {}) as Dictionary).is_empty():
+		var details: Array[String] = []
+		for id: String in spec["details"]:
+			details.append("%s=%s" % [id, spec["details"][id]])
+		bits.append("home-actions facts: %s" % ", ".join(details))
 	bits.append("found: %s" % (", ".join(spec["finds"]) if not (spec["finds"] as Array).is_empty() else "nothing"))
 	bits.append("park: %s" % ("yes" if spec["park"] else "no"))
 	bits.append("first-exit snapshot: %s" % ("yes" if spec["snapshot"] else "no"))
