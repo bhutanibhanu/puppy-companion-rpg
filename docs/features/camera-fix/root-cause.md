@@ -84,6 +84,12 @@ negative deviation of up to −0.49 px never moves an odd-size picture.
 Keep the clamped canvas origin strictly away from the odd-size rounding boundary without moving the picture. Camera2D adds
 its `offset` after the clamp (`camera_2d.cpp` lines 256–257), so a tiny positive offset on an odd axis
 (1/64 viewport pixel, i.e. 1/(64·zoom) world px) turns −147 ± 0.00003 into −147.0156 ± 0.00003, which `ceil` always rounds to
-−147; the renderer probe shows such a negative deviation never shifts the picture. On even axes nothing changes (offset 0),
+−147; the renderer probe shows such a negative deviation never shifts the picture. **Only while the axis is clamped (or
+pinned on a small map):** on a free odd axis the origin is a half pixel and the engine's `ceil` pairs with the canvas items'
+own snap, `floor(p + 0.5)` (`renderer_canvas_cull.cpp` lines 361–363), so the followed player stays on one screen row; a bias
+there would move the origin's rounding point 1/64 px away from the item's and draw the player one pixel off for frames in
+that window (found in QA round 1, pinned by `test_free_odd_axis_draws_exactly_as_the_engine_would` and
+`test_crossing_the_clamp_threshold_draws_the_exact_math_picture`; residual: a target within `CLAMP_EPS` = 1e-4 px before a
+threshold already gets the bias, a window the float32 clamp decision cannot be told apart from). On even axes nothing changes (offset 0),
 so the default window and all existing 480×270 tests are untouched. Not done: no change to stretch, scale, filtering or snap
 settings, no standalone camera, no smoothing, no change to the clamp rule or the map framing.

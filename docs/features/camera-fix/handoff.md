@@ -7,8 +7,9 @@ evidence and regression coverage, keeping crisp integer scaling, nearest filteri
 ## Files changed
 `git diff --stat origin/main..HEAD` (main at 90a3c20), grouped:
 
-- **Code (shared core, contract change):** `scripts/core/follow_camera.gd` (+33): `SNAP_BIAS`, `compute_snap_offset()`,
-  `_apply_snap_offset()` called from `refresh()` and `_on_viewport_size_changed()`, header contract paragraph.
+- **Code (shared core, contract change):** `scripts/core/follow_camera.gd`: `SNAP_BIAS`, `CLAMP_EPS`, `compute_snap_offset()`,
+  `compute_bias()` (clamp-only, QA round 1), `_apply_snap_offset()` called from `_notification(TRANSFORM_CHANGED)`,
+  `refresh()` and `_on_viewport_size_changed()`, header contract paragraph.
 - **Tests:** `tests/core/test_camera_edge_stability.gd` (+240, 7 tests, new), `tests/core/test_display_fill.gd` (one listed
   expectation, line 151, exact).
 - **Tools (docs/workflow):** `shake_measure.py` (+561), `camera_probe.gd` (+437), `seeing-the-game.md` (+22).
@@ -28,18 +29,22 @@ evidence and regression coverage, keeping crisp integer scaling, nearest filteri
 
 ## Expected behavior
 - On a viewport axis of odd pixel size (fullscreen below the notch 480×301, windows giving 481 or 273), FollowCamera's `offset`
-  is `SNAP_BIAS / zoom` (1/64 viewport px) on that axis; 0 on even axes. The snapped canvas origin of a clamped axis never changes
+  is `SNAP_BIAS / zoom` (1/64 viewport px) on that axis while the view is clamped there (map edge, or pinned on a small map);
+  0 while the view follows the player on that axis, and 0 on even axes. The snapped canvas origin of a clamped axis never changes
   while the player walks (it flipped between −147 and −146 before).
 - Nothing visible moves: same framing (house and neighborhood snapped origins identical before/after), same pixels, no smoothing,
   camera still a child of the player.
-- `get_screen_center_position()` on an odd axis = `compute_position() + compute_snap_offset()` (1/64 px).
+- `get_screen_center_position()` on a clamped odd axis = `compute_position() + compute_snap_offset()` (1/64 px); exact on a free
+  axis, so a followed player is drawn exactly where Godot draws it without this fix.
 
 ## Test plan
-- Automated: `test_camera_edge_stability.gd`: the engine snap model (pinned against the renderer probe's measured rule), the
+- Automated: `test_camera_edge_stability.gd` (10 tests): the engine snap model (pinned against the renderer probe's measured rule), the
   helper values, the bias arithmetic for whole-pixel origins with ±4 ulp error, offset tracking across resize and zoom, a clamp
   sweep at all four edges for six view sizes × zooms 1–3 on a real Camera2D, the house pinned axes, and a real GridMover walk
   down/up at the south edge (480×301, 480×270, 481×271; zoom 1 and 2) sampled every frame, including the no-lag check on the free
-  axis. Red on the unfixed code (odd sizes), green after (progress T6 notes).
+  axis; QA round 1: the clamp-only rule (`compute_bias`) and a free-axis sweep checking that the player is drawn exactly where
+  the engine draws it with no offset (red on the constant-bias code), and a sweep through both clamp thresholds against the
+  exact-arithmetic picture (red with no bias and with the constant bias). Red on the unfixed code (odd sizes), green after (T6, F1).
 - Manual/captured (done): `evidence/after.md` (real fullscreen, movie frames and a real screen recording: 131 → 0 and 53 → 0
   pops), `evidence/matrix.md` (edges, odd width/height, real default window, resize, toggle, house at 2×).
 - Still manual: a real mouse drag of the window edge, an external display, the Web build (OQ-D120).

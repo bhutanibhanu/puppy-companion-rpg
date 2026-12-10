@@ -13,6 +13,9 @@ conditions in design.md §8, folded into the tasks below · milestone mode: each
 - [x] T7 (see git log) — AFTER: the identical probe timeline and configuration on the fixed code
 - [x] T8 (see git log) — Check matrix (edges, stops/reversals, sizes, resize, fullscreen toggle, house 2× ↔ outdoors)
 - [x] T9 (see git log) — Docs, contract-change listing, status, full gates
+- [x] F1 — QA round 1 (Codex blocker 1): the bias only on CLAMPED odd axes, never on a free one
+- [ ] F2 — QA round 1 (Codex blocker 2): shake_measure.py refuses a tie between adjacent shifts; evidence re-checked
+- [ ] F3 — AFTER re-captured on the F1 code (fullscreen movie, screen recording, house, odd width)
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -219,3 +222,31 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   technical-design §3.2 row updated; D-180 planned; OQ-D120 (unverified cases); DEV_STATUS row and section. `origin/main` moved
   (npc-m5, PR #21) and was merged (e20d500; DECISIONS rows conflict only), suite green on the merge. REMINDERS R3 (main checkout,
   untracked) is left for the coordinator to close after the merge.
+
+### F1 — QA round 1, Codex blocker 1: no bias on a free axis
+- **Finding (confirmed):** the constant 1/64 px bias also applied while an odd axis follows the player. Godot snaps canvas
+  items with floor(p + 0.5) in canvas space (renderer_canvas_cull.cpp 4.7.2 lines 361-363), separately from the viewport
+  origin's ceil; on a free odd axis the engine keeps the two in step, and a bias moves the origin's boundary 1/64 px away from
+  the item's, so frames in that window draw the player one pixel off (shown by the new test on the constant-bias code: the
+  player on two rows at zoom 1, 64-80 mismatching positions per size and zoom).
+- **Fix:** `compute_bias()` (bias only where the axis is clamped to a limit or pinned, CLAMP_EPS 1e-4 world px), applied on
+  NOTIFICATION_TRANSFORM_CHANGED (scene_tree.cpp 4.7.2 flushes transform notifications right after the tweens, so the same
+  frame as the step), on `refresh()` and on resize (now after the limits are recomputed).
+- **Tests:** `test_bias_only_where_clamped`, `test_free_odd_axis_draws_exactly_as_the_engine_would` (red on the constant-bias
+  code, green now); the walk test's free-axis check tightened from 1/32 px to 1e-3; sweeps deliver the transform notification
+  a frame would (`_moved()`). Added by the fresh session: `test_crossing_the_clamp_threshold_draws_the_exact_math_picture`
+  (both vertical thresholds, odd sizes, zooms 1-3, compared with the exact-arithmetic picture; red with no bias AND with the
+  constant bias, green now). Residual 1e-4 px window before each threshold documented at `CLAMP_EPS`.
+- **Status:** done
+
+### F2 — QA round 1, Codex blocker 2: adjacent ties refused
+- **Fix:** `match()` also returns the best neighbouring error; `confident()` refuses when the best shift does not beat a
+  neighbour by 10 % of its error (ADJ_REL). Self-test 9b: a half-pixel blend is refused (fails with the check disabled).
+- **Re-check:** every committed report re-run with the new tool and the same arguments, compared line by line.
+- **Status:** todo
+
+### F3 — AFTER re-captured on the F1 code
+- **Goal:** the AFTER evidence was captured with the constant bias; re-run the fullscreen south walk (movie and screen
+  recording), the house at 2x and the odd width on the clamp-only code, and check the rendered player position on free axes
+  from the logs (snapped origin + zoom x floor(player + 0.5)).
+- **Status:** todo

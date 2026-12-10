@@ -68,11 +68,13 @@ Full text: `docs/features/camera-fix/design.md`, cause: `root-cause.md`, evidenc
 One, in shared core (lanes.md §6), additive:
 
 - **`scripts/core/follow_camera.gd`:** new `const SNAP_BIAS := 1.0 / 64.0` and `static func compute_snap_offset(viewport_px: Vector2,
-  zoom_v: Vector2) -> Vector2`; the camera now **owns its Camera2D `offset`**: `SNAP_BIAS / zoom` on each viewport axis whose pixel
-  size is odd, 0 on even axes, set in `refresh()`, on viewport resize and on tree entry. Why: with pixel snapping Godot rounds the
+  zoom_v: Vector2) -> Vector2`, `const CLAMP_EPS` and `static func compute_bias(center, viewport_px, zoom_v, limits) -> Vector2`;
+  the camera now **owns its Camera2D `offset`**: `SNAP_BIAS / zoom` on each viewport axis whose pixel size is odd **while that
+  axis is clamped or pinned**, 0 on a free axis and on even axes, re-decided on its transform change (NOTIFICATION_TRANSFORM_CHANGED,
+  the same frame as the step tween), in `refresh()` and on viewport resize. Why: with pixel snapping Godot rounds the
   canvas origin up on an odd axis, and the bottom/right clamp's float32 error made the picture jump one pixel for a frame (the
-  fullscreen south-edge shake, 480×301). Every existing name and meaning is unchanged; `get_screen_center_position()` on an odd
-  axis is now `compute_position() + compute_snap_offset()` (1/64 px, never visible). Lanes affected: none (no caller sets `offset`;
+  fullscreen south-edge shake, 480×301). Every existing name and meaning is unchanged; `get_screen_center_position()` on a clamped
+  odd axis is now `compute_position() + compute_snap_offset()` (1/64 px, never visible), exact elsewhere. Lanes affected: none (no caller sets `offset`;
   `scene_router.gd` and `camera_focus.gd` keep calling `follow` / `zoom` / `refresh()`). lanes.md §8 camera row, §10 FollowCamera
   row and technical-design §3 updated.
 - **Listed test expectation change (R9b-6):** `tests/core/test_display_fill.gd:151` (a 480×311 view, odd height) expects

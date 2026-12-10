@@ -323,7 +323,7 @@ Design `docs/features/camera-fix/design.md`, cause `root-cause.md`, evidence `ev
 
 - **The bug:** in fullscreen on the owner's Mac (view 480×301 at 6×), walking at the neighborhood's south edge made the whole picture jump one pixel for one frame, again and again (52 and 28 such pops in the owner's two clips).
 - **The cause (proven per frame):** Godot snaps the canvas origin with `ceil(p)` on a viewport axis of odd pixel size; Camera2D's bottom/right clamp leaves float32 error around a whole pixel, so −146.999969 was drawn at −146. 131/131 jumps sat on exactly those frames.
-- **The fix (D-180):** FollowCamera gives an odd-sized axis a 1/64-px `offset` (after the clamp), so the origin never reaches the rounding boundary; even axes are untouched. Framing, scaling, filtering, snap settings, smoothing and the child-camera rule are unchanged.
+- **The fix (D-180):** FollowCamera gives an odd-sized axis a 1/64-px `offset` (after the clamp) while that axis is clamped, so the origin never reaches the rounding boundary; free axes (the view following the player) and even axes are untouched. Framing, scaling, filtering, snap settings, smoothing and the child-camera rule are unchanged.
 - **Measured after:** 0 pops in the same fullscreen walk (was 131 at 120 fps, 15 at 30 fps) and in a real screen recording (was 53); 0 at every edge, odd widths and heights, the real default window, resize, the fullscreen toggle and the house at 2×. Not run: a real mouse drag, an external display, the Web build (OQ-D120).
 - **Tools:** `docs/workflow/shake_measure.py` (jump measurement with real timestamps) and `docs/workflow/camera_probe.gd` (scripted walks with a per-frame engine log).
 

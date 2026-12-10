@@ -58,9 +58,18 @@ func _cleanup() -> void:
 	await _tree().process_frame
 
 
+## What a frame does after the step tween moved the target (scene_tree.cpp 4.7.2: transform
+## notifications are flushed right after the tweens): the camera gets NOTIFICATION_TRANSFORM_CHANGED
+## (Camera2D updates its scroll, FollowCamera re-decides its bias). Sweeps set positions directly,
+## with no frame in between, so they deliver it here.
+static func _moved(camera: FollowCamera) -> void:
+	camera.notification(CanvasItem.NOTIFICATION_TRANSFORM_CHANGED)
+	camera.force_update_scroll()
+
+
 ## The snapped canvas origin (viewport px) after the camera has followed its target.
 func _snapped_origin(camera: FollowCamera) -> Vector2:
-	camera.force_update_scroll()
+	_moved(camera)
 	var o: Vector2 = _host.canvas_transform.origin
 	return Vector2(engine_snap(o.x, _host.size.x), engine_snap(o.y, _host.size.y))
 
@@ -194,6 +203,112 @@ func test_small_map_pinned_origin_never_changes() -> void:
 			await _cleanup()
 
 
+# --- QA round 1 (Codex): the bias must never change a FREE axis ---
+
+
+## Where the engine draws a node at world coordinate `pos` on one axis: the snapped canvas origin
+## plus zoom times the item snap floor(p + 0.5) (renderer_canvas_cull.cpp 4.7.2 lines 361-363).
+static func drawn_at(origin: float, size_px: int, zoom: int, pos: float) -> float:
+	return engine_snap(origin, size_px) + zoom * floor(pos + 0.5)
+
+
+func test_bias_only_where_clamped() -> void:
+	var b: float = FollowCamera.SNAP_BIAS
+	var hood := Rect2i(0, 0, 768, 448)
+	var vp := Vector2(480, 301)
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 440), vp, Vector2.ONE, hood), Vector2(0, b), "south edge: y clamped")
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 120), vp, Vector2.ONE, hood), Vector2(0, b), "north edge: y clamped")
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 224), vp, Vector2.ONE, hood), Vector2.ZERO, "free y: no bias")
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 297.49), vp, Vector2.ONE, hood), Vector2.ZERO,
+			"just before the south clamp: free")
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 297.5), vp, Vector2.ONE, hood), Vector2(0, b), "exact threshold")
+	assert_eq(FollowCamera.compute_bias(Vector2(760, 224), Vector2(481, 270), Vector2.ONE, hood), Vector2(b, 0),
+			"odd width at the east edge")
+	assert_eq(FollowCamera.compute_bias(Vector2(300, 224), Vector2(481, 271), Vector2.ONE, hood), Vector2.ZERO,
+			"odd both, free both")
+	var house: Rect2i = FollowCamera.compute_limits(Rect2(0, 0, 224, 160), Vector2(480, 301))
+	assert_eq(FollowCamera.compute_bias(Vector2(100, 80), vp, Vector2.ONE, house), Vector2(0, b),
+			"pinned on a small map (odd y)")
+	assert_eq(FollowCamera.compute_bias(Vector2(504, 440), vp, Vector2(2, 2), hood), Vector2(0, b / 2.0), "zoom 2")
+
+
+func test_free_odd_axis_draws_exactly_as_the_engine_would() -> void:
+	# Sweep the target through a free stretch of the neighborhood, including positions just past
+	# each rounding boundary of the canvas origin, and compare where the player is drawn with the
+	# camera's offset and with none (what Godot draws without this fix).
+	for size: Vector2i in [Vector2i(480, 301), Vector2i(481, 271), Vector2i(504, 327)]:
+		for zoom: int in ZOOMS:
+			var camera: FollowCamera = _camera_in_viewport(size, zoom)
+			camera.set_map_rect(NEIGHBORHOOD_PX)
+			var target: Node2D = camera.get_parent()
+			var ys: Array[float] = _sweep(216.0, 232.0)
+			# Positions across the whole free stretch, each moved so its canvas origin is just above a whole
+			# pixel (m + 0.004): the window where a constant bias would round differently from the engine.
+			var half: float = size.y * 0.5 / zoom
+			for k: int in 64:
+				var y0: float = lerpf(half + 1.0, NEIGHBORHOOD_PX.end.y - half - 1.0, k / 63.0)
+				var m: float = floorf(size.y * 0.5 - zoom * y0)
+				ys.append((size.y * 0.5 - (m + 0.004)) / zoom)
+			var moved: int = 0
+			var drawn: Dictionary = {}
+			for y: float in ys:
+				target.position = Vector2(300.0, y)
+				_moved(camera)
+				var o: Vector2 = _host.canvas_transform.origin
+				if FollowCamera.compute_bias(target.global_position, Vector2(size), Vector2(zoom, zoom),
+						Rect2i(camera.limit_left, camera.limit_top, camera.limit_right - camera.limit_left,
+						camera.limit_bottom - camera.limit_top)).y != 0.0:
+					continue  # clamped: covered by the edge tests
+				var unbiased: float = o.y + camera.offset.y * zoom
+				var got: float = drawn_at(o.y, size.y, zoom, y)
+				var want: float = drawn_at(unbiased, size.y, zoom, y)
+				if got != want:
+					moved += 1
+				drawn[got] = true
+			assert_eq(moved, 0, "%s zoom %d: the player is drawn where the engine draws it" % [size, zoom])
+			if zoom == 1:
+				assert_eq(drawn.size(), 1, "%s zoom 1: the player stays on one screen row %s" % [size, drawn.keys()])
+			await _cleanup()
+
+
+func test_crossing_the_clamp_threshold_draws_the_exact_math_picture() -> void:
+	# Walk the target through both vertical clamp thresholds (free -> clamped -> free) and compare
+	# where the player is drawn with the exact-arithmetic picture: the origin from the clamped center
+	# (compute_position, float64, no float32 error) snapped by the engine's rule, plus the item snap.
+	# The bias switching on at the threshold must not move the player on either side of it.
+	# Positions within 2 x CLAMP_EPS of a threshold are left out: that window is float error by design.
+	# Teeth: without the bias the clamped side fails (float32 error above a whole-pixel origin); with
+	# a constant bias the free side fails inside the 1/64 px window above each whole pixel.
+	for size: Vector2i in [Vector2i(480, 301), Vector2i(481, 271), Vector2i(504, 327)]:
+		for zoom: int in ZOOMS:
+			var camera: FollowCamera = _camera_in_viewport(size, zoom)
+			camera.set_map_rect(NEIGHBORHOOD_PX)
+			var target: Node2D = camera.get_parent()
+			var view := Vector2(size) / float(zoom)
+			var wrong: Array[String] = []
+			for threshold: float in [view.y * 0.5, NEIGHBORHOOD_PX.end.y - view.y * 0.5]:
+				for y: float in _sweep(threshold - 2.0, threshold + 2.0):
+					if absf(y - threshold) < 2.0 * FollowCamera.CLAMP_EPS:
+						continue
+					target.position = Vector2(300.0, y)
+					_moved(camera)
+					var c: Vector2 = FollowCamera.compute_position(target.position, NEIGHBORHOOD_PX, view)
+					var exact_origin: float = size.y * 0.5 - zoom * c.y
+					var free: bool = c.y == target.position.y  # compute_position left it unclamped
+					if free and absf(exact_origin - roundf(exact_origin)) < 1.0e-3:
+						# A free origin exactly on a whole pixel is the engine's own tie (float32 decides the
+						# side). It is one point of a monotone step, not a pop: no bias is wanted there.
+						continue
+					var py: float = target.position.y  # the float32 value the engine draws
+					var want: float = drawn_at(exact_origin, size.y, zoom, py)
+					var got: float = drawn_at(_host.canvas_transform.origin.y, size.y, zoom, py)
+					if got != want:
+						wrong.append("%.4f: %s != %s" % [y, got, want])
+			assert_eq(wrong.size(), 0, "%s zoom %d: drawn as exact math across the thresholds %s"
+					% [size, zoom, wrong.slice(0, 4)])
+			await _cleanup()
+
+
 # --- Scene: the real walk (GridMover tween, camera a child of the walker, D-023) ---
 
 
@@ -234,7 +349,7 @@ func test_walking_down_and_up_at_the_south_edge_never_moves_the_view() -> void:
 				assert_false(mover.is_moving(), "step finished in budget")
 			assert_true(samples >= 10, "sampled the tween (%d frames)" % samples)
 			assert_eq(seen.keys(), [bottom], "%s zoom %d: the clamped view never moved" % [size, zoom])
-			# Within 1/32 px: the walker is drawn at the same whole pixel (a sub-pixel bias may shift the raw value).
-			assert_true(worst_x <= 1.0 / 32.0, "%s zoom %d: the walker stays centered on the free axis (off by %f)"
+			# Exact on the free axis: no bias there (QA round 1).
+			assert_true(worst_x <= 1.0e-3, "%s zoom %d: the walker stays centered on the free axis (off by %f)"
 					% [size, zoom, worst_x])
 			await _cleanup()
