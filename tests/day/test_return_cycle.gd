@@ -171,7 +171,8 @@ func _assert_puppy_fresh(d: DayEnv, label: String, opening_hold: bool = false) -
 	var puppy: DogController = d.puppy()
 	assert_eq(puppy.is_held(), opening_hold, label + ": held only by the opening's own hold (%s)" % opening_hold)
 	assert_eq(str(puppy.get("_hold_owner")), "external" if opening_hold else "", label + ": no hold owner but the opening's")
-	assert_eq(puppy.get_pose(), DogController.POSE_STAND, label + ": the standing pose, no homecoming pose")
+	# home-actions T7: the held puppy of a new opening waits sitting (the opening's own unleased waiting pose); no hold means standing. Either way no homecoming pose.
+	assert_eq(puppy.get_pose(), "sit" if opening_hold else DogController.POSE_STAND, label + ": the opening's waiting pose or the standing pose, no homecoming pose")
 	assert_eq(str(puppy.get("_home_pose")), "", label + ": no homecoming plan")
 	assert_eq(puppy.get_rest_toward(), Vector2i.ZERO, label + ": no resting direction")
 	assert_eq(puppy.get_kneel_cooldown(), 0.0, label + ": no kneel cooldown")

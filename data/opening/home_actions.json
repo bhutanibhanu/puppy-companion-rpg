@@ -488,6 +488,772 @@
 					]
 				}
 			}
+		},
+		"meet_kneel": {
+			"ask": "puppy.first_meeting",
+			"result": "puppy.first_meeting_kneel",
+			"done_flag": "day1.met_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "came_over",
+					"facts": {
+						"home.first_meeting.choice": "kneel",
+						"home.first_meeting.result": "came_over"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "came_over",
+					"facts": {
+						"home.first_meeting.choice": "kneel",
+						"home.first_meeting.result": "came_over"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:3"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "hesitated_then_came",
+					"facts": {
+						"home.first_meeting.choice": "kneel",
+						"home.first_meeting.result": "hesitated_then_came"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:3"
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.7
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "away_from_player:1"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:2"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "came_over_with_hop",
+					"facts": {
+						"home.first_meeting.choice": "kneel",
+						"home.first_meeting.result": "came_over_with_hop"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				}
+			}
+		},
+		"meet_call": {
+			"ask": "puppy.first_meeting",
+			"result": "puppy.first_meeting_call",
+			"done_flag": "day1.met_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "came_over",
+					"facts": {
+						"home.first_meeting.choice": "call",
+						"home.first_meeting.result": "came_over"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "bubble",
+							"text": "{puppy}!"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "came_over",
+					"facts": {
+						"home.first_meeting.choice": "call",
+						"home.first_meeting.result": "came_over"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "bubble",
+							"text": "{puppy}!"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.7
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "came_over_slowly",
+					"facts": {
+						"home.first_meeting.choice": "call",
+						"home.first_meeting.result": "came_over_slowly"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "bubble",
+							"text": "{puppy}!"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:2"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "came_over_with_hop",
+					"facts": {
+						"home.first_meeting.choice": "call",
+						"home.first_meeting.result": "came_over_with_hop"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "dog"
+						},
+						{
+							"op": "bubble",
+							"text": "{puppy}!"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				}
+			}
+		},
+		"meet_space": {
+			"ask": "puppy.first_meeting",
+			"result": "puppy.first_meeting_space",
+			"done_flag": "day1.met_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "came_over",
+					"facts": {
+						"home.first_meeting.choice": "space",
+						"home.first_meeting.result": "came_over"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "away_from_dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "explored_then_came",
+					"facts": {
+						"home.first_meeting.choice": "space",
+						"home.first_meeting.result": "explored_then_came"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "away_from_dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "far_side"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "came_over_slowly",
+					"facts": {
+						"home.first_meeting.choice": "space",
+						"home.first_meeting.result": "came_over_slowly"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "away_from_dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.7
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:2"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "explored_then_came",
+					"facts": {
+						"home.first_meeting.choice": "space",
+						"home.first_meeting.result": "explored_then_came"
+					},
+					"steps": [
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "back_off:2"
+						},
+						{
+							"op": "face",
+							"who": "player",
+							"toward": "away_from_dog"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "far_side"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "react",
+							"kind": "happy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "mark",
+							"id": "met"
+						}
+					]
+				}
+			}
 		}
 	}
 }

@@ -17,7 +17,17 @@ const MET: String = "day1.met_puppy"
 const TEMPERAMENTS: Array[String] = ["curious", "cautious", "playful"]
 ## Menu order: the visible choice index of each option.
 const OPTIONS: Array[String] = ["kneel", "call", "space"]
-const OPTION_TEXT: Array[String] = ["Kneel and offer a hand", "Call Biscuit over", "Give Biscuit some space"]
+const OPTION_TEXT: Array[String] = ["Stay still", "Call Biscuit over", "Give Biscuit some space"]
+## home-actions T7: the ask only records the request; the RESULT dialogue (one per option) holds the flag, the stats and the two facts.
+const RESULTS: Dictionary = {"kneel": "puppy.first_meeting_kneel", "call": "puppy.first_meeting_call", "space": "puppy.first_meeting_space"}
+const RESULT_FACTS: Dictionary = {
+	"kneel": {"curious": "came_over", "cautious": "hesitated_then_came", "playful": "came_over_with_hop", "": "came_over"},
+	"call": {"curious": "came_over", "cautious": "came_over_slowly", "playful": "came_over_with_hop", "": "came_over"},
+	"space": {"curious": "explored_then_came", "cautious": "came_over_slowly", "playful": "explored_then_came", "": "came_over"},
+}
+## Words the result texts must not use (design 5.1): touch and acts no sprite performs.
+const DROPPED_WORDS: Array[String] = ["lap", "lick", "licks", "palm", "bound", "bounds", "race", "races", "racing", "play-bow", "sock", "curl", "curls",
+		"tumble", "tumbles", "creep", "creeps", "zoom", "zooms", "sniff", "sniffs", "nose", "pads"]
 ## The provisional first-meeting effects (A-011): option -> temperament -> stat deltas.
 const EXPECTED: Dictionary = {
 	"kneel": {
@@ -99,14 +109,22 @@ func _walk(r: DialogueRunner, id: String, pick: int = 0) -> Dictionary:
 			"trail": r.get_trail()}
 
 
-## Walks the first meeting with option `pick` for `temperament` on a fresh state. Returns the walk
-## plus the stat gain and the met flag.
+## Walks the first meeting with option `pick` for `temperament` on a fresh state: the ask, then (as HomeActions does after the shown sequence) the matching
+## result dialogue. Returns the ask trail and text, the result trail and text, the stat gain, the met flag, the request and the two published facts.
 func _meet(db: DialogueDB, temperament: String, pick: int) -> Dictionary:
 	var gs: Node = _state(temperament)
 	var before: Dictionary = _stats(gs)
-	var walk: Dictionary = _walk(DialogueRunner.new(db, gs), MEET, pick)
+	var ask: Dictionary = _walk(DialogueRunner.new(db, gs), MEET, pick)
+	var walk: Dictionary = {"ask_trail": ask["trail"], "ask_text": ask["text"], "request": gs.get_flag("home.request"),
+			"met_after_ask": gs.get_flag(MET), "gain_after_ask": _gain(before, _stats(gs))}
+	var result: Dictionary = _walk(DialogueRunner.new(db, gs), RESULTS[OPTIONS[pick]], 0)
+	walk["trail"] = result["trail"]
+	walk["text"] = result["text"]
+	walk["last"] = result["last"]
 	walk["gain"] = _gain(before, _stats(gs))
 	walk["met"] = gs.get_flag(MET)
+	walk["choice_fact"] = gs.get_flag("home.first_meeting.choice")
+	walk["result_fact"] = gs.get_flag("home.first_meeting.result")
 	gs.free()
 	return walk
 
@@ -141,7 +159,7 @@ func test_files_are_marked_provisional() -> void:
 
 func test_every_panel_fits_the_box() -> void:
 	var db: DialogueDB = _db()
-	for id: String in [MEET, SIGN]:
+	for id: String in [MEET, SIGN] + RESULTS.values():
 		for panel: String in _panels(db, id):
 			assert_true(panel.length() <= MAX_PANEL_CHARS, "%s panel is %d chars: %s" % [id, panel.length(), panel])
 
@@ -154,7 +172,7 @@ func test_intro_then_a_three_option_menu_without_esc() -> void:
 	var before: Dictionary = _snapshot(gs)
 	assert_true(r.start(MEET))
 	assert_eq(r.current()["node"], "intro")
-	assert_has(r.current()["text"][0], "Biscuit sits across the room")
+	assert_has(r.current()["text"][0], "Biscuit sits in front of you", "true now: the player stands next to the sitting puppy")
 	assert_true(r.advance())
 	assert_true(r.is_choice())
 	assert_eq(r.current()["choices"].map(func(c: Dictionary) -> String: return c["text"]), OPTION_TEXT)
@@ -165,8 +183,8 @@ func test_intro_then_a_three_option_menu_without_esc() -> void:
 	gs.free()
 
 
-## The 3x3 matrix: every option for every temperament sets the flag, applies exactly the data's
-## effects, and shows a temperament-specific reaction.
+## The 3x3 matrix: every option for every temperament records its request on the ask (nothing else), and its result sets the flag, applies exactly the data's
+## effects, publishes the choice and the result facts and shows a temperament-specific reaction.
 func test_matrix_flag_effects_and_reactions() -> void:
 	var db: DialogueDB = _db()
 	for pick: int in OPTIONS.size():
@@ -175,9 +193,15 @@ func test_matrix_flag_effects_and_reactions() -> void:
 		for temperament: String in TEMPERAMENTS:
 			var label: String = "%s/%s" % [option, temperament]
 			var walk: Dictionary = _meet(db, temperament, pick)
-			assert_eq(walk["trail"], PackedStringArray(["intro", "ask", option, "%s_%s" % [option, temperament]]), label)
+			assert_eq(walk["ask_trail"], PackedStringArray(["intro", "ask", option]), label)
+			assert_eq(walk["request"], "meet_" + option, "%s: the ask records the request" % label)
+			assert_eq(walk["met_after_ask"], null, "%s: the ask alone does not meet" % label)
+			assert_eq(walk["gain_after_ask"], {}, "%s: the ask alone gives no stat" % label)
+			assert_eq(walk["trail"], PackedStringArray([temperament]), label)
 			assert_eq(walk["met"], true, "%s sets %s" % [label, MET])
 			assert_eq(walk["gain"], EXPECTED[option][temperament], "%s effects" % label)
+			assert_eq(walk["choice_fact"], option, "%s: the choice fact" % label)
+			assert_eq(walk["result_fact"], RESULT_FACTS[option][temperament], "%s: the result fact" % label)
 			assert_false("{puppy}" in walk["text"], "%s: names substituted" % label)
 			assert_has(walk["last"], "Biscuit", "%s: the reaction names the puppy" % label)
 			reactions[walk["last"]] = temperament
@@ -190,11 +214,24 @@ func test_default_temperament_takes_the_default_reaction() -> void:
 	for pick: int in OPTIONS.size():
 		var option: String = OPTIONS[pick]
 		var walk: Dictionary = _meet(db, "", pick)
-		assert_eq(walk["trail"], PackedStringArray(["intro", "ask", option, option + "_default"]))
+		assert_eq(walk["ask_trail"], PackedStringArray(["intro", "ask", option]))
+		assert_eq(walk["trail"], PackedStringArray(["default"]))
 		assert_eq(walk["met"], true)
 		assert_eq(walk["gain"], {"bond": 2.0}, "%s with no temperament: bond +2" % option)
+		assert_eq(walk["result_fact"], RESULT_FACTS[option][""])
 		reactions[walk["last"]] = true
 	assert_eq(reactions.size(), 3, "a different default line per option")
+
+
+## The result texts say only what the sprites show (design 5.1): proximity and a friendly response, never touch, and none of the dropped words.
+func test_result_texts_say_only_what_the_sprites_show() -> void:
+	var db: DialogueDB = _db()
+	for option: String in OPTIONS:
+		var nodes: Dictionary = db.get_dialogue(RESULTS[option])["nodes"]
+		for node_id: String in nodes:
+			var words: PackedStringArray = str(nodes[node_id].get("text", "")).to_lower().replace(",", " ").replace(".", " ").split(" ", false)
+			for word: String in DROPPED_WORDS:
+				assert_false(word in words, "%s/%s doesn't say \"%s\"" % [RESULTS[option], node_id, word])
 
 
 ## No right or wrong answer (01 §3 step 5, §7): each option is the single biggest bond gain for
@@ -242,10 +279,11 @@ func test_repeat_run_takes_the_again_variant_with_no_effects() -> void:
 		var gs: Node = _state(temperament)
 		var r := DialogueRunner.new(db, gs)
 		_walk(r, MEET, 2)
+		_walk(DialogueRunner.new(db, gs), RESULTS["space"], 0)  # what the commit block does after the shown sequence
 		var before: Dictionary = _snapshot(gs)
 		var walk: Dictionary = _walk(r, MEET, 0)
 		assert_eq(walk["trail"], PackedStringArray(["again"]), "%s: repeat variant" % temperament)
-		assert_has(walk["text"], "Biscuit pads over and leans against your leg")
+		assert_has(walk["text"], "Biscuit looks up at you")
 		assert_eq(_snapshot(gs), before, "%s: the repeat changes no stat or flag" % temperament)
 		gs.free()
 

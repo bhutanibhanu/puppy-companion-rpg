@@ -179,6 +179,9 @@ func _facing_dir(who: String, toward: String) -> Vector2i:
 		"away_from_player":
 			var p: Object = _mover("player")
 			return -DogController.facing_toward(from, p.get("cell")) if p != null else Vector2i.ZERO
+		"away_from_dog":
+			var d: Object = _mover("dog")
+			return -DogController.facing_toward(from, d.get("cell")) if d != null else Vector2i.ZERO
 		"bowl":
 			return DogController.facing_toward(from, props.get_bowl_cell()) if props != null and props.is_bound() else Vector2i.ZERO
 		"hook":
@@ -291,7 +294,31 @@ func _goals(who: String, to: String) -> Array[Vector2i]:
 				out = _toward_player(who, int(to.get_slice(":", 1)))
 			elif to.begins_with("away_from_player:"):
 				out = _away_from_player(who, int(to.get_slice(":", 1)))
+			elif to.begins_with("back_off:"):
+				out = _back_off_goals(who, actor, int(to.get_slice(":", 1)))
 	return out
+
+
+## The cell up to `n` steps straight away from the other actor (the farthest free one), or the actor's own cell when the first step is not free.
+func _back_off_goals(who: String, actor: Object, n: int) -> Array[Vector2i]:
+	var mover: Object = _mover(who)
+	var other: Object = _mover("player" if who == "dog" else "dog")
+	var here: Vector2i = mover.get("cell")
+	var out: Array[Vector2i] = [here]
+	if other == null:
+		return out
+	var away: Vector2i = -DogController.facing_toward(here, other.get("cell"))
+	if away == Vector2i.ZERO:
+		return out
+	var grid: WorldGrid = _grid()
+	var doors: Array[Vector2i] = DogController.door_cells(world)
+	var best: Vector2i = here
+	for k: int in range(1, clampi(n, 1, 8) + 1):
+		var c: Vector2i = here + away * k
+		if not grid.in_bounds(c) or grid.is_blocked(c, actor) or c in doors:
+			break
+		best = c
+	return [best] as Array[Vector2i]
 
 
 ## The player's one step away from what it faces (its cell is remembered as the origin), or its own cell when that step is not free.

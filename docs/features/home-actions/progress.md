@@ -12,7 +12,7 @@ committed once verified._
 - [x] T4 (see git log) — `HomeActions` lifecycle: pre-armed lock, request, commit block, cleanup, QUICK/MENU install, test-mapping start
 - [x] T5 (see git log) — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
 - [x] T6 (see git log) — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
-- [ ] T7 — First meeting: three choices, temperament choreography, ask/result split
+- [x] T7 (see git log) — First meeting: three choices, temperament choreography, ask/result split
 - [ ] T8 — Toy play: ball roll and chase, tug with the bone
 - [ ] T9 — Rest: walk to the bed, turn, lie down
 - [ ] T10 — Preparation guidance (unordered checklist)
@@ -187,6 +187,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - Blocked or interrupted: nothing written, the opening still owns and later releases its hold, the meeting can be retried; leaving the house early still gives the puppy back; the hold is released at the **result** end only.
   - After the meeting: target freed, the kneel reachable (`test_dog_kneel`), unchanged.
 - **Tests/evidence:** the files, mapping rows, contact sheets for all choices and temperaments (normal pace), frames judged.
+- **Checkpoint outcome (attempt 1 of 2 used):** three representatives judged at normal pace from the menu boot, not all 12 (the sequences differ by beats, not by
+  mechanism; the data test pins every choice x temperament): `evidence/t7-kneel-cautious-contact.png` (player makes room, `...`, step back, approach again, heart),
+  `t7-call-playful-contact.png` ("Biscuit!" bubble, puppy hops over, sits by the feet, heart), `t7-space-curious-contact.png` (puppy explores the far side, returns, heart).
+  All three read as approach, hesitation or wandering, then contact.
+  Group times at this gate: g1 94, g2 64, g3 63, g4 97, g5 100 (alarm 120). g4 is over the ~95 s ask line (reproduced on a rerun); the new home tests cost about 25 s of it, the rest is earlier opening tests. Side change: `tests/day/test_return_cycle.gd::_assert_puppy_fresh` expects the waiting sit while the opening holds the puppy.
 
 ### T8 — Toy play: ball roll and chase, tug with the bone
 - **Depends on:** T3, T4, T5. **Files:** `data/dialogue/house.json` (`house.toy_basket`), `data/opening/home_actions.json`, `tests/opening/test_home_toy.gd`, `tests/dialogue/test_content_house.gd`, `test-mapping.md`.

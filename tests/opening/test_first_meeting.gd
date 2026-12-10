@@ -48,6 +48,7 @@ func _meet(env: Env, option: int) -> PackedStringArray:
 			await env.press(KEY_E)
 		guard += 1
 	await env.frames(2)
+	await env.finish_home_action(shown)  # the ask only starts the run (home-actions); the result text and the commit follow
 	return shown
 
 
@@ -126,11 +127,17 @@ func test_a_hold_that_was_not_the_flows_is_not_released_by_it() -> void:
 	assert_false(env.main.get_opening().is_holding_puppy(), "the flow did not take this hold")
 	await _face_the_puppy(env)
 	await _meet(env, 3)
+	# home-actions: a hold that is not the opening's is never borrowed, so the run is BLOCKED and writes nothing (the meeting can be retried).
+	assert_eq(GameState.get_flag(MET), null, "nothing was written")
+	assert_true(dog.is_held(), "the foreign hold is untouched")
+	assert_true(FirstMeeting.find_on(dog) != null, "and the meeting is still on offer")
+	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS)
+	dog.release()  # the other caller lets go; the meeting is retried
+	await _meet(env, 3)
 	assert_eq(GameState.get_flag(MET), true)
 	await env.frames(3)
-	assert_true(dog.is_held(), "the meeting ended and the flow left a hold it never took")
-	assert_true(FirstMeeting.find_on(dog) == null, "but the target is gone")
-	dog.release()
+	assert_false(dog.is_held(), "the flow released nothing of its own: it never held the puppy")
+	assert_true(FirstMeeting.find_on(dog) == null, "and the target is gone")
 	await env.free_all()
 
 
@@ -170,12 +177,14 @@ func test_each_option_gets_a_reaction_that_differs_by_temperament() -> void:
 				runner.advance()
 				guard += 1
 			runner.choose(option)
-			var last: String = ""
 			guard = 0
 			while not runner.is_finished() and guard < 10:
-				last = " ".join(runner.current().get("text", PackedStringArray()))
 				runner.advance()
 				guard += 1
+			# home-actions: the reaction is the RESULT's (played after the shown sequence), picked by the same temperament.
+			var result := DialogueRunner.new(db, gs)
+			assert_true(result.start("puppy.first_meeting_" + ["kneel", "call", "space"][option]))
+			var last: String = " ".join(result.current().get("text", PackedStringArray()))
 			finals.append(last)
 			assert_eq(gs.get_flag(MET), true, "%s option %d sets the flag" % [temperament, option])
 			gs.free()

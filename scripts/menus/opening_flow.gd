@@ -42,6 +42,8 @@ const LOCK_CREDITS: String = "credits"
 const LOCK_SETTINGS: String = "settings"
 ## Held between the end of a home dialogue and the goal line, so nothing (the pause menu, a step) slips in.
 const LOCK_GOAL: String = "opening_goal"
+## The pose the held puppy waits in until the first meeting (an unleased action pose).
+const WAITING_POSE: String = "sit"
 const HOUSE_SCENE: String = "house"
 const HOUSE_SPAWN: String = "start"
 
@@ -454,6 +456,8 @@ func _place_and_hold_puppy() -> void:
 		dog.call("hold")
 		_own_hold = true
 		_hold_gen = int(dog.call("get_hold_generation"))
+		if bool(dog.call("set_action_pose", WAITING_POSE)):  # "sits across the room" is now true: the waiting puppy sits (a run stands it up and the opening sits it again)
+			_waiting_pose = WAITING_POSE
 	FirstMeeting.attach_to(dog, ui)
 	var cell: Vector2i = FirstSpawn.choose_cell(grid, player_mover.get("cell"), DogController.door_cells(world), dog)
 	if cell == FirstSpawn.NO_CELL:
@@ -468,8 +472,8 @@ func _place_and_hold_puppy() -> void:
 ## `puppy.first_meeting` ended: if the meeting really happened (its flag), the opening gives the puppy
 ## back. A meeting that was interrupted before a choice leaves everything as it was, so it can be retried.
 func _on_dialogue_ended(dialogue_id: String) -> void:
-	if dialogue_id == FirstMeeting.DIALOGUE_ID and FirstMeeting.is_done():
-		_end_meeting()
+	if (dialogue_id == FirstMeeting.DIALOGUE_ID or dialogue_id in FirstMeeting.RESULT_IDS) and FirstMeeting.is_done():
+		_end_meeting()  # the hold is given back at the RESULT's end (home-actions); an ask end never completes a meeting (the flag is the result's)
 	# The leash is no longer attached here: the home action commits it (commit_leash_clip) before its result text, spec 09 stays as it was.
 	if HomeProgress.is_home_dialogue(dialogue_id):
 		_check_goal()  # after the attachment: the goal line follows a successful attach

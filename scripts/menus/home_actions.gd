@@ -257,6 +257,8 @@ func _take_lease() -> bool:
 	elif not bool(dog.call("is_held")):
 		token = int(dog.call("acquire_hold_lease"))
 	_ctx["token"] = token
+	if token != 0 and _ctx["borrowed"] and bool(dog.call("get_action_pose") != ""):
+		dog.call("set_action_pose", "stand", token)  # the opening's waiting pose (sit): the puppy gets up for the run; the opening restores it after
 	return token != 0
 
 
