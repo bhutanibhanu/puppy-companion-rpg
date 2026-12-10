@@ -1,26 +1,25 @@
 {
-	"_note": "did: two good rules (indices 0 and 6) and a final catch-all (7) among six bad rules (1 unknown when key, 2 bad when value, 3 unknown slot, 4 empty text, 5 not an object, 8 bad delta stat). responded: does not end in an empty when. changed: list missing. next: not a list.",
+	"_note": "changed: two good rules (indices 0 and 6) and a final catch-all (7) among bad rules (1 unknown when key, 2 bad when value, 3 unknown slot, 4 empty text, 5 not an object, 8 bad delta stat, 9 bad home fact, 10 optional on a required line). home_end: does not end in an empty when. emma_chose: list missing. home_next: not a list.",
 	"prompt": {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"},
 	"homecoming": {"bed": "{puppy} to bed.", "beside": "{puppy} beside.", "sit": "{puppy} sits.", "none": "{puppy} home."},
 	"card": {"title": "{puppy}'s walk", "continue": "Continue", "thanks": "Thanks", "back": "Back", "quit": "Quit"},
 	"thresholds": {"bond": 3.0, "confidence": 3.0, "social_comfort": 3.0, "energy": 3.0, "stress": 3.0},
 	"discoveries": [],
 	"npcs": [],
+	"pages": {"_note": "Page titles and the cap of shown 'try next' lines (1 to 3). A page is shown only when one of its lines has text.", "titles": {"home": "Before the walk", "emma": "{emma_and_cooper}", "along": "Along the way", "looking": "Looking back"}, "next_max": 2},
+	"home_items": [{"id": "met", "phrase": "said hello to {puppy}"}, {"id": "fed", "phrase": "filled its bowl"}, {"id": "played", "phrase": "played with it"}, {"id": "rested", "phrase": "let it nap"}, {"id": "leash", "phrase": "took the leash"}],
+	"phrases": {"asked": "asked Emma about {cooper}", "observed": "watched for a while", "unvisited_emma": "{emma_and_cooper}", "unvisited_wilson": "Mrs. Wilson"},
 	"reflection": {
-		"did": [
-			{"when": {"outcome": "DECLINED"}, "text": "Good rule one for {puppy}."},
-			{"when": {"temperament": "curious"}, "text": "Unknown when key."},
-			{"when": {"discoveries": "many"}, "text": "Bad when value."},
-			{"when": {}, "text": "Unknown slot {pet} here."},
-			{"when": {"park": true}, "text": ""},
-			"not a rule",
-			{"when": {"park": true}, "text": "Good rule two with {found}."},
-			{"when": {}, "text": "Final catch-all."},
-			{"when": {"delta": {"mood": "up"}}, "text": "Bad delta stat."}
-		],
-		"responded": [
-			{"when": {"home": "bed"}, "text": "Only a bed rule."}
-		],
-		"next": "not a list"
+		"home_did": [{"when": {}, "text": "Custom home_did."}],
+		"emma_result": [{"when": {}, "text": "Custom emma_result."}],
+		"emma_next": [{"when": {}, "text": "Custom emma_next."}],
+		"wilson_chose": [{"when": {}, "text": "Custom wilson_chose."}],
+		"wilson_result": [{"when": {}, "text": "Custom wilson_result."}],
+		"wilson_next": [{"when": {}, "text": "Custom wilson_next."}],
+		"walk": [{"when": {}, "text": "Custom walk."}],
+		"still_out": [{"when": {}, "text": "Custom still_out."}],
+		"changed": [{"when": {"outcome": "DECLINED"}, "text": "Good rule one for {puppy}."}, {"when": {"temperament": "curious"}, "text": "Unknown when key."}, {"when": {"discoveries": "many"}, "text": "Bad when value."}, {"when": {}, "text": "Unknown slot {pet} here."}, {"when": {"park": true}, "text": ""}, "not a rule", {"when": {"park": true}, "text": "Good rule two with {found}."}, {"when": {}, "text": "Final catch-all."}, {"when": {"delta": {"mood": "up"}}, "text": "Bad delta stat."}, {"when": {"home_fact": {"nap": true}}, "text": "Bad home fact."}, {"when": {}, "text": "Optional on a required line.", "optional": true}],
+		"home_end": [{"when": {"home": "bed"}, "text": "Only a bed rule."}],
+		"home_next": "not a list"
 	}
 }

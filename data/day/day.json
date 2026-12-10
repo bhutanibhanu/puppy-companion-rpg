@@ -1,13 +1,13 @@
 {
-	"_note": "Day lane wording and rules (day-flow, loaded by scripts/day/day_data.gd, D-027). Provisional, handwritten, for owner review. Any key starting with an underscore is a comment. Text slots: {puppy}, {found}, {missing_hint} in reflection rules; homecoming lines and the card title allow {puppy}; the prompt and the other card texts allow none.",
+	"_note": "Day lane wording and rules (day-flow; reflection-m2 T2 schema). Provisional, handwritten, for owner review. Loaded by scripts/day/day_data.gd (D-027). Any key starting with an underscore is a comment. Text slots in reflection rules: {puppy}, {cooper}, {emma_and_cooper}, {found}, {missing_hint}, {prep}, {checked}, {unvisited}; homecoming lines and the card title allow {puppy}; page titles allow {puppy}, {cooper}, {emma_and_cooper}; the prompt and the other card texts allow none.",
 	"prompt": {
 		"question": "Done with the walk for today?",
 		"yes": "Yes",
 		"not_yet": "Not yet"
 	},
 	"homecoming": {
-		"bed": "{puppy} wanders over to its bed and settles in to rest.",
-		"beside": "{puppy} curls up near you.",
+		"bed": "{puppy} wanders over to its bed and lies down beside it.",
+		"beside": "{puppy} lies down beside you.",
 		"sit": "{puppy} sits down beside you, home again.",
 		"none": "{puppy} is home with you."
 	},
@@ -17,6 +17,29 @@
 		"thanks": "Thanks for playing",
 		"back": "Back to the menu",
 		"quit": "Quit"
+	},
+	"pages": {
+		"_note": "Page titles and the cap of shown 'try next' lines (1 to 3). A page is shown only when one of its lines has text.",
+		"titles": {
+			"home": "Before the walk",
+			"emma": "{emma_and_cooper}",
+			"along": "Along the way",
+			"looking": "Looking back"
+		},
+		"next_max": 2
+	},
+	"home_items": [
+		{"id": "met", "phrase": "said hello to {puppy}"},
+		{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl"},
+		{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}"},
+		{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap"},
+		{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash"}
+	],
+	"phrases": {
+		"asked": "asked Emma about {cooper}",
+		"observed": "watched for a while",
+		"unvisited_emma": "{emma_and_cooper}",
+		"unvisited_wilson": "Mrs. Wilson"
 	},
 	"thresholds": {
 		"_note": "A stat change of at least this much (up or down) counts as up or down on the card, anything smaller counts as the same.",
@@ -35,79 +58,143 @@
 	],
 	"npcs": ["emma", "mrs_wilson"],
 	"reflection": {
-		"_note": "Handwritten rules (day-flow T6). The first rule whose when matches wins, so the most specific rule comes first. Every list ends with an empty-when fallback. The fact guards (tests/day/test_day_content.gd) read this file: a rule may only claim what its when proves.",
-		"did": [
-			{"when": {"tags_all": ["observed_first", "noticed_discomfort", "stepped_back"]}, "text": "You watched both dogs for a while before deciding, noticed when {puppy} got uneasy, and gave them more room."},
-			{"when": {"tags_any": ["recovered"]}, "text": "Meeting the dogs got to be a lot for {puppy}, and you stepped in to help it through."},
-			{"when": {"tags_any": ["pushed_past_discomfort"]}, "text": "Meeting the dogs was a lot for {puppy} this time, and that is something to learn from."},
-			{"when": {"outcome": "OVERWHELMED"}, "text": "Meeting the dogs was a lot for {puppy} this time, and that is something to learn from."},
-			{"when": {"tags_any": ["asked_owner"]}, "text": "You asked Emma to hold Cooper so {puppy} could take in the dogs at its own pace."},
-			{"when": {"tags_any": ["declined_politely"]}, "text": "You chatted with Emma and chose some space from the dogs for {puppy}, which was a good call."},
-			{"when": {"tags_any": ["ended_early"]}, "text": "You ended the meeting with the dogs before it began, a calm choice for {puppy}."},
-			{"when": {"tags_any": ["walked_away"]}, "text": "You and {puppy} walked away from the dogs and carried on with your walk."},
-			{"when": {"tags_any": ["watched_from_distance"]}, "text": "You watched the dogs from a distance and let {puppy} take it all in."},
-			{"when": {"tags_any": ["stepped_back"]}, "text": "You gave both dogs more room, and {puppy} had space to take it all in."},
-			{"when": {"tags_any": ["noticed_discomfort"]}, "text": "You noticed when {puppy} got uneasy around the dogs and acted on it."},
-			{"when": {"tags_all": ["greeted", "approached_gradually"], "tags_none": ["pushed_past_discomfort"]}, "text": "You let {puppy} get close to the dogs slowly, and the hello went well."},
-			{"when": {"tags_any": ["greeted"]}, "text": "{puppy} got to say hello to both dogs."},
-			{"when": {"tags_any": ["approached_gradually"]}, "text": "You let {puppy} get close to the dogs slowly, one step at a time."},
-			{"when": {"tags_all": ["asked_questions", "observed_first"]}, "text": "You asked Emma about the dogs and watched them for a while before deciding."},
-			{"when": {"tags_any": ["observed_first"]}, "text": "You watched both dogs for a while before deciding what to do."},
-			{"when": {"tags_any": ["asked_questions"]}, "text": "You asked Emma about the dogs before deciding what to do."},
-			{"when": {"outcome": "POSITIVE_GREETING"}, "text": "{puppy} met both dogs, and the hello went well."},
-			{"when": {"outcome": "CALM_OBSERVATION"}, "text": "You and {puppy} kept things calm and quiet around the dogs."},
-			{"when": {"outcome": "SUCCESSFUL_INTERVENTION"}, "text": "You noticed {puppy} needed help around the dogs and stepped in at the right moment."},
-			{"when": {"outcome": "DECLINED"}, "text": "You chose some space from the dogs for {puppy}, which was a good call."},
-			{"when": {"encounter": "completed"}, "text": "You and {puppy} stopped to meet Emma and the dogs."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true, "tags_any": ["greeting_declined_politely", "requested_more_space"]}}}, "text": "You said hello to Mrs. Wilson and let {puppy} take its time first."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true, "tone": "stressful"}}}, "text": "Saying hello to Mrs. Wilson was a bit much for {puppy} this time, which is okay."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true, "met": true}}}, "text": "You stopped to say hello to Mrs. Wilson on your walk."},
-			{"when": {"park": true, "discoveries": "all"}, "text": "You took {puppy} to the park and found every surprise along the way: {found}."},
-			{"when": {"park": true, "discoveries": "some"}, "text": "You took {puppy} to the park and found {found} along the way."},
-			{"when": {"park": true}, "text": "You walked {puppy} all the way to the park."},
-			{"when": {"discoveries": "some"}, "text": "You and {puppy} found {found} on your walk."},
-			{"when": {"encounter": "not_completed", "park": false, "discoveries": "none"}, "text": "You and {puppy} took a quiet, easy walk around the neighborhood."},
-			{"when": {}, "text": "You took {puppy} out for a walk around the neighborhood."}
+		"_note": "Twelve lists (the one schema, design §3.2). The first rule whose when matches wins, so the most specific rule comes first. Every list ends with an empty-when rule; an optional one has an empty text and says nothing. A rule may only claim what its when proves (tests/day/claim_lint.gd). CALM_OBSERVATION is the encounter rules catch-all: it alone never licenses a calm claim (R9d2 condition 1).",
+		"home_did": [
+			{"when": {}, "text": "You {prep}."},
+			{"when": {}, "text": "", "optional": true}
 		],
-		"responded": [
-			{"when": {"tags_any": ["recovered"], "home": "bed"}, "text": "Meeting the dogs was a lot at first, but once you gave {puppy} room it settled and rested at its bed."},
-			{"when": {"tags_any": ["recovered"], "home": "beside"}, "text": "Meeting the dogs was a lot at first, but once you gave {puppy} room it settled and curled up near you."},
-			{"when": {"tags_any": ["recovered"], "home": "sit"}, "text": "Meeting the dogs was a lot at first, but once you gave {puppy} room it settled and sat down beside you."},
-			{"when": {"tags_any": ["recovered"]}, "text": "Meeting the dogs was a lot at first, but once you gave {puppy} room it settled."},
-			{"when": {"tags_any": ["pushed_past_discomfort"], "home": "bed"}, "text": "The dogs were a lot for {puppy}, so it rested at its bed back home."},
-			{"when": {"tags_any": ["pushed_past_discomfort"]}, "text": "The dogs were a lot for {puppy} this time, and a first meeting can be like that."},
-			{"when": {"tags_any": ["greeted"], "tags_none": ["pushed_past_discomfort"], "home": "bed"}, "text": "The dogs met and it went well, and back home {puppy} rested at its bed."},
-			{"when": {"tags_any": ["greeted"], "tags_none": ["pushed_past_discomfort"]}, "text": "The dogs met and it went well for {puppy}."},
-			{"when": {"home": "bed"}, "text": "{puppy} came home and rested at its bed."},
-			{"when": {"home": "beside"}, "text": "{puppy} came home and curled up near you."},
-			{"when": {"home": "sit"}, "text": "{puppy} came home and sat down beside you."},
-			{"when": {}, "text": "{puppy} came home with you."}
+		"home_next": [
+			{"when": {"home_fact": {"any": true, "played": false, "rested": false}}, "text": "The toy basket and a nap are there for another time."},
+			{"when": {"home_fact": {"any": true, "played": false}}, "text": "The toy basket is there for another time."},
+			{"when": {"home_fact": {"any": true, "rested": false}}, "text": "A nap is there for another time."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"emma_chose": [
+			{"when": {"encounter": "not_completed"}, "text": "", "optional": true},
+			{"when": {"outcome": "DECLINED", "tags_all": ["declined_politely"]}, "text": "You {checked}, then chose to give {puppy} some space from {cooper} for now."},
+			{"when": {"outcome": "DECLINED", "tags_all": ["declined_politely"]}, "text": "You chose to give {puppy} some space from {cooper} for now."},
+			{"when": {"outcome": "OVERWHELMED", "tags_all": ["pushed_past_discomfort"]}, "text": "You chose to continue the greeting after {puppy} showed signs of unease."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted", "noticed_discomfort"]}, "text": "You stepped in early when {puppy} looked uneasy, then went on to say hello."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["approached_gradually", "walked_away"], "tags_none": ["greeted"]}, "text": "You began a slow hello, then you and {puppy} walked away from {emma_and_cooper}."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["approached_gradually", "ended_early"], "tags_none": ["greeted"]}, "text": "You began a slow hello, then ended the meeting before {puppy} and {cooper} said hello."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["approached_gradually"], "tags_none": ["greeted"]}, "text": "You began a slow hello with {emma_and_cooper}."},
+			{"when": {"outcome": ["POSITIVE_GREETING", "SUCCESSFUL_INTERVENTION"], "tags_all": ["approached_gradually"]}, "text": "You {checked} before deciding, then let {puppy} close the distance one step at a time."},
+			{"when": {"outcome": ["POSITIVE_GREETING", "SUCCESSFUL_INTERVENTION"], "tags_all": ["approached_gradually"]}, "text": "You let {puppy} close the distance one step at a time."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted", "watched_from_distance"]}, "text": "You watched from a distance first, then went to say hello after all."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["watched_from_distance", "ended_early"], "tags_none": ["greeted"]}, "text": "You and {puppy} watched from a distance, then you ended the meeting before {puppy} and {cooper} said hello."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["ended_early"], "tags_none": ["greeted"]}, "text": "You ended the meeting before {puppy} and {cooper} said hello."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["watched_from_distance"], "tags_none": ["greeted"]}, "text": "You and {puppy} watched from a distance."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["walked_away"], "tags_none": ["greeted"]}, "text": "You and {puppy} walked away from {emma_and_cooper}."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort"]}, "text": "You {checked} before deciding, then stepped in early when {puppy} looked uneasy."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort"]}, "text": "You stepped in early when {puppy} looked uneasy."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted"]}, "text": "You {checked} before deciding, then went to say hello."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted"]}, "text": "You went to say hello to {emma_and_cooper}."},
+			{"when": {"outcome": "CALM_OBSERVATION"}, "text": "You {checked}."},
+			{"when": {"encounter": "completed"}, "text": "You and {puppy} stopped to see {emma_and_cooper}."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"emma_result": [
+			{"when": {"encounter": "not_completed"}, "text": "", "optional": true},
+			{"when": {"outcome": "OVERWHELMED", "tags_all": ["recovered", "greeted"]}, "text": "It became too much for {puppy} at one point, and you stepped in to help it recover. Later, {puppy} and {cooper} did say hello."},
+			{"when": {"outcome": "OVERWHELMED", "tags_all": ["recovered"]}, "text": "It became too much for {puppy} at one point, and you stepped in to help it recover."},
+			{"when": {"outcome": "OVERWHELMED", "tags_all": ["greeted"]}, "text": "It became too much for {puppy}. Later, {puppy} and {cooper} did say hello."},
+			{"when": {"outcome": "OVERWHELMED"}, "text": "It became too much for {puppy}."},
+			{"when": {"outcome": "DECLINED", "tags_all": ["declined_politely"]}, "text": "That is a fair choice: nothing was pushed."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted"], "npc": {"emma": {"familiarity": {"emma": "comfortable", "cooper": "comfortable"}}}}, "text": "{puppy} and {cooper} said hello, and it went well. {puppy} feels comfortable with {emma_and_cooper} now."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "{puppy} and {cooper} said hello, and it went well. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_all": ["greeted"]}, "text": "{puppy} and {cooper} said hello, and it went well."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "stepped_back"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "When {puppy} looked uneasy, you gave {emma_and_cooper} more room, and it didn't become too much. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "stepped_back"]}, "text": "When {puppy} looked uneasy, you gave {emma_and_cooper} more room, and it didn't become too much."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "asked_owner"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "When {puppy} looked uneasy, you asked Emma to hold {cooper}, and it didn't become too much. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "asked_owner"]}, "text": "When {puppy} looked uneasy, you asked Emma to hold {cooper}, and it didn't become too much."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "ended_early"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "When {puppy} looked uneasy, you ended the meeting, and it didn't become too much. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort", "ended_early"]}, "text": "When {puppy} looked uneasy, you ended the meeting, and it didn't become too much."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "When {puppy} looked uneasy, you stepped in, and it didn't become too much. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION", "tags_all": ["noticed_discomfort"]}, "text": "When {puppy} looked uneasy, you stepped in, and it didn't become too much."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_any": ["ended_early", "walked_away"], "tags_none": ["greeted"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "{puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_any": ["ended_early", "walked_away"], "tags_none": ["greeted"]}, "text": "", "optional": true},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_none": ["greeted"], "npc": {"emma": {"familiarity": {"emma": "met", "cooper": "met"}}}}, "text": "There was no greeting this time. {puppy} knows {emma_and_cooper} a little now."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_none": ["greeted"]}, "text": "There was no greeting this time."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"emma_next": [
+			{"when": {"encounter": "not_completed"}, "text": "", "optional": true},
+			{"when": {"outcome": "OVERWHELMED"}, "text": "Next time, giving {puppy} room as soon as it looks uneasy can keep a meeting comfortable."},
+			{"when": {"outcome": "DECLINED"}, "text": "Another day, you could watch from a distance first with Q and see how {puppy} feels."},
+			{"when": {"outcome": "SUCCESSFUL_INTERVENTION"}, "text": "If {puppy} seems ready another time, it could get a little closer."},
+			{"when": {"outcome": "CALM_OBSERVATION", "tags_all": ["watched_from_distance"], "tags_none": ["greeted"]}, "text": "If {puppy} seems ready another time, you could go say hi after watching."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_none": ["observed_first", "watched_from_distance"]}, "text": "Next time, you could try Q to watch from a distance first."},
+			{"when": {"outcome": "POSITIVE_GREETING", "tags_none": ["asked_questions"]}, "text": "Next time, you could ask Emma about {cooper} first."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"wilson_chose": [
+			{"when": {"npc": {"mrs_wilson": {"met": false}}}, "text": "", "optional": true},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["asked_to_go_slowly"]}}}, "text": "You asked Mrs. Wilson to go slowly."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["let_puppy_sniff_first"]}}}, "text": "You let {puppy} sniff Mrs. Wilson's hand first."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["petting_declined_politely"]}}}, "text": "You told Mrs. Wilson that {puppy} wasn't ready for pets today."},
+			{"when": {"npc": {"mrs_wilson": {"met": true}}}, "text": "You stopped to chat with Mrs. Wilson."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"wilson_result": [
+			{"when": {"npc": {"mrs_wilson": {"met": false}}}, "text": "", "optional": true},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_enjoyed_petting"], "familiarity": {"mrs_wilson": "met"}}}}, "text": "{puppy} enjoyed being petted, and Mrs. Wilson is a familiar face now."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_enjoyed_petting"]}}}, "text": "{puppy} enjoyed being petted."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_avoided_petting"], "familiarity": {"mrs_wilson": "met"}}}}, "text": "{puppy} held back from being petted, and Mrs. Wilson was fine with that. {puppy} knows Mrs. Wilson a little now."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_avoided_petting"]}}}, "text": "{puppy} held back from being petted, and Mrs. Wilson was fine with that."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["petting_declined_politely"]}}}, "text": "Telling Mrs. Wilson not today was a fair choice, and nothing was pushed."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"wilson_next": [
+			{"when": {"npc": {"mrs_wilson": {"met": false}}}, "text": "", "optional": true},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_slowly"}}}, "text": "Letting {puppy} sniff Mrs. Wilson's hand first is another way to say hello."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_after_sniff"}}}, "text": "Asking Mrs. Wilson to go slowly is another way to say hello."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["asked_to_go_slowly"]}}}, "text": "Letting {puppy} sniff Mrs. Wilson's hand first may make it easier, and waving hello is fine too."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["let_puppy_sniff_first"]}}}, "text": "Going at {puppy}'s own pace with Mrs. Wilson is fine, and waving hello is too."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "declined_politely"}}}, "text": "Another time, you could let {puppy} sniff Mrs. Wilson's hand first and go on only if it wants to."},
+			{"when": {"npc": {"mrs_wilson": {"met": true}}}, "text": "If you chat again, you can answer Mrs. Wilson's question about petting {puppy}."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"walk": [
+			{"when": {"park": true, "discoveries": "all"}, "text": "You took {puppy} all the way to the park and found every surprise along the way: {found}."},
+			{"when": {"park": true, "discoveries": "some"}, "text": "You took {puppy} to the park and found {found}, and there are more surprises out there. {missing_hint}"},
+			{"when": {"park": true}, "text": "You walked {puppy} all the way to the park."},
+			{"when": {"discoveries": "all"}, "text": "You and {puppy} found every surprise on the walk: {found}."},
+			{"when": {"discoveries": "some"}, "text": "You and {puppy} found {found}, and there are more surprises out there. {missing_hint}"},
+			{"when": {}, "text": "", "optional": true}
 		],
 		"changed": [
-			{"when": {"familiarity": {"emma": "comfortable", "cooper": "comfortable"}, "delta": {"social_comfort": "up"}}, "text": "{puppy} is a little easier around other dogs, and feels comfortable with Emma and Cooper now."},
-			{"when": {"familiarity": {"emma": "comfortable", "cooper": "comfortable"}}, "text": "{puppy} feels comfortable with Emma and Cooper now."},
-			{"when": {"familiarity": {"emma": "met", "cooper": "met"}, "delta": {"social_comfort": "up"}}, "text": "{puppy} is a little easier around other dogs, and knows Emma and Cooper now."},
-			{"when": {"familiarity": {"emma": "met", "cooper": "met"}}, "text": "{puppy} knows Emma and Cooper a little now."},
-			{"when": {"delta": {"social_comfort": "up"}}, "text": "{puppy} is a little easier around other dogs than before the walk."},
-			{"when": {"delta": {"confidence": "up"}}, "text": "{puppy} is a little bolder about new things than before the walk."},
-			{"when": {"delta": {"bond": "up"}}, "text": "{puppy} feels a little closer to you after the walk."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true}}, "familiarity": {"mrs_wilson": "met"}}, "text": "{puppy} has met Mrs. Wilson, and she is a familiar face now."},
-			{"when": {"discoveries": "some"}, "text": "The neighborhood feels a bit more familiar now, with {found} to look out for."},
-			{"when": {"tags_any": ["declined_politely", "watched_from_distance", "ended_early", "asked_owner", "stepped_back", "walked_away"]}, "text": "Taking things at a pace that suits {puppy} is a fine way to begin."},
-			{"when": {"outcome": ["DECLINED", "CALM_OBSERVATION"]}, "text": "Taking things at a pace that suits {puppy} is a fine way to begin."},
-			{"when": {"tags_any": ["pushed_past_discomfort"]}, "text": "Tough moments are part of learning, and every walk teaches you both something."},
-			{"when": {}, "text": "A calm first walk is a fine start."}
+			{"when": {"delta": {"stress": "up", "social_comfort": "down", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge, less sure around other dogs and less sure with new things."},
+			{"when": {"delta": {"stress": "up", "social_comfort": "up", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs and a little bolder with new things, and a little more on edge."},
+			{"when": {"delta": {"stress": "up", "social_comfort": "up", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs, but a little less sure with new things, and a little more on edge."},
+			{"when": {"delta": {"stress": "up", "social_comfort": "down", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things, but a little less sure around other dogs, and a little more on edge."},
+			{"when": {"delta": {"stress": "up", "social_comfort": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge and less sure around other dogs."},
+			{"when": {"delta": {"stress": "up", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge and less sure with new things."},
+			{"when": {"delta": {"stress": "up", "social_comfort": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs, and a little more on edge."},
+			{"when": {"delta": {"stress": "up", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things, and a little more on edge."},
+			{"when": {"delta": {"stress": "up"}}, "text": "Compared with when you set out, {puppy} is a little more on edge."},
+			{"when": {"delta": {"social_comfort": "down", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little less sure around other dogs and with new things."},
+			{"when": {"delta": {"social_comfort": "up", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs, but a little less sure with new things."},
+			{"when": {"delta": {"social_comfort": "down", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things, but a little less sure around other dogs."},
+			{"when": {"delta": {"social_comfort": "up", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs and a little bolder with new things."},
+			{"when": {"delta": {"social_comfort": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs."},
+			{"when": {"delta": {"confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things."},
+			{"when": {"delta": {"social_comfort": "down"}}, "text": "Compared with when you set out, {puppy} is a little less sure around other dogs."},
+			{"when": {"delta": {"confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little less sure with new things."},
+			{"when": {"delta": {"bond": "up", "stress": "down"}}, "text": "Compared with when you set out, {puppy} feels a little closer to you and is calmer."},
+			{"when": {"delta": {"bond": "up"}}, "text": "Compared with when you set out, {puppy} feels a little closer to you."},
+			{"when": {"delta": {"stress": "down"}}, "text": "Compared with when you set out, {puppy} is calmer."},
+			{"when": {"delta": {"bond": "same", "confidence": "same", "social_comfort": "same", "stress": "same"}}, "text": "Compared with when you set out, {puppy} is much the same, which is a fine start."},
+			{"when": {}, "text": "That was your first walk together."}
 		],
-		"next": [
-			{"when": {"encounter": "not_completed", "npc": {"emma": {"exists": true, "met": false}}}, "text": "Next time, look for Emma and Cooper and say hello."},
-			{"when": {"encounter": "completed", "tags_none": ["asked_questions"]}, "text": "Next time, ask Emma a question or two about the dogs before you decide."},
-			{"when": {"encounter": "completed", "tags_none": ["observed_first"]}, "text": "Next time, try Q to watch both dogs before you decide."},
-			{"when": {"tags_any": ["pushed_past_discomfort"], "tags_none": ["noticed_discomfort"]}, "text": "Next time, watch for the signs of unease a little sooner and give {puppy} more room."},
-			{"when": {"discoveries": "none"}, "text": "Next time, look around closely. {missing_hint}"},
-			{"when": {"discoveries": "some"}, "text": "One more surprise is still out there. {missing_hint}"},
-			{"when": {"park": false}, "text": "Next time, follow the path on to the park and see who is there."},
-			{"when": {"npc": {"mrs_wilson": {"exists": true, "met": false}}}, "text": "Next time, say hello to Mrs. Wilson."},
-			{"when": {}, "text": "Next time, take {puppy} out again and see what the walk brings."}
+		"still_out": [
+			{"when": {}, "text": "Another time, you could say hello to {unvisited}."},
+			{"when": {}, "text": "", "optional": true}
+		],
+		"home_end": [
+			{"when": {"home": "bed"}, "text": "Back home, {puppy} lay down beside its bed."},
+			{"when": {"home": "beside"}, "text": "Back home, {puppy} lay down beside you."},
+			{"when": {"home": "sit"}, "text": "Back home, {puppy} sat down beside you."},
+			{"when": {}, "text": "{puppy} came home with you."}
 		]
 	}
 }

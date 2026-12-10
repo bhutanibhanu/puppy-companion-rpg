@@ -4,13 +4,22 @@
 	"homecoming": "not an object",
 	"card": {"title": "{dog} walks", "continue": "Go on", "thanks": "Thanks", "back": "Back"},
 	"thresholds": {"bond": 1.5, "confidence": 1.5, "social_comfort": 1.5, "energy": 1.5, "stress": 0},
-	"discoveries": [
-		{"id": "hedgehog", "name": "a hedgehog", "hint": "Custom hint."}
-	],
+	"discoveries": [{"id": "hedgehog", "name": "a hedgehog", "hint": "Custom hint."}],
+	"pages": {"_note": "Page titles and the cap of shown 'try next' lines (1 to 3). A page is shown only when one of its lines has text.", "titles": {"home": "Before the walk", "emma": "{emma_and_cooper}", "along": "Along the way", "looking": "Looking back"}, "next_max": 2},
+	"home_items": [{"id": "met", "phrase": "said hello to {puppy}"}, {"id": "fed", "phrase": "filled its bowl"}, {"id": "played", "phrase": "played with it"}, {"id": "rested", "phrase": "let it nap"}, {"id": "leash", "phrase": "took the leash"}],
+	"phrases": {"asked": "asked Emma about {cooper}", "observed": "watched for a while", "unvisited_emma": "{emma_and_cooper}", "unvisited_wilson": "Mrs. Wilson"},
 	"reflection": {
-		"did": [{"when": {}, "text": "Custom did."}],
-		"responded": [{"when": {}, "text": "Custom responded."}],
+		"home_did": [{"when": {}, "text": "Custom home_did."}],
+		"home_next": [{"when": {}, "text": "Custom home_next."}],
+		"emma_chose": [{"when": {}, "text": "Custom emma_chose."}],
+		"emma_result": [{"when": {}, "text": "Custom emma_result."}],
+		"emma_next": [{"when": {}, "text": "Custom emma_next."}],
+		"wilson_chose": [{"when": {}, "text": "Custom wilson_chose."}],
+		"wilson_result": [{"when": {}, "text": "Custom wilson_result."}],
+		"wilson_next": [{"when": {}, "text": "Custom wilson_next."}],
+		"walk": [{"when": {}, "text": "Custom walk."}],
 		"changed": [{"when": {}, "text": "Custom changed."}],
-		"next": [{"when": {}, "text": "Custom next."}]
+		"still_out": [{"when": {}, "text": "Custom still_out."}],
+		"home_end": [{"when": {}, "text": "Custom home_end."}]
 	}
 }

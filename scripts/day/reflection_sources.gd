@@ -19,7 +19,8 @@
 ##    "walk":      {"discovered": Array[String], "arrived_park": bool},
 ##    "npcs":      {npc_id: {"exists": bool, "met": bool, "relationship": String, "tags": Array[String],
 ##                           "last_outcome": {"id": String, "tone": String},
-##                           "familiarity": {subject: level String}}}}
+##                           "familiarity": {subject: level String}}},
+##    "home_facts": {met, fed, played, rested, leash: bool}}   (HomeFacts: what the five home flags PROVE, T1)
 ## Rules: a flag counts as true ONLY when it is exactly Bool true. `deltas` is {} and `has_snapshot` false
 ## unless the snapshot flag is a valid stats Dictionary (Outing.deltas). The encounter tags come from the
 ## flag `encounter.emma_cooper.tags` only when the encounter is completed: non-String entries are dropped,
@@ -33,6 +34,7 @@ extends RefCounted
 
 const Outing := preload("res://scripts/day/outing.gd")
 const DayData := preload("res://scripts/day/day_data.gd")
+const HomeFacts := preload("res://scripts/day/home_facts.gd")
 
 const TAGS_FLAG: String = "encounter.emma_cooper.tags"
 const RELATIONSHIP_DEFAULT: String = "stranger"
@@ -48,6 +50,7 @@ static func collect(state: Object, memory: Object, npc_db: Object, puppy: Object
 		"encounter": _encounter(s),
 		"walk": _walk(s, d),
 		"npcs": _npcs(memory, npc_db, d),
+		"home_facts": HomeFacts.collect(s),
 	}
 
 
