@@ -198,11 +198,15 @@ func _on_dialogue_ended(id: String) -> void:
 	if _phase == COMMITTED and id == str(_ctx.get("result", "")):
 		_cleanup("committed")
 		return
+	_drop_if_dead()
 	if _phase != IDLE or id != _armed_ask or _armed_ask.is_empty():
 		return
 	_armed_ask = ""
 	var request: Variant = GameState.get_flag(REQUEST_FLAG, null)
 	GameState.flags.erase(REQUEST_FLAG)  # transient: a request is read once
+	if not _lock_owned or GameState.puppy == null:
+		_release_lock()  # new_game() ran while the ask was open (it cleared our lock and the puppy): the old game's request is not a run of the new one
+		return
 	var rec: Dictionary = _seqs.get_sequence(request) if request is String else {}
 	if rec.is_empty() or str(rec.get("ask", "")) != id:
 		_release_lock()

@@ -433,6 +433,31 @@ func test_reset_and_a_new_game_mid_run_leave_no_trace_in_the_new_game() -> void:
 	await _drop(env)
 
 
+func test_a_new_game_while_the_ask_menu_is_open_starts_no_run_in_the_new_game() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var ui: UIScript = env["ui"]
+	ui.play_dialogue("t.ask", "", PackedStringArray(["fallback"]), "t.ask", env["player"])
+	assert_true(await _until(func() -> bool: return ui.is_choice_open()), "the menu opened")
+	assert_true(GameState.get_input_lock_reasons().has(LOCK), "pre-armed at the ask's start")
+	GameState.new_game()  # unsupported while a dialogue is open, but it must not crash or start a run in the new game (the new game has no puppy)
+	GameState.push_input_lock("other")  # a lock of the NEW game: never ours to pop
+	await _frames(1)
+	ui.handle_action(StringName("choice_1"))  # the stale menu still answers: it writes the request into the new game's flags
+	if ui.is_dialogue_open() and not ui.is_choice_open():
+		await _frames(1)
+		ui.advance()
+	assert_true(await _until(func() -> bool: return not ui.is_dialogue_open()), "the ask closed")
+	assert_eq(actions.get_phase(), HomeActions.IDLE, "no run started")
+	assert_eq(actions.get_started_count(), 0)
+	assert_eq(_flag("home.request"), null, "the stale request is consumed")
+	assert_eq(_flag("day1.t_done"), null, "nothing written into the new game")
+	assert_true(GameState.get_input_lock_reasons().has("other"), "a lock of the new game is not popped")
+	assert_false(GameState.get_input_lock_reasons().has(LOCK))
+	GameState.pop_input_lock("other")
+	await _drop(env)
+
+
 func test_reset_mid_run_ends_it_dead_and_rebind_takes_the_new_puppy() -> void:
 	var env: Dictionary = await _env()
 	var actions: HomeActions = _actions(env)
