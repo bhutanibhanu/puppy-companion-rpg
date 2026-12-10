@@ -69,7 +69,7 @@ func test_high_stress_lies_down_beside_the_player() -> void:
 	assert_eq(out["rest"], Vector2i.ZERO, label + ": not resting at the bed")
 	assert_true(_near(out["puppy_cell"], out["player_cell"]), label + ": beside the player: %s and %s" % [out["puppy_cell"], out["player_cell"]])
 	assert_eq(_plain(out["narration"]), "Biscuit curls up near you.", label + ": the verified home is `beside`")
-	assert_eq(out["lines"][1], "Biscuit came home and curled up near you.", label + ": the card says the same")
+	assert_eq(out["lines"][1], "Back home, Biscuit curled up near you.", label + ": the card says the same")
 	await _finish(d, label)
 
 
@@ -81,7 +81,7 @@ func test_low_energy_lies_down_at_the_bed() -> void:
 	assert_eq(out["pose"], "lie_down", label + ": the puppy lies down")
 	assert_true(out["rest"] != Vector2i.ZERO, label + ": resting beside the bed (the puppy lane's evidence): %s" % [out["rest"]])
 	assert_eq(_plain(out["narration"]), "Biscuit wanders over to its bed and settles in to rest.", label + ": the verified home is `bed`")
-	assert_eq(out["lines"][1], "Biscuit came home and rested at its bed.", label + ": the card says the same")
+	assert_eq(out["lines"][1], "Back home, Biscuit rested at its bed.", label + ": the card says the same")
 	await _finish(d, label)
 
 
@@ -93,7 +93,7 @@ func test_neither_high_stress_nor_low_energy_sits_by_the_player() -> void:
 	assert_eq(out["pose"], "sit", label + ": the puppy sits")
 	assert_true(_near(out["puppy_cell"], out["player_cell"]), label + ": beside the player: %s and %s" % [out["puppy_cell"], out["player_cell"]])
 	assert_eq(_plain(out["narration"]), "Biscuit sits down beside you, home again.", label + ": the verified home is `sit`")
-	assert_eq(out["lines"][1], "Biscuit came home and sat down beside you.", label + ": the card says the same")
+	assert_eq(out["lines"][1], "Back home, Biscuit sat down beside you.", label + ": the card says the same")
 	await _finish(d, label)
 
 

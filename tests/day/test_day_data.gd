@@ -46,13 +46,18 @@ func _texts(data: DayData, line: String) -> Array[String]:
 	return out
 
 
-## Every list ends with an empty-when rule and the four lines yield something.
+## Every list ends with an empty-when rule; a required line's last text is not empty, an optional line's is empty
+## and marked optional (it says nothing).
 func _assert_lists_end_open(data: DayData) -> void:
 	for line: String in DayData.LINES:
 		var rules: Array[Dictionary] = data.get_rules(line)
 		assert_true(rules.size() >= 1, line + " has a rule")
 		assert_eq(rules[-1]["when"], {}, line + " ends with an empty when")
-		assert_false(String(rules[-1]["text"]).strip_edges().is_empty(), line + " last text is not empty")
+		var empty_text: bool = String(rules[-1]["text"]).strip_edges().is_empty()
+		if line in DayData.REQUIRED_LINES:
+			assert_false(empty_text, line + " is a required line: its last text says something")
+		else:
+			assert_true(not empty_text or rules[-1].get("optional", false) == true, line + " last text is empty only when optional")
 
 
 func _assert_all_fallbacks(data: DayData) -> void:
@@ -67,7 +72,16 @@ func _assert_all_fallbacks(data: DayData) -> void:
 	for line: String in DayData.LINES:
 		var rules: Array[Dictionary] = data.get_rules(line)
 		assert_eq(rules.size(), 1)
-		assert_eq(rules[0], {"when": {}, "text": DayData.FALLBACK_TEXTS[line]})
+		if line in DayData.REQUIRED_LINES:
+			assert_eq(rules[0], {"when": {}, "text": DayData.FALLBACK_TEXTS[line]})
+		else:
+			assert_eq(rules[0], {"when": {}, "text": "", "optional": true}, line + " falls back to silence")
+	for page_id: String in DayData.PAGE_IDS:
+		assert_eq(data.get_page_title(page_id), DayData.FALLBACK_PAGE_TITLES[page_id], page_id)
+	assert_eq(data.get_next_max(), DayData.NEXT_MAX_DEFAULT)
+	assert_eq(data.get_home_items(), DayData.FALLBACK_HOME_ITEMS)
+	for key: String in DayData.PHRASE_KEYS:
+		assert_eq(data.get_phrase(key), DayData.FALLBACK_PHRASES[key], key)
 
 
 # --- the shipped file ----------------------------------------------------------------------------
@@ -109,9 +123,21 @@ func test_shipped_file_exposes_every_part() -> void:
 	assert_eq(data.get_npc_ids(), ["emma", "mrs_wilson"] as Array[String])
 	for line: String in DayData.LINES:
 		var rules: Array[Dictionary] = data.get_rules(line)
-		assert_true(rules.size() > 1, line + " holds the authored rules (T6) before its fallback")
+		assert_true(rules.size() >= 1, line + " has rules")
 		assert_eq(rules[-1]["when"], {}, line + " ends in an empty-when rule")
-		assert_false(String(rules[-1]["text"]).is_empty(), line + " fallback has text")
+		if line in DayData.REQUIRED_LINES:
+			assert_false(String(rules[-1]["text"]).is_empty(), line + " fallback has text")
+		else:
+			assert_eq(rules[-1].get("optional", false), true, line + " ends in optional silence")
+	assert_eq(data.get_next_max(), 2)
+	assert_eq(data.get_page_title("emma"), "{emma_and_cooper}")
+	assert_eq(data.get_page_title("looking"), "Looking back")
+	var item_ids: Array[String] = []
+	for item: Dictionary in data.get_home_items():
+		item_ids.append(item["id"])
+	assert_eq(item_ids, ["met", "fed", "played", "rested", "leash"] as Array[String])
+	for key: String in DayData.PHRASE_KEYS:
+		assert_false(data.get_phrase(key).is_empty(), key)
 
 
 func test_shipped_hints_have_no_digits() -> void:
@@ -160,10 +186,14 @@ func test_new_without_data_is_all_fallbacks_and_has_no_errors() -> void:
 
 
 func test_fallback_texts_use_only_known_slots_and_claim_nothing() -> void:
-	for line: String in DayData.LINES:
+	assert_eq(DayData.FALLBACK_TEXTS.keys(), DayData.REQUIRED_LINES, "only the required lines have a fallback sentence")
+	for line: String in DayData.REQUIRED_LINES:
 		var text: String = DayData.FALLBACK_TEXTS[line]
 		assert_eq(DayData._text_problem(text, DayData.SLOTS), "", line)
-	assert_eq(DayData.FALLBACK_TEXTS["responded"], "{puppy} came home with you.")
+	assert_eq(DayData.FALLBACK_TEXTS["home_end"], "{puppy} came home with you.")
+	assert_eq(DayData.FALLBACK_TEXTS["changed"], "That was your first walk together.", "neutral, claims no calm and no change")
+	for slot: String in DayData.LEGACY_LINES:
+		assert_eq(DayData._text_problem(DayData.FALLBACK_SUMMARY[slot], DayData.SLOTS), "", slot)
 
 
 # --- bad sections --------------------------------------------------------------------------------
@@ -188,8 +218,9 @@ func test_bad_sections_name_the_file_and_the_section_and_fall_back() -> void:
 	# The good sections still load.
 	assert_eq(data.get_discoveries().size(), 1)
 	assert_eq(data.get_discoveries()[0]["hint"], "Custom hint.")
-	assert_eq(_texts(data, "did"), ["Custom did."] as Array[String])
-	assert_eq(_texts(data, "next"), ["Custom next."] as Array[String])
+	assert_eq(_texts(data, "changed"), ["Custom changed."] as Array[String])
+	assert_eq(_texts(data, "home_next"), ["Custom home_next."] as Array[String])
+	assert_eq(data.get_next_max(), 2, "the pages section is fine")
 
 
 func test_bad_thresholds_fall_back_as_a_whole() -> void:
@@ -220,7 +251,7 @@ func test_missing_section_is_reported_and_falls_back() -> void:
 	_assert_error(data, "DayData: no card: reflection: missing section")
 	assert_eq(data.get_card(), DayData.FALLBACK_CARD)
 	_assert_lists_end_open(data)
-	assert_eq(_texts(data, "did"), [DayData.FALLBACK_TEXTS["did"]] as Array[String])
+	assert_eq(_texts(data, "changed"), [DayData.FALLBACK_TEXTS["changed"]] as Array[String])
 	# Other sections are unaffected.
 	assert_eq(data.get_discoveries().size(), 5)
 
@@ -242,11 +273,11 @@ func test_underscore_keys_are_comments_everywhere() -> void:
 	raw["prompt"]["_why"] = 5
 	raw["discoveries"][0]["_x"] = true
 	raw["reflection"]["_y"] = []
-	raw["reflection"]["did"][-1]["_z"] = "note"
-	raw["reflection"]["did"][-1]["when"]["_w"] = "note"
+	raw["reflection"]["changed"][-1]["_z"] = "note"
+	raw["reflection"]["changed"][-1]["when"]["_w"] = "note"
 	var data: DayData = DayData.from_data(raw)
 	assert_eq(data.get_errors().size(), 0, str(data.get_errors()))
-	assert_eq(data.get_rules("did")[-1]["when"], {}, "a comment key inside when is dropped, so the rule still counts as empty")
+	assert_eq(data.get_rules("changed")[-1]["when"], {}, "a comment key inside when is dropped, so the rule still counts as empty")
 
 
 func test_bad_discovery_and_npc_entries_skip_only_themselves() -> void:
@@ -272,60 +303,63 @@ func test_bad_discovery_and_npc_entries_skip_only_themselves() -> void:
 
 func test_bad_rules_are_skipped_one_by_one_and_the_good_ones_stay() -> void:
 	var data: DayData = DayData.load_file(BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[1]: unknown when key \"temperament\" (rule skipped)" % BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[2]: bad when value for \"discoveries\"" % BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[3]: text uses unknown slot {pet} (rule skipped)" % BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[4]: text is empty (rule skipped)" % BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[5]: rule is not an object (rule skipped)" % BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.did[8]: bad when value for \"delta\"" % BAD_RULES)
-	assert_eq(_texts(data, "did"), [
+	_assert_error(data, "DayData: %s: reflection.changed[1]: unknown when key \"temperament\" (rule skipped)" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[2]: bad when value for \"discoveries\"" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[3]: text uses unknown slot {pet} (rule skipped)" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[4]: text is empty (rule skipped)" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[5]: rule is not an object (rule skipped)" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[8]: bad when value for \"delta\"" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[9]: bad when value for \"home_fact\"" % BAD_RULES)
+	_assert_error(data, "DayData: %s: reflection.changed[10]: line changed always says something: its rules cannot be optional" % BAD_RULES)
+	assert_eq(_texts(data, "changed"), [
 		"Good rule one for {puppy}.",
 		"Good rule two with {found}.",
 		"Final catch-all.",
 	] as Array[String], "no half-apply: the good rules keep their order and nothing else changed")
-	assert_eq(data.get_rules("did")[0]["when"], {"outcome": "DECLINED"})
-	assert_eq(data.get_rules("did")[1]["when"], {"park": true})
-	assert_eq(data.get_rules("did")[2]["when"], {})
+	assert_eq(data.get_rules("changed")[0]["when"], {"outcome": "DECLINED"})
+	assert_eq(data.get_rules("changed")[1]["when"], {"park": true})
+	assert_eq(data.get_rules("changed")[2]["when"], {})
 	# The surviving list already ends open, so no fallback is appended to it.
-	assert_false(DayData.FALLBACK_TEXTS["did"] in _texts(data, "did"))
+	assert_false(DayData.FALLBACK_TEXTS["changed"] in _texts(data, "changed"))
 
 
 func test_list_not_ending_in_an_empty_when_gets_the_fallback_appended() -> void:
 	var data: DayData = DayData.load_file(BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.responded: does not end with a rule whose when is empty" % BAD_RULES)
-	assert_eq(_texts(data, "responded"), ["Only a bed rule.", DayData.FALLBACK_TEXTS["responded"]] as Array[String])
-	assert_eq(data.get_rules("responded")[0]["when"], {"home": "bed"})
-	assert_eq(data.get_rules("responded")[1]["when"], {})
+	_assert_error(data, "DayData: %s: reflection.home_end: does not end with a rule whose when is empty" % BAD_RULES)
+	assert_eq(_texts(data, "home_end"), ["Only a bed rule.", DayData.FALLBACK_TEXTS["home_end"]] as Array[String])
+	assert_eq(data.get_rules("home_end")[0]["when"], {"home": "bed"})
+	assert_eq(data.get_rules("home_end")[1]["when"], {})
 
 
 func test_missing_list_falls_back_to_the_builtin_rule() -> void:
 	var data: DayData = DayData.load_file(BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.changed: missing list" % BAD_RULES)
-	assert_eq(_texts(data, "changed"), [DayData.FALLBACK_TEXTS["changed"]] as Array[String])
+	_assert_error(data, "DayData: %s: reflection.emma_chose: missing list" % BAD_RULES)
+	assert_eq(_texts(data, "emma_chose"), [""] as Array[String], "an optional line falls back to saying nothing")
+	assert_eq(data.get_rules("emma_chose")[0].get("optional", false), true)
 
 
 func test_list_of_the_wrong_type_falls_back_to_the_builtin_rule() -> void:
 	var data: DayData = DayData.load_file(BAD_RULES)
-	_assert_error(data, "DayData: %s: reflection.next: has the wrong type (expected an array of rules)" % BAD_RULES)
-	assert_eq(_texts(data, "next"), [DayData.FALLBACK_TEXTS["next"]] as Array[String])
+	_assert_error(data, "DayData: %s: reflection.home_next: has the wrong type (expected an array of rules)" % BAD_RULES)
+	assert_eq(_texts(data, "home_next"), [""] as Array[String], "an optional line falls back to silence")
 	_assert_lists_end_open(data)
 
 
 func test_list_whose_final_rule_is_bad_gets_the_fallback_after_the_good_rules() -> void:
 	var data: DayData = DayData.load_file(LIST_LAST_BAD)
-	_assert_error(data, "DayData: %s: reflection.did[1]: text uses unknown slot {nope} (rule skipped)" % LIST_LAST_BAD)
-	_assert_error(data, "DayData: %s: reflection.did: does not end with a rule whose when is empty" % LIST_LAST_BAD)
-	assert_eq(_texts(data, "did"), ["Park rule.", DayData.FALLBACK_TEXTS["did"]] as Array[String])
-	assert_eq(_texts(data, "responded"), ["Custom responded."] as Array[String], "other lists untouched")
+	_assert_error(data, "DayData: %s: reflection.changed[1]: text uses unknown slot {nope} (rule skipped)" % LIST_LAST_BAD)
+	_assert_error(data, "DayData: %s: reflection.changed: does not end with a rule whose when is empty" % LIST_LAST_BAD)
+	assert_eq(_texts(data, "changed"), ["Park rule.", DayData.FALLBACK_TEXTS["changed"]] as Array[String])
+	assert_eq(_texts(data, "home_end"), ["Custom home_end."] as Array[String], "other lists untouched")
 	assert_eq(data.get_errors().size(), 2)
 
 
 func test_empty_list_gets_the_fallback_rule() -> void:
 	var raw: Dictionary = _shipped()
-	raw["reflection"]["did"] = []
+	raw["reflection"]["changed"] = []
 	var data: DayData = DayData.from_data(raw, "empty list")
-	_assert_error(data, "DayData: empty list: reflection.did: does not end with a rule whose when is empty")
-	assert_eq(_texts(data, "did"), [DayData.FALLBACK_TEXTS["did"]] as Array[String])
+	_assert_error(data, "DayData: empty list: reflection.changed: does not end with a rule whose when is empty")
+	assert_eq(_texts(data, "changed"), [DayData.FALLBACK_TEXTS["changed"]] as Array[String])
 
 
 func test_each_when_key_accepts_a_valid_value() -> void:
@@ -340,15 +374,18 @@ func test_each_when_key_accepts_a_valid_value() -> void:
 		"home": ["bed", "sit"],
 		"delta": {"bond": "up", "stress": "down", "energy": "same"},
 		"familiarity": {"emma": "met", "cooper": "comfortable"},
-		"npc": {"mrs_wilson": {"exists": true, "met": false, "tone": "calm", "tags_any": ["greeted"]}, "emma": {}},
+		"npc": {"mrs_wilson": {"exists": true, "met": false, "tone": "calm", "tags_any": ["greeted"],
+				"tags_all": ["a_tag"], "tags_none": ["b_tag"], "outcome_id": ["petted_slowly", "petted_after_sniff"],
+				"familiarity": {"mrs_wilson": "met"}}, "emma": {}},
+		"home_fact": {"met": true, "fed": false, "any": true},
 	}
 	var raw: Dictionary = _shipped()
-	raw["reflection"]["did"] = [{"when": when, "text": "{puppy}, {found}, {missing_hint}."}, {"when": {}, "text": "Last."}]
+	raw["reflection"]["changed"] = [{"when": when, "text": "{puppy}, {found}, {missing_hint}."}, {"when": {}, "text": "Last."}]
 	var data: DayData = DayData.from_data(raw)
 	assert_eq(data.get_errors().size(), 0, str(data.get_errors()))
-	assert_eq(data.get_rules("did")[0]["when"], when)
+	assert_eq(data.get_rules("changed")[0]["when"], when)
 	var single: Dictionary = _shipped()
-	single["reflection"]["did"] = [{"when": {"outcome": "DECLINED", "home": "none", "discoveries": "all", "encounter": "not_completed"}, "text": "x"}, {"when": {}, "text": "y"}]
+	single["reflection"]["changed"] = [{"when": {"outcome": "DECLINED", "home": "none", "discoveries": "all", "encounter": "not_completed"}, "text": "x"}, {"when": {}, "text": "y"}]
 	assert_eq(DayData.from_data(single).get_errors().size(), 0)
 
 
@@ -365,13 +402,14 @@ func test_bad_when_values_are_each_rejected_with_the_key_named() -> void:
 		"delta": {"stamina": "up"},
 		"familiarity": {"emma": "adored"},
 		"npc": {"emma": {"tone": "grumpy"}},
+		"home_fact": {"nap": true},
 	}
 	for key: String in bad:
 		var raw: Dictionary = _shipped()
-		raw["reflection"]["did"] = [{"when": {key: bad[key]}, "text": "x"}, {"when": {}, "text": "Last."}]
+		raw["reflection"]["changed"] = [{"when": {key: bad[key]}, "text": "x"}, {"when": {}, "text": "Last."}]
 		var data: DayData = DayData.from_data(raw, "case " + key)
-		_assert_error(data, "DayData: case %s: reflection.did[0]: bad when value for \"%s\"" % [key, key])
-		assert_eq(_texts(data, "did"), ["Last."] as Array[String], key + ": only that rule is skipped")
+		_assert_error(data, "DayData: case %s: reflection.changed[0]: bad when value for \"%s\"" % [key, key])
+		assert_eq(_texts(data, "changed"), ["Last."] as Array[String], key + ": only that rule is skipped")
 	# More shapes inside delta, familiarity and npc.
 	var more: Array[Dictionary] = [
 		{"delta": {"bond": "sideways"}},
@@ -381,28 +419,34 @@ func test_bad_when_values_are_each_rejected_with_the_key_named() -> void:
 		{"npc": {"emma": {"exists": "yes"}}},
 		{"npc": {"emma": {"tags_any": [3]}}},
 		{"npc": {"emma": "met"}},
+		{"npc": {"emma": {"outcome_id": 4}}},
+		{"npc": {"emma": {"familiarity": {"emma": "adored"}}}},
+		{"npc": {"emma": {"tags_none": []}}},
+		{"home_fact": {"met": "yes"}},
+		{"home_fact": {}},
+		{"home_fact": "met"},
 		{"home": 3},
 		{"outcome": ""},
 	]
 	for when: Dictionary in more:
 		var raw: Dictionary = _shipped()
-		raw["reflection"]["next"] = [{"when": when, "text": "x"}, {"when": {}, "text": "Last."}]
+		raw["reflection"]["home_next"] = [{"when": when, "text": "x"}, {"when": {}, "text": "Last."}]
 		var data: DayData = DayData.from_data(raw, "more")
 		assert_eq(data.get_errors().size(), 1, str(when) + " -> " + str(data.get_errors()))
-		_assert_error(data, "DayData: more: reflection.next[0]: bad when value")
+		_assert_error(data, "DayData: more: reflection.home_next[0]: bad when value")
 
 
 func test_every_slot_in_a_rule_text_is_accepted_and_others_are_not() -> void:
 	for slot: String in DayData.SLOTS:
 		var raw: Dictionary = _shipped()
-		raw["reflection"]["did"] = [{"when": {}, "text": "A {%s} here." % slot}]
+		raw["reflection"]["changed"] = [{"when": {}, "text": "A {%s} here." % slot}]
 		assert_eq(DayData.from_data(raw).get_errors().size(), 0, slot)
 	for bad: String in ["{name}", "{}", "{PUPPY}", "{puppy }"]:
 		var raw: Dictionary = _shipped()
-		raw["reflection"]["did"] = [{"when": {}, "text": "A %s here." % bad}]
+		raw["reflection"]["changed"] = [{"when": {}, "text": "A %s here." % bad}]
 		var data: DayData = DayData.from_data(raw, "slot")
-		_assert_error(data, "DayData: slot: reflection.did[0]: text uses unknown slot")
-		assert_eq(_texts(data, "did"), [DayData.FALLBACK_TEXTS["did"]] as Array[String], bad)
+		_assert_error(data, "DayData: slot: reflection.changed[0]: text uses unknown slot")
+		assert_eq(_texts(data, "changed"), [DayData.FALLBACK_TEXTS["changed"]] as Array[String], bad)
 
 
 func test_slots_outside_their_allowed_places_are_rejected() -> void:
@@ -426,13 +470,99 @@ func test_rule_with_a_wrong_shape_is_rejected() -> void:
 		[{"when": {}, "text": 5}, "text has the wrong type"],
 		[{"when": {}, "text": "   "}, "text is empty"],
 		[{"when": {}, "text": "x", "extra": 1}, "unknown rule key \"extra\""],
+		[{"when": {}, "text": "x", "optional": "yes"}, "\"optional\" must be true or false"],
+		[{"when": {}, "text": "", "optional": false}, "text is empty"],
+		[{"when": {}, "text": "", "optional": true}, "line changed always says something"],
 	]
 	for case: Array in cases:
 		var raw: Dictionary = _shipped()
-		raw["reflection"]["did"] = [case[0], {"when": {}, "text": "Last."}]
+		raw["reflection"]["changed"] = [case[0], {"when": {}, "text": "Last."}]
 		var data: DayData = DayData.from_data(raw, "shape")
-		_assert_error(data, "DayData: shape: reflection.did[0]: " + case[1])
-		assert_eq(_texts(data, "did"), ["Last."] as Array[String])
+		_assert_error(data, "DayData: shape: reflection.changed[0]: " + case[1])
+		assert_eq(_texts(data, "changed"), ["Last."] as Array[String])
+
+
+# --- pages, home items, phrases --------------------------------------------------------------------
+
+
+func test_bad_pages_section_falls_back_as_a_whole() -> void:
+	var cases: Array = [
+		[{"titles": {"home": "A", "emma": "B", "along": "C"}, "next_max": 2}, "pages.titles.looking: missing key"],
+		[{"titles": {"home": "A", "emma": "B", "along": "C", "looking": "{found}"}, "next_max": 2}, "uses unknown slot {found}"],
+		[{"titles": {"home": "A", "emma": "B", "along": "C", "looking": "D"}, "next_max": 0}, "pages.next_max: must be a whole number from 1 to 3"],
+		[{"titles": {"home": "A", "emma": "B", "along": "C", "looking": "D"}, "next_max": 4}, "pages.next_max: must be a whole number from 1 to 3"],
+		[{"titles": {"home": "A", "emma": "B", "along": "C", "looking": "D"}, "next_max": 1.5}, "pages.next_max: must be a whole number from 1 to 3"],
+		[{"titles": {"home": "A", "emma": "B", "along": "C", "looking": "D"}, "next_max": "two"}, "pages.next_max: must be a whole number from 1 to 3"],
+		[{"next_max": 2}, "pages.titles: missing or not an object"],
+	]
+	for case: Array in cases:
+		var raw: Dictionary = _shipped()
+		raw["pages"] = case[0]
+		var data: DayData = DayData.from_data(raw, "pages")
+		_assert_error(data, case[1])
+		assert_eq(data.get_next_max(), DayData.NEXT_MAX_DEFAULT, str(case[0]))
+		assert_eq(data.get_page_title("looking"), DayData.FALLBACK_PAGE_TITLES["looking"], str(case[0]))
+	var good: Dictionary = _shipped()
+	good["pages"] = {"titles": {"home": "A", "emma": "{cooper}", "along": "C", "looking": "D"}, "next_max": 3}
+	var loaded: DayData = DayData.from_data(good)
+	assert_eq(loaded.get_errors().size(), 0, str(loaded.get_errors()))
+	assert_eq(loaded.get_next_max(), 3)
+	assert_eq(loaded.get_page_title("emma"), "{cooper}")
+
+
+func test_bad_home_items_fall_back_as_a_whole() -> void:
+	var cases: Array = [
+		[[{"id": "met", "phrase": "x"}], "must list every id"],
+		[[{"id": "met", "phrase": "x"}, {"id": "met", "phrase": "y"}], "duplicate id \"met\""],
+		[[{"id": "nap", "phrase": "x"}], "id must be one of"],
+		[[{"id": "met", "phrase": ""}], "is empty"],
+		[[{"id": "met", "phrase": "{found}"}], "uses unknown slot {found}"],
+		[["met"], "entry is not an object"],
+	]
+	for case: Array in cases:
+		var raw: Dictionary = _shipped()
+		raw["home_items"] = case[0]
+		var data: DayData = DayData.from_data(raw, "items")
+		_assert_error(data, case[1])
+		assert_eq(data.get_home_items(), DayData.FALLBACK_HOME_ITEMS, str(case[0]))
+	var reordered: Dictionary = _shipped()
+	reordered["home_items"] = [
+		{"id": "leash", "phrase": "a"}, {"id": "rested", "phrase": "b"}, {"id": "played", "phrase": "c"},
+		{"id": "fed", "phrase": "d"}, {"id": "met", "phrase": "e {puppy}"},
+	]
+	var loaded: DayData = DayData.from_data(reordered)
+	assert_eq(loaded.get_errors().size(), 0, str(loaded.get_errors()))
+	assert_eq(loaded.get_home_items()[0], {"id": "leash", "phrase": "a"}, "the file's order is kept")
+
+
+func test_bad_phrases_fall_back_as_a_whole() -> void:
+	var raw: Dictionary = _shipped()
+	raw["phrases"] = {"asked": "x", "observed": "y", "unvisited_emma": "{prep}", "unvisited_wilson": "z"}
+	var data: DayData = DayData.from_data(raw, "phrases")
+	_assert_error(data, "phrases.unvisited_emma: uses unknown slot {prep}")
+	for key: String in DayData.PHRASE_KEYS:
+		assert_eq(data.get_phrase(key), DayData.FALLBACK_PHRASES[key], key)
+	var missing: Dictionary = _shipped()
+	missing.erase("phrases")
+	missing.erase("pages")
+	missing.erase("home_items")
+	var gone: DayData = DayData.from_data(missing, "gone")
+	_assert_error(gone, "gone: phrases: missing section")
+	_assert_error(gone, "gone: pages: missing section")
+	_assert_error(gone, "gone: home_items: missing section")
+	assert_eq(gone.get_home_items(), DayData.FALLBACK_HOME_ITEMS)
+
+
+func test_an_optional_rule_may_be_silent_only_in_a_non_required_line() -> void:
+	var raw: Dictionary = _shipped()
+	raw["reflection"]["emma_next"] = [
+		{"when": {"outcome": "DECLINED"}, "text": "", "optional": true},
+		{"when": {}, "text": "", "optional": true},
+	]
+	var data: DayData = DayData.from_data(raw)
+	assert_eq(data.get_errors().size(), 0, str(data.get_errors()))
+	assert_eq(data.get_rules("emma_next")[0], {"when": {"outcome": "DECLINED"}, "text": "", "optional": true})
+	assert_eq(data.get_rules("emma_next")[1]["optional"], true)
 
 
 # --- copies --------------------------------------------------------------------------------------
@@ -454,19 +584,24 @@ func test_accessors_return_copies() -> void:
 	discoveries.pop_back()
 	assert_eq(data.get_discoveries().size(), 5)
 	assert_eq(data.get_discoveries()[0]["name"], "a hedgehog")
+	var items: Array[Dictionary] = data.get_home_items()
+	items[0]["phrase"] = "changed"
+	items.clear()
+	assert_eq(data.get_home_items().size(), 5)
+	assert_eq(data.get_home_items()[0]["id"], "met")
 	var npcs: Array[String] = data.get_npc_ids()
 	npcs.append("zed")
 	assert_eq(data.get_npc_ids(), ["emma", "mrs_wilson"] as Array[String])
-	var rules: Array[Dictionary] = data.get_rules("did")
+	var rules: Array[Dictionary] = data.get_rules("changed")
 	var count: int = rules.size()
 	var first_text: String = rules[0]["text"]
 	var first_when: Dictionary = rules[0]["when"].duplicate(true)
 	rules[0]["text"] = "changed"
 	rules[0]["when"]["park"] = true
 	rules.clear()
-	assert_eq(data.get_rules("did").size(), count)
-	assert_eq(data.get_rules("did")[0]["text"], first_text)
-	assert_eq(data.get_rules("did")[0]["when"], first_when)
+	assert_eq(data.get_rules("changed").size(), count)
+	assert_eq(data.get_rules("changed")[0]["text"], first_text)
+	assert_eq(data.get_rules("changed")[0]["when"], first_when)
 	var errors: PackedStringArray = data.get_errors()
 	errors.append("x")
 	assert_eq(data.get_errors().size(), 0)
@@ -475,21 +610,21 @@ func test_accessors_return_copies() -> void:
 func test_accessors_return_copies_of_the_builtin_fallbacks_too() -> void:
 	var first: DayData = DayData.new()
 	first.get_prompt()["question"] = "changed"
-	first.get_rules("did")[0]["text"] = "changed"
-	first.get_rules("did")[0]["when"]["park"] = true
+	first.get_rules("changed")[0]["text"] = "changed"
+	first.get_rules("changed")[0]["when"]["park"] = true
 	var second: DayData = DayData.new()
 	assert_eq(second.get_prompt(), DayData.FALLBACK_PROMPT)
-	assert_eq(second.get_rules("did")[0]["text"], DayData.FALLBACK_TEXTS["did"])
+	assert_eq(second.get_rules("changed")[0]["text"], DayData.FALLBACK_TEXTS["changed"])
 	assert_eq(DayData.FALLBACK_PROMPT["question"], "Done with the walk for today?")
 
 
 func test_loaded_rules_do_not_alias_the_source_dictionary() -> void:
 	var raw: Dictionary = _shipped()
 	var data: DayData = DayData.from_data(raw)
-	var before: String = data.get_rules("did")[0]["text"]
-	raw["reflection"]["did"][0]["text"] = "mutated after load"
+	var before: String = data.get_rules("changed")[0]["text"]
+	raw["reflection"]["changed"][0]["text"] = "mutated after load"
 	raw["discoveries"][0]["name"] = "mutated after load"
-	assert_eq(data.get_rules("did")[0]["text"], before)
+	assert_eq(data.get_rules("changed")[0]["text"], before)
 	assert_true(before != "mutated after load")
 	assert_eq(data.get_discoveries()[0]["name"], "a hedgehog")
 
@@ -501,13 +636,30 @@ func test_unknown_home_and_line_are_safe() -> void:
 	var data: DayData = DayData.load_default()
 	assert_eq(data.get_homecoming_line("garage"), data.get_homecoming_line("none"))
 	assert_eq(data.get_rules("sideways").size(), 0)
+	for legacy: String in ["did", "responded", "next"]:
+		assert_eq(data.get_rules(legacy).size(), 0, legacy + " is a summary slot, not a data list")
+	assert_eq(data.get_page_title("sideways"), "")
+	assert_eq(data.get_phrase("sideways"), "")
 
 
 func test_constants_match_the_contract() -> void:
-	assert_eq(DayData.LINES, ["did", "responded", "changed", "next"] as Array[String])
+	assert_eq(DayData.LINES.size(), 12)
+	var page_lines: Array[String] = []
+	for page: Dictionary in DayData.PAGES:
+		page_lines.append_array(page["lines"])
+	assert_eq(page_lines, DayData.LINES, "PAGES and LINES are one schema")
+	assert_eq(DayData.PAGE_IDS, ["home", "emma", "along", "looking"] as Array[String])
+	assert_eq(DayData.REQUIRED_LINES, ["changed", "home_end"] as Array[String])
+	assert_eq(DayData.LEGACY_LINES, ["did", "responded", "changed", "next"] as Array[String])
+	assert_eq(DayData.NEXT_LINES, ["emma_next", "wilson_next", "still_out", "home_next"] as Array[String])
+	for line: String in DayData.NEXT_LINES:
+		assert_has(DayData.LINES, line)
+	for slot: String in DayData.LEGACY_LINES:
+		for source_line: String in DayData.SUMMARY_SOURCES[slot]:
+			assert_has(DayData.LINES, source_line)
 	assert_eq(DayData.HOMES, ["bed", "beside", "sit", "none"] as Array[String])
-	assert_eq(DayData.SLOTS, ["puppy", "found", "missing_hint"] as Array[String])
+	assert_eq(DayData.SLOTS, ["puppy", "found", "missing_hint", "prep", "checked", "cooper", "emma_and_cooper", "unvisited"] as Array[String])
 	assert_eq(DayData.DEFAULT_PATH, "res://data/day/day.json")
-	assert_eq(DayData.WHEN_KEYS.size(), 11)
-	for key: String in ["outcome", "tags_all", "tags_any", "tags_none", "encounter", "park", "discoveries", "home", "delta", "familiarity", "npc"]:
+	assert_eq(DayData.WHEN_KEYS.size(), 12)
+	for key: String in ["outcome", "tags_all", "tags_any", "tags_none", "encounter", "park", "discoveries", "home", "delta", "familiarity", "npc", "home_fact"]:
 		assert_has(DayData.WHEN_KEYS, key)

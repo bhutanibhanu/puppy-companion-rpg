@@ -86,10 +86,10 @@ func test_no_encounter_at_all_cautious() -> void:
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
 	assert_eq(out["title"], "Biscuit's first walk", label + ": the card title")
-	_line_has(lines, 0, "quiet, easy walk", label)
+	_line_has(lines, 0, "said hello to Biscuit", label)
 	for index: int in 3:
 		assert_false(str(lines[index]).contains("dogs") or str(lines[index]).contains("Emma"), label + ": line %d claims no dogs: %s" % [index + 1, lines[index]])
-	_line_has(lines, 3, "look for Emma and Cooper", label)
+	_line_has(lines, 3, "say hello to Emma and Cooper", label)
 	_assert_no_discovery_claim(lines, label)
 	assert_false(GameState.is_encounter_completed(Flow.ID), label + ": no encounter happened")
 	assert_true(out["pose"] in ["lie_down", "sit"], label + ": the real play_homecoming() posed the puppy: " + str(out["pose"]))
@@ -109,8 +109,9 @@ func test_decline_playful() -> void:
 	var out: Dictionary = await d.complete_walk(self, label)
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
-	_line_has(lines, 0, "chose some space", label)
-	_line_has(lines, 3, "ask Emma a question", label)
+	_line_has(lines, 0, "give Biscuit some space from Cooper", label)
+	_line_has(lines, 1, "nothing was pushed", label)
+	_line_has(lines, 3, "watch from a distance first", label)
 	_assert_no_discovery_claim(lines, label)
 	await _end(d, label)
 
@@ -134,8 +135,8 @@ func test_full_greeting_curious() -> void:
 	var out: Dictionary = await d.complete_walk(self, label)
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
-	_line_has(lines, 0, "the hello went well", label)
-	_line_has(lines, 1, "The dogs met and it went well", label)
+	_line_has(lines, 0, "close the distance one step at a time", label)
+	_line_has(lines, 1, "said hello, and it went well", label)
 	_assert_no_discovery_claim(lines, label)
 	await _end(d, label)
 
@@ -161,8 +162,9 @@ func test_overwhelmed_and_recovered_cautious() -> void:
 	var out: Dictionary = await d.complete_walk(self, label)
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
-	_line_has(lines, 0, "stepped in to help it through", label)
-	_line_has(lines, 1, "settled", label)
+	_line_has(lines, 0, "chose to continue the greeting after Biscuit showed signs of unease", label)
+	_line_has(lines, 1, "you stepped in to help it recover", label)
+	assert_false(str(lines[1]).contains("settled"), label + ": no invented recovery")
 	_assert_no_discovery_claim(lines, label)
 	await _end(d, label)
 
@@ -188,7 +190,8 @@ func test_peaceful_and_leaving_curious() -> void:
 	var out: Dictionary = await d.complete_walk(self, label)
 	assert_true(out["ok"], label + ": the walk ended")
 	var lines: Array = out["lines"]
-	_line_has(lines, 0, "walked away from the dogs", label)
+	_line_has(lines, 0, "walked away from Emma and Cooper", label)
+	assert_false(str(lines[1]).contains("stayed calm") or str(lines[1]).contains("nothing was pushed"), label + ": CALM_OBSERVATION alone never licenses a calm claim")
 	_assert_no_discovery_claim(lines, label)
 	await _end(d, label)
 
@@ -204,6 +207,6 @@ func test_peaceful_and_leaving_playful_walks_to_the_park_without_engaging() -> v
 	var lines: Array = out["lines"]
 	_line_has(lines, 0, "all the way to the park", label)
 	assert_false(str(lines[0]).contains("dogs"), label + ": no claim about the dogs")
-	_line_has(lines, 3, "look for Emma and Cooper", label)
+	_line_has(lines, 3, "say hello to Emma and Cooper", label)
 	_assert_no_discovery_claim(lines, label)
 	await _end(d, label)

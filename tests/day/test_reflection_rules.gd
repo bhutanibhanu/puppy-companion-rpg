@@ -1,10 +1,13 @@
-## ReflectionRules (day-flow T5): the engine that picks the four lines (design §5). Uses small synthetic
-## rule files built through DayData.from_data (never the shipped wording, that is T6) and hand-made
-## sources dictionaries in the shape ReflectionSources produces. Covers every `when` key (match,
+## ReflectionRules (day-flow T5, reflection-m2 T2): the engine that picks the lines of every id of DayData.LINES
+## and the bounded legacy four-line summary (design §3, §5). Uses small synthetic rule files built through
+## DayData.from_data (never the shipped wording: that is tests/day/test_reflection_claims.gd and the content tests)
+## and hand-made sources dictionaries in the shape ReflectionSources produces. Covers every `when` key (match,
 ## non-match, wrong-type or missing source), the delta words and the no-snapshot case, some / all / none,
-## familiarity at-least and the highest level across npcs, the npc sub-keys with an absent id, every slot,
-## both slot guards, first-match order, the four fallbacks, exactly four lines, determinism and malformed
-## sources.
+## familiarity at-least and the highest level across npcs, the npc sub-keys (including the per-npc ones) with an
+## absent id, every slot, all slot guards, first-match order, the fallbacks, optional silence, the next-step cap,
+## the pages, the legacy summary, determinism and malformed sources. Migration table: docs/features/reflection-m2/
+## verification.md (the old "did / responded / changed / next" lists are now emma_chose / home_end / changed /
+## home_next here: the tests only need four distinct lists).
 extends "res://tests/test_case.gd"
 
 const ReflectionRules := preload("res://scripts/day/reflection_rules.gd")
@@ -13,6 +16,9 @@ const DayData := preload("res://scripts/day/day_data.gd")
 const RULES_PATH: String = "res://scripts/day/reflection_rules.gd"
 const STATS: Array[String] = ["bond", "confidence", "social_comfort", "energy", "stress"]
 const IDS: Array[String] = ["hedgehog", "cat", "duckling", "frog", "bunny"]
+## The "try next" lines whose synthetic fallback says nothing, so the cap of two never hides home_next (the
+## cap has its own tests below).
+const SILENT_NEXT: Array[String] = ["emma_next", "wilson_next", "still_out"]
 
 
 # --- fixtures ------------------------------------------------------------------------------------
@@ -27,13 +33,16 @@ func _discoveries() -> Array:
 
 ## A complete valid root. `lists` maps a line to its rules; a line without rules gets only its fallback,
 ## and every list ends with {when: {}, text: "fb <line>"}.
-func _root(lists: Dictionary = {}, thresholds: Dictionary = {}) -> Dictionary:
+func _root(lists: Dictionary = {}, thresholds: Dictionary = {}, next_max: int = 2) -> Dictionary:
 	var reflection: Dictionary = {}
 	for line: String in DayData.LINES:
 		var rules: Array = []
 		if lists.has(line):
 			rules.append_array(lists[line])
-		rules.append({"when": {}, "text": "fb " + line})
+		if line in SILENT_NEXT:
+			rules.append({"when": {}, "text": "", "optional": true})
+		else:
+			rules.append({"when": {}, "text": "fb " + line})
 		reflection[line] = rules
 	var limits: Dictionary = {}
 	for stat: String in STATS:
@@ -46,11 +55,18 @@ func _root(lists: Dictionary = {}, thresholds: Dictionary = {}) -> Dictionary:
 		"discoveries": _discoveries(),
 		"npcs": ["emma", "mrs_wilson"],
 		"reflection": reflection,
+		"pages": {"titles": {"home": "Home of {puppy}", "emma": "{emma_and_cooper}", "along": "Along", "looking": "Back"}, "next_max": next_max},
+		"home_items": [
+			{"id": "met", "phrase": "said hello to {puppy}"}, {"id": "fed", "phrase": "filled its bowl"},
+			{"id": "played", "phrase": "played with it"}, {"id": "rested", "phrase": "let it nap"},
+			{"id": "leash", "phrase": "took the leash"},
+		],
+		"phrases": {"asked": "asked Emma about {cooper}", "observed": "watched for a while", "unvisited_emma": "{emma_and_cooper}", "unvisited_wilson": "Mrs. Wilson"},
 	}
 
 
-func _data(lists: Dictionary = {}, thresholds: Dictionary = {}) -> DayData:
-	var data: DayData = DayData.from_data(_root(lists, thresholds), "<test>")
+func _data(lists: Dictionary = {}, thresholds: Dictionary = {}, next_max: int = 2) -> DayData:
+	var data: DayData = DayData.from_data(_root(lists, thresholds, next_max), "<test>")
 	assert_eq(data.get_errors().size(), 0, "the synthetic file must be valid: %s" % str(data.get_errors()))
 	return data
 
@@ -65,6 +81,7 @@ func _src(over: Dictionary = {}) -> Dictionary:
 		"encounter": {"completed": false, "outcome": "", "tags": []},
 		"walk": {"discovered": [], "arrived_park": false},
 		"npcs": {},
+		"home_facts": {"met": false, "fed": false, "played": false, "rested": false, "leash": false},
 	}
 	for section: String in over:
 		if over[section] is Dictionary and out.get(section) is Dictionary:
@@ -87,8 +104,21 @@ func _npc(over: Dictionary = {}) -> Dictionary:
 	return out
 
 
-func _four(a: String, b: String, c: String, d: String) -> Array[String]:
-	return [a, b, c, d]
+## The text the engine picks for one line id ("" when the line says nothing), through build_pages.
+func _line(line: String, sources: Dictionary, data: DayData = null) -> String:
+	var d: DayData = data if data != null else _data()
+	for page: Dictionary in ReflectionRules.build_pages(sources, d, true):
+		for i: int in range(page["explain"].size()):
+			if page["explain"][i]["line"] == line:
+				return page["lines"][i]
+	return ""
+
+
+func _all_lines(sources: Dictionary, data: DayData = null) -> Array[String]:
+	var out: Array[String] = []
+	for page: Dictionary in ReflectionRules.build_pages(sources, data if data != null else _data()):
+		out.append_array(page["lines"])
+	return out
 
 
 func _hit(when: Dictionary, sources: Dictionary, data: DayData = null) -> bool:
@@ -106,23 +136,25 @@ func _delta(stat: String, value: Variant, snapshot: bool = true) -> Dictionary:
 # --- shape ---------------------------------------------------------------------------------------
 
 
-func test_build_returns_exactly_four_strings_in_line_order() -> void:
+func test_build_returns_exactly_four_summary_strings_in_legacy_order() -> void:
 	var lists: Dictionary = {}
 	for line: String in DayData.LINES:
 		lists[line] = [{"when": {}, "text": "text of " + line}]
 	var out: Array[String] = ReflectionRules.build(_src(), _data(lists))
-	assert_eq(out.size(), 4)
-	for i: int in range(4):
-		assert_eq(out[i], "text of " + DayData.LINES[i])
+	assert_eq(out, ["text of emma_chose", "text of emma_result", "text of changed", "text of emma_next"] as Array[String])
+	assert_eq(DayData.LEGACY_LINES.size(), 4)
 
 
 func test_each_line_uses_its_own_list() -> void:
 	var data: DayData = _data({
-		"did": [{"when": {"outcome": "a"}, "text": "did a"}],
-		"responded": [{"when": {"outcome": "b"}, "text": "responded b"}],
+		"emma_chose": [{"when": {"outcome": "a"}, "text": "emma_chose a"}],
+		"home_end": [{"when": {"outcome": "b"}, "text": "home_end b"}],
 	})
-	var out: Array[String] = ReflectionRules.build(_src({"encounter": {"outcome": "b"}}), data)
-	assert_eq(out, _four("fb did", "responded b", "fb changed", "fb next"))
+	var sources: Dictionary = _src({"encounter": {"outcome": "b"}})
+	assert_eq(_line("emma_chose", sources, data), "fb emma_chose")
+	assert_eq(_line("home_end", sources, data), "home_end b")
+	assert_eq(_line("changed", sources, data), "fb changed")
+	assert_eq(_line("home_next", sources, data), "fb home_next")
 
 
 func test_empty_when_matches_anything() -> void:
@@ -530,7 +562,9 @@ func test_slot_puppy_is_the_name() -> void:
 
 func test_slot_puppy_falls_back_to_your_puppy() -> void:
 	for sources: Dictionary in [_src({"puppy": {"name": ""}}), _src({"puppy": {"name": "   "}}), _src({"puppy": {"name": 5}}), {}, {"puppy": "x"}]:
-		assert_eq(_x("{puppy} had fun.", sources), "your puppy had fun.")
+		assert_eq(_x("{puppy} had fun.", sources), "Your puppy had fun.", "capitalized at the start of a sentence")
+		assert_eq(_x("Back home, {puppy} had fun.", sources), "Back home, your puppy had fun.")
+		assert_eq(_x("It was fun. {puppy} agreed.", sources), "It was fun. Your puppy agreed.")
 
 
 func test_slot_found_joins_one_two_three_and_five_names() -> void:
@@ -588,43 +622,43 @@ func test_slots_ok_for_found_and_missing_hint() -> void:
 
 
 func test_a_found_rule_is_skipped_when_nothing_is_discovered() -> void:
-	var data: DayData = _data({"did": [
+	var data: DayData = _data({"emma_chose": [
 		{"when": {}, "text": "You found {found}."},
 		{"when": {}, "text": "A quiet walk."},
 	]})
-	assert_eq(ReflectionRules.build(_found([]), data)[0], "A quiet walk.")
-	assert_eq(ReflectionRules.build(_found(["cat", "frog"]), data)[0], "You found a cat and a frog.")
+	assert_eq(_line("emma_chose", _found([]), data), "A quiet walk.")
+	assert_eq(_line("emma_chose", _found(["cat", "frog"]), data), "You found a cat and a frog.")
 	# Even a rule that asks for nothing is guarded.
-	assert_eq(ReflectionRules.build({}, data)[0], "A quiet walk.")
+	assert_eq(_line("emma_chose", {}, data), "A quiet walk.")
 
 
 func test_a_missing_hint_rule_is_skipped_when_everything_is_found() -> void:
-	var data: DayData = _data({"next": [
+	var data: DayData = _data({"home_next": [
 		{"when": {}, "text": "Look for this: {missing_hint}"},
 		{"when": {}, "text": "Walk again soon."},
 	]})
-	assert_eq(ReflectionRules.build(_found(IDS), data)[3], "Walk again soon.")
-	assert_eq(ReflectionRules.build(_found(["hedgehog"]), data)[3], "Look for this: hint of the cat")
-	assert_eq(ReflectionRules.build(_found([]), data)[3], "Look for this: hint of the hedgehog")
+	assert_eq(_line("home_next", _found(IDS), data), "Walk again soon.")
+	assert_eq(_line("home_next", _found(["hedgehog"]), data), "Look for this: hint of the cat")
+	assert_eq(_line("home_next", _found([]), data), "Look for this: hint of the hedgehog")
 
 
 func test_a_missing_hint_rule_is_skipped_when_the_data_has_no_discovery() -> void:
-	var root: Dictionary = _root({"next": [{"when": {}, "text": "Try: {missing_hint}"}]})
+	var root: Dictionary = _root({"home_next": [{"when": {}, "text": "Try: {missing_hint}"}]})
 	root["discoveries"] = []
 	var data: DayData = DayData.from_data(root, "<test>")
-	assert_eq(ReflectionRules.build(_src(), data)[3], "fb next")
+	assert_eq(_line("home_next", _src(), data), "fb home_next")
 
 
 func test_the_guard_applies_after_the_when_match_and_the_next_rule_still_gets_its_chance() -> void:
-	var data: DayData = _data({"did": [
+	var data: DayData = _data({"emma_chose": [
 		{"when": {"outcome": "declined"}, "text": "Declined, found {found}."},
 		{"when": {"outcome": "declined"}, "text": "Declined politely."},
 		{"when": {}, "text": "Walked."},
 	]})
 	var sources: Dictionary = _src({"encounter": {"outcome": "declined"}})
-	assert_eq(ReflectionRules.build(sources, data)[0], "Declined politely.")
+	assert_eq(_line("emma_chose", sources, data), "Declined politely.")
 	sources["walk"]["discovered"] = ["cat"]
-	assert_eq(ReflectionRules.build(sources, data)[0], "Declined, found a cat.")
+	assert_eq(_line("emma_chose", sources, data), "Declined, found a cat.")
 
 
 func test_no_output_line_is_ever_empty_or_holds_a_raw_slot() -> void:
@@ -633,6 +667,9 @@ func test_no_output_line_is_ever_empty_or_holds_a_raw_slot() -> void:
 		lists[line] = [{"when": {}, "text": "{found}{missing_hint}"}]
 	for sources: Dictionary in [_src(), _found(IDS), _found(["cat"]), {}]:
 		for text: String in ReflectionRules.build(sources, _data(lists)):
+			assert_false(text.is_empty())
+			assert_false(text.contains("{"))
+		for text: String in _all_lines(sources, _data(lists)):
 			assert_false(text.is_empty())
 			assert_false(text.contains("{"))
 
@@ -644,35 +681,36 @@ func test_the_first_matching_rule_wins_and_order_matters() -> void:
 	var specific: Dictionary = {"when": {"outcome": "declined", "tags_any": ["gave_room"]}, "text": "specific"}
 	var general: Dictionary = {"when": {"outcome": "declined"}, "text": "general"}
 	var sources: Dictionary = _src({"encounter": {"outcome": "declined", "tags": ["gave_room"]}})
-	assert_eq(ReflectionRules.build(sources, _data({"did": [specific, general]}))[0], "specific")
-	assert_eq(ReflectionRules.build(sources, _data({"did": [general, specific]}))[0], "general")
+	assert_eq(_line("emma_chose", sources, _data({"emma_chose": [specific, general]})), "specific")
+	assert_eq(_line("emma_chose", sources, _data({"emma_chose": [general, specific]})), "general")
 	var plain: Dictionary = _src({"encounter": {"outcome": "declined"}})
-	assert_eq(ReflectionRules.build(plain, _data({"did": [specific, general]}))[0], "general", "falls through to the next match")
+	assert_eq(_line("emma_chose", plain, _data({"emma_chose": [specific, general]})), "general", "falls through to the next match")
 
 
 func test_some_before_all_and_all_before_some() -> void:
 	var all_rule: Dictionary = {"when": {"discoveries": "all"}, "text": "everything"}
 	var some_rule: Dictionary = {"when": {"discoveries": "some"}, "text": "a few"}
-	var good_order: DayData = _data({"did": [all_rule, some_rule]})
-	assert_eq(ReflectionRules.build(_found(IDS), good_order)[0], "everything")
-	assert_eq(ReflectionRules.build(_found(["cat"]), good_order)[0], "a few")
-	var bad_order: DayData = _data({"did": [some_rule, all_rule]})
-	assert_eq(ReflectionRules.build(_found(IDS), bad_order)[0], "a few", "some includes all, so the author puts all first")
+	var good_order: DayData = _data({"emma_chose": [all_rule, some_rule]})
+	assert_eq(_line("emma_chose", _found(IDS), good_order), "everything")
+	assert_eq(_line("emma_chose", _found(["cat"]), good_order), "a few")
+	var bad_order: DayData = _data({"emma_chose": [some_rule, all_rule]})
+	assert_eq(_line("emma_chose", _found(IDS), bad_order), "a few", "some includes all, so the author puts all first")
 
 
 func test_the_empty_when_rule_matches_anything_including_empty_sources() -> void:
-	var data: DayData = _data({"did": [{"when": {"outcome": "declined"}, "text": "declined"}]})
-	assert_eq(ReflectionRules.build({}, data)[0], "fb did")
-	assert_eq(ReflectionRules.build(_src(), data)[0], "fb did")
+	var data: DayData = _data({"emma_chose": [{"when": {"outcome": "declined"}, "text": "declined"}]})
+	assert_eq(_line("emma_chose", {}, data), "fb emma_chose")
+	assert_eq(_line("emma_chose", _src(), data), "fb emma_chose")
 
 
-func test_all_four_fallbacks_when_the_sources_match_nothing_specific() -> void:
+func test_every_fallback_when_the_sources_match_nothing_specific() -> void:
 	var impossible: Dictionary = {"outcome": "never_happens"}
 	var lists: Dictionary = {}
 	for line: String in DayData.LINES:
 		lists[line] = [{"when": impossible, "text": "specific " + line}]
-	var out: Array[String] = ReflectionRules.build(_src(), _data(lists))
-	assert_eq(out, _four("fb did", "fb responded", "fb changed", "fb next"))
+	var data: DayData = _data(lists)
+	for line: String in DayData.LINES:
+		assert_eq(_line(line, _src(), data), "" if line in SILENT_NEXT else "fb " + line, line)
 
 
 func test_builtin_fallbacks_are_used_for_a_null_or_default_data() -> void:
@@ -680,38 +718,38 @@ func test_builtin_fallbacks_are_used_for_a_null_or_default_data() -> void:
 	var from_null: Array[String] = ReflectionRules.build(sources)
 	var from_default: Array[String] = ReflectionRules.build(sources, DayData.new())
 	assert_eq(from_null, from_default)
-	assert_eq(from_null.size(), 4)
-	var expected_texts: Array[String] = []
-	for line: String in DayData.LINES:
-		var rules: Array[Dictionary] = DayData.new().get_rules(line)
-		expected_texts.append(ReflectionRules.expand(str(rules[-1]["text"]), sources, DayData.new()))
-	assert_eq(from_null, expected_texts)
-	assert_eq(from_null[1], "Pip came home with you.")
+	assert_eq(from_null, [
+		"You took Pip out for a walk around the neighborhood.",
+		"Pip came home with you.",
+		"That was your first walk together.",
+		"Next time, take Pip out again and see what the walk brings.",
+	] as Array[String], "every optional line is silent, so the neutral summary slots carry the card")
+	assert_eq(_all_lines(sources, DayData.new()), ["That was your first walk together.", "Pip came home with you."] as Array[String])
 
 
 func test_the_builtin_fallbacks_claim_nothing_even_with_empty_sources() -> void:
 	for text: String in ReflectionRules.build({}):
 		assert_false(text.is_empty())
 		assert_false(text.contains("{"))
-	assert_eq(ReflectionRules.build({})[1], "your puppy came home with you.")
+	assert_eq(ReflectionRules.build({})[1], "Your puppy came home with you.")
+	assert_eq(ReflectionRules.build({})[2], "That was your first walk together.", "no snapshot, no claim of a calm or a change")
 
 
 # --- homecoming and snapshot scenarios -----------------------------------------------------------
 
 
 func test_a_none_homecoming_gets_the_neutral_rule_and_no_bed_claim() -> void:
-	var data: DayData = _data({"responded": [
+	var data: DayData = _data({"home_end": [
 		{"when": {"home": "bed"}, "text": "settled at its bed"},
 		{"when": {"home": ["beside", "sit"]}, "text": "curled up near you"},
 		{"when": {"home": "none"}, "text": "{puppy} came home with you."},
 	]})
-	var none_home: Array[String] = ReflectionRules.build(_src({"puppy": {"home": "none"}}), data)
-	assert_eq(none_home[1], "Biscuit came home with you.")
-	assert_eq(ReflectionRules.build(_src({"puppy": {"home": "bed"}}), data)[1], "settled at its bed")
-	assert_eq(ReflectionRules.build(_src({"puppy": {"home": "sit"}}), data)[1], "curled up near you")
-	assert_eq(ReflectionRules.build(_src({"puppy": {"home": "beside"}}), data)[1], "curled up near you")
+	assert_eq(_line("home_end", _src({"puppy": {"home": "none"}}), data), "Biscuit came home with you.")
+	assert_eq(_line("home_end", _src({"puppy": {"home": "bed"}}), data), "settled at its bed")
+	assert_eq(_line("home_end", _src({"puppy": {"home": "sit"}}), data), "curled up near you")
+	assert_eq(_line("home_end", _src({"puppy": {"home": "beside"}}), data), "curled up near you")
 	# An unreadable home matches no home rule, so the fallback carries the line.
-	assert_eq(ReflectionRules.build({}, data)[1], "fb responded")
+	assert_eq(_line("home_end", {}, data), "fb home_end")
 
 
 func test_no_snapshot_skips_every_delta_rule() -> void:
@@ -720,20 +758,20 @@ func test_no_snapshot_skips_every_delta_rule() -> void:
 		{"when": {"delta": {"bond": "down"}}, "text": "further"},
 		{"when": {"delta": {"bond": "same"}}, "text": "unchanged"},
 	]})
-	assert_eq(ReflectionRules.build(_delta("bond", 5.0), data)[2], "closer")
-	assert_eq(ReflectionRules.build(_delta("bond", -5.0), data)[2], "further")
-	assert_eq(ReflectionRules.build(_delta("bond", 0.0), data)[2], "unchanged")
+	assert_eq(_line("changed", _delta("bond", 5.0), data), "closer")
+	assert_eq(_line("changed", _delta("bond", -5.0), data), "further")
+	assert_eq(_line("changed", _delta("bond", 0.0), data), "unchanged")
 	for value: float in [5.0, -5.0, 0.0]:
-		assert_eq(ReflectionRules.build(_delta("bond", value, false), data)[2], "fb changed", "no snapshot: %s" % value)
+		assert_eq(_line("changed", _delta("bond", value, false), data), "fb changed", "no snapshot: %s" % value)
 
 
-func test_no_encounter_no_npc_and_no_discovery_still_give_four_lines() -> void:
+func test_no_encounter_no_npc_and_no_discovery_still_fall_back() -> void:
 	var data: DayData = _data({
-		"did": [{"when": {"encounter": "completed"}, "text": "met Emma"}],
-		"next": [{"when": {"npc": {"mrs_wilson": {"exists": true, "met": false}}}, "text": "say hi to her"}],
+		"emma_chose": [{"when": {"encounter": "completed"}, "text": "met Emma"}],
+		"home_next": [{"when": {"npc": {"mrs_wilson": {"exists": true, "met": false}}}, "text": "say hi to her"}],
 	})
-	var out: Array[String] = ReflectionRules.build(_src(), data)
-	assert_eq(out, _four("fb did", "fb responded", "fb changed", "fb next"))
+	assert_eq(_line("emma_chose", _src(), data), "fb emma_chose")
+	assert_eq(_line("home_next", _src(), data), "fb home_next")
 
 
 # --- determinism and robustness ------------------------------------------------------------------
@@ -741,7 +779,7 @@ func test_no_encounter_no_npc_and_no_discovery_still_give_four_lines() -> void:
 
 func test_the_same_input_gives_identical_output_and_sources_are_not_changed() -> void:
 	var data: DayData = _data({
-		"did": [{"when": {"discoveries": "some"}, "text": "{puppy} found {found}. {missing_hint}"}],
+		"emma_chose": [{"when": {"discoveries": "some"}, "text": "{puppy} found {found}. {missing_hint}"}],
 		"changed": [{"when": {"delta": {"bond": "up"}}, "text": "closer"}],
 	})
 	var sources: Dictionary = _src({
@@ -750,18 +788,20 @@ func test_the_same_input_gives_identical_output_and_sources_are_not_changed() ->
 		"npcs": {"emma": _npc({"familiarity": {"emma": "met"}})},
 	})
 	var before: Dictionary = sources.duplicate(true)
-	var first: Array[String] = ReflectionRules.build(sources, data)
-	var second: Array[String] = ReflectionRules.build(sources, data)
+	var first: Array[Dictionary] = ReflectionRules.build_pages(sources, data, true)
+	var second: Array[Dictionary] = ReflectionRules.build_pages(sources, data, true)
 	assert_eq(first, second)
-	assert_eq(first[0], "Biscuit found a cat and a frog. hint of the hedgehog")
-	assert_eq(first[2], "closer")
+	assert_eq(ReflectionRules.build(sources, data), ReflectionRules.build(sources, data))
+	assert_eq(_line("emma_chose", sources, data), "Biscuit found a cat and a frog. hint of the hedgehog")
+	assert_eq(_line("changed", sources, data), "closer")
 	assert_eq(sources, before, "build must not write to its sources")
 
 
 func test_an_empty_sources_dictionary_gives_four_lines() -> void:
 	var out: Array[String] = ReflectionRules.build({}, _data())
-	assert_eq(out, _four("fb did", "fb responded", "fb changed", "fb next"))
+	assert_eq(out, ["fb emma_chose", "fb emma_result", "fb changed", "fb home_next"] as Array[String])
 	assert_eq(ReflectionRules.build({}).size(), 4)
+	assert_true(ReflectionRules.build_pages({}, _data()).size() >= 1)
 
 
 func test_malformed_sources_never_raise_and_still_give_four_lines() -> void:
@@ -790,11 +830,14 @@ func test_malformed_sources_never_raise_and_still_give_four_lines() -> void:
 		assert_eq(out.size(), 4)
 		for text: String in out:
 			assert_false(text.is_empty())
+		for text: String in _all_lines(sources, data):
+			assert_false(text.is_empty())
+			assert_false(text.contains("{"))
 
 
 func test_expand_and_slots_survive_malformed_sources() -> void:
 	var data: DayData = _data()
-	assert_eq(ReflectionRules.expand("{puppy}|{found}|{missing_hint}", {"puppy": 1, "walk": 2}, data), "your puppy||hint of the hedgehog")
+	assert_eq(ReflectionRules.expand("{puppy}|{found}|{missing_hint}", {"puppy": 1, "walk": 2}, data), "Your puppy||hint of the hedgehog")
 	assert_false(ReflectionRules.slots_ok("{found}", {"walk": 5}, data))
 	assert_true(ReflectionRules.slots_ok("{missing_hint}", {"walk": 5}, data))
 
@@ -814,3 +857,220 @@ func test_the_engine_source_is_pure() -> void:
 	for banned: String in ["GameState", "randi", "randf", "RandomNumberGenerator", "shuffle", "pick_random", "get_tree", "Events."]:
 		assert_false(text.contains(banned), "reflection_rules.gd must not use %s" % banned)
 	assert_true(text.contains("extends RefCounted"))
+
+
+# --- reflection-m2 T2: new keys, slots, optional lines, the cap, the pages and the summary --------------
+
+
+func _facts(on: Array) -> Dictionary:
+	var facts: Dictionary = {"met": false, "fed": false, "played": false, "rested": false, "leash": false}
+	for id: String in on:
+		facts[id] = true
+	return {"home_facts": facts}
+
+
+func test_home_fact_matches_each_fact_and_any() -> void:
+	var some: Dictionary = _src(_facts(["fed", "leash"]))
+	assert_true(_hit({"home_fact": {"fed": true}}, some))
+	assert_true(_hit({"home_fact": {"fed": true, "leash": true, "played": false}}, some))
+	assert_false(_hit({"home_fact": {"played": true}}, some))
+	assert_false(_hit({"home_fact": {"fed": false}}, some))
+	assert_true(_hit({"home_fact": {"any": true}}, some))
+	assert_false(_hit({"home_fact": {"any": false}}, some))
+	var none: Dictionary = _src(_facts([]))
+	assert_true(_hit({"home_fact": {"any": false}}, none))
+	assert_false(_hit({"home_fact": {"any": true}}, none))
+
+
+func test_home_fact_with_missing_or_malformed_values_never_matches() -> void:
+	for sources: Dictionary in [{}, {"home_facts": 3}, {"home_facts": {"fed": "true"}}, {"home_facts": {"fed": 1}}, {"home_facts": []}]:
+		assert_false(_hit({"home_fact": {"fed": true}}, sources), str(sources))
+		assert_false(_hit({"home_fact": {"any": true}}, sources), str(sources))
+	for bad: Variant in [{}, "fed", [], {"nap": true}, {"fed": "yes"}, {"fed": null}]:
+		assert_false(_hit({"home_fact": bad}, _src(_facts(["fed"]))), str(bad))
+
+
+func test_npc_outcome_id_and_the_per_npc_tag_keys() -> void:
+	var sources: Dictionary = _src({"npcs": {"mrs_wilson": _npc({
+		"met": true, "tags": ["puppy_avoided_petting", "asked_to_go_slowly"],
+		"last_outcome": {"id": "puppy_avoided_petting", "tone": "calm"},
+	})}})
+	assert_true(_hit({"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting"}}}, sources))
+	assert_true(_hit({"npc": {"mrs_wilson": {"outcome_id": ["petted_slowly", "puppy_avoided_petting"]}}}, sources))
+	assert_false(_hit({"npc": {"mrs_wilson": {"outcome_id": "petted_slowly"}}}, sources))
+	assert_true(_hit({"npc": {"mrs_wilson": {"tags_all": ["puppy_avoided_petting", "asked_to_go_slowly"]}}}, sources))
+	assert_false(_hit({"npc": {"mrs_wilson": {"tags_all": ["puppy_avoided_petting", "let_puppy_sniff_first"]}}}, sources))
+	assert_true(_hit({"npc": {"mrs_wilson": {"tags_none": ["let_puppy_sniff_first"]}}}, sources))
+	assert_false(_hit({"npc": {"mrs_wilson": {"tags_none": ["asked_to_go_slowly"]}}}, sources))
+	# An empty or missing outcome id never matches a wanted id.
+	var blank: Dictionary = _src({"npcs": {"mrs_wilson": _npc({"met": true})}})
+	assert_false(_hit({"npc": {"mrs_wilson": {"outcome_id": "petted_slowly"}}}, blank))
+	assert_false(_hit({"npc": {"mrs_wilson": {"outcome_id": ""}}}, blank))
+	assert_false(_hit({"npc": {"nobody": {"outcome_id": "petted_slowly"}}}, blank))
+	assert_false(_hit({"npc": {"mrs_wilson": {"outcome_id": 5}}}, sources))
+
+
+func test_npc_familiarity_reads_that_npcs_own_record_not_the_best_of_all() -> void:
+	var sources: Dictionary = _src({"npcs": {
+		"emma": _npc({"familiarity": {"emma": "comfortable", "cooper": "comfortable"}}),
+		"mrs_wilson": _npc({"met": true}),
+	}})
+	assert_true(_hit({"familiarity": {"emma": "comfortable"}}, sources), "the old key is the best over all npcs")
+	assert_true(_hit({"npc": {"emma": {"familiarity": {"emma": "met", "cooper": "comfortable"}}}}, sources))
+	assert_false(_hit({"npc": {"mrs_wilson": {"familiarity": {"emma": "met"}}}}, sources), "Mrs. Wilson's own record has none")
+	assert_false(_hit({"npc": {"mrs_wilson": {"familiarity": {"mrs_wilson": "met"}}}}, sources), "another npc's level never counts for her")
+	var wilson: Dictionary = _src({"npcs": {"mrs_wilson": _npc({"met": true, "familiarity": {"mrs_wilson": "met"}})}})
+	assert_true(_hit({"npc": {"mrs_wilson": {"familiarity": {"mrs_wilson": "met"}}}}, wilson))
+	assert_false(_hit({"npc": {"mrs_wilson": {"familiarity": {"mrs_wilson": "comfortable"}}}}, wilson))
+	for bad: Variant in [{}, "met", {"mrs_wilson": "adored"}, {"mrs_wilson": "unfamiliar"}, {"mrs_wilson": 3}]:
+		assert_false(_hit({"npc": {"mrs_wilson": {"familiarity": bad}}}, wilson), str(bad))
+
+
+func test_slot_cooper_and_emma_and_cooper_tell_the_dogs_apart() -> void:
+	var normal: Dictionary = _src()
+	assert_eq(_x("{cooper}|{emma_and_cooper}", normal), "Cooper|Emma and Cooper")
+	for name: String in ["Cooper", "cooper", "COOPER", " Cooper "]:
+		var named: Dictionary = _src({"puppy": {"name": name}})
+		assert_eq(_x("{cooper}|{emma_and_cooper}", named), "Emma's dog|Emma and her dog", name)
+	for name: String in ["Cooper2", "Coop", "Bond", "Calm", "R2D2", "Stress"]:
+		assert_eq(_x("{cooper}", _src({"puppy": {"name": name}})), "Cooper", name)
+
+
+func test_slot_prep_joins_what_the_flags_prove_in_the_data_order() -> void:
+	assert_eq(_x("{prep}", _src(_facts(["met", "fed", "played", "rested", "leash"]))),
+			"said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash")
+	assert_eq(_x("{prep}", _src(_facts(["leash", "fed"]))), "filled its bowl and took the leash")
+	assert_eq(_x("{prep}", _src(_facts(["rested"]))), "let it nap")
+	assert_eq(_x("{prep}", _src(_facts([]))), "")
+	assert_eq(_x("{prep}", {}), "")
+	assert_false(ReflectionRules.slots_ok("You {prep}.", _src(_facts([])), _data()))
+	assert_true(ReflectionRules.slots_ok("You {prep}.", _src(_facts(["met"])), _data()))
+	var data: DayData = _data({"home_did": [{"when": {}, "text": "You {prep}."}, {"when": {}, "text": "Nothing yet."}]})
+	assert_eq(_line("home_did", _src(_facts([])), data), "Nothing yet.")
+	assert_eq(_line("home_did", _src(_facts(["met"])), data), "You said hello to Biscuit.")
+
+
+func test_slot_checked_comes_only_from_the_two_recorded_tags() -> void:
+	assert_eq(_x("{checked}", _src({"encounter": {"tags": ["asked_questions", "observed_first"]}})), "asked Emma about Cooper and watched for a while")
+	assert_eq(_x("{checked}", _src({"encounter": {"tags": ["observed_first"]}})), "watched for a while")
+	assert_eq(_x("{checked}", _src({"encounter": {"tags": ["asked_questions"]}})), "asked Emma about Cooper")
+	assert_eq(_x("{checked}", _src({"encounter": {"tags": ["watched_from_distance", "greeted"]}})), "")
+	assert_eq(_x("{checked}", _src({"puppy": {"name": "Cooper"}, "encounter": {"tags": ["asked_questions"]}})), "asked Emma about Emma's dog")
+	assert_false(ReflectionRules.slots_ok("You {checked}.", _src(), _data()))
+	assert_true(ReflectionRules.slots_ok("You {checked}.", _src({"encounter": {"tags": ["observed_first"]}}), _data()))
+
+
+func test_slot_unvisited_names_the_scenes_without_a_record() -> void:
+	var neither: Dictionary = _src({"npcs": {"mrs_wilson": _npc()}})
+	assert_eq(_x("{unvisited}", neither), "Emma and Cooper and Mrs. Wilson")
+	var emma_only: Dictionary = _src({"encounter": {"completed": true}, "npcs": {"mrs_wilson": _npc()}})
+	assert_eq(_x("{unvisited}", emma_only), "Mrs. Wilson")
+	var wilson_only: Dictionary = _src({"npcs": {"mrs_wilson": _npc({"met": true})}})
+	assert_eq(_x("{unvisited}", wilson_only), "Emma and Cooper")
+	var both: Dictionary = _src({"encounter": {"completed": true}, "npcs": {"mrs_wilson": _npc({"met": true})}})
+	assert_eq(_x("{unvisited}", both), "")
+	assert_false(ReflectionRules.slots_ok("Another time: {unvisited}.", both, _data()))
+	assert_eq(_x("{unvisited}", _src({"puppy": {"name": "Cooper"}, "npcs": {"mrs_wilson": _npc()}})), "Emma and her dog and Mrs. Wilson")
+	assert_eq(_x("{unvisited}", {}), "Emma and Cooper and Mrs. Wilson", "an unreadable source claims no visit")
+
+
+func test_an_optional_silent_rule_leaves_the_line_and_an_empty_page_out() -> void:
+	var lists: Dictionary = {}
+	for line: String in ["emma_chose", "emma_result", "emma_next"]:
+		lists[line] = [{"when": {}, "text": "", "optional": true}]
+	var data: DayData = _data(lists)
+	var pages: Array[Dictionary] = ReflectionRules.build_pages(_src(), data)
+	var ids: Array[String] = []
+	for page: Dictionary in pages:
+		ids.append(page["id"])
+	assert_false("emma" in ids, "a page whose lines are all silent is left out")
+	assert_has(ids, "looking")
+	assert_eq(_line("emma_chose", _src(), data), "")
+
+
+func test_the_try_next_cap_keeps_the_first_lines_with_text_in_priority_order() -> void:
+	var lists: Dictionary = {}
+	for line: String in DayData.NEXT_LINES:
+		lists[line] = [{"when": {}, "text": "next " + line}]
+	var sources: Dictionary = _src()
+	var two: DayData = _data(lists, {}, 2)
+	assert_eq(_line("emma_next", sources, two), "next emma_next")
+	assert_eq(_line("wilson_next", sources, two), "next wilson_next")
+	assert_eq(_line("still_out", sources, two), "")
+	assert_eq(_line("home_next", sources, two), "")
+	var three: DayData = _data(lists, {}, 3)
+	assert_eq(_line("still_out", sources, three), "next still_out")
+	assert_eq(_line("home_next", sources, three), "")
+	var one: DayData = _data(lists, {}, 1)
+	assert_eq(_line("emma_next", sources, one), "next emma_next")
+	assert_eq(_line("wilson_next", sources, one), "")
+	# A silent candidate does not use up the cap.
+	lists["emma_next"] = [{"when": {}, "text": "", "optional": true}]
+	var gap: DayData = _data(lists, {}, 2)
+	assert_eq(_line("wilson_next", sources, gap), "next wilson_next")
+	assert_eq(_line("still_out", sources, gap), "next still_out")
+	assert_eq(_line("home_next", sources, gap), "")
+	# The legacy summary's next slot follows the cap too.
+	assert_eq(ReflectionRules.build(sources, gap)[3], "next wilson_next")
+
+
+func test_build_pages_shape_titles_and_explain() -> void:
+	var lists: Dictionary = {
+		"home_did": [{"when": {"home_fact": {"any": true}}, "text": "You {prep}."}],
+		"emma_chose": [{"when": {"encounter": "completed"}, "text": "emma {puppy}"}],
+	}
+	var data: DayData = _data(lists)
+	var sources: Dictionary = _src(_facts(["met"]))
+	sources["encounter"]["completed"] = true
+	var pages: Array[Dictionary] = ReflectionRules.build_pages(sources, data, true)
+	assert_eq(pages[0]["id"], "home")
+	assert_eq(pages[0]["title"], "Home of Biscuit")
+	assert_eq(pages[0]["lines"][0], "You said hello to Biscuit.")
+	assert_eq(pages[0]["explain"][0], {"line": "home_did", "rule": 0})
+	assert_eq(pages[1]["id"], "emma")
+	assert_eq(pages[1]["title"], "Emma and Cooper")
+	assert_eq(pages[1]["lines"][0], "emma Biscuit")
+	var plain: Array[Dictionary] = ReflectionRules.build_pages(sources, data)
+	assert_false(plain[0].has("explain"), "explain is only added when asked for")
+	for page: Dictionary in pages:
+		assert_eq(page["lines"].size(), page["explain"].size())
+		assert_true(page["lines"].size() >= 1 and page["lines"].size() <= 4)
+		for entry: Dictionary in page["explain"]:
+			assert_true(entry["rule"] >= 0, "the synthetic lists end open, so no fallback is needed")
+	var cooper: Dictionary = _src({"puppy": {"name": "Cooper"}, "encounter": {"completed": true}})
+	var titled: Array[Dictionary] = ReflectionRules.build_pages(cooper, _data({"emma_chose": [{"when": {}, "text": "x"}]}))
+	for page: Dictionary in titled:
+		if page["id"] == "emma":
+			assert_eq(page["title"], "Emma and her dog", "the page title tells Emma's dog apart from the puppy named Cooper")
+
+
+func test_the_legacy_summary_is_bounded_to_whole_sentences() -> void:
+	var long_text: String = "One short sentence. " + "A second sentence that is quite a bit longer than the first one and keeps going on. ".repeat(3) + "End."
+	assert_true(long_text.length() > DayData.SUMMARY_MAX_CHARS)
+	var data: DayData = _data({"emma_chose": [{"when": {}, "text": long_text}]})
+	var line: String = ReflectionRules.build(_src(), data)[0]
+	assert_true(line.length() <= DayData.SUMMARY_MAX_CHARS, str(line.length()))
+	assert_true(line.ends_with("."))
+	assert_true(line.begins_with("One short sentence."))
+	# A single over-long sentence is cut at a word boundary and closed.
+	var single: String = "word ".repeat(80).strip_edges()
+	var cut: String = ReflectionRules.build(_src(), _data({"emma_chose": [{"when": {}, "text": single}]}))[0]
+	assert_true(cut.length() <= DayData.SUMMARY_MAX_CHARS, str(cut.length()))
+	assert_true(cut.ends_with("word."), cut)
+	# Short text is left alone.
+	assert_eq(ReflectionRules.build(_src(), _data({"emma_chose": [{"when": {}, "text": "Short."}]}))[0], "Short.")
+
+
+func test_the_legacy_summary_takes_the_first_source_with_text() -> void:
+	var lists: Dictionary = {
+		"emma_chose": [{"when": {}, "text": "", "optional": true}],
+		"wilson_chose": [{"when": {}, "text": "from wilson"}],
+		"home_did": [{"when": {}, "text": "from home"}],
+		"emma_result": [{"when": {}, "text": "", "optional": true}],
+		"wilson_result": [{"when": {}, "text": "", "optional": true}],
+	}
+	var out: Array[String] = ReflectionRules.build(_src(), _data(lists))
+	assert_eq(out[0], "from wilson", "did: emma_chose, then wilson_chose, then home_did")
+	assert_eq(out[1], "fb home_end", "responded falls to home_end")
+	for text: String in ReflectionRules.build(_src(), DayData.new()):
+		assert_false(text.is_empty())

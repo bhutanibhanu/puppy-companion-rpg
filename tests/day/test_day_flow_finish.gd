@@ -311,8 +311,11 @@ func _drive(r: Rig, delta: float = 0.1, steps: int = 1) -> void:
 
 ## The narration the player reads: the authored line with {puppy} filled in (the rig's puppy is "Biscuit").
 func _line_for_missing_puppy(home: String) -> String:
-	# With no puppy there is no name to read: the slot falls back to "your puppy".
-	return DayData.load_default().get_homecoming_line(home).replace("{puppy}", "your puppy")
+	# With no puppy there is no name to read: the slot falls back to "your puppy" ("Your puppy" at the start of a
+	# sentence, and every authored homecoming line starts with the slot).
+	var line: String = DayData.load_default().get_homecoming_line(home)
+	assert_true(line.begins_with("{puppy}"), "the helper assumes the slot opens the line")
+	return line.replace("{puppy}", "Your puppy")
 
 
 func _line_for(home: String) -> String:

@@ -77,6 +77,13 @@ func test_the_sources_carry_the_facts_and_stay_complete_without_a_state_method()
 	assert_eq(HomeFacts.collect(bare), {"met": false, "fed": false, "played": false, "rested": false, "leash": false})
 
 
+func test_any_reads_only_exact_bool_true_and_never_raises() -> void:
+	for bad: Variant in ["true", 1, 1.0, null, [], {}, "met"]:
+		assert_false(HomeFacts.any({"met": bad, "fed": bad}), str(bad))
+	assert_false(HomeFacts.any({}))
+	assert_true(HomeFacts.any({"rested": true}))
+
+
 func test_the_source_names_no_other_writer() -> void:
 	var text: String = FileAccess.get_file_as_string("res://scripts/day/home_facts.gd")
 	assert_false(text.contains("set_flag"), "HomeFacts reads only")

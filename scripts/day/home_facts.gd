@@ -43,6 +43,7 @@ static func collect(state: Object = null) -> Dictionary:
 ## True when at least one fact is recorded.
 static func any(facts: Dictionary) -> bool:
 	for id: String in IDS:
-		if facts.get(id) == true:
+		var value: Variant = facts.get(id)
+		if typeof(value) == TYPE_BOOL and value == true:
 			return true
 	return false

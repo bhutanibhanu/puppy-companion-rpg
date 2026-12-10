@@ -15,9 +15,17 @@
 ##   "discoveries": [{id, name, hint}, ...]   id snake_case and unique, name and hint non-empty; the
 ##                                            order is the fixed order for {found} and {missing_hint}
 ##   "npcs":        [snake_case id, ...]      the npc ids the reflection reads (unique)
-##   "reflection":  {did: [Rule...], responded: [...], changed: [...], next: [...]}
-## Rule = {"when": {...}, "text": String}. The first rule of a list whose `when` matches wins (the
-## engine decides that). Comment keys inside `when` are dropped on load. `when` keys, all ANDed, an empty {} matches anything:
+##   "pages":       {titles: {home, emma, along, looking}, next_max}     (reflection-m2 T2) page titles (slots {puppy},
+##                                                                 {cooper}, {emma_and_cooper}) and the cap of
+##                                                                 shown "try next" lines (1 to 3, default 2)
+##   "home_items":  [{id, phrase}, ...]  id one of HomeFacts.IDS, unique; phrase non-empty, slot {puppy}. The order is
+##                                       the order of the {prep} join.
+##   "phrases":     {asked, observed, unvisited_emma, unvisited_wilson}  fragments of the {checked} and {unvisited}
+##                                       slots, non-empty, slots {puppy}, {cooper} and {emma_and_cooper}
+##   "reflection":  {<one list per id in LINES>: [Rule...]}  (the ONE schema, design §3.2: twelve ids, see LINES/PAGES)
+## Rule = {"when": {...}, "text": String, "optional": true?}. The first rule of a list whose `when` matches wins (the
+## engine decides that). `optional: true` is the one rule that may have an EMPTY text ("say nothing here"), and only in
+## a line that is not in REQUIRED_LINES. Comment keys inside `when` are dropped on load. `when` keys, all ANDed, an empty {} matches anything:
 ##   outcome        non-empty String, or a non-empty Array of them
 ##   tags_all, tags_any, tags_none   non-empty Array of snake_case Strings
 ##   encounter      "completed" | "not_completed"
@@ -25,11 +33,15 @@
 ##   discoveries    "none" | "some" | "all"
 ##   home           one of HOMES, or a non-empty Array of them
 ##   delta          {stat: "up" | "down" | "same"}, stat one of the five PuppyState stats
-##   familiarity    {subject snake_case: "met" | "comfortable"} (the stored level is AT LEAST that)
-##   npc            {npc_id snake_case: {exists: bool, met: bool, tone: "positive" | "calm" |
-##                  "stressful", tags_any: non-empty Array of snake_case Strings}}, every sub-key optional
-## Text slots: {puppy}, {found}, {missing_hint} in rule texts; any other {word} is an error. A text
-## is a non-empty String.
+##   familiarity    {subject snake_case: "met" | "comfortable"} (the stored level is AT LEAST that, highest over ALL npcs)
+##   home_fact      {met|fed|played|rested|leash|any: bool}  (HomeFacts; what the five home flags prove; any = at
+##                  least one is recorded)
+##   npc            {npc_id snake_case: {exists: bool, met: bool, tone: "positive" | "calm" | "stressful",
+##                  tags_any / tags_all / tags_none: non-empty Array of snake_case Strings, outcome_id: String or
+##                  non-empty Array of Strings (last_outcome.id), familiarity: {subject: "met" | "comfortable"}
+##                  read from THAT npc's own record only}}, every sub-key optional
+## Text slots in rule texts: {puppy}, {found}, {missing_hint}, {prep}, {checked}, {cooper}, {emma_and_cooper},
+## {unvisited}; any other {word} is an error. A text is a non-empty String (an optional rule's is empty).
 ##
 ## Loading never crashes or half-applies (D-027). The whole file is validated into a staging copy
 ## and only then adopted. A missing, unreadable or non-JSON file, or a root that is not an object,
@@ -53,29 +65,69 @@
 ##   get_thresholds() -> Dictionary             {stat: float}
 ##   get_discoveries() -> Array[Dictionary]     [{id, name, hint}] in file order
 ##   get_npc_ids() -> Array[String]
-##   get_rules(line) -> Array[Dictionary]       line in LINES; [{when: Dictionary, text: String}]; an
-##                                              unknown line warns and gives []
+##   get_rules(line) -> Array[Dictionary]       line in LINES; [{when, text, optional?}]; an unknown line (the four
+##                                              LEGACY_LINES included: they are summary slots, not data lists)
+##                                              warns and gives []
+##   get_page_title(page_id) -> String, get_next_max() -> int, get_home_items() -> Array[Dictionary],
+##   get_phrase(key) -> String
 extends RefCounted
 
 const Self := preload("res://scripts/day/day_data.gd")
 const PuppyState := preload("res://scripts/core/puppy_state.gd")
+const HomeFacts := preload("res://scripts/day/home_facts.gd")
 
 const DEFAULT_PATH: String = "res://data/day/day.json"
 
-const LINES: Array[String] = ["did", "responded", "changed", "next"]
+## The ONE schema (design §3.2): twelve line ids, in page order. `PAGES` groups them; a test keeps the two equal.
+const LINES: Array[String] = [
+	"home_did", "home_next",
+	"emma_chose", "emma_result", "emma_next",
+	"wilson_chose", "wilson_result", "wilson_next", "walk",
+	"changed", "still_out", "home_end",
+]
+const PAGES: Array[Dictionary] = [
+	{"id": "home", "lines": ["home_did", "home_next"]},
+	{"id": "emma", "lines": ["emma_chose", "emma_result", "emma_next"]},
+	{"id": "along", "lines": ["wilson_chose", "wilson_result", "wilson_next", "walk"]},
+	{"id": "looking", "lines": ["changed", "still_out", "home_end"]},
+]
+## The "try next" candidates in PRIORITY order; at most `next_max` of the ones with text are shown.
+const NEXT_LINES: Array[String] = ["emma_next", "wilson_next", "still_out", "home_next"]
+## Lines that always say something (the others may end in a silent optional rule).
+const REQUIRED_LINES: Array[String] = ["changed", "home_end"]
+## The four slots of the bounded legacy summary (`show_card` / `end_card_requested` / `ReflectionRules.build`).
+const LEGACY_LINES: Array[String] = ["did", "responded", "changed", "next"]
+const SUMMARY_SOURCES: Dictionary = {
+	"did": ["emma_chose", "wilson_chose", "walk", "home_did"],
+	"responded": ["emma_result", "wilson_result", "home_end"],
+	"changed": ["changed"],
+	"next": ["emma_next", "wilson_next", "still_out", "home_next"],
+}
+## A summary line is cut to whole sentences within this many characters (a hard word cut as the last resort).
+const SUMMARY_MAX_CHARS: int = 170
+const NEXT_MAX_DEFAULT: int = 2
+const NEXT_MAX_CEILING: int = 3
 const HOMES: Array[String] = ["bed", "beside", "sit", "none"]
 const WHEN_KEYS: Array[String] = [
 	"outcome", "tags_all", "tags_any", "tags_none", "encounter", "park", "discoveries", "home",
-	"delta", "familiarity", "npc",
+	"delta", "familiarity", "npc", "home_fact",
 ]
-const SLOTS: Array[String] = ["puppy", "found", "missing_hint"]
+const SLOTS: Array[String] = [
+	"puppy", "found", "missing_hint", "prep", "checked", "cooper", "emma_and_cooper", "unvisited",
+]
+const TITLE_SLOTS: Array[String] = ["puppy", "cooper", "emma_and_cooper"]
+const PHRASE_SLOTS: Array[String] = ["puppy", "cooper", "emma_and_cooper"]
 
 const SECTIONS: Array[String] = [
-	"prompt", "homecoming", "card", "thresholds", "discoveries", "npcs", "reflection",
+	"prompt", "homecoming", "card", "thresholds", "discoveries", "npcs", "reflection", "pages", "home_items", "phrases",
 ]
+const PAGE_IDS: Array[String] = ["home", "emma", "along", "looking"]
+const PHRASE_KEYS: Array[String] = ["asked", "observed", "unvisited_emma", "unvisited_wilson"]
 const PROMPT_KEYS: Array[String] = ["question", "yes", "not_yet"]
 const CARD_KEYS: Array[String] = ["title", "continue", "thanks", "back", "quit"]
-const NPC_SUB_KEYS: Array[String] = ["exists", "met", "tone", "tags_any"]
+const NPC_SUB_KEYS: Array[String] = [
+	"exists", "met", "tone", "tags_any", "tags_all", "tags_none", "outcome_id", "familiarity",
+]
 const DISCOVERY_KEYS: Array[String] = ["id", "name", "hint"]
 
 const ENCOUNTER_VALUES: Array[String] = ["completed", "not_completed"]
@@ -105,11 +157,37 @@ const FALLBACK_CARD: Dictionary = {
 	"quit": "Quit",
 }
 const FALLBACK_THRESHOLD: float = 3.0
+## Neutral and proof-free: a REQUIRED line falls back to a sentence that claims nothing (never "it stayed calm");
+## every other line falls back to silence (an optional rule with an empty text).
 const FALLBACK_TEXTS: Dictionary = {
+	"changed": "That was your first walk together.",
+	"home_end": "{puppy} came home with you.",
+}
+## Used by the legacy summary when none of its source lines has text (neutral, claims nothing).
+const FALLBACK_SUMMARY: Dictionary = {
 	"did": "You took {puppy} out for a walk around the neighborhood.",
 	"responded": "{puppy} came home with you.",
-	"changed": "A calm first walk is a fine start.",
-	"next": "Next time, try a different route and see what changes.",
+	"changed": "That was your first walk together.",
+	"next": "Next time, take {puppy} out again and see what the walk brings.",
+}
+const FALLBACK_PAGE_TITLES: Dictionary = {
+	"home": "Before the walk",
+	"emma": "{emma_and_cooper}",
+	"along": "Along the way",
+	"looking": "Looking back",
+}
+const FALLBACK_HOME_ITEMS: Array = [
+	{"id": "met", "phrase": "said hello to {puppy}"},
+	{"id": "fed", "phrase": "filled its bowl"},
+	{"id": "played", "phrase": "played with it"},
+	{"id": "rested", "phrase": "let it nap"},
+	{"id": "leash", "phrase": "took the leash"},
+]
+const FALLBACK_PHRASES: Dictionary = {
+	"asked": "asked Emma about {cooper}",
+	"observed": "watched for a while",
+	"unvisited_emma": "{emma_and_cooper}",
+	"unvisited_wilson": "Mrs. Wilson",
 }
 
 var _prompt: Dictionary = FALLBACK_PROMPT.duplicate()
@@ -119,6 +197,10 @@ var _thresholds: Dictionary = {}
 var _discoveries: Array[Dictionary] = []
 var _npcs: Array[String] = []
 var _rules: Dictionary = {}
+var _page_titles: Dictionary = FALLBACK_PAGE_TITLES.duplicate()
+var _next_max: int = NEXT_MAX_DEFAULT
+var _home_items: Array[Dictionary] = []
+var _phrases: Dictionary = FALLBACK_PHRASES.duplicate()
 var _errors: PackedStringArray = PackedStringArray()
 
 
@@ -127,6 +209,8 @@ func _init() -> void:
 		_thresholds[stat] = FALLBACK_THRESHOLD
 	for line: String in LINES:
 		_rules[line] = [_fallback_rule(line)]
+	for entry: Dictionary in FALLBACK_HOME_ITEMS:
+		_home_items.append(entry.duplicate())
 
 
 ## Loads data/day/day.json.
@@ -191,6 +275,29 @@ func get_npc_ids() -> Array[String]:
 	return _npcs.duplicate()
 
 
+## The title of a page (one of PAGE_IDS), with its slots still unexpanded.
+func get_page_title(page_id: String) -> String:
+	return str(_page_titles.get(page_id, ""))
+
+
+## How many "try next" lines the card may show (1 to NEXT_MAX_CEILING).
+func get_next_max() -> int:
+	return _next_max
+
+
+## [{id, phrase}] in the file's order (the {prep} order).
+func get_home_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in _home_items:
+		out.append(entry.duplicate())
+	return out
+
+
+## A fragment of the {checked} / {unvisited} slots (one of PHRASE_KEYS), slots still unexpanded.
+func get_phrase(key: String) -> String:
+	return str(_phrases.get(key, ""))
+
+
 ## The rules of `line` (one of LINES), in order, each {"when": Dictionary, "text": String}. The
 ## last one always has an empty `when`. An unknown line warns and gives [].
 func get_rules(line: String) -> Array[Dictionary]:
@@ -213,7 +320,9 @@ static func is_snake_case(value: Variant) -> bool:
 
 
 static func _fallback_rule(line: String) -> Dictionary:
-	return {"when": {}, "text": FALLBACK_TEXTS[line]}
+	if line in REQUIRED_LINES:
+		return {"when": {}, "text": FALLBACK_TEXTS[line]}
+	return {"when": {}, "text": "", "optional": true}
 
 
 # --- loading -------------------------------------------------------------------------------------
@@ -245,6 +354,15 @@ func _apply(root: Dictionary, source: String) -> void:
 	staged._discoveries = _load_discoveries(root, source)
 	staged._npcs = _load_npcs(root, source)
 	staged._rules = _load_reflection(root, source)
+	var pages: Dictionary = _load_pages(root, source)
+	staged._page_titles = pages["titles"]
+	staged._next_max = pages["next_max"]
+	staged._home_items = _load_home_items(root, source)
+	staged._phrases = _load_strings(root, "phrases", PHRASE_KEYS, PHRASE_SLOTS, source, FALLBACK_PHRASES)
+	_page_titles = staged._page_titles
+	_next_max = staged._next_max
+	_home_items = staged._home_items
+	_phrases = staged._phrases
 	_prompt = staged._prompt
 	_homecoming = staged._homecoming
 	_card = staged._card
@@ -302,6 +420,81 @@ func _load_card(root: Dictionary, source: String) -> Dictionary:
 			continue
 		out[key] = table[key]
 	return out if ok else FALLBACK_CARD.duplicate()
+
+
+## {"titles": {page id: text}, "next_max": int}. Any problem in the section reports it and the whole
+## section falls back (like the strings sections).
+func _load_pages(root: Dictionary, source: String) -> Dictionary:
+	var fallback: Dictionary = {"titles": FALLBACK_PAGE_TITLES.duplicate(), "next_max": NEXT_MAX_DEFAULT}
+	var table: Variant = _section(root, "pages", source)
+	if not table is Dictionary:
+		return fallback
+	_check_unknown_keys(table, ["titles", "next_max"], source, "pages.")
+	var ok: bool = true
+	var titles: Dictionary = {}
+	var raw_titles: Variant = table.get("titles", null)
+	if not raw_titles is Dictionary:
+		_error(source, "pages.titles", "missing or not an object; section pages falls back")
+		return fallback
+	_check_unknown_keys(raw_titles, PAGE_IDS, source, "pages.titles.")
+	for id: String in PAGE_IDS:
+		var where: String = "pages.titles." + id
+		if not raw_titles.has(id):
+			_error(source, where, "missing key; section pages falls back")
+			ok = false
+			continue
+		var problem: String = _text_problem(raw_titles[id], TITLE_SLOTS)
+		if not problem.is_empty():
+			_error(source, where, "%s; section pages falls back" % problem)
+			ok = false
+			continue
+		titles[id] = raw_titles[id]
+	var next_max: int = NEXT_MAX_DEFAULT
+	if table.has("next_max"):
+		var value: Variant = table["next_max"]
+		if value is int or (value is float and value == floorf(value)):
+			next_max = int(value)
+		if not (value is int or value is float) or next_max != value or next_max < 1 or next_max > NEXT_MAX_CEILING:
+			_error(source, "pages.next_max", "must be a whole number from 1 to %d; section pages falls back" % NEXT_MAX_CEILING)
+			ok = false
+	return {"titles": titles, "next_max": next_max} if ok else fallback
+
+
+## [{id, phrase}]: every id of HomeFacts.IDS once, in file order, each phrase a non-empty text with
+## the {puppy} slot. A bad entry reports and the whole section falls back.
+func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
+	var fallback: Array[Dictionary] = []
+	for entry: Dictionary in FALLBACK_HOME_ITEMS:
+		fallback.append(entry.duplicate())
+	var list: Variant = _section(root, "home_items", source, true)
+	if not list is Array:
+		return fallback
+	var out: Array[Dictionary] = []
+	var seen: Array[String] = []
+	for i: int in range(list.size()):
+		var where: String = "home_items[%d]" % i
+		var entry: Variant = list[i]
+		if not entry is Dictionary:
+			_error(source, where, "entry is not an object; section home_items falls back")
+			return fallback
+		_check_unknown_keys(entry, ["id", "phrase"], source, where + ".")
+		var id: Variant = entry.get("id", null)
+		if not id is String or not id in HomeFacts.IDS:
+			_error(source, where, "id must be one of %s; section home_items falls back" % [HomeFacts.IDS])
+			return fallback
+		if id in seen:
+			_error(source, where, "duplicate id \"%s\"; section home_items falls back" % id)
+			return fallback
+		var problem: String = _text_problem(entry.get("phrase", null), ["puppy"])
+		if not problem.is_empty():
+			_error(source, where + ".phrase", "%s; section home_items falls back" % problem)
+			return fallback
+		seen.append(id)
+		out.append({"id": id, "phrase": entry["phrase"]})
+	if seen.size() != HomeFacts.IDS.size():
+		_error(source, "home_items", "must list every id of %s once; section home_items falls back" % [HomeFacts.IDS])
+		return fallback
+	return out
 
 
 func _load_thresholds(root: Dictionary, source: String) -> Dictionary:
@@ -414,11 +607,14 @@ func _load_rule_list(list: Variant, line: String, source: String, present: bool)
 	else:
 		for i: int in range(list.size()):
 			var rule: Variant = list[i]
-			var problem: String = _rule_problem(rule)
+			var problem: String = _rule_problem(rule, line)
 			if not problem.is_empty():
 				_error(source, "%s[%d]" % [where, i], "%s (rule skipped)" % problem)
 				continue
-			rules.append({"when": _strip_comments(rule["when"]), "text": rule["text"]})
+			var kept: Dictionary = {"when": _strip_comments(rule["when"]), "text": rule["text"]}
+			if rule.get("optional", false):
+				kept["optional"] = true
+			rules.append(kept)
 		if not rules.is_empty() and rules[-1]["when"].is_empty():
 			return rules
 		_error(source, where, "does not end with a rule whose when is empty; appended the built-in fallback rule")
@@ -439,12 +635,12 @@ static func _strip_comments(when: Dictionary) -> Dictionary:
 
 
 ## "" when `rule` is a valid {"when": {...}, "text": "..."}, else the first problem found.
-func _rule_problem(rule: Variant) -> String:
+func _rule_problem(rule: Variant, line: String) -> String:
 	if not rule is Dictionary:
 		return "rule is not an object"
 	for key: Variant in rule:
 		var key_name: String = str(key)
-		if not (key_name in ["when", "text"] or key_name.begins_with("_")):
+		if not (key_name in ["when", "text", "optional"] or key_name.begins_with("_")):
 			return "unknown rule key \"%s\"" % key_name
 	if not rule.has("when"):
 		return "missing \"when\""
@@ -452,6 +648,15 @@ func _rule_problem(rule: Variant) -> String:
 		return "\"when\" is not an object"
 	if not rule.has("text"):
 		return "missing \"text\""
+	var optional: bool = false
+	if rule.has("optional"):
+		if not rule["optional"] is bool:
+			return "\"optional\" must be true or false"
+		optional = rule["optional"]
+		if optional and line in REQUIRED_LINES:
+			return "line %s always says something: its rules cannot be optional" % line
+	if optional and rule["text"] is String and rule["text"].is_empty():
+		return _when_problem(rule["when"])
 	var text_problem: String = _text_problem(rule["text"], SLOTS)
 	if not text_problem.is_empty():
 		return "text " + text_problem
@@ -491,7 +696,23 @@ func _when_value_problem(key: String, value: Variant) -> String:
 			return _map_problem(value, [], FAMILIARITY_VALUES)
 		"npc":
 			return _npc_problem(value)
+		"home_fact":
+			var keys: Array[String] = HomeFacts.IDS.duplicate()
+			keys.append("any")
+			return _bool_map_problem(value, keys)
 	return "unhandled key"
+
+
+## {key: bool} where the keys must be in `allowed_keys`.
+func _bool_map_problem(value: Variant, allowed_keys: Array[String]) -> String:
+	if not value is Dictionary or value.is_empty():
+		return "expected a non-empty object"
+	for key: Variant in value:
+		if not key in allowed_keys:
+			return "unknown key %s (expected one of %s)" % [var_to_str(key), allowed_keys]
+		if not value[key] is bool:
+			return "\"%s\": expected true or false" % key
+	return ""
 
 
 ## A String or a non-empty Array of Strings; `allowed` (when `restrict`) limits the values.
@@ -560,8 +781,12 @@ func _npc_problem(value: Variant) -> String:
 					problem = "" if cond[sub] is bool else "expected true or false"
 				"tone":
 					problem = _enum_problem(cond[sub], TONE_VALUES)
-				"tags_any":
+				"tags_any", "tags_all", "tags_none":
 					problem = _snake_list_problem(cond[sub])
+				"outcome_id":
+					problem = _string_or_list_problem(cond[sub], [], false)
+				"familiarity":
+					problem = _map_problem(cond[sub], [], FAMILIARITY_VALUES)
 			if not problem.is_empty():
 				return "\"%s\".%s: %s" % [id, sub, problem]
 	return ""
