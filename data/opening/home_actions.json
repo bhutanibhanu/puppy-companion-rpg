@@ -1,0 +1,5 @@
+{
+	"_note": "Home action sequences (home-actions, design 4.1). Existing art only: dog sheets walk/idle/happy/sleep/sit/uneasy, human walk/idle, the draft props, steps, timing, facing and whole-pixel nudges. Schema and ops: scripts/menus/home_sequences.gd. Each sequence is started by its ask dialogue's request, plays on real collision-respecting steps, and its result dialogue is presented only after the guarded commit (design 3.1). Filled task by task (T5 feed, T6 leash, T7 meet, T8 toy, T9 rest).",
+	"cap_s": 8.0,
+	"sequences": {}
+}

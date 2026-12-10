@@ -1,0 +1,34 @@
+{
+	"cap_s": 8.0,
+	"sequences": {
+		"demo": {
+			"ask": "demo.ask",
+			"result": "demo.result",
+			"done_flag": "demo.done",
+			"variants": {
+				"default": {
+					"result_fact": "ok",
+					"facts": {"home.demo.result": "ok"},
+					"steps": [
+						{"op": "walk", "who": "dog", "to": "bowl_side"},
+						{"op": "face", "who": "dog", "toward": "bowl"},
+						{"op": "bob", "count": 3, "px": 2},
+						{"op": "wait", "s": 0.5},
+						{"op": "prop", "name": "bowl", "state": "empty"},
+						{"op": "mark", "id": "ate"}
+					]
+				},
+				"cautious": {
+					"result_fact": "ok_slow",
+					"steps": [
+						{"op": "walk", "who": "dog", "to": "toward_player:2"},
+						{"op": "wait", "s": 1.0},
+						{"op": "walk", "who": "dog", "to": "away_from_player:1"},
+						{"op": "sprite", "name": "ball", "action": "spawn", "at": "player_front"},
+						{"op": "sprite", "name": "ball", "action": "move", "to": "ball_end"}
+					]
+				}
+			}
+		}
+	}
+}
