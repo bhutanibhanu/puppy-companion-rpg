@@ -8,6 +8,10 @@
 ## Feet: the frame is 16x32 at `anchor` (-8, -24), so its bottom is at +8, the cell's bottom edge.
 ## An unknown non-empty preset id warns once and shows the fallback preset; an empty id (no new_game yet)
 ## shows the fallback without a warning. Art not imported: one push_error, nothing is drawn.
+## Frame counts come from each sheet (every layer of a preset and pose has the same width). Idle timing: the class
+## default (0.5 s per frame) unless `players.json` `frame_times.<preset>` names per-pose timings, for example the
+## art-quality sample's per-frame idle holds (D-202). Those are applied when the preset's layers are built and are
+## validated by the base class (a malformed value falls back to its default seconds).
 extends "res://assets/actors/visual.gd"
 
 const SHEETS_PATH: String = "res://assets/characters/players.json"
@@ -49,6 +53,17 @@ static func resolve_preset(preset_id: String) -> String:
 		_warned[preset_id] = true
 		push_warning("PlayerVisual: no sheets for preset \"%s\", showing \"%s\"" % [preset_id, data.get("fallback", "")])
 	return str(data.get("fallback", ""))
+
+
+## The frame timings of `preset` (a resolved preset id): {"idle": 0.5} plus the preset's `frame_times` entry.
+static func preset_frame_times(preset: String) -> Dictionary:
+	var times: Dictionary = {POSE_IDLE: 0.5}
+	var all: Variant = sheets_data().get("frame_times", {})
+	var own: Variant = (all as Dictionary).get(preset, {}) if all is Dictionary else {}
+	if own is Dictionary:
+		for pose: Variant in own:
+			times[str(pose)] = own[pose]
+	return times
 
 
 ## The `res://` path of `layer` for `pose` of `preset` (a resolved preset id).
@@ -95,6 +110,7 @@ func _build_layers(preset: String) -> void:
 			else:
 				sheets[pose] = texture
 		add_layer(id, sheets)
+	frame_times = preset_frame_times(preset)
 	if not missing.is_empty() and not _warned.has("missing"):
 		_warned["missing"] = true
 		push_error("PlayerVisual: art not imported yet: %s. Run `godot --headless --path . --import` once in this checkout (see docs/lanes/art.md)." % ", ".join(missing))

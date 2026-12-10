@@ -65,10 +65,37 @@ direction names match `GridMover.facing` (`Vector2i.DOWN/LEFT/RIGHT/UP`).
 | Dog idle | 2 | stand + small motion (tail, head) |
 | Dog states (later, puppy lane) | per state | sit, lie down / rest, excited / play, look around, hesitate / seeking safety (01 §5, 02 §9). One sheet per state, same row order. |
 
-**Timing (provisional):** one step takes `GridMover.step_time` = 0.15 s. Two walk frames per
-step gives a 4-frame cycle every 2 steps (about 13 fps). Drive animation from
-`step_started` / `step_finished` / `facing_changed`, not from velocity. There is no
-velocity, because movement is tweened.
+**Timing (as built, art-quality T4, D-201):** one step takes `GridMover.step_time`
+(0.15 s for the player and the puppy; Emma 0.30 s). **One walk cycle spans two steps,
+whatever the sheet's frame count:** each walk frame shows `2 × step_time / frames`
+seconds, read from the mover at each `step_started`. So:
+- a 4-frame walk is `step_time / 2` (0.075 s, about 13 fps), exactly the old
+  two-frames-per-step rule (every human and NPC sheet today);
+- a 6-frame dog walk is `step_time / 3` (0.05 s). Before T4 it was 0.075 s, and the
+  cycle spanned three steps. This applies to every breed and fur, Cooper and the
+  fallback;
+- an 8-frame walk (the art-quality human standard) is `step_time / 4` (0.0375 s).
+
+Each foot lands once per step at any frame count. Mover speed and `step_time` are never
+changed by art. A chained step (a held key, a trail step, or any step that starts within 0.4 s
+of the last one finishing) continues the cycle on the other foot; after a longer pause it starts again. A step that a controller starts inside `step_finished` also keeps the walk: the
+Visual stops only when the mover is no longer moving.
+
+**Phase lock (art-quality T7, D-201):** a chained step restarts the frame clock at its half
+of the cycle: the first step of a walk shows frame 0 at its start, the next frame
+`frames / 2`, then 0 again, and so on. Measured in the running game, a chained 0.15 s step
+lasts 10 frames of 1/60 s (the next step starts one frame after the last finishes), so an
+unlocked cycle drifted about one frame every two steps (step-start frames 0, 4, 0, 5, 1, 6, 2
+for the 8-frame walk). With the lock each contact frame lands on a step start; the last frame
+of a step may show one rendered frame longer.
+Before T7 the chain window was 0.05 s, so Cooper (0.15 s steps every ~0.32 s while he trails Emma)
+restarted the cycle on every step and repeated the same diagonal pair; he now alternates.
+
+Non-walk poses use `frame_times[pose]`. That is either one number of seconds per frame,
+or one positive number per frame (for example an idle that holds its rest frame and
+blinks briefly). A malformed value falls back to 0.2 s per frame with one warning.
+Drive animation from `step_started` / `step_finished` / `facing_changed`, not from
+velocity. There is no velocity, because movement is tweened.
 
 **Layout:** one PNG per character per animation set, e.g. `walk.png` = 4 columns × 4 rows
 (64×128 for a human, 64×64 for a dog). No padding between frames. Transparent background.

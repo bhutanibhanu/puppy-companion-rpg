@@ -8,6 +8,11 @@
 ## and a flat swatch is drawn instead so the screen still works. That swatch is a development placeholder,
 ## never the shipped look (06 §2.8); `get_shown()["source"]` says which one is on screen ("sprite" or "swatch").
 ## Every picture on the creation screens goes through this one node.
+## Framing (art-quality T2, D-200, a listed change to this opening-lane file): every picture is placed in the frame's CONTENT
+## area. The holder sits inside the PanelContainer's stylebox margins (8 px left and right, 6 px top and bottom), so the
+## character is centred there with its feet on the content area's bottom edge, the dog is centred across it, and no opaque
+## pixel crosses the frame. Before, the stage was centred on the whole frame's width inside the margin: 8 px to the right and
+## 3 px low, which put the right edge of the picture on the frame (the owner's 11.02.09 screenshot). Nothing else changed.
 ## Reference it as `const Preview := preload("res://scripts/menus/preview.gd")` (D-017).
 extends Control
 
@@ -20,6 +25,11 @@ const DogVisual := preload("res://assets/actors/dog_visual.gd")
 ## Pixel scale of the picture: the player is 16x32 and the dog 16x16 in the game.
 const SCALE: int = 4
 const SIZE: Vector2 = Vector2(16 * SCALE + 16, 32 * SCALE + 16)
+## The panel style's content margins (MenuStyle.panel_style()) and the content area they leave: the holder's coordinates,
+## in which every picture is placed.
+const MARGIN_X: float = 8.0
+const MARGIN_Y: float = 6.0
+const CONTENT: Vector2 = Vector2(SIZE.x - 2.0 * MARGIN_X, SIZE.y - 2.0 * MARGIN_Y)
 
 ## Tests set this false to exercise the no-art fallback (a checkout without the import step).
 var art_available: bool = true
@@ -55,7 +65,7 @@ func show_character(preset_id: String, top_color: String, bottom_color: String, 
 		var visual: Node2D = PlayerVisual.new()
 		visual.set("profile", _profile)
 		visual.set("auto_advance", true)
-		var stage: Node2D = _stage(Vector2(SIZE.x * 0.5, SIZE.y - 8.0 - 8.0 * SCALE))
+		var stage: Node2D = _stage(Vector2(CONTENT.x * 0.5, CONTENT.y - 8.0 * SCALE))
 		stage.add_child(visual)
 		visual.call("refresh_appearance")
 		if _has_sprites(visual):
@@ -84,7 +94,7 @@ func show_puppy(fur_id: String, fur_color: String = "#808080") -> void:
 		var visual: Node2D = Visual.new()
 		visual.set("frame_size", Vector2i(16, 16))
 		visual.set("anchor", Vector2i(-8, -8))
-		var stage: Node2D = _stage(Vector2(SIZE.x * 0.5, SIZE.y * 0.62))
+		var stage: Node2D = _stage(Vector2(CONTENT.x * 0.5, roundf(SIZE.y * 0.62)))
 		stage.add_child(visual)
 		visual.call("add_layer", "dog", sheets)
 		_shown = {"kind": "puppy", "source": "sprite", "fur_id": fur_id}
@@ -138,6 +148,6 @@ func _rect(area: Rect2, color: String) -> void:
 	var swatch := ColorRect.new()
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	swatch.color = Color.html(color) if Color.html_is_valid(color) else Color.MAGENTA
-	swatch.position = area.position * SCALE + Vector2(8, 8)
+	swatch.position = area.position * SCALE + Vector2((CONTENT.x - 16.0 * SCALE) * 0.5, CONTENT.y - 32.0 * SCALE)
 	swatch.size = area.size * SCALE
 	_holder.add_child(swatch)

@@ -76,11 +76,16 @@ func test_the_mapping_covers_exactly_the_presets_of_the_content_file() -> void:
 func test_every_layer_sheet_has_the_contract_size_and_pixels() -> void:
 	if not _imported():
 		return
+	# Frame counts come from each sheet (art-quality T5, D-202): the male_light sample has an 8-frame walk and a
+	# 4-frame idle, the other presets keep 4 and 2 until Phase B. Every sheet is whole 16x32 frames, 4 rows.
+	var frames: Dictionary = {"male_light": {"walk": 8, "idle": 4}}
 	for path: String in _all_paths():
 		var tex: Texture2D = load(path)
 		assert_true(tex != null, path)
-		var expected := Vector2i(64, 128) if path.ends_with("_walk.png") else Vector2i(32, 128)
-		assert_eq(tex.get_size(), Vector2(expected), path)
+		var preset: String = "male_light" if "/player_male_light_" in path else "other"
+		var n: int = int(frames.get(preset, {}).get("walk" if path.ends_with("_walk.png") else "idle",
+			4 if path.ends_with("_walk.png") else 2))
+		assert_eq(tex.get_size(), Vector2(16 * n, 128), path)
 		var img: Image = tex.get_image()
 		assert_true(img.detect_alpha() != Image.ALPHA_NONE, "alpha " + path)
 		var opaque: int = 0
@@ -162,37 +167,51 @@ func test_no_layer_uses_a_shader_or_material() -> void:
 	v.free()
 
 
-func test_the_layers_composited_with_the_default_colours_equal_the_baked_proof_sheet() -> void:
+func test_the_layers_composited_with_the_default_colours_equal_the_baked_reference() -> void:
 	if not _imported():
 		return
-	# assets/proof/player_male_light_walk.png is the package's baked sheet for this preset (hoodie #3b6ea5,
-	# jeans #3a3a48). Tinting the shipped grey layers with the same colours and stacking them must reproduce it.
-	var proof: Image = (load("res://assets/proof/player_male_light_walk.png") as Texture2D).get_image()
-	proof.convert(Image.FORMAT_RGBA8)
-	var out := Image.create(64, 128, false, Image.FORMAT_RGBA8)
-	for layer in LAYER_IDS:
-		var src: Image = (load(PlayerVisual.sheet_path("male_light", layer, "walk")) as Texture2D).get_image()
-		src.convert(Image.FORMAT_RGBA8)
-		var tint: Color = Color.WHITE
-		if layer == "top":
-			tint = Color("#3b6ea5")
-		elif layer == "bottom":
-			tint = Color("#3a3a48")
-		for y in src.get_height():
-			for x in src.get_width():
-				var c: Color = src.get_pixel(x, y)
-				src.set_pixel(x, y, Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a))
-		out.blend_rect(src, Rect2i(0, 0, 64, 128), Vector2i.ZERO)
-	var differing: int = 0
-	for y in 128:
-		for x in 64:
-			var a: Color = out.get_pixel(x, y)
-			var b: Color = proof.get_pixel(x, y)
-			if absf(a.a - b.a) > 0.01:
-				differing += 1
-			elif a.a > 0.0 and (absf(a.r - b.r) > 0.01 or absf(a.g - b.g) > 0.01 or absf(a.b - b.b) > 0.01):
-				differing += 1  # colours of fully transparent pixels do not matter
-	assert_eq(differing, 0, "pixels that differ from the baked proof sheet")
+	# tests/fixtures/art/player_male_light_<pose>_composite.png is the art-quality sample (D-202) composited with the
+	# preset's default colours (hoodie #3b6ea5, jeans #3a3a48) by docs/features/art-quality/tools/compose_player.py
+	# when the sheets were generated. Tinting the shipped layers with the same colours and stacking them must reproduce
+	# it, so a layer cannot drift on its own. (assets/proof/player_male_light_walk.png stays the art package's import
+	# proof for test_import_proof; it is no longer this preset's look.)
+	for pose: String in ["walk", "idle"]:
+		var ref := Image.load_from_file(ProjectSettings.globalize_path(
+			"res://tests/fixtures/art/player_male_light_%s_composite.png" % pose))
+		assert_true(ref != null and not ref.is_empty(), "the baked %s reference loads" % pose)
+		ref.convert(Image.FORMAT_RGBA8)
+		var size: Vector2i = ref.get_size()
+		var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		for layer in LAYER_IDS:
+			var src: Image = (load(PlayerVisual.sheet_path("male_light", layer, pose)) as Texture2D).get_image()
+			src.convert(Image.FORMAT_RGBA8)
+			assert_eq(src.get_size(), size, "%s %s: every layer has the reference's size" % [layer, pose])
+			var tint: Color = Color.WHITE
+			if layer == "top":
+				tint = Color("#3b6ea5")
+			elif layer == "bottom":
+				tint = Color("#3a3a48")
+			for y in src.get_height():
+				for x in src.get_width():
+					var c: Color = src.get_pixel(x, y)
+					src.set_pixel(x, y, Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a))
+			out.blend_rect(src, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+		var differing: int = 0
+		for y in size.y:
+			for x in size.x:
+				var a: Color = out.get_pixel(x, y)
+				var b: Color = ref.get_pixel(x, y)
+				if absf(a.a - b.a) > 0.01:
+					differing += 1
+				elif a.a > 0.0 and (absf(a.r - b.r) > 0.01 or absf(a.g - b.g) > 0.01 or absf(a.b - b.b) > 0.01):
+					differing += 1  # colours of fully transparent pixels do not matter
+		assert_eq(differing, 0, "%s: pixels that differ from the baked reference" % pose)
+
+
+func test_the_sample_preset_gets_its_idle_holds_and_the_others_keep_the_default() -> void:
+	assert_eq(PlayerVisual.preset_frame_times("male_light")["idle"], [0.8, 0.6, 0.8, 0.12], "players.json frame_times")
+	for preset: String in ["male_dark", "female_light", "female_dark"]:
+		assert_eq(PlayerVisual.preset_frame_times(preset), {"idle": 0.5}, preset + ": unchanged")
 
 
 func test_an_unknown_or_empty_preset_shows_the_fallback_and_never_crashes() -> void:

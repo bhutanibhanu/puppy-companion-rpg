@@ -750,3 +750,141 @@ the dog's cell centre) and was not needed.
 | Dog sheets by fur id and `npc_cooper` | `assets/dogs/sheets.json` | six poses each; `fallback` four poses and a warning |
 | Balloon size and position | `assets/emotes/*.png`, `EmoteIcon.BALLOON_POS` | 12×12, `(-6, -18)` |
 | `ArtTileset.PROPS_CELLS` `cell:X,Y` mode | `assets/tiles/art_tileset.gd` | a 16 px cell of a larger prop; the tables are cells 10–15 |
+
+## art-quality (2026-12-08, `feat/art-quality`, spec 11 lane 3)
+
+Plan: `docs/features/art-quality/design.md` and `progress.md` (Phase A approved with reviewer R9c; Phase B, the
+cast-wide rollout, waits for the owner's sample sign-off). Evidence: `docs/features/art-quality/findings.md`.
+
+### T1 (2026-12-08): rendering vs source-art causes
+
+The game is not blurred: owner screenshots and a fresh capture through the normal menus show whole-multiple pixel
+runs, and the rendered puppy matches its sheet pixel for pixel. Confirmed faults: the creation preview clipped its
+picture (rendering, T2), the walk cycle and idle cadence (animation, T4), and low-contrast edges on some human
+presets (source art, T5). All the numbers are in `findings.md`.
+
+### T2 (2026-12-08): the creation preview framing (D-200)
+
+**Listed change in an opening-lane file, for opening's record:** `scripts/menus/preview.gd` now places the stage
+in the frame's content area (`MARGIN_X` 8, `MARGIN_Y` 6, `CONTENT` 64×132, matching `MenuStyle.panel_style()`).
+The character is centred with its frame on the content bottom edge (1 art pixel higher than before). The dog is
+centred across the content area. The swatch fallback uses the same box. Nothing else changed: no API, tint,
+preset or fur selection, or fallback behaviour. The creation screens are untouched. Test:
+`tests/art/test_preview_framing.gd` checks the opaque extents of every preset, idle frame, layer and fur, plus
+the swatch, against the laid-out panel content rect. Capture through the real menus (before vs after, the
+character and the Beagle): `docs/features/art-quality/captures/t2/`.
+
+### T4 (2026-12-08): the walk cycle rule and per-frame holds (D-201)
+
+`assets/actors/visual.gd`: one walk cycle spans two steps at any frame count, so a walk frame shows
+`2 * step_time / frames` seconds. 4-frame sheets are unchanged (`step_time / 2`). **Every 6-frame dog walk is now
+`step_time / 3`** (was `/ 2`, a cycle over three steps): all breeds, both furs each, Cooper and the fallback. An
+8-frame walk is `step_time / 4`. `frame_times[pose]` may be an array of per-frame holds, validated with a 0.2 s
+fallback and a bounded loop for a large `dt`. The outdoor "glide in the idle pose" bug is fixed: after a scene change
+the player controller's `step_finished` handler ran before the Visual's and started the next step inside the signal.
+The Visual now stops the walk only when the mover is not moving. Tests: `tests/art/test_visual.gd` (8 new) and
+`test_dog_visual.gd` (the dog cadence at 0.30 s is now 0.10 s per frame). `docs/visual-direction.md` §3 updated.
+
+### T5 (2026-12-08): the human sample `male_light` (D-202)
+
+`docs/features/art-quality/tools/humans.py` regenerates all five `player_male_light_*` layers from the CC0 cyanowl
+sources in `docs/features/art-quality/source/cyanowl/`. Run it with `python3 -I docs/features/art-quality/tools/humans.py`,
+then do the import step. Walk 8 frames (128×128), idle 4 frames (64×128) with per-frame holds in `players.json`
+`frame_times` (`PlayerVisual.preset_frame_times`). There is a selective dark outline, a 34→32 fit at the neck and shin,
+and side rows that face the way they walk. Found while building it: every other human sheet has the side views
+swapped (findings §5; Phase B). The other presets, Emma and Mrs. Wilson are unchanged. Tests:
+`tests/art/test_sprite_standard.gd`, and `test_player_visual.gd` (sizes from each sheet; the composite reference in
+`tests/fixtures/art/`). Views: `docs/features/art-quality/sample/`.
+
+Doc images are not game assets: `docs/features/art-quality/{captures,sample,source}/` each hold an empty `.gdignore`
+(as `docs/features/day-flow/captures/` does), so Godot never imports them and no `.import` files are generated or
+committed there. The "commit every `.import`" rule covers the files the game loads. The exports already exclude `docs/*`.
+
+### T6 (2026-12-09): the Beagle sample walk and idle (D-203)
+
+`docs/features/art-quality/tools/dogs.py` regenerates `beagle_{tricolor,lemon}_{walk,idle}.png` from the art-completion
+Beagle body plan and palette (one letter map, so both furs share one mask). Run it with
+`python3 -I docs/features/art-quality/tools/dogs.py` (add `--view <dir>` for 8x views), then do the import step. Walk: four legs in
+the side view in diagonal pairs, three frames per step, a 1 px bob with the ear lagging on the two pass frames, alternating paws
+in the front and back views, a readable back view (both ears, saddle, white-tipped tail held up). Idle: breath, tail beat,
+blink. Same frame counts, size, rows and feet line. The other Beagle poses and every other dog are unchanged until Phase B.
+Tests: `tests/art/test_sprite_standard.gd` (Beagle section); `test_breed_sheets.gd` unchanged and passing. Views:
+`docs/features/art-quality/sample/dog_beagle_*`.
+
+### T7 (2026-12-09): sample captures, the standard, the owner preview (SAMPLE_READY)
+
+The standard: `docs/features/art-quality/standard.md` (proposed, not approved). The preview: `docs/features/art-quality/sample-preview.html`
+(open it from the repo; `tools/check_page.py` checks its files). Evidence: `captures/after/`, `captures/after-corgi/`, `captures/ba/`,
+`captures/motion/` from `tools/sample_evidence.py`. The capture probe takes `--aq-rights=N` (breed) and logs Cooper. Two `visual.gd`
+timing fixes came out of the measurements (D-201): the walk cycle is phase-locked to every step start, and a walk that resumes within
+0.4 s counts on to the other foot (Cooper). Open: OQ-D130 (owner taste sign-off), OQ-D131 (window and fullscreen coverage).
+
+### For home-actions (art-quality proposal, 2026-12-08)
+
+**Status: proposal, awaiting L4's agreement. The final sheet format is published after it** (R8 condition 5, R9c 6).
+This is the finite set of poses and prop states the art lane (L3, art-quality) offers home-actions (L4), so the home
+dialogue can show what it describes (spec 11 §"home and social actions visibly match their dialogue"). **L3 draws
+every frame and prop picture below. L4 decides when each one shows. L4 never edits `assets/`.** Anything not in
+this list goes through a new request in this file.
+
+Rules that hold for every item:
+- **Frames and rows.** Same frame sizes (16×32 humans, 16×16 dogs). Same rows: down, left, right, up. Frames read
+  left to right. No enlargement.
+- **Anchors.** The **foot** line is the actor's origin plus 8 px (the frame's bottom edge for both sizes). It is
+  unchanged by every pose. Points that move per frame are published in the sheet data next to the sheets
+  (`"anchors": {"<name>": [[x, y] per frame] per row}`, in frame pixels):
+  - the **hand** (player) and the **collar** (puppy), for the leash end;
+  - the **bowl** (the bowl prop's rim centre, where the puppy's nose goes).
+  L4 or the puppy lane reads them; the art lane never moves an actor.
+- **Behaviour per pose:** *once* (plays its frames, then holds the last frame until released), *loop* (repeats
+  until released) or *hold* (one frame). Timing is the art lane's frame timing (`frame_times`, per-frame holds
+  after T4).
+- **Choreography is L4's.** L3 never changes `step_time`, mover speed, the grid, facing or input. L4 owns the
+  speed of a choreographed move (for example a faster step for `run`), restoring it, and cancelling. The
+  gameplay-owned state stays gameplay-owned: `DogController.get_pose()`, the brain, PoseCue and the leash line.
+- **Request and release (proposed, minimal; built by L3 once L4 agrees):**
+  - `Visual.request_pose(owner: String, pose: String) -> bool` and `release_pose(owner: String)`. The newest
+    request wins over the dog's pose table. A step in progress still shows walk, unless the pose is a walk
+    variant (`run`).
+  - `request_pose` returns false and changes nothing when any layer lacks that pose, so L4 can fall back to idle.
+  - `has_pose(pose) -> bool` asks first.
+  - `pose_finished(pose)` is emitted when a *once* pose reaches its last frame.
+  - Today's `set_pose` / `clear_pose` keep working unchanged. The dog's table reasserts itself each sync, which
+    is why an owner-keyed request is needed.
+- **No partial enable.** A player pose is enabled for a preset only when all five of that preset's layers (body,
+  bottom, shoes, top, hair) have the sheet. Until every preset has it, `has_pose` is false for the missing
+  presets and L4 shows idle. A puppy pose is enabled per fur on the same rule (all six furs before it ships).
+
+**Player poses** (L3 draws, L4 shows; four rows each, every preset, all five layers):
+
+| Pose (sheet name) | Frames | Timing | Behaviour | Shown when (L4's choice; examples) | Exists today |
+|---|---|---|---|---|---|
+| `kneel` | 2: going down, down with a hand out | 0.12 s, 0.4 s | once, holds frame 2 | the first meeting (crouch to the puppy), setting the bowl down | no |
+| `reach` | 2: arm out, hand closed | 0.12 s, 0.3 s | once, holds frame 2; `hand` anchor | take the leash from the hook, clip it to the collar | no |
+| `throw` | 2: wind-up, underarm release | 0.15 s, 0.25 s | once | rolling the ball | no |
+| `carry` | the walk's 8 frames with the arm held at the waist | the walk timing | a walk variant | carrying the bowl or the leash (optional: only if L4 shows carrying) | no |
+
+**Puppy poses** (L3 draws, L4 shows; four rows each, every breed and fur, plus Cooper only if L4 asks):
+
+| Pose (sheet name) | Frames | Timing | Behaviour | Shown when (examples) | Exists today |
+|---|---|---|---|---|---|
+| `eat` | 4: head down, a chewing nod | 0.15 s each | loop; nose on the `bowl` anchor | breakfast | no |
+| `play` | 2: a play bow, a bounce | 0.2 s each | loop | toy play, the first meeting | no |
+| `run` | 6: the walk drawn with a longer stride | the walk cycle rule (two steps per cycle) at L4's faster step | a walk variant | chasing the ball | no |
+| `sniff` | 2: nose down, a nose twitch | 0.25 s each | loop | hesitation and approach (spec 05 §5, optional) | no |
+| `spin` | no new sheet | — | L4 turns the facing through the four rows while `happy` plays | spinning at the leash | yes (`happy` and the rows) |
+| `sit`, `sleep`, `happy`, `uneasy` | existing | existing | existing | rest, lie down, excitement, unease | yes (all six furs and Cooper) |
+
+**Props** (L3 draws, L4 or world shows them; each delivered as a props-atlas piece AND a standalone PNG, so either a
+tile swap or a small sprite node works; the delivery seam is L4's or world's):
+
+| Prop (file stem) | States | Size | Exists today |
+|---|---|---|---|
+| `prop_bowl` | `full`, `half` (optional), `empty` | 16×16 cell; `bowl` anchor | drafts `prop_draft_bowl_full.png`, `prop_draft_bowl_empty.png` |
+| `prop_leash_hook` | `with_leash`, `empty` | 16×16 cell | drafts `prop_draft_leash_hook.png`, `prop_draft_hook_empty.png` |
+| `prop_ball` | one state (an actor-level picture that rolls) | 8×8 | draft `prop_draft_ball.png` (redrawn to the standard) |
+| bed | unchanged (a tile) | — | yes |
+
+When L4 agrees (or amends this), L3 publishes the final sheet names, the `sheets.json` / `players.json` keys and
+the anchor format here, then draws the set to the standard in `docs/features/art-quality/standard.md` (Phase B or a
+follow-up task).
