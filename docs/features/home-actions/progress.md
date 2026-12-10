@@ -15,7 +15,7 @@ committed once verified._
 - [x] T7 (see git log) — First meeting: three choices, temperament choreography, ask/result split
 - [x] T8 (see git log) — Toy play: ball roll and chase, tug with the bone
 - [x] T9 (see git log) — Rest: walk to the bed, turn, lie down
-- [ ] T10 — Preparation guidance (unordered checklist)
+- [x] T10 (see git log) — Preparation guidance (unordered checklist)
 - [ ] T11 — Outdoor social readability: audit first, then narrow narration/timing changes
 - [ ] T12 — End-to-end through the real keyboard path, captures and evidence
 - [ ] T13 — Docs, contract list, published facts, full gates, handoff
@@ -230,6 +230,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   never changes `HomeProgress`, a gate or a flag; the door-hint tests and the interact cue unchanged and green; a small low-contrast label in the project font, no animation; captures at 1x and 2x indoor
   framing for none, partial and ready, frames judged.
 - **Tests/evidence:** the file and captures.
+- **Outcome:** `HomeGuide` (a node under `OpeningFlow`, MENU mode only). Lines: "Before the walk (any order):", then "[ ]"/"[x]" for say hello, breakfast, the leash from the
+  `HomeProgress` flags, and "Ready: the front door" when nothing is missing. Shown only in the house, after the opening intro, with no dialogue or choice open, no input lock
+  (home action runs, pause, Credits, Settings, opening, goal and fades all hold one) and no pause; off on a return to the title. A faint plum backing keeps it readable (attempt 1 of the
+  capture had none and the text vanished into the floor). Captures: `evidence/t10-guide-0|1|2.png` at the game's 480x270 viewport (the window scales it by an integer factor, so a second
+  window size adds nothing to the framing). Gate (7 groups): g1 94, g2 65, g3 62, g4 55, g5 57, g6 52, g7 49 s, 3190 methods exact; boot smoke 0 ERROR.
 
 ### T11 — Outdoor social readability: audit first
 - **Depends on:** T4. **Files:** `docs/lanes/opening.md` (audit table and the exact data paths), then only the strings or timings the audit names.

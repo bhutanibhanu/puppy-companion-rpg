@@ -35,6 +35,7 @@ const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
 const CreditsScene := preload("res://assets/credits/credits_panel.tscn")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 const LeashCommit := preload("res://scripts/menus/leash_commit.gd")
+const HomeGuide := preload("res://scripts/menus/home_guide.gd")
 
 const LOCK_OPENING: String = "opening"
 ## The reasons the Credits and Settings panels take themselves (assets/credits/credits_panel.gd, volume_panel.gd).
@@ -85,6 +86,7 @@ var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _gates: HomeGates = null
 var _pause: PauseMenu = null
+var _guide: HomeGuide = null
 var _credits: Node = null
 var _credits_source: String = ""
 var _settings: Node = null
@@ -129,6 +131,15 @@ func _ready() -> void:
 		open_credits("pause"))
 	_pause.settings_requested.connect(func() -> void: open_settings("pause"))
 	add_child(_pause)
+	_guide = HomeGuide.new()
+	_guide.router = _router()
+	_guide.ui = _ui()
+	add_child(_guide)
+
+
+## The preparation checklist (home-actions T10), or null before `_ready`.
+func get_guide() -> HomeGuide:
+	return _guide if is_instance_valid(_guide) else null
 
 
 ## Opens the art lane's Credits panel over the screen that asked (`source` is "title" or "pause"), once:
@@ -285,6 +296,8 @@ func reset_for_title(new_dog: Node) -> void:
 	_hold_gen = -1
 	_waiting_pose = ""
 	_goal_running = false
+	if _guide != null:
+		_guide.set_active(false)
 	_creation = null
 	_profile = null
 	_clear_screen()
@@ -377,6 +390,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	var session: int = _session
 	if _pause != null:
 		_pause.enabled = false
+	if _guide != null:
+		_guide.set_active(false)
 	hide_title()
 	_clear_screen()
 	GameState.new_game(profile, puppy)  # clears every lock, so the opening's own is taken AFTER it
@@ -404,6 +419,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	_beginning = false
 	if _pause != null:
 		_pause.enabled = true
+	if _guide != null:
+		_guide.set_active(true)
 	game_started.emit(true)
 
 

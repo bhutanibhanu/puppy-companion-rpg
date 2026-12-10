@@ -52,6 +52,7 @@ Nothing is deleted without a row. A test that proves production behaviour throug
 | `tests/dialogue/test_content_house.gd::HOUSE_IDS`, `::test_no_repeated_rewards`; `tests/opening/test_opening_dialogue.gd::HOME_ACTION_IDS`, `::test_no_other_house_dialogue_changed` | As for the toy rows. | `house.bed_rested` joins the id list and the result skip; `house.bed` and its result join the changed set. | **adapted** |
 | `tests/opening/test_home_sequences_data.gd` (walk target ok list) | The valid walk targets. | `make_room` joins the list. | **adapted** |
 | New (not pinned): `tests/opening/test_home_rest.gd` (real driver, production data; 5 tests) | | | added by T9 |
+| New (not pinned): `tests/opening/test_home_guidance.gd` (pure lines and the node in a MENU game; 6 tests). `scripts/menus/opening_flow.gd` installs `HomeGuide`; no existing test touches it. The door-hint, interact-cue and gate tests are unchanged and green. | | | added by T10 |
 | New (not pinned): `tests/opening/test_home_first_meeting.gd` (real driver, production data; 5 tests) | | | added by T7 |
 
 ## Known set still to be scanned (design §6), filled in by the task that touches each
