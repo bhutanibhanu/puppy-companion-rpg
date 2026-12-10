@@ -18,7 +18,7 @@ committed once verified._
 - [x] T10 (see git log) — Preparation guidance (unordered checklist)
 - [x] T11 (see git log) — Outdoor social readability: audit first, then narrow narration/timing changes
 - [x] T12 (see git log) — End-to-end through the real keyboard path, captures and evidence
-- [ ] T13 — Docs, contract list, published facts, full gates, handoff
+- [x] T13 (see git log) — Docs, contract list, published facts, full gates, handoff
 
 Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` blocked
 
@@ -267,6 +267,13 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
 - **Acceptance:** every group name-verified (with times), boot smoke 0 `ERROR`, `--check-groups-only` OK; `git diff --stat main...HEAD` touches only the listed paths; the published fact names and meanings are
   in the PR body for reflection T10 (reflection-owned files are not edited); the test mapping shows no deleted assertion without a replacement.
 
+**T13 outcome:** `docs/lanes/opening.md` (lane notes, lifecycle table, published facts, contract changes incl. the integrator group split), `docs/DECISIONS.md` D-229 to D-236 and
+A-145 to A-147 (`planned (home-actions)`), `docs/OPEN_QUESTIONS.md` OQ-D145 (outdoor `kneel()` toast) and OQ-D146 (hesitation feel check; the facts for OQ-D144 are now published),
+`docs/DEV_STATUS.md`, `docs/lanes/puppy.md`, `docs/workflow/lanes.md` §10 (one new DogController row), `test-mapping.md` (a row for `test_return_cycle.gd`), `state.json`, `handoff.md`.
+The ids were D-210..OQ-D135 in the plan; the next free ids at T13 were D-229 and OQ-D145 (origin/main had no new commits at the phase boundary).
+
 ## QA and fix slots (filled during Verify + QA)
 - [ ] F1.. — fix tasks from the one initial whole-lane review (Sonnet verifier and Codex in parallel); at most two fix rounds; whole-shared-diff coverage when a fix touches `dog_controller.gd`,
   `art_tileset.gd`, `main.gd`, the dialogue data or the published facts; then the exact integrated candidate (all groups, boot, exports) before the coordinator's pre-merge request.
+
+**T13 gate (final, name-verified, Godot seconds):** g1 94, g2 65, g3 63, g4 54, g5 72, g6 52, g7 49 (3197 methods in 218 files, exact per group); boot smoke rc 0, 0 ERROR; `--check-groups-only` OK.

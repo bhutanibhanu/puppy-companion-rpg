@@ -74,3 +74,4 @@ Nothing is deleted without a row. A test that proves production behaviour throug
   test touches the hold between the opening's `hold()` and the end of the meeting, so every earlier test is **kept**.
 - `scripts/core/main.gd` (approved edit) adds `HomeActions` in both modes; `tests/core/test_main_boot.gd` and `tests/opening/test_home_actions_wiring.gd` pin it.
   The executor is inert while no ask of its data is played, and the production data file is empty until T5, so no earlier flow changes.
+- `tests/day/test_return_cycle.gd` (T7, one assertion edited, **adapted, not deleted**): `_assert_puppy_fresh` now expects the opening's waiting pose `sit` while the opening holds the puppy and `stand` otherwise; every other assertion in the helper (hold owner, no homecoming plan, no rest direction, no kneel cooldown) is unchanged, and the "no homecoming pose" intent is kept.

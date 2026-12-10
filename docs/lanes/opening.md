@@ -214,3 +214,76 @@ uneasy, and that the puppy stays by the player) and keep the outcome the rules a
 pins the old strings, so its expected text table changes with them (the one existing-test edit); every rule, outcome, tag, reward, memory and cooldown assertion in `tests/npc/` and
 `tests/encounter/` stays untouched. A new test pins that the encounter, NPC and petting data files other than this one string file are byte-identical to `main` and that the
 rest of this file (every node other than the eight lines, every choice, effect and `next`) is unchanged.
+
+## home-actions (polish pass lane 4, spec 11 §4): the home actions visibly happen (2026-12-10, `feat/home-actions`, `planned` until the merge)
+
+Design `docs/features/home-actions/design.md`, plan and gate times `progress.md`, test mapping `test-mapping.md`, stills and the "not clearly shown" list `evidence/README.md`.
+
+**What changed for the player.** The first meeting, breakfast, the leash, toy play (bone tug or ball) and rest are short sequences (3 to 7 s, safety cap 8 s) made of real
+grid steps, hops, bobs, poses, emotes, bubbles and prop swaps from **existing art only**. The ask dialogue only acknowledges ("You point {puppy} to its bed."), the
+sequence runs, then the result dialogue narrates what was shown. Esc in an ask menu leaves with nothing recorded; the first-meeting menu is not cancellable. A blocked,
+cancelled, capped or scene-changed run writes nothing, shows "Not right now." and can be retried. Rewards are paid once (the result node's flags and stats apply once).
+The preparation path is an unordered, read-only checklist ("Before the walk (any order):" say hello, breakfast, the leash; "Ready: the front door" when nothing is missing).
+
+**Ask, act, result (D-229).** The ask node records transient flag `home.request` (a sequence id from `data/opening/home_actions.json`); `HomeActions` (a child of `Main`, D-232)
+pre-arms input lock `home_action` at the ask's `dialogue_started`, takes a hold lease on the puppy (owned, or borrowed from the opening's hold at a recorded generation),
+runs the tick-driven `HomeSequence` through `HomeDriver` and `HomeProps`, then runs one synchronous commit block, then shows the result dialogue whose first node applies
+flags, stats and `home.*` facts (verified by read-back). Phases: IDLE, ACTING, COMMITTING, COMMITTED, CLEANUP.
+
+**Lifecycle (each row has a test, mainly `tests/opening/test_home_actions_lifecycle.gd`):**
+
+| Event | Behaviour |
+|---|---|
+| Esc in a food, toy or bed ask | leaves, no request, lock popped at `dialogue_ended` |
+| Esc in the first-meeting menu | not cancellable |
+| Any key during a run | ignored (locks held, the pause menu cannot open) |
+| `SceneTree.paused` | sequencing, nudges, preview and ball motion freeze and resume without skipping (all tick-driven) |
+| Scene change | cancel: snapshot restored, lease released, pose and sprites cleared, lock popped; no result, no facts |
+| `GameState.new_game()` or a second New Game | the run is dead and cleaned up; stale callbacks are inert; props re-derived from the new flags |
+| `HomeActions`, the dog or Main freed | lease invalid, no call on a freed node, sprites freed in `_exit_tree` |
+| Blocked (no path, refused step, lost lease, cap) | cancel cleanup, neutral toast, retry allowed, nothing written |
+| Foreign `hold()`, release or takeover mid-run | lease invalid, run cancels, the hold is left to its new owner |
+| Second E during a run | locked |
+
+**Props.** Bowl full/empty and hook empty/hanging are art-layer swaps (`assets/tiles/art_tileset.gd`, two new cells from existing PNGs). A finished meal leaves the bowl empty; a
+committed leash leaves the hook empty and every later house entry derives it from `day1.has_leash`. The ball and the bone are ephemeral `Sprite2D` nodes under `Actors`
+(`HomeBall`, `HomeBone`), always freed; bone play nudges the sprite by 1 px (`nudge_sprite`).
+
+**QUICK, debug and test paths.** `Main._install_home_actions()` runs before the mode branch, so QUICK and MENU both have an executor. QUICK commits the leash through the
+static `LeashCommit`; MENU through `OpeningFlow.commit_leash_clip`, so the opening stays the only caller of `Leash.attach()` (spec 09). Test switches: `fixture_instant`,
+`tick_scale` (it also scales the cap, so the cap stays real seconds), `OpeningEnv` `home_instant` (default true) and `home_tick_scale`, `get_last_driver_kind()`.
+
+**Published facts (written only inside the commit block, so only on completion; meanings for reflection T10, OQ-D144, D-233):**
+
+| Fact | Values | Meaning |
+|---|---|---|
+| `home.first_meeting.choice` | `kneel`, `call`, `space` | `kneel` is a legacy id: the player turned toward the puppy and waited quietly ("Stay still"). `call`: the player called the puppy's name. `space`: the player turned aside and gave the puppy room. |
+| `home.first_meeting.result` | `came_over`, `came_over_slowly`, `hesitated_then_came`, `came_over_with_hop`, `explored_then_came` | the movement the puppy actually showed (one id per distinct choreography; a data test pairs every sequence variant with its result node) |
+| `home.fed.result` | `ate` | the puppy walked to the bowl and ate until it was empty |
+| `home.toy.choice` / `home.toy.result` | `tug` or `ball` / `played` | the toy used and that the play happened |
+| `home.rest.result` | `rested` | the puppy walked to the bed, turned, lay down and slept |
+| `home.leash.result` | `clipped` | the leash was taken from its hook and attached (`leash.attached` true) |
+
+The five `day1.*` flags are unchanged and mean what they did (`met_puppy`, `fed_puppy`, `has_leash`, `played_with_puppy`, `puppy_rested`). `scripts/day/home_facts.gd` is
+reflection-owned and is not edited here.
+
+**Contract changes (all additive; D-229 to D-236):**
+1. `scripts/puppy/dog_controller.gd`: `get_hold_generation`, `acquire_hold_lease`, `hold_lease_valid`, `release_hold_lease`, `set_action_pose`, `clear_action_pose`, `play_hop`,
+   `play_bob`, the internal hold owner `action`, and a generation bump on a `hold()` that arrives while held (`hold()` behaviour unchanged); the lease-owned leash-line preview goes
+   through the controller. Notes in `docs/lanes/puppy.md`.
+2. `assets/tiles/art_tileset.gd`: two prop cells (`food_bowl_full`, `leash_hook_empty`) from existing PNGs.
+3. `data/dialogue/house.json`, `data/dialogue/puppy.json`: ask/result split, reworded narration, new result dialogue ids, transient flag `home.request`, the published `home.*` facts.
+   `data/npcs/dialogue/mrs_wilson.json`: eight petting narration strings reworded to the emote shown (rules, outcomes, rewards and staging byte-identical, pinned by a test).
+4. New data folder `data/opening/` (`home_actions.json`: sequences feed, leash, meet_kneel, meet_call, meet_space, toy_tug, toy_ball and rest, each with temperament variants).
+5. `scripts/menus/`: new `home_actions.gd`, `home_driver.gd`, `home_props.gd`, `home_sequence.gd`, `home_sequences.gd`, `home_guide.gd`, `leash_commit.gd`; edits to `opening_flow.gd`
+   (records the hold generation, the meeting's end retargeted to the result dialogue, the leash commit through `commit_leash_clip`, `is_home_dialogue` includes result ids, owns `HomeGuide`),
+   `first_meeting.gd` and `home_progress.gd`.
+6. `scripts/core/main.gd`: `_install_home_actions()` (one line in the opening-owned boot body) and `get_home_actions()`; `tests/core/test_main_boot.gd` pins the child. Approved in R9e2.
+7. **Integrator contract change: the suite runs in 7 bounded groups** (was 5; D-236). Groups 1 to 3 as before, group 4 the pre-existing `tests/opening/` files as an explicit list,
+   group 5 the `tests/opening/test_home_*` files, groups 6 and 7 the day tests as two explicit lists. Updated together in `docs/workflow/export-check.sh` (`GROUPS_LIST`), the CLAUDE.md
+   Commands row and `README.md`; `--check-groups-only` enforces exactly one group per test file. Coordinator-approved (GROUP_SPLIT), its own commit (T7b).
+   A new `tests/opening/test_home_*.gd` goes into group 5, a new day test into group 6 or 7.
+
+**Known limits** (also in `evidence/README.md`): the hesitation of the default and playful first-meeting variants is not captured individually; tug nudges and jiggles are not visible in
+stills; the ball is small; no player nudge is drawn; the outdoor `kneel()` toast is untouched (OQ-D145). Existing tests changed only where `test-mapping.md` lists them: no assertion was
+deleted without a replacement.
