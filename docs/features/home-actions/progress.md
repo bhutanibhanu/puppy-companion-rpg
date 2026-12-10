@@ -273,7 +273,10 @@ A-145 to A-147 (`planned (home-actions)`), `docs/OPEN_QUESTIONS.md` OQ-D145 (out
 The ids were D-210..OQ-D135 in the plan; the next free ids at T13 were D-229 and OQ-D145 (origin/main had no new commits at the phase boundary).
 
 ## QA and fix slots (filled during Verify + QA)
-- [ ] F1.. — fix tasks from the one initial whole-lane review (Sonnet verifier and Codex in parallel); at most two fix rounds; whole-shared-diff coverage when a fix touches `dog_controller.gd`,
+- [x] F1 (0e5c1de) — Codex round 1 blocker 1: a `new_game()` while an ask menu is open no longer starts a run in the new game (null puppy guard, stale request consumed, lock not popped); test added.
+- [x] F2 (see git log) — verifier follow-ups 1 and 2 (taken although non-blocking, both tiny): `HomeGuide` hides once `day1.walk_started` is true (the pre-walk checklist never returns after the outing; asserted in `test_home_guidance.gd`); the old game's result text is dismissed before a dead cleanup.
+- Not done: Codex blocker 2 (a `stat_changed` listener calling `new_game()` during the result effects): no listener does this and CLAUDE.md forbids `new_game()` while a dialogue is open; the run already ends dead through `_session_alive()`. See `qa.md`.
+- Original slot text: fix tasks from the one initial whole-lane review (Sonnet verifier and Codex in parallel); at most two fix rounds; whole-shared-diff coverage when a fix touches `dog_controller.gd`,
   `art_tileset.gd`, `main.gd`, the dialogue data or the published facts; then the exact integrated candidate (all groups, boot, exports) before the coordinator's pre-merge request.
 
 **T13 gate (final, name-verified, Godot seconds):** g1 94, g2 65, g3 63, g4 54, g5 72, g6 52, g7 49 (3197 methods in 218 files, exact per group); boot smoke rc 0, 0 ERROR; `--check-groups-only` OK.

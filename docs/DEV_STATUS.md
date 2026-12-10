@@ -337,7 +337,7 @@ Design `docs/features/home-actions/design.md`, evidence `docs/features/home-acti
 - **Truth:** the ask only acknowledges, the result narrates what was shown; a cancelled, blocked or capped action writes nothing and can be retried; a reward is paid once; the `home.*` facts (D-233) exist only for completed actions.
 - **Preparation:** an unordered read-only checklist in the house ("Before the walk (any order):"), no input lock, no enforced order; proved with three orders through real keys and the real driver (`test_home_prep_flow.gd`).
 - **Outdoor:** eight Mrs. Wilson petting narration lines say what the emote shows; rules and staging unchanged (pinned).
-- **Suite:** 3197 test methods in 218 files, run in **7 groups** (an integrator contract change, D-236); every group name-verified at the T12 gate: 94, 64, 63, 55, 73, 51, 48 s.
+- **Suite:** 3198 test methods in 218 files, run in **7 groups** (an integrator contract change, D-236); every group name-verified at the T12 gate: 94, 64, 63, 55, 73, 51, 48 s.
 - **Open:** reflection T10 consumes the facts (OQ-D144); outdoor `kneel()` toast (OQ-D145); owner feel check of the hesitation variants (OQ-D146).
 
 ## What works: camera-fix, the southern-edge shake (merged PR #22, 37a3805)

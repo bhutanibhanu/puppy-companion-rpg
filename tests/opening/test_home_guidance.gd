@@ -131,6 +131,11 @@ func test_the_guide_shows_in_the_house_hides_during_dialogue_locks_pause_and_out
 	for id: String in ["day1.has_leash", "day1.fed_puppy", "day1.met_puppy"]:
 		after.erase(id)
 	assert_eq(after, flags, "no flag was written by the guide")
+	# Once the walk has started (DayFlow writes `day1.walk_started`) the pre-walk checklist never returns, e.g. back in the house after the outing.
+	GameState.set_flag("day1.walk_started", true)
+	await env.frames(3)
+	assert_false(guide.is_showing(), "hidden after the walk started")
+	GameState.flags.erase("day1.walk_started")
 	assert_eq(GameState.puppy.to_dict(), stats, "no stat changed")
 	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS, "no lock was left")
 	await env.free_all()

@@ -103,6 +103,8 @@ func _process(_delta: float) -> void:
 func _should_show() -> bool:
 	if not _active or not is_inside_tree() or get_tree().paused:
 		return false
+	if GameState.get_flag("day1.walk_started", false) == true:
+		return false  # the walk began (DayFlow): this is the pre-walk checklist, it never comes back after the outing
 	if not is_instance_valid(router) or str(router.call("get_current_scene_id")) != HOUSE_SCENE:
 		return false
 	if is_instance_valid(ui) and (bool(ui.call("is_dialogue_open")) or bool(ui.call("is_choice_open"))):

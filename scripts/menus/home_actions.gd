@@ -329,6 +329,7 @@ func _commit() -> void:
 		_end_blocked(true)
 		return
 	if not _session_alive():
+		_dismiss_result()  # the old game's result text must not stay open over the new game
 		_cleanup("dead")  # new_game() ran during the effects: nothing of this run belongs to the new game
 		return
 	_ctx["done_flag"] = str(rec["done_flag"])
