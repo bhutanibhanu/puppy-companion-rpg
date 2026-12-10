@@ -1,8 +1,8 @@
 {
   "slug": "art-quality",
-  "phase": "planned",
-  "gate": "R9c: Phase A T1-T7 approved; building to SAMPLE_READY",
+  "phase": "build",
+  "gate": "SAMPLE_READY: Phase A T1-T7 done; waiting for the coordination sample answer (Phase B gated)",
   "branch": "feat/art-quality",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-art-quality",
-  "updated": "2026-12-08T13:30:00Z"
+  "updated": "2026-12-09T03:00:00Z"
 }

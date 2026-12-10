@@ -98,7 +98,12 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
 - **Tests:** `test_breed_sheets.gd`, `test_dog_visual.gd`, `test_dog_peek.gd` (the peek still clears ≥ 0.70 beside every person),
   `test_sprite_standard.gd` extended to the Beagle; groups 1–5 pass.
 
-### T7. Sample captures, standard, owner preview → SAMPLE_READY — [ ]
+### T7. Sample captures, standard, owner preview → SAMPLE_READY — [x] (standard.md, sample-preview.html, captures/{after,after-corgi,ba,motion}; two timing fixes, D-201)
+- **Built (2026-12-09):** final runs on f43833e: `after5` (Beagle, the T1 timeline, events identical frame for frame,
+  player position and camera centre equal in every frame) and `after6-corgi` (`--aq-rights=1`), 60 fps, `frame_check: OK`, frames
+  looked at. Found while measuring: the walk cycle drifted against the steps (fixed: phase lock, b2414cf), and Cooper repeated one
+  diagonal pair (fixed: STEP_MEMORY_S, f43833e); findings §6. Not feasible in movie mode: a production-window or fullscreen
+  capture (OQ-D131, carried to final acceptance). All 14 sample sheets regenerate pixel-identical from `humans.py` and `dogs.py`.
 - **Do:** run T1's probe timeline on the sample (after), compose before/after side by side per scene (house 2×, neighborhood 1×), facing and
   state (standing, walking) as native 480×270 logical frames, a 3× "1440×810 pixel-scale illustration" and 6× "pixel-scale illustration"
   detail crops (not window or fullscreen captures, R9c 3), plus a production-window view where feasible; 60 fps motion sequences with

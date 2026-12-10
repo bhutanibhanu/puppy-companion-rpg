@@ -811,6 +811,14 @@ blink. Same frame counts, size, rows and feet line. The other Beagle poses and e
 Tests: `tests/art/test_sprite_standard.gd` (Beagle section); `test_breed_sheets.gd` unchanged and passing. Views:
 `docs/features/art-quality/sample/dog_beagle_*`.
 
+### T7 (2026-12-09): sample captures, the standard, the owner preview (SAMPLE_READY)
+
+The standard: `docs/features/art-quality/standard.md` (proposed, not approved). The preview: `docs/features/art-quality/sample-preview.html`
+(open it from the repo; `tools/check_page.py` checks its files). Evidence: `captures/after/`, `captures/after-corgi/`, `captures/ba/`,
+`captures/motion/` from `tools/sample_evidence.py`. The capture probe takes `--aq-rights=N` (breed) and logs Cooper. Two `visual.gd`
+timing fixes came out of the measurements (D-201): the walk cycle is phase-locked to every step start, and a walk that resumes within
+0.4 s counts on to the other foot (Cooper). Open: OQ-D130 (owner taste sign-off), OQ-D131 (window and fullscreen coverage).
+
 ### For home-actions (art-quality proposal, 2026-12-08)
 
 **Status: proposal, awaiting L4's agreement. The final sheet format is published after it** (R8 condition 5, R9c 6).
