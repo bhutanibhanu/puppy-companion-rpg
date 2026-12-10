@@ -18,7 +18,7 @@
 ##   prop {name: bowl|hook, state: full|empty|taken|hanging}
 ##   sprite {name: ball|bone, action: spawn|move|free|tug, to: <target>}   (`to` only with `move`; `spawn` takes `at`: player_front|player_side;
 ##           `tug` takes `count` >= 1: the sprite nudges one pixel side to side while the puppy jiggles, count x 0.3 s, and costs that much)
-## Walk targets: player_side, bowl_side, bed_side, hook_side, far_side, toward_player:N, away_from_player:N, back_off:N, ball, bone_spot, step_back, origin.
+## Walk targets: make_room (`step_back` that takes a free side cell when the one behind is taken), player_side, bowl_side, bed_side, hook_side, far_side, toward_player:N, away_from_player:N, back_off:N, ball, bone_spot, step_back, origin.
 ## `step_back` (the player's one real step away from what it faces, so the prop and the puppy are not hidden behind the player's sprite; it stays put
 ## when that cell is not free) remembers where the actor stood, and `origin` walks it back there (stays put when that cell is taken). Neither blocks a run.
 ## `back_off:N` (1..8, N cells at most): the actor walks in a straight line away from the other actor (the player makes room), as far as free cells allow; it stays put
@@ -39,7 +39,7 @@ const OPS: Array[String] = ["wait", "mark", "pose", "react", "hop", "bob", "jigg
 const POSES: Array[String] = ["stand", "sit", "lie_down"]
 const WHO: Array[String] = ["dog", "player"]
 const TEMPERAMENTS: Array[String] = ["default", "curious", "cautious", "playful"]
-const WALK_TARGETS: Array[String] = ["player_side", "bowl_side", "bed_side", "hook_side", "far_side", "ball", "bone_spot", "step_back", "origin"]
+const WALK_TARGETS: Array[String] = ["player_side", "bowl_side", "bed_side", "hook_side", "far_side", "ball", "bone_spot", "step_back", "make_room", "origin"]
 const FACE_TARGETS: Array[String] = ["player", "dog", "bowl", "bed", "hook", "ball", "bone", "away_from_player", "away_from_dog", "up", "down", "left", "right", "turn_around"]
 const SPRITE_MOVE_TARGETS: Array[String] = ["ball_end", "ball_back", "bone_spot"]
 const PROP_STATES: Dictionary = {"bowl": ["full", "empty"], "hook": ["taken", "hanging"]}

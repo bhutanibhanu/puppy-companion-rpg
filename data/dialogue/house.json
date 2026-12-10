@@ -310,39 +310,104 @@
 		},
 		{
 			"id": "house.bed",
-			"_note": "Optional (04 §4). Sets day1.puppy_rested. Nap: {energy +15, stress -5} (A-009).",
+			"_note": "The ASK of the rest action (home-actions T9). Optional (04 §4). 'Let {puppy} nap' only records the request `home.request` = rest and shows one acknowledgement line; HomeActions then shows the puppy walking to the bed, turning, lying down and getting up again (data/opening/home_actions.json, sequence `rest`). day1.puppy_rested, the stat numbers (nap {energy +15, stress -5}, A-009) and the fact home.rest.result = rested are applied by house.bed_rested's first node, only once the sequence has been shown.",
 			"variants": [
-				{"if": {"flag": "day1.puppy_rested"}, "start": "rested"}
+				{
+					"if": {
+						"flag": "day1.puppy_rested"
+					},
+					"start": "rested"
+				}
 			],
 			"start": "look",
 			"nodes": {
-				"rested": {"text": "{puppy} has had a good nap. The blanket is still warm."},
-				"look": {"text": "{puppy}'s bed is soft and round, with a blanket bunched up in the middle.", "next": "ask"},
+				"rested": {
+					"text": "{puppy} has had a good nap. The blanket is still warm."
+				},
+				"look": {
+					"text": "{puppy}'s bed is soft and round, with a blanket bunched up in the middle.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Time for a little rest?",
 					"choices": [
-						{"text": "Let {puppy} nap", "next": "nap"},
-						{"text": "Not now", "next": null}
+						{
+							"text": "Let {puppy} nap",
+							"next": "nap"
+						},
+						{
+							"text": "Not now",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"nap": {
-					"text": "{puppy} circles three times and curls up in the blanket.",
+					"text": "You point {puppy} to its bed.",
 					"effects": [
-						{"set_flag": "day1.puppy_rested"},
-						{"stats": {"energy": 15, "stress": -5}}
+						{
+							"set_flag": "home.request",
+							"value": "rest"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.bed_rested",
+			"_note": "The RESULT of the rest action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.puppy_rested, the A-009 numbers, the fact home.rest.result = rested), which the commit block reads back. The text says only what the sprites showed: the puppy walked to the bed, turned on the spot, lay down with a sleepy mark and got up again (no circling three times, snoring or kicking the blanket). The temperament line adds the shown difference only.",
+			"start": "rested",
+			"nodes": {
+				"rested": {
+					"text": "{puppy} turns around, lies down and falls asleep.",
+					"effects": [
+						{
+							"set_flag": "day1.puppy_rested"
+						},
+						{
+							"stats": {
+								"energy": 15,
+								"stress": -5
+							}
+						},
+						{
+							"set_flag": "home.rest.result",
+							"value": "rested"
+						}
 					],
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "nap_curious"},
-						{"if": {"temperament": "cautious"}, "to": "nap_cautious"},
-						{"if": {"temperament": "playful"}, "to": "nap_playful"},
-						{"to": "nap_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"nap_curious": {"text": "One eye stays open for a while, watching the room, before it finally drifts shut."},
-				"nap_cautious": {"text": "{puppy} waits until you sit nearby, then settles with a long, sleepy sigh."},
-				"nap_playful": {"text": "{puppy} kicks the blanket around a bit first, then is out like a light."},
-				"nap_default": {"text": "Before long, soft little snores drift up from the blanket."}
+				"curious": {
+					"text": "It looked around the room first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it lay down."
+				},
+				"playful": {
+					"text": "It hopped once before it lay down."
+				}
 			}
 		},
 		{

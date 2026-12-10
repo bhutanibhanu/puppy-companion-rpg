@@ -10,7 +10,7 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 
 const HOUSE_PATH: String = "res://data/dialogue/house.json"
 const HOUSE_IDS: Array[String] = [
-	"house.food_bowl", "house.food_bowl_ate", "house.leash", "house.leash_clipped", "house.toy_basket", "house.toy_tug_played", "house.toy_ball_played", "house.bed", "house.front_door.hint",
+	"house.food_bowl", "house.food_bowl_ate", "house.leash", "house.leash_clipped", "house.toy_basket", "house.toy_tug_played", "house.toy_ball_played", "house.bed", "house.bed_rested", "house.front_door.hint",
 ]
 const TEMPERAMENTS: Array[String] = ["curious", "cautious", "playful"]
 const FED: String = "day1.fed_puppy"
@@ -316,26 +316,54 @@ func test_toy_basket_leave_changes_nothing() -> void:
 	gs.free()
 
 
-# --- Bed ---
+# --- Bed (home-actions T9: the ask records the request, the result holds the reward) ---
 
-func test_bed_nap_and_not_now() -> void:
+const BED_ASK: String = "house.bed"
+const BED_RESULT: String = "house.bed_rested"
+
+
+func test_bed_nap_asks_and_the_result_sets_the_flag_stats_and_fact() -> void:
 	var gs: Node = _state("cautious")
 	var r := DialogueRunner.new(_db(), gs)
 	var before: Dictionary = _snapshot(gs)
-	var walk: Dictionary = _walk(r, "house.bed", 1)
+	var walk: Dictionary = _walk(r, BED_ASK, 1)
 	assert_eq(walk["trail"], PackedStringArray(["look", "ask"]))
 	assert_eq(_snapshot(gs), before, "not now changes nothing")
 	var before_stats: Dictionary = _stats(gs)
-	walk = _walk(r, "house.bed", 0)
-	assert_eq(walk["trail"], PackedStringArray(["look", "ask", "nap", "nap_cautious"]))
-	assert_has(walk["text"], "Biscuit circles three times")
+	walk = _walk(r, BED_ASK, 0)
+	assert_eq(walk["trail"], PackedStringArray(["look", "ask", "nap"]))
+	assert_has(walk["text"], "You point Biscuit to its bed")
+	assert_eq(gs.get_flag(REQUEST), "rest", "the ask records the request")
+	assert_eq(gs.get_flag(RESTED), null, "the ask alone gives no flag")
+	assert_eq(_gain(before_stats, _stats(gs)), {}, "and no stat")
+	walk = _walk(DialogueRunner.new(_db(), gs), BED_RESULT)
+	assert_eq(walk["trail"], PackedStringArray(["rested", "cautious"]))
+	assert_has(walk["text"], "turns around, lies down and falls asleep")
 	assert_eq(gs.get_flag(RESTED), true)
+	assert_eq(gs.get_flag("home.rest.result"), "rested")
 	assert_eq(_gain(before_stats, _stats(gs)), {"energy": 15.0, "stress": -5.0})
 	var snap: Dictionary = _snapshot(gs)
-	walk = _walk(r, "house.bed", 0)
-	assert_eq(walk["trail"], PackedStringArray(["rested"]))
+	walk = _walk(r, BED_ASK, 0)
+	assert_eq(walk["trail"], PackedStringArray(["rested"]), "the repeat takes the rested variant and starts no run")
 	assert_eq(_snapshot(gs), snap, "no repeated reward")
 	gs.free()
+
+
+func test_bed_result_reaction_differs_by_temperament_and_says_only_what_is_shown() -> void:
+	var db: DialogueDB = _db()
+	var ends: Dictionary = {}
+	for temperament: String in TEMPERAMENTS:
+		var gs: Node = _state(temperament)
+		var walk: Dictionary = _walk(DialogueRunner.new(db, gs), BED_RESULT)
+		ends[walk["trail"][walk["trail"].size() - 1]] = true
+		gs.free()
+	assert_eq(ends.size(), 3, "one reaction per temperament")
+	for id: String in [BED_ASK, BED_RESULT]:
+		var nodes: Dictionary = db.get_dialogue(id)["nodes"]
+		for node_id: String in nodes:
+			var words: PackedStringArray = str(nodes[node_id].get("text", "")).to_lower().replace(",", " ").replace(".", " ").split(" ", false)
+			for word: String in ["circles", "circle", "snores", "snore", "kicks", "kick", "curls", "curl", "eye", "sigh"]:
+				assert_false(word in words, "%s/%s doesn't say \"%s\"" % [id, node_id, word])
 
 
 func test_bed_choice_text_uses_the_puppy_name() -> void:
@@ -389,7 +417,7 @@ func test_door_hint_variants() -> void:
 func test_no_repeated_rewards() -> void:
 	var db: DialogueDB = _db()
 	for id: String in HOUSE_IDS:
-		if id == BOWL_RESULT or id == "house.toy_tug_played" or id == "house.toy_ball_played":
+		if id == BOWL_RESULT or id == "house.toy_tug_played" or id == "house.toy_ball_played" or id == "house.bed_rested":
 			# A result dialogue is only played by HomeActions' commit block, never by the player: once-only comes from the ask's
 			# `already_fed` / `played` variant (no run starts) and is pinned in tests/opening/test_home_feeding.gd and test_home_toy.gd.
 			continue

@@ -1742,6 +1742,288 @@
 					]
 				}
 			}
+		},
+		"rest": {
+			"ask": "house.bed",
+			"result": "house.bed_rested",
+			"done_flag": "day1.puppy_rested",
+			"variants": {
+				"default": {
+					"result_fact": "rested",
+					"facts": {
+						"home.rest.result": "rested"
+					},
+					"steps": [
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "make_room"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bed_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bed"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "turn_around"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "pose",
+							"pose": "lie_down"
+						},
+						{
+							"op": "react",
+							"kind": "sleepy"
+						},
+						{
+							"op": "wait",
+							"s": 1.4
+						},
+						{
+							"op": "pose",
+							"pose": "stand"
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "rested"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "rested",
+					"facts": {
+						"home.rest.result": "rested"
+					},
+					"steps": [
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "make_room"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bed_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bed"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "turn_around"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "pose",
+							"pose": "lie_down"
+						},
+						{
+							"op": "react",
+							"kind": "sleepy"
+						},
+						{
+							"op": "wait",
+							"s": 1.4
+						},
+						{
+							"op": "pose",
+							"pose": "stand"
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "rested"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "rested",
+					"facts": {
+						"home.rest.result": "rested"
+					},
+					"steps": [
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "make_room"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bed_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bed"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "turn_around"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.9
+						},
+						{
+							"op": "pose",
+							"pose": "lie_down"
+						},
+						{
+							"op": "react",
+							"kind": "sleepy"
+						},
+						{
+							"op": "wait",
+							"s": 1.4
+						},
+						{
+							"op": "pose",
+							"pose": "stand"
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "rested"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "rested",
+					"facts": {
+						"home.rest.result": "rested"
+					},
+					"steps": [
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "make_room"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bed_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bed"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "turn_around"
+						},
+						{
+							"op": "pose",
+							"pose": "sit"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "pose",
+							"pose": "lie_down"
+						},
+						{
+							"op": "react",
+							"kind": "sleepy"
+						},
+						{
+							"op": "wait",
+							"s": 1.4
+						},
+						{
+							"op": "pose",
+							"pose": "stand"
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "rested"
+						}
+					]
+				}
+			}
 		}
 	}
 }

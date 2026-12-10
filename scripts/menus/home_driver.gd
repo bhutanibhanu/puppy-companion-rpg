@@ -273,6 +273,8 @@ func _goals(who: String, to: String) -> Array[Vector2i]:
 				out = _without_origins(_free_neighbors(props.get_bowl_cell(), actor))
 		"step_back":
 			out = _step_back_goals(who, actor)
+		"make_room":
+			out = _step_back_goals(who, actor, true)
 		"origin":
 			out = _origin_goals(who, actor)
 		"hook_side":
@@ -332,15 +334,20 @@ func _back_off_goals(who: String, actor: Object, n: int) -> Array[Vector2i]:
 
 
 ## The player's one step away from what it faces (its cell is remembered as the origin), or its own cell when that step is not free.
-func _step_back_goals(who: String, actor: Object) -> Array[Vector2i]:
+func _step_back_goals(who: String, actor: Object, sideways: bool = false) -> Array[Vector2i]:
 	var mover: Object = _mover(who)
 	var here: Vector2i = mover.get("cell")
-	var back: Vector2i = here - (mover.get("facing") as Vector2i)
+	var facing: Vector2i = mover.get("facing")
 	var grid: WorldGrid = _grid()
-	if back != here and grid.in_bounds(back) and not grid.is_blocked(back, actor) and not back in DogController.door_cells(world):
-		if not _origin.has(who):
-			_origin[who] = here
-		return [back] as Array[Vector2i]
+	var candidates: Array[Vector2i] = [here - facing]
+	if sideways:  # `make_room`: when the cell behind is taken, either side will do
+		candidates.append(here + Vector2i(facing.y, facing.x))
+		candidates.append(here - Vector2i(facing.y, facing.x))
+	for back: Vector2i in candidates:
+		if back != here and grid.in_bounds(back) and not grid.is_blocked(back, actor) and not back in DogController.door_cells(world):
+			if not _origin.has(who):
+				_origin[who] = here
+			return [back] as Array[Vector2i]
 	return [here] as Array[Vector2i]
 
 

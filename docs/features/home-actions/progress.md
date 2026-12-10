@@ -14,7 +14,7 @@ committed once verified._
 - [x] T6 (see git log) — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
 - [x] T7 (see git log) — First meeting: three choices, temperament choreography, ask/result split
 - [x] T8 (see git log) — Toy play: ball roll and chase, tug with the bone
-- [ ] T9 — Rest: walk to the bed, turn, lie down
+- [x] T9 (see git log) — Rest: walk to the bed, turn, lie down
 - [ ] T10 — Preparation guidance (unordered checklist)
 - [ ] T11 — Outdoor social readability: audit first, then narrow narration/timing changes
 - [ ] T12 — End-to-end through the real keyboard path, captures and evidence
@@ -219,6 +219,10 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   `energy +15, stress -5` and `home.rest.result = rested` written once at the commit; text "turns around, lies down and falls asleep" (no "circles three times", "snores", "kicks the blanket"); pose cleared
   and lease released on every end path (the T4 cancel matrix re-run for this sequence); a repeat shows `rested` with no run.
 - **Tests/evidence:** the file, contact sheet.
+- **Outcome:** sequence `rest` (ask `house.bed`, result `house.bed_rested`). The only free cell beside the bed is the one the player must stand on to use it, so the sequence begins with a new walk target
+  `make_room` (the player steps back, or aside when the puppy stands behind it; never blocks) and the puppy takes that cell. Order: make room, walk, face the bed, turn through the four facings, sit, lie down
+  with the `z` sleepy mark, stand, the player returns when the cell is free. Evidence `t9-rest-contact.png`, `t9-rest-bed-contact.png` (attempt 1). A repeat shows `rested` (no run); the once-only second E is
+  not possible while the puppy stands on the bed side, so the test reads the ask dialogue directly.
 
 ### T10 — Preparation guidance (unordered checklist)
 - **Depends on:** T4. **Files:** `scripts/menus/home_guide.gd`, `scripts/menus/opening_flow.gd` (install), `tests/opening/test_home_guidance.gd`.
