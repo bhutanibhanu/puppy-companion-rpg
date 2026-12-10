@@ -153,6 +153,27 @@
 ## is_waiting_to_retry(), get_wait_left(), get_routine(), is_on_cooldown(),
 ## get_cooldown_left(), is_greeting_armed(), get_notice_bubble(), static face_toward(from, to).
 ##
+## Greeting authorization (npc-m5 T1, D-191; additive, nothing above changes without it). tick() accepts one more
+## optional ctx key, "greeting_authorizer": a Callable() -> int returning an NpcRoutine.Greet value. It is called at most
+## once per tick, at the one instant the routine would otherwise enter NOTICING (armed, off cooldown, player near, not
+## moving, not interacting, in a routine state), and nowhere else:
+##   Greet.GRANT    enter NOTICING exactly as before (the cooldown starts, the face and the bubble are emitted).
+##   Greet.HOLD     nothing is consumed: no state change, no cooldown, still armed, the NPC keeps walking and asks again
+##                  on its next tick.
+##   Greet.FORFEIT  this approach's greeting is discarded: disarmed, no cooldown, no bubble. The usual re-arm rule applies
+##                  (the cooldown is 0, so it re-arms on the first tick on which the player is not near).
+## No "greeting_authorizer" key: every tick behaves exactly as before (the greeting is granted). A key that is present but
+## is not a valid Callable, or whose result is not a Greet value, is a HOLD, never a silent grant (a gate-backed request that
+## cannot be answered must not greet).
+## wants_greeting(cell, player) -> bool: true exactly when the routine would ask now: armed, off cooldown, near, and in
+## IDLE / MOVING_TO_WAYPOINT / AMBIENT_ACTIVITY (ignores ctx.moving: the caller adds that).
+## is_player_near(cell, player) -> bool: the notice-radius test the routine itself uses.
+## end_notice() -> void: NOTICING -> RETURNING_TO_ROUTINE (the cooldown that started at the bubble keeps running); any
+## other state: nothing. Used to hush a greeting when a conversation starts elsewhere.
+## revoke_greeting() -> bool: undoes the NOTICING that THIS tick's GRANT began (state, arming and cooldown restored as they
+## were before it), true when it did. Only valid between that tick and the next one; later it does nothing and returns false.
+## The actor calls it when a conversation began before the bubble could be shown (a re-entrant signal callback).
+##
 ## set_notice_bubble(text) -> void (art-pass-1 follow-up, additive): replaces the notice bubble text for
 ## the running routine; "" keeps NOTICING (she still turns to the player) but shows no bubble. Nothing
 ## else changes: the cooldown, the arming and the states are as before. The encounter lane uses it so
@@ -168,8 +189,12 @@ const NpcDB := preload("res://scripts/npc/npc_db.gd")
 enum State { IDLE, MOVING_TO_WAYPOINT, AMBIENT_ACTIVITY, NOTICING_PLAYER, INTERACTING, RETURNING_TO_ROUTINE }
 ## The routine's own progress (see the header).
 enum Phase { START, WALK, DWELL, STUCK }
+## The answer to a greeting request (the ctx "greeting_authorizer", see the header).
+enum Greet { GRANT, HOLD, FORFEIT }
 
 const NO_CELL: Vector2i = WorldGrid.NO_CELL
+## ctx key of the greeting authorizer (a Callable() -> Greet).
+const KEY_AUTHORIZER: String = "greeting_authorizer"
 ## Float slack for timer comparisons, so e.g. 1.0 - 10 * 0.1 counts as expired.
 const EPSILON: float = 0.000001
 const ACTIVITY_IDLE: String = "idle"
@@ -219,6 +244,10 @@ var _armed: bool = true
 var _cooldown_left: float = 0.0
 var _notice_elapsed: float = 0.0
 var _resume_left: float = 0.0
+# Undo record of the NOTICING this tick began (revoke_greeting): armed, cooldown_left, valid.
+var _undo_armed: bool = false
+var _undo_cooldown: float = 0.0
+var _undo_valid: bool = false
 
 
 ## Configures the routine (see the header). Returns false, changing nothing, when invalid.
@@ -268,6 +297,7 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 	if _waypoints.is_empty():
 		return out
 	dt = maxf(dt, 0.0)
+	_undo_valid = false
 	var cell: Vector2i = _ctx_vec(ctx, "cell", NO_CELL)
 	var player: Vector2i = _ctx_vec(ctx, "player_cell", NO_CELL)
 	var moving: bool = ctx.get("moving", false) == true
@@ -302,7 +332,14 @@ func tick(dt: float, ctx: Dictionary) -> Array[Dictionary]:
 			_tick_returning(dt, cell, moving, out)
 		_:
 			if not moving and _can_notice(cell, player):
-				_enter_noticing(cell, player, facing, out)
+				match _authorize(ctx):
+					Greet.GRANT:
+						_enter_noticing(cell, player, facing, out)
+					Greet.FORFEIT:
+						_armed = false  # this approach is spent: no cooldown, it re-arms once the player is away
+						_tick_routine(dt, cell, moving, out)
+					_:
+						_tick_routine(dt, cell, moving, out)  # HOLD: nothing is consumed
 			else:
 				_tick_routine(dt, cell, moving, out)
 	return out
@@ -443,6 +480,35 @@ func set_notice_bubble(text: String) -> void:
 	_notice_bubble = text
 
 
+## True exactly when the routine would ask for a greeting now (see the header).
+func wants_greeting(cell: Vector2i, player: Vector2i) -> bool:
+	if _waypoints.is_empty() or not _can_notice(cell, player):
+		return false
+	return _state == State.IDLE or _state == State.MOVING_TO_WAYPOINT or _state == State.AMBIENT_ACTIVITY
+
+
+func is_player_near(cell: Vector2i, player: Vector2i) -> bool:
+	return _is_near(cell, player)
+
+
+## NOTICING -> RETURNING_TO_ROUTINE; anything else does nothing (see the header).
+func end_notice() -> void:
+	if _state == State.NOTICING_PLAYER:
+		_start_returning()
+
+
+## Undoes the NOTICING this tick's GRANT began (see the header).
+func revoke_greeting() -> bool:
+	if not _undo_valid or _state != State.NOTICING_PLAYER:
+		return false
+	_undo_valid = false
+	_armed = _undo_armed
+	_cooldown_left = _undo_cooldown
+	_notice_elapsed = 0.0
+	_set_phase(_phase)  # back to the routine state that goes with the phase
+	return true
+
+
 # --- Player-aware handlers (T4) ----------------------------------------------------------------
 
 func _can_notice(cell: Vector2i, player: Vector2i) -> bool:
@@ -456,6 +522,9 @@ func _is_near(cell: Vector2i, player: Vector2i) -> bool:
 
 
 func _enter_noticing(cell: Vector2i, player: Vector2i, facing: Vector2i, out: Array[Dictionary]) -> void:
+	_undo_armed = _armed
+	_undo_cooldown = _cooldown_left
+	_undo_valid = true
 	_state = State.NOTICING_PLAYER
 	start_cooldown()  # the cooldown starts at the greeting bubble (and disarms the greeting)
 	_notice_elapsed = 0.0
@@ -670,6 +739,20 @@ func _set_phase(p: Phase) -> void:
 
 
 # --- Helpers -----------------------------------------------------------------------------------
+
+## The greeting verdict for this tick (see the header): GRANT without an authorizer key, else the callable's answer;
+## an invalid callable or answer is a HOLD.
+func _authorize(ctx: Dictionary) -> Greet:
+	if not ctx.has(KEY_AUTHORIZER):
+		return Greet.GRANT
+	var authorizer: Variant = ctx[KEY_AUTHORIZER]
+	if not authorizer is Callable or not (authorizer as Callable).is_valid():
+		return Greet.HOLD
+	var answer: Variant = (authorizer as Callable).call()
+	if answer is int and answer in [Greet.GRANT, Greet.HOLD, Greet.FORFEIT]:
+		return answer as Greet
+	return Greet.HOLD
+
 
 func _retry_s() -> float:
 	return maxf(float(_routine["blocked_retry_s"]), 0.0)

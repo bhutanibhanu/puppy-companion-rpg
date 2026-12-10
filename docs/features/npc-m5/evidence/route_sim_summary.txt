@@ -1,0 +1,4 @@
+[route_sim] SIMULATION, one shared clock, fixed dt 0.05 s, 600 simulated seconds, player parked away
+[route_sim] emma: longest stay 4.4 s (bound 6.0), moving (a step in progress) 71 % of ticks, 8 stops all reached
+[route_sim] wilson: longest stay 3.4 s (bound 5.0), moving (a step in progress) 48 % of ticks, 10 stops all reached
+[route_sim] closest the pair ever ended a tick: 3 cells (Manhattan)

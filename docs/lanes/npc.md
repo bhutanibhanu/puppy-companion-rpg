@@ -476,3 +476,99 @@ is "you politely said no" (a good outcome); "try next time" can offer the unchos
 - OQ-D100: a porch waypoint for the "sit on the porch" step (world lane, later). OQ-G60: the comfort numbers and the short-lived temperament
   emote (the puppy lane's recognition heart replaces it after a moment). OQ-G61: asking for and remembering the puppy's name.
 - The four npc-m1 cleanup items (npc-m2 backlog) stay open.
+
+## npc-m5: routes and the conversation gate (published at plan time, amended after plan review R9a, built 2026-12-08; for home-actions / L4)
+
+Plan alignment: mvp-plan @ 88919da · serves AC-8, AC-10, AC-11 · polish pass lane 2 (spec 11). Design: `docs/features/npc-m5/design.md` (§3.2 is
+the full algorithm). Decision ids D-190..D-193 (`planned` until the PR merges), A-125..A-129; questions OQ-D125, OQ-G62. **Status: built on `feat/npc-m5`, PR pending.** The names below are
+the shipped ones; a change after merge is a contract change (lanes.md §6). No new core API.
+
+**What it is.** `NpcConversationGate` (`scripts/npc/npc_conversation_gate.gd`, RefCounted, no autoload, no RNG), one per `NpcDirector`; reach
+it with `Main.get_npc_director().get_conversation_gate()` (null before `_ready`). It decides one thing: **may this NPC's ambient greeting
+bubble begin right now?** The answer is a synchronous **claim** made at the instant the greeting would be emitted; there are no cached
+permits, so a conversation that starts after the gate was last ticked is still honored.
+
+**Read-only queries (use these from other lanes):** `is_conversation_active() -> bool` (live), `get_phase() -> int` (`OPEN`, `BLOCKED`,
+`GRACE`, `SPACING`; live), `get_holds() -> PackedStringArray`.
+
+**What counts as a conversation** (all live, from existing core queries):
+1. `is_dialogue_open()` **and** `is_choice_open()` on the UI facade the director holds (its `ui`, else the `UI` autoload).
+2. An input-lock reason in `{"dialogue", "choice", "encounter"}` (`GameState.get_input_lock_reasons()`). `scene_transition`, `returning` and
+   pause are NOT conversations.
+3. A live NPC with `Interactable.is_busy()` or `NpcActor.is_controlled()` (the whole Emma encounter).
+4. An external hold: `hold(owner: String)` / `release(owner: String)`, a SET of owners (D-018 style: a double hold is one, one release frees it,
+   releasing an unheld owner warns and changes nothing). **L4 use:** `hold("home_actions")` for the duration of an outdoor choreography that is
+   not a dialogue (a social approach, an outdoor leash sequence) so no NPC greeting starts mid-sequence, and `release` in the same place that
+   pops the input lock. A hold takes effect immediately (it also hushes visible NPC greeting bubbles). `reset()` (the director calls it on
+   every scene change) clears all holds, so a cancelled, interrupted or scene-changed sequence cannot leave the gate stuck.
+
+**Behavior L4 can rely on:** while active, no NPC greeting bubble begins (checked at the emission instant, whatever order actors tick in), a
+held greeting is NOT consumed (no cooldown, still armed), and an NPC bubble already showing on a non-speaker is removed (only that bubble: the
+actor removes the instance it created, so a newer unrelated bubble on the same actor is never deleted). After a conversation: a 1.5 s grace
+window (provisional, A-125), then at most ONE greeting, by the nearest eligible NPC, judged on a snapshot taken at that instant; every other NPC
+that is near the player at that moment forfeits it for that approach (no cooldown consumed) and greets again only after the player leaves its
+radius and returns, so there is no stale backlog; for 3 s after any greeting (provisional) no other NPC starts one. NPCs keep walking
+throughout (no freeze). Never gated: the speaker's own dialogue and bubbles, the E cue, puppy/Cooper reaction bubbles (they do not go through
+the NPC routine), the encounter's lines.
+
+**Additive changes to existing npc contracts:** `NpcRoutine.tick` accepts the optional ctx key `greeting_authorizer` (a `Callable() -> int` of
+`NpcRoutine.Greet.GRANT/HOLD/FORFEIT`, called once at the instant NOTICING would begin; no key = today's behavior); new `wants_greeting`,
+`is_player_near`, `end_notice`. `NpcActor.gate` (null = old behavior), `greeting_snapshot()`, `hush()`. `NpcDirector.get_conversation_gate()`.
+With none of these used, every behavior is exactly as in npc-m4.
+
+### npc-m5: listed cross-lane changes (the only edits outside the npc lane's own paths; each one is named in the approved plan or was authorized)
+
+- `data/maps/neighborhood.json` (world lane's file): four additive waypoint markers, four legend entries (`Y`, `N`, `L`, `e`) and four row characters,
+  each on its old tile; nothing else in the map changed: `front_yard` (10,7) grass, `north_sidewalk` (22,9) sidewalk, `flower_beds` (27,8) grass,
+  `sidewalk_east` (25,12) sidewalk. `docs/lanes/world.md` (waypoint table, 8 -> 12 names) and `tests/world/test_waypoints.gd` (the name list and the
+  count wording 8 -> 12, plus one test that pins the four new cells and tiles) follow.
+- Two count literals in world-lane tests, authorized by the coordinator (R9a: assertions change only for the named intentional route/count contracts):
+  - `tests/world/test_walk_map.gd:147`, `assert_eq(waypoints.size(), 8, "the 8 waypoints are still there")` -> `assert_eq(waypoints.size(), 12, "the 12 waypoints are still there")`.
+    Why: npc-m5 adds four waypoint markers (D-190). The checks around it (props off and not beside any door, spawn or waypoint) loop over all waypoints and are unchanged.
+  - `tests/world/test_walk_route.gd:160`, `assert_eq(cells.size(), 5, "Emma's route has five stops")` -> `assert_eq(cells.size(), 8, "Emma's route has eight stops")`.
+    Why: Emma's route now has eight stops (D-190). The per-leg same-length check around it loops over all her legs and is unchanged.
+- npc-lane tests that pinned the old routes: `tests/npc/test_npc_db.gd` (Emma's route: 5 -> 8 stops, markers and cells), `tests/npc/test_mrs_wilson_def.gd` and
+  `tests/npc/test_mrs_wilson_integration.gd` (her route: 2 -> 4 stops and the stop cells).
+- `tests/encounter/test_post_encounter_notice.gd::_run` (encounter lane's test): also ticks the director's gate by the same dt as Emma's compressed manual clock
+  (test harness only; without it the gate's real-time grace window outlasts the compressed run).
+
+### npc-m5: route tuning found by the T5 meeting scenarios (measured, thresholds not lowered)
+
+- First route (each of porch_plants 6 s, front_yard 6 s, north_sidewalk 3 s, flower_beds 4 s, once per lap, ~31 s): the scripted house-to-park walk (modelled
+  down the front path, east on the north sidewalk, across the west crosswalk, 12 steps, 0.15 s each) found her within reach (<= 5 steps to a cell beside her) in
+  3 of 4 outbound timings but only 1 of 4 return timings (the plan requires >= 3 of 4 each), because ~46 % of every lap was the east walk beyond x = 16.
+- Fix (data only, no new marker, the four markers unchanged): her route now potters porch_plants <-> front_yard four times (3 s dwells, the same four cells) before the east
+  walk (north_sidewalk 2 s, flower_beds 3 s). Result: outbound 3 of 4, return 4 of 4, revisit 10 of 10 windows; she moves 48 % of the time (> 35 %), longest stay 3.4 s.
+  The route has 10 entries on 4 distinct cells. Labelled: this is her unperturbed timeline from a simulation; real play adds notices and talks. OQ-G62: the owner's feel check
+  (is the porch/front-yard pottering too repetitive?). Her stop order is data, one line to change.
+
+### npc-m5: what shipped
+
+- **Gate.** `NpcConversationGate` (T2), the routine's authorizer (`Greet` GRANT/HOLD/FORFEIT, `wants_greeting`, `is_player_near`, `end_notice`, `revoke_greeting`; T1), the actor
+  wiring (`claim`, live `confirm` right before `UI.bubble`, `revoke` when a re-entrant callback opened a conversation, `greeting_snapshot`, identity-owned `hush`) and the director wiring
+  (ticks the gate, refreshes it on `Events.dialogue_started` and conversation locks, resets it on scene change, on `returned_to_title` and when freed; T3). Tests: 13 routine, 33 gate unit,
+  12 actor wiring, 19 real-Main integration, 1 real return-to-title plus second New Game (`tests/day/test_gate_session_reset.gd`).
+- **Semantics found while testing.** A player who walks up to an armed NPC *during* a conversation is not marked spent: once the conversation and the 1.5 s grace window are over, the
+  nearest armed NPC greets once (and the others near the player forfeit that approach); a player who left in the meantime gets nothing late. During the 3 s after a greeting every other
+  near NPC is marked spent. An approach that began while the NPC was moving or ineligible at a grant never produces a late bubble. The pause menu is not a conversation (A-129).
+- **QA round 1 fixes (re-entrancy inside the greeting tick).** Both reviewers found that a conversation (dialogue, `hold`) started by a `facing_changed` listener *between* the claim and the bubble
+  left the NPC's cooldown consumed (`hush` ended the notice, so `revoke_greeting` no longer applied) and, if it started and ended there, showed the bubble inside the grace window
+  (`confirm` ignored it). Fixed: `NpcActor._greeting_pending` makes `hush` undo the grant (routine and gate) instead of ending a notice that never showed, and `NpcConversationGate.confirm` also
+  refuses while a grace window runs. Three real-Main tests and one gate unit test pin it. Known and accepted: on a revoked greeting the NPC has already turned toward the player.
+- **Routes (D-190).** Four additive markers (`front_yard`, `north_sidewalk`, `flower_beds`, `sidewalk_east`) and two new routes, split north (Mrs. Wilson, rows <= 9) and south (Emma, rows >= 12);
+  no road crossing; closest stops 6 cells apart. Emma: bench, loop 2, 3, 4, 1 clockwise, entrance, `sidewalk_park`, `sidewalk_east`, back (8 stops). Mrs. Wilson: porch and front yard four
+  times (3 s dwells), then north sidewalk (2 s) and flower beds (3 s), back (10 entries on 4 cells; tuned from the T5 meeting scenarios, see above). Measured (simulation, 600 s): Emma
+  moves 71 % of the time, Mrs. Wilson 48 %, longest stay 4.4 s and 3.4 s, no teleport, polite blocked/retry/replan with a second actor on her stop. Live log (433 s, real game): the same
+  halves, closest 4 cells. Meeting scenarios: outbound 3 of 4, return 4 of 4, every 60 s window revisited (probes, never lowered).
+- **Encounter coexistence (D-193).** `EncounterController._find_stage` adds the cells of every other live NPC actor of the world (not Emma, not Cooper) to `avoid`. Stage.find has a stage for all
+  8 Emma stops over 79 plausible approaches (no stop had to move), the three new stops stage through the real controller, a real bystander stepping onto the path mid-walk is never
+  pushed (retry, the existing one re-plan, or the existing no-room menu), and the gate stays BLOCKED for the whole encounter.
+- **Evidence.** `docs/features/npc-m5/evidence/` (scripted capture and log, labelled as such; no human playthrough).
+- **For other lanes.** `NpcDirector.get_conversation_gate()`; L4 uses `hold("home_actions")` / `release("home_actions")` around outdoor choreography. Nothing else changed in a shared contract.
+- **Open.** OQ-G62: the owner's feel check (is the porch/front-yard pottering too repetitive; are 1.5 s grace and 3 s spacing right: A-125). OQ-D125: may NPCs cross the road?
+- **Not done.** No static-analysis pass (the Semgrep MCP server failed to connect in this session).
+
+### npc-m5: the listed cross-lane edits, addition for T6
+
+- `scripts/encounter/encounter_controller.gd` (encounter lane): `_find_stage` plus the private `_other_npc_cells` and one header sentence. `docs/workflow/export-check.sh` (`GROUPS_LIST` group 3)
+  and the CLAUDE.md Commands row: `tests/encounter/test_staging_other_npc.gd` added to group 3, the two lists kept equal.

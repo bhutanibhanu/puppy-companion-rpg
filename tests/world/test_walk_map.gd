@@ -144,7 +144,7 @@ func test_each_prop_is_off_and_not_beside_a_door_spawn_or_waypoint() -> void:
 	var keep_off: Dictionary = _door_cells(map)
 	keep_off.merge(_prefixed_cells(map, "spawn:"))
 	var waypoints: Dictionary = _prefixed_cells(map, "waypoint:")
-	assert_eq(waypoints.size(), 8, "the 8 waypoints are still there")
+	assert_eq(waypoints.size(), 12, "the 12 waypoints are still there")
 	assert_true(keep_off.size() >= 2, "a door and a spawn to keep off: %s" % [keep_off])
 	var props: Dictionary = _props()
 	for name: String in props:

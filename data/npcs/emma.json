@@ -1,5 +1,5 @@
 {
-	"_note": "NPC data (npc-m1, design §1). npc-m3 (S6) gives her a permanent companion, Cooper (the same body as the encounter data's dog, a test pins it), and a short repeat_notice_bubble shown once the encounter is completed (D-074 keeps the invitation bubble silent). Her `lines` are the placeholder fallback only: her real lines are data/npcs/dialogue/emma.json (dialogue id npc.emma). Waypoints are world-m1's waypoint:* markers (D-035, docs/lanes/world.md); the graybox cell fallbacks were dropped when world-m1 merged (A-015). Routine numbers are provisional tuning (A-016). step_time_s 0.30 is a provisional walking pace (owner decision 7), judged in play (A-021). Routes restart from the first free waypoint on each scene entry (A-017).",
+	"_note": "NPC data (npc-m1, design §1). npc-m3 (S6) gives her a permanent companion, Cooper (the same body as the encounter data's dog, a test pins it), and a short repeat_notice_bubble shown once the encounter is completed (D-074 keeps the invitation bubble silent). Her `lines` are the placeholder fallback only: her real lines are data/npcs/dialogue/emma.json (dialogue id npc.emma). Waypoints are world-m1's waypoint:* markers (D-035, docs/lanes/world.md); the graybox cell fallbacks were dropped when world-m1 merged (A-015). Routine numbers are provisional tuning (A-016). step_time_s 0.30 is a provisional walking pace (owner decision 7), judged in play (A-021). Routes restart from the first free waypoint on each scene entry (A-017). npc-m5 (D-190): Emma owns the SOUTH side, the park loop clockwise from the bench (path_loop_2, 3, 4, 1) then out the gate to the south sidewalk and east along it to sidewalk_east and back, always moving; Mrs. Wilson keeps the north side.",
 	"id": "emma",
 	"name": "Emma",
 	"scene": "neighborhood",
@@ -12,10 +12,13 @@
 	"step_time_s": 0.30,
 	"route": [
 		{"marker": "waypoint:park_bench", "wait_s": 4.0, "activity": "sit", "face": "down"},
-		{"marker": "waypoint:path_loop_1"},
+		{"marker": "waypoint:path_loop_2"},
+		{"marker": "waypoint:path_loop_3"},
 		{"marker": "waypoint:path_loop_4"},
+		{"marker": "waypoint:path_loop_1"},
 		{"marker": "waypoint:park_entrance", "wait_s": 1.5, "activity": "look_around"},
-		{"marker": "waypoint:sidewalk_park", "wait_s": 3.0, "activity": "stand", "face": "down"}
+		{"marker": "waypoint:sidewalk_park", "wait_s": 3.0, "activity": "stand", "face": "down"},
+		{"marker": "waypoint:sidewalk_east", "wait_s": 3.0, "activity": "look_around"}
 	],
 	"routine": {"notice_radius": 2, "notice_max_s": 6.0, "cooldown_s": 8.0, "resume_delay_s": 0.5,
 				"blocked_retry_s": 0.5, "blocked_retries": 2, "blocked_replans": 2}
