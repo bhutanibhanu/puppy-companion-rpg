@@ -5,7 +5,7 @@ claude-sonnet-5-5 (effort high) · awaiting the R-plan answer on the amended pla
 committed once verified._
 
 ## Task list
-- [ ] T0 — Baseline: group timings on this branch, split decision recorded
+- [x] T0 (see git log) — Baseline: group timings on this branch, split decision recorded
 - [ ] T1 — `HomeSequence` runner and `HomeSequences` data loader (pure logic)
 - [ ] T2 — Puppy seams: hold lease and generation, action pose, hop, bob, leash-line preview
 - [ ] T3 — Prop states: bowl full, hook empty, ball and bone sprites (existing PNGs), outcome-based restore
