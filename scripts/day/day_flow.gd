@@ -32,6 +32,9 @@
 ##                      card). The signal `end_card_requested(title, lines)` is emitted right after it as well. When it
 ##                      returns a valid Node (Main's returns its EndCard) DayFlow keeps it, so `reset()` and a tree exit
 ##                      can take the card down (T17); a Callable that returns nothing is fine, nothing is kept.
+##                      reflection-m2: right after show_card returns a card that has `set_pages` (the same frame), DayFlow
+##                      gives it the pages (ReflectionRules.build_pages); a card without it, or a refusal, leaves the
+##                      four-line summary on screen. `end_card_pages_requested(title, pages)` follows `end_card_requested`.
 ##   playtime_log_path (T10)  where the one playtime line is appended (PlaytimeClock.append_to), "user://playtime.log".
 ##                      A write failure is reported by the clock (push_error) and never breaks the sequence.
 ##   finish_sequence_enabled (T10)  false = "Yes" only emits finish_confirmed (the T9 prompt tests). Default true.
@@ -149,6 +152,9 @@ signal finish_prompted
 signal finish_confirmed
 ## Emitted with the card's title and the four lines when the sequence hands them to the card (after `show_card`).
 signal end_card_requested(title: String, lines: Array[String])
+## Emitted right after `end_card_requested` with the same title and the card's PAGES ([{id, title, lines}], reflection-m2): the
+## consequence-based ending read from the recorded events. The four-line `end_card_requested` stays the bounded legacy summary.
+signal end_card_pages_requested(title: String, pages: Array[Dictionary])
 ## Emitted once, at the very end of the confirmed sequence (the `day_finish` lock is already popped).
 signal walk_finished
 ## Internal: one tick of `_process` while the sequence runs (the tick-driven wait).
@@ -464,12 +470,17 @@ func _run_finish() -> void:
 	if not _is_current(serial):
 		return
 	var lines: Array[String] = ReflectionRules.build(sources, _data() as DayData)
+	var pages: Array[Dictionary] = ReflectionRules.build_pages(sources, _data() as DayData)
 	_record_playtime(s, sources)
 	var title: String = ReflectionRules.expand(str(_data().get_card().get("title", "")), sources, _data() as DayData)
 	if show_card.is_valid():
 		var made: Variant = show_card.call(title, lines)
 		_card = made if made is Node and is_instance_valid(made) else null
+		if _card != null and _card.has_method("set_pages"):
+			_card.call("set_pages", pages)  # false leaves the summary lines readable
 	end_card_requested.emit(title, lines)
+	if _is_current(serial):
+		end_card_pages_requested.emit(title, pages)
 	if not _is_current(serial):
 		return  # a handler reset the flow: the abort already popped the lock
 	_release_finish_lock()  # the card holds its own lock now

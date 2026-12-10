@@ -341,7 +341,15 @@ func _cycle(label: String, a: Dictionary, a_encounter: bool, b: Dictionary, b_no
 
 	# --- "Back to the menu" with real keys.
 	assert_true(d.card_open() and d.card().get_beat() == 1, label + " game 1: beat 1 of the card is up")
-	await d.env.press_real(KEY_ENTER)  # Continue
+	# reflection-m2: the card is paged now. Real Enter presses walk the pages (the first press of a page completes its reveal,
+	# the next advances; tick() stands in for the time between key presses), then the Thanks entries wait out their guard.
+	var presses: int = 0
+	while d.card().get_beat() == 1 and presses < 20:
+		presses += 1
+		d.card().tick(0.5)
+		await d.env.press_real(KEY_ENTER)  # Continue
+	assert_true(presses >= 2, label + " game 1: more than one page was walked (%d presses)" % presses)
+	d.card().tick(0.5)
 	assert_eq(d.card().get_beat(), 2, label + " game 1: beat 2")
 	assert_eq(d.card().get_list().get_current_id(), "back", label + " game 1: the cursor is on Back to the menu")
 	await d.env.press_real(KEY_ENTER)  # Back to the menu

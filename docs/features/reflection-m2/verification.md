@@ -70,6 +70,15 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - **Open questions for the human wording review** (in `card-samples.md`): (1) "You filled its bowl." / "You let it nap." read "its" with no name when "said hello to Biscuit" is not recorded (F12, F15); (2) an outing that ends overwhelmed still shows "Another time, you could say hello to Mrs. Wilson." between the comparison and the homecoming (F3); (3) `Biscuit knows Emma and Cooper a little now` after only watching (F5, F13) is the game's own recorded familiarity, not an inference.
 - `tests/day/test_end_card_layout.gd` (4 tests): the longest rule of every line id, expanded with the worst names (twelve wide characters, every home item, all discoveries but the one with the longest hint), shown through the existing EndCard in the production font with a dots line. Measured panel heights in the 270-pixel layer (margin 8): Before the walk 136, Emma 203, Along the way 222, Looking back 155 (pixels); no label cut off or clipped; the tallest page (Along the way) leaves 48 pixels of the layer free. T8 re-runs the same pages through the paged card.
 
+## Paged EndCard and DayFlow hand-off evidence (T8)
+
+- `scripts/day/end_card.gd` gains `set_pages(pages, options)`, `page_changed(index, count)`, `thanks_ready`, `tick(delta)`, `get_page`, `get_page_count`, `is_paged`, `is_revealing`, `get_dots_label`, `is_thanks_ready`, static `reveal_schedule` / `reveal_total`. Purely additive: an unpaged card (`show_card` only) behaves exactly as before, with no guard and no reveal. `set_pages` validates (at most four pages, at most four lines each) and refuses a bad list without half-applying.
+- Reveal: line n starts at n x 0.40 s and fades in over 0.20 s; the first activation of a page completes the reveal, the next advances (no forced wait); 0.15 s activation debounce; Esc is inert on paged pages; on Thanks, Back/Quit is shown greyed for 0.40 s and `_on_chosen` ignores it until the guard is over, then `thanks_ready` fires (readiness is visible: the entries enable).
+- **Deviation from design section 4's wording:** the reveal and the Thanks guard run off the card's own per-frame clock (`_process` calling `tick`) instead of a tween or a timer. Reason: R9d2 condition 3 (no stale tween, no extra lock): there is nothing to leak across a card close, `_close_down` stops the clock, and tests drive time with `tick()` deterministically. The page title replaces the card title in the title label for paged cards.
+- DayFlow: `_run_finish` still passes the four-line summary to `show_card` / `end_card_requested` unchanged (condition 3), then, while `day_finish` is still held and in the same frame, calls `set_pages(pages)` on the returned card if it has one and emits `end_card_pages_requested(title, pages)` once (only if the run is still current). No new lock, no doubled signal.
+- Tests: `tests/day/test_end_card_pages.gd` (new, 25 tests: validation, schedule and fade, skip, debounce, Esc, Thanks guard and readiness, lifetime and locks, interaction counts); `tests/day/test_day_flow_finish.gd` +5 (hand-off order, refusal, a card with no `set_pages`, reset inside the signal, real card paged); `tests/day/test_end_card_layout.gd` +1 (every longest page with the dots line and on Thanks, production font: tallest page 222 px, 8 px margin held).
+- Group results: group 5 `tests/day/` 520 passed, 0 failed; group 1 1924 passed, 0 failed.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.
@@ -124,3 +133,11 @@ Same four input scenarios through the real `NpcMemory` and `NpcPetting` (Esc, de
 | test_outing_homecoming.gd | AC-9 card line is `Back home, <name> <verified home>.`; the neutral line stays "came home with you" |
 | test_day_flow_finish.gd | "Your puppy" capitalized at the start of the narration line |
 | test_end_card.gd | worst case is now the bounded legacy summary (four lines at `DayData.SUMMARY_MAX_CHARS`), same fit assertions in beat 1 and beat 2, production and default fonts |
+
+### Tests that pressed Continue once (T8 migration, adapted)
+
+| Test | Change |
+|---|---|
+| tests/core/test_return_to_title.gd (2 tests) | the new helper `_to_thanks` walks the pages (tick, Enter) to Thanks, then waits out the guard; same assertions after that |
+| tests/day/test_return_cycle.gd (3 cycles) | real Enter presses walk the pages until beat 2 (asserts more than one page was walked), then the guard; same Back and game-2 assertions |
+| tests/day/test_day_flow_finish.gd | 5 added for the hand-off; the earlier 42 unchanged |

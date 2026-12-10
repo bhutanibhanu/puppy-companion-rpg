@@ -182,6 +182,45 @@ func test_every_card_text_is_shown_without_a_digit() -> void:
 	assert_false(DOTS.contains("1"), "the dots marker is a marker, never digits")
 
 
+func test_the_paged_card_fits_every_longest_page_with_the_dots_and_on_thanks() -> void:
+	# T8: the same worst-case pages through the real paged card (set_pages): each page, its dots marker and the Thanks beat
+	# stay inside the layer with the margin, with no label cut off or clipped.
+	var data: DayData = DayData.load_default()
+	var longest: Dictionary = _longest_lines(data)
+	var sources: Dictionary = _worst_sources(data, true)
+	var pages: Array = []
+	for page: Dictionary in DayData.PAGES:
+		pages.append({"id": page["id"], "title": ReflectionRules.expand(data.get_page_title(page["id"]), sources, data), "lines": _page_lines(longest, page)})
+	var card: EndCard = EndCard.new()
+	_tree().root.add_child(card)
+	_extras.append(card)
+	assert_true(card.show("Title", ["a", "b", "c", "d"], {"state": FakeLocks.new(), "data": data}))
+	assert_true(card.set_pages(pages, {"reveal_step": 0.0}), "four worst-case pages are accepted")
+	var tallest: float = 0.0
+	for index: int in pages.size():
+		await _frames(3)
+		var panel: Control = card.get_panel()
+		var rect: Rect2 = panel.get_global_rect()
+		var what: String = "paged page %d (%s)" % [index, pages[index]["id"]]
+		assert_eq(card.get_page(), index, what)
+		assert_true(card.get_dots_label().visible, what + ": the dots are shown")
+		assert_true(rect.position.y >= MARGIN and rect.end.y <= LAYER_SIZE.y - MARGIN, "%s: inside the layer with a margin (%s)" % [what, rect])
+		assert_true(rect.encloses(card.get_dots_label().get_global_rect()), what + ": the dots are inside the panel")
+		assert_true(rect.encloses(card.get_list().get_global_rect()), what + ": the menu is inside the panel")
+		for label: Label in card.get_line_labels() + [card.get_title_label()]:
+			assert_eq(label.get_visible_line_count(), label.get_line_count(), what + ": no line is cut off")
+			assert_true(rect.encloses(label.get_global_rect()), what + ": a label is inside the panel")
+		tallest = maxf(tallest, rect.size.y)
+		card.tick(0.2)
+		card.get_list().chosen.emit("continue")
+	assert_eq(card.get_beat(), 2, "after the last page: Thanks")
+	await _frames(3)
+	var thanks: Rect2 = card.get_panel().get_global_rect()
+	assert_true(thanks.position.y >= MARGIN and thanks.end.y <= LAYER_SIZE.y - MARGIN, "Thanks fits too (%s)" % thanks)
+	print("LAYOUT paged: tallest page %s pixels" % tallest)
+	assert_true(tallest <= LAYER_SIZE.y - 2.0 * MARGIN, "the tallest paged page fits the 270-pixel layer with the margin")
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for node: Node in _extras:
