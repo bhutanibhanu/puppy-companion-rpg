@@ -42,6 +42,14 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - Wording change found while reading the real output: "You ended the meeting before {puppy} and {cooper} met" sat next to "{puppy} knows Emma and Cooper a little now" (the recorded familiarity after watching), which read as a contradiction. It is now "…before {puppy} and {cooper} said hello". CALM_OBSERVATION with walked away or ended early and NO familiarity record stays silent in `emma_result`.
 - Migration rows "moved to T4" (per-tag and per-outcome, combinations, recovery wording) are satisfied by this file.
 
+## Mrs. Wilson page and walk evidence (T5)
+
+- `tests/day/test_reflection_wilson_path.gd` (8 tests) is the PRODUCTION path: the real `NpcMemoryWiring` DB, `DialogueRunner` with `npc.mrs_wilson`, her petting rules and `NpcMemory`, then the real sources and rules. The avoided branch (all three temperaments, both questions, an uneasy puppy at stress 70 / confidence 20) reaches "That's quite all right. Some little ones like to take their time." and "I'll just wave from here.", so the clause "Mrs. Wilson was fine with that" stays. **If that test fails after L4 or any dialogue change, drop the clause** from `wilson_result` rules 3 and 4 (design §3.4). The path test is re-run at T10 and before merge.
+- The same file renders comfortable (both questions), polite decline (both stress states, no familiarity), Esc (a chat only, a "if you chat again" next line, no result), repeated talks (page unchanged) and never-met (silent) from the real records, and runs the linter over every production outcome.
+- `tests/day/test_reflection_walk.gd` (10 tests): silent without a find or the park; park alone; one, two and three finds named in the data's order with the first missing hint; every surprise (no hint); park with some and with all; an id the data does not know is not a discovery; only an exact Bool `true` flag counts; no digit; the line is on the "along" page.
+- The R6 cases (Esc, decline, avoided touch, comfortable petting) keep their inputs and expectations in `test_reflection_mrs_wilson.gd`; both dead Mrs. Wilson rules were removed in T2 and the linter's `dead_rules` keeps them out.
+- Migration rows "moved to T5" (Mrs. Wilson mentioned only when she exists) are satisfied by `test_she_is_silent_when_the_puppy_never_met_her` and the unvisited-Wilson phrase rows in T6.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.
