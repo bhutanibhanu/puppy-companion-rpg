@@ -107,20 +107,20 @@ func test_the_avoided_branch_renders_the_fine_with_that_clause_from_the_real_rec
 	_talk(f, [SLOW] as Array[String])
 	var lines: Dictionary = _lines(f, data)
 	assert_eq(_show(lines, "wilson_chose"), "You asked Mrs. Wilson to go slowly.")
-	assert_eq(_show(lines, "wilson_result"), "Biscuit held back from being petted, and Mrs. Wilson was fine with that. Biscuit knows her a little now.")
-	assert_eq(_show(lines, "wilson_next"), "Letting Biscuit sniff her hand first may make it easier, and waving hello is fine too.")
+	assert_eq(_show(lines, "wilson_result"), "Biscuit held back from being petted, and Mrs. Wilson was fine with that. Biscuit knows Mrs. Wilson a little now.")
+	assert_eq(_show(lines, "wilson_next"), "Letting Biscuit sniff Mrs. Wilson's hand first may make it easier, and waving hello is fine too.")
 	var g: Dictionary = _make("playful", 70.0, 20.0)
 	_talk(g, [SNIFF] as Array[String])
 	var sniff_lines: Dictionary = _lines(g, data)
 	assert_eq(_show(sniff_lines, "wilson_chose"), "You let Biscuit sniff Mrs. Wilson's hand first.")
-	assert_eq(_show(sniff_lines, "wilson_next"), "Going at Biscuit's own pace is fine, and waving hello is too.")
+	assert_eq(_show(sniff_lines, "wilson_next"), "Going at Biscuit's own pace with Mrs. Wilson is fine, and waving hello is too.")
 
 
 func test_the_comfortable_branch_through_the_real_dialogue() -> void:
 	var data: DayData = DayData.load_default()
 	var cases: Array = [
-		[SLOW, "You asked Mrs. Wilson to go slowly.", "Letting Biscuit sniff her hand first is another way to say hello."],
-		[SNIFF, "You let Biscuit sniff Mrs. Wilson's hand first.", "Asking her to go slowly is another way to say hello."],
+		[SLOW, "You asked Mrs. Wilson to go slowly.", "Letting Biscuit sniff Mrs. Wilson's hand first is another way to say hello."],
+		[SNIFF, "You let Biscuit sniff Mrs. Wilson's hand first.", "Asking Mrs. Wilson to go slowly is another way to say hello."],
 	]
 	for c: Array in cases:
 		var f: Dictionary = _make("curious", 0.0, 50.0)
@@ -138,10 +138,10 @@ func test_declining_is_respected_through_the_real_dialogue() -> void:
 		_talk(f, [NO] as Array[String])
 		var lines: Dictionary = _lines(f, data)
 		assert_eq(_show(lines, "wilson_chose"), "You told Mrs. Wilson that Biscuit wasn't ready for pets today.")
-		assert_eq(_show(lines, "wilson_result"), "That was a fair choice, and nothing was pushed.")
-		assert_eq(_show(lines, "wilson_next"), "Another time, you could let Biscuit sniff her hand first and go on only if it wants to.")
+		assert_eq(_show(lines, "wilson_result"), "Telling Mrs. Wilson not today was a fair choice, and nothing was pushed.")
+		assert_eq(_show(lines, "wilson_next"), "Another time, you could let Biscuit sniff Mrs. Wilson's hand first and go on only if it wants to.")
 		for text: String in lines.values():
-			assert_false(text.contains("familiar") or text.contains("knows her"), "a polite decline makes no familiarity claim: " + text)
+			assert_false(text.contains("familiar") or text.contains("knows Mrs. Wilson"), "a polite decline makes no familiarity claim: " + text)
 
 
 func test_esc_is_only_a_chat() -> void:
@@ -152,7 +152,7 @@ func test_esc_is_only_a_chat() -> void:
 	var lines: Dictionary = _lines(f, data)
 	assert_eq(_show(lines, "wilson_chose"), "You stopped to chat with Mrs. Wilson.")
 	assert_eq(_show(lines, "wilson_result"), NONE, "nothing was decided, so no result")
-	assert_eq(_show(lines, "wilson_next"), "If you chat again, you can answer her question about petting Biscuit.")
+	assert_eq(_show(lines, "wilson_next"), "If you chat again, you can answer Mrs. Wilson's question about petting Biscuit.")
 
 
 func test_a_repeat_talk_does_not_change_the_page() -> void:

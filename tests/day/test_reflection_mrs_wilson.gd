@@ -88,14 +88,14 @@ func test_a_polite_decline_makes_no_familiarity_claim() -> void:
 	assert_eq(out[1].get("familiarity", {}).get(ID, ""), "", "a decline leaves the puppy unfamiliar")
 	_assert_no_familiarity_claim(out[0], out[2], "decline")
 	assert_eq(out[0].get("wilson_chose"), "You told Mrs. Wilson that Pip wasn't ready for pets today.")
-	assert_eq(out[0].get("wilson_result"), "That was a fair choice, and nothing was pushed.")
+	assert_eq(out[0].get("wilson_result"), "Telling Mrs. Wilson not today was a fair choice, and nothing was pushed.")
 
 
 func test_an_avoided_touch_is_familiar_at_met() -> void:
 	var out: Array = _pages("approach_slowly", 90.0, 50.0)
 	assert_eq(out[1]["last_outcome"]["id"], "puppy_avoided_petting")
 	assert_eq(out[1]["familiarity"].get(ID), "met")
-	assert_eq(out[0].get("wilson_result"), "Pip held back from being petted, and Mrs. Wilson was fine with that. Pip knows her a little now.")
+	assert_eq(out[0].get("wilson_result"), "Pip held back from being petted, and Mrs. Wilson was fine with that. Pip knows Mrs. Wilson a little now.")
 	assert_false(str(out[0]["wilson_result"]).contains("enjoyed"), "an avoided touch is never an enjoyed one")
 
 

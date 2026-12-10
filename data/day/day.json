@@ -139,19 +139,19 @@
 			{"when": {"npc": {"mrs_wilson": {"met": false}}}, "text": "", "optional": true},
 			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_enjoyed_petting"], "familiarity": {"mrs_wilson": "met"}}}}, "text": "{puppy} enjoyed being petted, and Mrs. Wilson is a familiar face now."},
 			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_enjoyed_petting"]}}}, "text": "{puppy} enjoyed being petted."},
-			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_avoided_petting"], "familiarity": {"mrs_wilson": "met"}}}}, "text": "{puppy} held back from being petted, and Mrs. Wilson was fine with that. {puppy} knows her a little now."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_avoided_petting"], "familiarity": {"mrs_wilson": "met"}}}}, "text": "{puppy} held back from being petted, and Mrs. Wilson was fine with that. {puppy} knows Mrs. Wilson a little now."},
 			{"when": {"npc": {"mrs_wilson": {"tags_any": ["puppy_avoided_petting"]}}}, "text": "{puppy} held back from being petted, and Mrs. Wilson was fine with that."},
-			{"when": {"npc": {"mrs_wilson": {"tags_any": ["petting_declined_politely"]}}}, "text": "That was a fair choice, and nothing was pushed."},
+			{"when": {"npc": {"mrs_wilson": {"tags_any": ["petting_declined_politely"]}}}, "text": "Telling Mrs. Wilson not today was a fair choice, and nothing was pushed."},
 			{"when": {}, "text": "", "optional": true}
 		],
 		"wilson_next": [
 			{"when": {"npc": {"mrs_wilson": {"met": false}}}, "text": "", "optional": true},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_slowly"}}}, "text": "Letting {puppy} sniff her hand first is another way to say hello."},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_after_sniff"}}}, "text": "Asking her to go slowly is another way to say hello."},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["asked_to_go_slowly"]}}}, "text": "Letting {puppy} sniff her hand first may make it easier, and waving hello is fine too."},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["let_puppy_sniff_first"]}}}, "text": "Going at {puppy}'s own pace is fine, and waving hello is too."},
-			{"when": {"npc": {"mrs_wilson": {"outcome_id": "declined_politely"}}}, "text": "Another time, you could let {puppy} sniff her hand first and go on only if it wants to."},
-			{"when": {"npc": {"mrs_wilson": {"met": true}}}, "text": "If you chat again, you can answer her question about petting {puppy}."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_slowly"}}}, "text": "Letting {puppy} sniff Mrs. Wilson's hand first is another way to say hello."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "petted_after_sniff"}}}, "text": "Asking Mrs. Wilson to go slowly is another way to say hello."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["asked_to_go_slowly"]}}}, "text": "Letting {puppy} sniff Mrs. Wilson's hand first may make it easier, and waving hello is fine too."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "puppy_avoided_petting", "tags_any": ["let_puppy_sniff_first"]}}}, "text": "Going at {puppy}'s own pace with Mrs. Wilson is fine, and waving hello is too."},
+			{"when": {"npc": {"mrs_wilson": {"outcome_id": "declined_politely"}}}, "text": "Another time, you could let {puppy} sniff Mrs. Wilson's hand first and go on only if it wants to."},
+			{"when": {"npc": {"mrs_wilson": {"met": true}}}, "text": "If you chat again, you can answer Mrs. Wilson's question about petting {puppy}."},
 			{"when": {}, "text": "", "optional": true}
 		],
 		"walk": [
