@@ -1,0 +1,88 @@
+shake_measure frames /Users/ray/dev/puppy-companion-camera-fix-scratch/MT_sz0
+frame size 480x270  timestamps 79  timing: index / 120 fps (movie mode fixed fps); 79 PNG files
+ROI x=10 y=10 w=170 h=250 (source px)  range 3
+decoded_frames 79  duplicates 12  distinct 67  scale 1 (source px per game px)
+summary: events 0 (x 0, y 0)  pops 0  pan_events 0  net dx 0 dy 0 game px
+
+# pops: start_frame end_frame start_t end_t duration_ms distinct_frames decoded_frames peak_dx peak_dy (game px)
+# events: frame t ddx ddy dx dy (source px) | game px
+# frames: frame t dup dx dy margin_x margin_y (source px)
+frame 0 0.000000 - 0 0 - -
+frame 1 0.008333 dup 0 0 - -
+frame 2 0.016667 dup 0 0 - -
+frame 3 0.025000 dup 0 0 - -
+frame 4 0.033333 dup 0 0 - -
+frame 5 0.041667 dup 0 0 - -
+frame 6 0.050000 dup 0 0 - -
+frame 7 0.058333 - 0 0 2.14 4.01
+frame 8 0.066667 - 0 0 2.14 4.01
+frame 9 0.075000 - 0 0 2.13 3.98
+frame 10 0.083333 - 0 0 2.13 3.98
+frame 11 0.091667 - 0 0 2.13 3.98
+frame 12 0.100000 - 0 0 2.13 3.98
+frame 13 0.108333 - 0 0 2.13 3.98
+frame 14 0.116667 - 0 0 2.13 3.98
+frame 15 0.125000 - 0 0 2.13 3.98
+frame 16 0.133333 - 0 0 2.13 3.98
+frame 17 0.141667 - 0 0 2.13 3.98
+frame 18 0.150000 - 0 0 2.13 3.98
+frame 19 0.158333 - 0 0 2.13 3.98
+frame 20 0.166667 - 0 0 2.13 3.98
+frame 21 0.175000 - 0 0 2.13 3.98
+frame 22 0.183333 - 0 0 2.13 3.98
+frame 23 0.191667 - 0 0 2.13 3.98
+frame 24 0.200000 - 0 0 2.13 3.98
+frame 25 0.208333 - 0 0 2.13 3.98
+frame 26 0.216667 - 0 0 2.13 3.98
+frame 27 0.225000 - 0 0 2.13 3.98
+frame 28 0.233333 - 0 0 2.13 3.98
+frame 29 0.241667 - 0 0 2.12 3.98
+frame 30 0.250000 dup 0 0 - -
+frame 31 0.258333 - 0 0 2.12 3.98
+frame 32 0.266667 - 0 0 2.12 3.98
+frame 33 0.275000 - 0 0 2.12 3.98
+frame 34 0.283333 - 0 0 2.12 3.98
+frame 35 0.291667 - 0 0 2.12 3.98
+frame 36 0.300000 - 0 0 2.12 3.98
+frame 37 0.308333 - 0 0 2.12 3.98
+frame 38 0.316667 - 0 0 2.12 3.98
+frame 39 0.325000 - 0 0 2.14 4.00
+frame 40 0.333333 - 0 0 2.14 4.00
+frame 41 0.341667 - 0 0 2.14 4.00
+frame 42 0.350000 - 0 0 2.14 4.00
+frame 43 0.358333 - 0 0 2.14 4.00
+frame 44 0.366667 dup 0 0 - -
+frame 45 0.375000 - 0 0 2.14 4.00
+frame 46 0.383333 - 0 0 2.14 4.00
+frame 47 0.391667 - 0 0 2.14 4.00
+frame 48 0.400000 - 0 0 2.14 4.00
+frame 49 0.408333 - 0 0 2.13 3.98
+frame 50 0.416667 - 0 0 2.13 3.98
+frame 51 0.425000 - 0 0 2.13 3.98
+frame 52 0.433333 - 0 0 2.13 3.98
+frame 53 0.441667 - 0 0 2.13 3.98
+frame 54 0.450000 - 0 0 2.13 3.98
+frame 55 0.458333 - 0 0 2.13 3.98
+frame 56 0.466667 - 0 0 2.13 3.98
+frame 57 0.475000 - 0 0 2.13 3.98
+frame 58 0.483333 dup 0 0 - -
+frame 59 0.491667 - 0 0 2.12 3.98
+frame 60 0.500000 - 0 0 2.12 3.98
+frame 61 0.508333 - 0 0 2.12 3.98
+frame 62 0.516667 - 0 0 2.12 3.98
+frame 63 0.525000 dup 0 0 - -
+frame 64 0.533333 - 0 0 2.12 3.98
+frame 65 0.541667 - 0 0 2.12 3.98
+frame 66 0.550000 - 0 0 2.12 3.98
+frame 67 0.558333 - 0 0 2.12 3.98
+frame 68 0.566667 dup 0 0 - -
+frame 69 0.575000 - 0 0 2.13 3.98
+frame 70 0.583333 - 0 0 2.13 3.98
+frame 71 0.591667 - 0 0 2.13 3.98
+frame 72 0.600000 - 0 0 2.13 3.98
+frame 73 0.608333 - 0 0 2.13 3.98
+frame 74 0.616667 - 0 0 2.13 3.98
+frame 75 0.625000 - 0 0 2.13 3.98
+frame 76 0.633333 - 0 0 2.13 3.98
+frame 77 0.641667 dup 0 0 - -
+frame 78 0.650000 - 0 0 2.13 3.98
