@@ -13,3 +13,5 @@ Gate before QA: all 7 groups name-verified, boot smoke 0 ERROR (progress.md, T13
 2. `home_actions.gd` commit: the old game's result text stayed open on the dead path. Fixed: `_dismiss_result()` before the dead cleanup.
 
 **After the fixes:** groups 4, 5, 6 and 7 re-run name-verified (g4 55 s, g5 73 s, g6 51 s, g7 49 s; 3198 methods). The fixes touch only lane-owned `scripts/menus/` files and their tests (no `scripts/core/`, no lanes.md §4/§11 seam, no saved data), so per the QA rule they get targeted verification, not a whole-diff re-run.
+
+**Targeted re-verification (Codex, reading only `git diff 06fce4c..HEAD -- scripts tests`):** VERDICT: SHIP (blocker 1 fixed, no new crash, lock leak or wrong behavior). Fix rounds used: 1 of 2.
