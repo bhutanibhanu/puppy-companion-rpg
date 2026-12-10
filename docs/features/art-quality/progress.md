@@ -87,7 +87,7 @@ notes marked "R9c" below apply them. No cast-wide rollout before the sample answ
   `tests/fixtures/art/`), new `tests/art/test_sprite_standard.gd` (outline, contrast, walk frames differ, blink frame, feet line) for the
   sample sheets; groups 1–5 pass; boot smoke 0 ERROR.
 
-### T6. Puppy sample: Beagle to the standard (walk, idle) — [ ]
+### T6. Puppy sample: Beagle to the standard (walk, idle) — [x] (D-203; dogs.py; sample/dog_beagle_*)
 - **Do:** a committed generator (`tools/dogs.py`, from the art-completion body plan of the Beagle, copied and credited as project art) that
   redraws `beagle_tricolor` and `beagle_lemon` walk (6, diagonal leg pairs, 1 px bob, ear and tail follow-through) and idle (8, breath, tail
   beat, blink) in four facings, keeping the Beagle mask identity (long hanging ears, small square muzzle, upright white-tipped tail), the

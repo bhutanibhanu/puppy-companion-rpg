@@ -4,6 +4,10 @@
 ## and blinks (the up view does not), and the edge-contrast aid (at most 5% of outer-edge pixels under 1.5:1 and a
 ## median of at least 3:1 against each walkable surface, for every clothing colour). The contrast numbers are an
 ## engineering aid reviewed with the enlarged frames (R9c 1), not a taste verdict. Needs the import step (D-060).
+## The Beagle sample (D-203, both furs, 16x16 frames): 6 walk and 8 idle frames, side rows facing the way they walk, legs
+## that move in every facing, a 1 px bob on the two pass frames, an idle that breathes with the legs still and blinks
+## (not in the up view), and the same edge-contrast aid. The breed contract (masks, silhouettes, feet line) stays in
+## test_breed_sheets.gd.
 extends "res://tests/test_case.gd"
 
 const ImportCheck := preload("res://tests/art/import_check.gd")
@@ -103,20 +107,20 @@ static func _contrast(a: Color, b: Color) -> float:
 
 
 ## Outer-edge pixels of every frame of `img`: opaque, with a transparent 4-neighbour or the frame's edge.
-func _edge_colours(img: Image) -> Array[Color]:
+func _edge_colours(img: Image, fh: int = FH) -> Array[Color]:
 	var out: Array[Color] = []
-	for fy in img.get_height() / FH:
+	for fy in img.get_height() / fh:
 		for fx in img.get_width() / FW:
-			for y in FH:
+			for y in fh:
 				for x in FW:
-					var c: Color = img.get_pixel(fx * FW + x, fy * FH + y)
+					var c: Color = img.get_pixel(fx * FW + x, fy * fh + y)
 					if c.a <= 0.0:
 						continue
 					var edge: bool = false
 					for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
 						var nx: int = x + d.x
 						var ny: int = y + d.y
-						if nx < 0 or ny < 0 or nx >= FW or ny >= FH or img.get_pixel(fx * FW + nx, fy * FH + ny).a <= 0.0:
+						if nx < 0 or ny < 0 or nx >= FW or ny >= fh or img.get_pixel(fx * FW + nx, fy * fh + ny).a <= 0.0:
 							edge = true
 					if edge:
 						out.append(c)
@@ -260,3 +264,153 @@ func test_the_game_visual_uses_the_sample_sheets_and_idle_holds() -> void:
 	v.advance(0.12)
 	assert_eq(v.get_col(), 0, "the blink is short")
 	v.free()
+
+
+# ---------------------------------------------------------------- the Beagle sample (D-203)
+
+const BEAGLE_FURS: Array[String] = ["beagle_tricolor", "beagle_lemon"]
+const DOG_FRAMES: Dictionary = {"walk": 6, "idle": 8}
+const DS: int = 16
+
+
+func _dog_path(fur: String, pose: String) -> String:
+	return "res://assets/dogs/%s_%s.png" % [fur, pose]
+
+
+func _dog_imported() -> bool:
+	var paths: Array = []
+	for fur: String in BEAGLE_FURS:
+		for pose: String in DOG_FRAMES:
+			paths.append(_dog_path(fur, pose))
+	var missing: Array = ImportCheck.missing_imports(paths)
+	if not missing.is_empty():
+		assert_true(false, "art not imported (run the import step): %s" % [missing])
+	return missing.is_empty()
+
+
+func _dog(fur: String, pose: String) -> Image:
+	var key: String = "dog:" + fur + ":" + pose
+	if not _images.has(key):
+		var img: Image = (load(_dog_path(fur, pose)) as Texture2D).get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		_images[key] = img
+	return _images[key]
+
+
+func _dog_frame(img: Image, row: int, col: int) -> Image:
+	return img.get_region(Rect2i(col * DS, row * DS, DS, DS))
+
+
+## The first opaque row of `fr` within columns x0..x1-1 (the side rows measure the head half, away from the tail).
+func _top(fr: Image, x0: int = 0, x1: int = DS) -> int:
+	for y in DS:
+		for x in range(x0, x1):
+			if fr.get_pixel(x, y).a > 0.0:
+				return y
+	return -1
+
+
+func _rows_same(a: Image, b: Image, y0: int, y1: int) -> bool:
+	return _diff_count(a.get_region(Rect2i(0, y0, DS, y1 - y0)), b.get_region(Rect2i(0, y0, DS, y1 - y0))) == 0
+
+
+func test_the_beagle_has_6_walk_and_8_idle_frames_in_four_rows() -> void:
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		for pose: String in DOG_FRAMES:
+			assert_eq(_dog(fur, pose).get_size(), Vector2i(DS * int(DOG_FRAMES[pose]), DS * 4), "%s %s size" % [fur, pose])
+
+
+func test_the_beagle_side_rows_face_the_way_they_walk() -> void:
+	# The nose (the darkest pixel) is in the left half of the left row and the right half of the right row.
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		for pose: String in DOG_FRAMES:
+			var img: Image = _dog(fur, pose)
+			for col in int(DOG_FRAMES[pose]):
+				for row: int in [ROW_LEFT, ROW_RIGHT]:
+					var fr: Image = _dog_frame(img, row, col)
+					var darkest: float = 2.0
+					var at: int = -1
+					for y in DS:
+						for x in DS:
+							var c: Color = fr.get_pixel(x, y)
+							if c.a > 0.0 and _lum(c) < darkest:
+								darkest = _lum(c)
+								at = x
+					if row == ROW_LEFT:
+						assert_true(at < DS / 2, "%s %s left row col %d: the nose is on the left (x=%d)" % [fur, pose, col, at])
+					else:
+						assert_true(at >= DS / 2, "%s %s right row col %d: the nose is on the right (x=%d)" % [fur, pose, col, at])
+
+
+func test_the_beagle_walk_moves_its_legs_in_every_facing() -> void:
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		var img: Image = _dog(fur, "walk")
+		for row in 4:
+			for col in 6:
+				assert_false(_same_img(_dog_frame(img, row, col), _dog_frame(img, row, (col + 1) % 6)),
+					"%s walk row %d: frame %d differs from the next" % [fur, row, col])
+			# side rows: the two contacts (frames 0 and 3) put opposite diagonal pairs forward; front and back rows: the two
+			# passes (frames 1 and 4) lift opposite paws. Either way the leg rows differ.
+			var pair: Array = [0, 3] if row in [ROW_LEFT, ROW_RIGHT] else [1, 4]
+			assert_false(_rows_same(_dog_frame(img, row, pair[0]), _dog_frame(img, row, pair[1]), 10, 14),
+				"%s walk row %d: the legs differ between frames %d and %d" % [fur, row, pair[0], pair[1]])
+
+
+func test_the_beagle_walk_bobs_one_pixel_on_the_pass_frames() -> void:
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		var img: Image = _dog(fur, "walk")
+		for row in 4:
+			var x0: int = DS / 2 if row == ROW_RIGHT else 0
+			var x1: int = DS / 2 if row == ROW_LEFT else DS
+			var base: int = _top(_dog_frame(img, row, 0), x0, x1)
+			for col in 6:
+				var want: int = base - 1 if col in [1, 4] else base
+				assert_eq(_top(_dog_frame(img, row, col), x0, x1), want, "%s walk row %d frame %d top row" % [fur, row, col])
+
+
+func test_the_beagle_idle_breathes_with_its_legs_still_and_blinks() -> void:
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		var img: Image = _dog(fur, "idle")
+		for row in 4:
+			var stand: Image = _dog_frame(img, row, 0)
+			for col: int in [2, 3, 6]:
+				var fr: Image = _dog_frame(img, row, col)
+				assert_false(_same_img(stand, fr), "%s idle row %d frame %d moves (breath or tail)" % [fur, row, col])
+				assert_true(_rows_same(stand, fr, 11, DS), "%s idle row %d frame %d: legs and feet still" % [fur, row, col])
+			var blink: Image = _dog_frame(img, row, 5)
+			if row == ROW_UP:
+				assert_true(_same_img(stand, blink), "%s: the up view has no eyes, frame 5 is the stand" % fur)
+			else:
+				assert_false(_same_img(stand, blink), "%s idle row %d: frame 5 closes the eyes" % [fur, row])
+				assert_true(_rows_same(stand, blink, 5, DS), "%s idle row %d: the blink changes only the head" % [fur, row])
+
+
+func test_the_beagle_edge_contrast_aid_on_every_surface() -> void:
+	if not _dog_imported():
+		return
+	for fur: String in BEAGLE_FURS:
+		for pose: String in DOG_FRAMES:
+			var edges: Array[Color] = _edge_colours(_dog(fur, pose), DS)
+			assert_true(edges.size() > 100, "edge pixels found")
+			for surface: String in SURFACES:
+				var ratios: Array[float] = []
+				var low: int = 0
+				for c: Color in edges:
+					var r: float = _contrast(c, SURFACES[surface])
+					ratios.append(r)
+					if r < 1.5:
+						low += 1
+				ratios.sort()
+				var share: float = float(low) / float(edges.size())
+				assert_true(share <= 0.05, "%s %s on %s: %.1f%% of edge pixels under 1.5:1" % [fur, pose, surface, share * 100.0])
+				assert_true(ratios[ratios.size() / 2] >= 3.0, "%s %s on %s: median %.2f:1" % [fur, pose, surface, ratios[ratios.size() / 2]])

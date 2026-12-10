@@ -800,6 +800,17 @@ Doc images are not game assets: `docs/features/art-quality/{captures,sample,sour
 (as `docs/features/day-flow/captures/` does), so Godot never imports them and no `.import` files are generated or
 committed there. The "commit every `.import`" rule covers the files the game loads. The exports already exclude `docs/*`.
 
+### T6 (2026-12-09): the Beagle sample walk and idle (D-203)
+
+`docs/features/art-quality/tools/dogs.py` regenerates `beagle_{tricolor,lemon}_{walk,idle}.png` from the art-completion
+Beagle body plan and palette (one letter map, so both furs share one mask). Run it with
+`python3 -I docs/features/art-quality/tools/dogs.py` (add `--view <dir>` for 8x views), then do the import step. Walk: four legs in
+the side view in diagonal pairs, three frames per step, a 1 px bob with the ear lagging on the two pass frames, alternating paws
+in the front and back views, a readable back view (both ears, saddle, white-tipped tail held up). Idle: breath, tail beat,
+blink. Same frame counts, size, rows and feet line. The other Beagle poses and every other dog are unchanged until Phase B.
+Tests: `tests/art/test_sprite_standard.gd` (Beagle section); `test_breed_sheets.gd` unchanged and passing. Views:
+`docs/features/art-quality/sample/dog_beagle_*`.
+
 ### For home-actions (art-quality proposal, 2026-12-08)
 
 **Status: proposal, awaiting L4's agreement. The final sheet format is published after it** (R8 condition 5, R9c 6).
