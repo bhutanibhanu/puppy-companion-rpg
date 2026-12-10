@@ -7,7 +7,7 @@ committed once verified._
 ## Task list
 - [x] T0 (see git log) — Baseline: group timings on this branch, split decision recorded
 - [x] T1 (see git log) — `HomeSequence` runner and `HomeSequences` data loader (pure logic)
-- [ ] T2 — Puppy seams: hold lease and generation, action pose, hop, bob, leash-line preview
+- [x] T2 (see git log) — Puppy seams: hold lease and generation, action pose, hop, bob, leash-line preview
 - [ ] T3 — Prop states: bowl full, hook empty, ball and bone sprites (existing PNGs), outcome-based restore
 - [ ] T4 — `HomeActions` lifecycle: pre-armed lock, request, commit block, cleanup, QUICK/MENU install, test-mapping start
 - [ ] T5 — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
