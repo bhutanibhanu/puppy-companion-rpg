@@ -46,6 +46,8 @@ var _walk: Dictionary = {}
 var _origin: Dictionary = {}
 var _turn: Dictionary = {}
 var _glide: Dictionary = {}
+## The sprite a running `tug` nudges ("" when none).
+var _tugging: String = ""
 var _roll_start: Vector2i = Vector2i(-1, -1)
 var _roll_dir: Vector2i = Vector2i.ZERO
 var _roll_len: int = 0
@@ -189,8 +191,9 @@ func _facing_dir(who: String, toward: String) -> Vector2i:
 		"bed":
 			var bed: Vector2i = _bed_cell()
 			return DogController.facing_toward(from, bed) if bed != Vector2i(-1, -1) else Vector2i.ZERO
-		"ball":
-			return DogController.facing_toward(from, props.get_sprite_cell("ball")) if props != null and props.has_sprite("ball") else Vector2i.ZERO
+		"ball", "bone":
+			var kind: String = toward
+			return DogController.facing_toward(from, props.get_sprite_cell(kind)) if props != null and props.has_sprite(kind) else Vector2i.ZERO
 	return Vector2i.ZERO
 
 
@@ -288,7 +291,14 @@ func _goals(who: String, to: String) -> Array[Vector2i]:
 				out.append(props.get_sprite_cell("ball"))
 		"bone_spot":
 			if props != null and props.has_sprite("bone"):
-				out = _free_neighbors(props.get_sprite_cell("bone"), actor)
+				var bone: Vector2i = props.get_sprite_cell("bone")
+				out = _free_neighbors(bone, actor)
+				# The bone sits BETWEEN the two: the cell on the far side from the player is the goal when the puppy can stand there.
+				var pm: Object = _mover("player")
+				if pm != null:
+					var opposite: Vector2i = bone + (bone - (pm.get("cell") as Vector2i))
+					if opposite in out:
+						out = [opposite] as Array[Vector2i]
 		_:
 			if to.begins_with("toward_player:"):
 				out = _toward_player(who, int(to.get_slice(":", 1)))
@@ -464,6 +474,13 @@ func _sprite(step: Dictionary) -> int:
 			return _spawn_sprite(name, str(step.get("at", "player_side")))
 		"move":
 			return _begin_sprite_move(name, str(step.get("to", "")))
+		"tug":
+			_glide = {}
+			var count: int = int(step.get("count", 1))
+			if not props.nudge_sprite(name, count):
+				return BLOCKED
+			_tugging = name
+			return RUNNING if bool(dog.call("play_bob", token, count, 1.0)) else BLOCKED
 	return BLOCKED
 
 
@@ -474,6 +491,10 @@ func _spawn_sprite(name: String, at: String) -> int:
 	var player_cell: Vector2i = p.get("cell")
 	var facing: Vector2i = p.get("facing")
 	var cells: Array[Vector2i] = _free_neighbors(player_cell, _actor("dog"), facing if at == "player_front" else Vector2i.ZERO)
+	var dog_mover: Object = _mover("dog")
+	if dog_mover != null:
+		cells.erase(dog_mover.get("cell") as Vector2i)  # the puppy's own cell is free to it, but a toy never appears under it
+	cells = _visible_first(cells, player_cell, facing if at == "player_front" else Vector2i.ZERO)
 	if name == "ball":
 		for c: Vector2i in cells:
 			if _roll_line(c) and props.show_sprite("ball", c):
@@ -482,6 +503,22 @@ func _spawn_sprite(name: String, at: String) -> int:
 	if cells.is_empty():
 		return BLOCKED
 	return DONE if props.show_sprite(name, cells[0]) else BLOCKED
+
+
+## The player's sprite stands tall: a toy on the cell north of it would be hidden behind it. Order: the cell in front (when `front` is not north), the
+## two sides, south, north last. Nothing is dropped, only reordered.
+func _visible_first(cells: Array[Vector2i], from: Vector2i, front: Vector2i) -> Array[Vector2i]:
+	var order: Array[Vector2i] = []
+	if front != Vector2i.ZERO and front != Vector2i.UP:
+		order.append(front)
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+		if not d in order:
+			order.append(d)
+	var out: Array[Vector2i] = []
+	for d: Vector2i in order:
+		if from + d in cells:
+			out.append(from + d)
+	return out
 
 
 ## Finds the first direction (east, north, west, south) with ROLL_MIN free cells beyond `start` and records the roll.
@@ -529,6 +566,11 @@ func _begin_sprite_move(name: String, to: String) -> int:
 
 
 func _run_glide() -> int:
+	if _tugging != "":
+		if props != null and props.is_nudging(_tugging) or bool(dog.call("is_lease_motion_running")):
+			return RUNNING
+		_tugging = ""
+		return DONE
 	if _glide.is_empty():
 		return DONE
 	var name: String = str(_glide["name"])

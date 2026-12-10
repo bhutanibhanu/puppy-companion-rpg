@@ -40,6 +40,8 @@ const SPRITE_FILES: Dictionary = {
 }
 ## Seconds a sprite takes to glide one cell.
 const STEP_S: float = 0.12
+## Seconds of one side of a tug nudge (a count is two sides, the same 0.3 s as a bob of the puppy).
+const NUDGE_HALF_S: float = 0.15
 ## The sprite's centre sits this many pixels below its cell's centre (it lies on the floor).
 const FLOOR_OFFSET: Vector2 = Vector2(0.0, 3.0)
 
@@ -51,6 +53,7 @@ var _hook_cell: Vector2i = Vector2i(-1, -1)
 var _sprites: Dictionary = {}  # kind -> Sprite2D
 var _cells: Dictionary = {}  # kind -> Vector2i (the cell it is on or gliding to)
 var _glide: Dictionary = {}  # kind -> {"from": Vector2, "to": Vector2, "t": float}
+var _nudge: Dictionary = {}  # kind -> {"t": float, "total": float}
 
 
 # --- Binding -----------------------------------------------------------------------------------
@@ -209,8 +212,33 @@ func move_sprite(kind: String, cell: Vector2i) -> bool:
 	return true
 
 
-## Advances every glide by `dt` seconds (the owner calls it from its own tick, so a paused tree freezes them).
+## Nudges the `kind` sprite one pixel side to side `count` times (1 to 6; the sprite's `offset`, so its cell and position do not change). False, nothing
+## started, when it is not out or is gliding. Ends by itself and puts the offset back (`is_nudging`).
+func nudge_sprite(kind: String, count: int) -> bool:
+	if not has_sprite(kind) or _glide.has(kind):
+		return false
+	_nudge[kind] = {"t": 0.0, "total": float(clampi(count, 1, 6)) * 2.0 * NUDGE_HALF_S}
+	return true
+
+
+func is_nudging(kind: String) -> bool:
+	return has_sprite(kind) and _nudge.has(kind)
+
+
+## Advances every glide and nudge by `dt` seconds (the owner calls it from its own tick, so a paused tree freezes them).
 func tick(dt: float) -> void:
+	for kind: String in _nudge.keys():
+		var shown: Variant = _sprites.get(kind)
+		if not is_instance_valid(shown):
+			_forget(kind)
+			continue
+		var n: Dictionary = _nudge[kind]
+		n["t"] = float(n["t"]) + maxf(dt, 0.0)
+		if float(n["t"]) >= float(n["total"]):
+			(shown as Sprite2D).offset = Vector2.ZERO
+			_nudge.erase(kind)
+		else:
+			(shown as Sprite2D).offset = Vector2(1.0 if int(float(n["t"]) / NUDGE_HALF_S) % 2 == 0 else -1.0, 0.0)
 	for kind: String in _glide.keys():
 		var sprite: Variant = _sprites.get(kind)
 		if not is_instance_valid(sprite):
@@ -280,6 +308,7 @@ func _forget(kind: String) -> void:
 	_sprites.erase(kind)
 	_cells.erase(kind)
 	_glide.erase(kind)
+	_nudge.erase(kind)
 
 
 func _can_draw() -> bool:

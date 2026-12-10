@@ -9,7 +9,7 @@ const OTHER_ENTRIES: String = "res://tests/fixtures/opening/house_other_entries.
 const MAX_PANEL_CHARS: int = 110
 const LONG_NAME: String = "ABCDEFGHIJKL"  # 12 characters, the longest name the screens accept
 ## The house dialogues this lane changed or added (home-actions): the asks and results of the breakfast and leash actions.
-const HOME_ACTION_IDS: Array[String] = ["house.food_bowl", "house.food_bowl_ate", "house.leash", "house.leash_clipped"]
+const HOME_ACTION_IDS: Array[String] = ["house.food_bowl", "house.food_bowl_ate", "house.leash", "house.leash_clipped", "house.toy_basket", "house.toy_tug_played", "house.toy_ball_played"]
 const NEW_IDS: Array[String] = ["opening.intro", "opening.front_door.meet_first", "opening.goal"]
 
 
@@ -96,7 +96,7 @@ func test_no_other_house_dialogue_changed() -> void:
 	var now: Array = []
 	## house.food_bowl is the ask of the breakfast action since home-actions T5 and house.food_bowl_ate its result (new); both are pinned by
 	## tests/dialogue/test_content_house.gd and tests/opening/test_home_feeding.gd. Every other entry must still equal main.
-	var changed_by_home_actions: Array[String] = ["house.leash", "house.leash_clipped", "house.food_bowl", "house.food_bowl_ate"]
+	var changed_by_home_actions: Array[String] = ["house.leash", "house.leash_clipped", "house.food_bowl", "house.food_bowl_ate", "house.toy_basket", "house.toy_tug_played", "house.toy_ball_played"]
 	for entry: Dictionary in _json("res://data/dialogue/house.json")["dialogues"]:
 		if not changed_by_home_actions.has(entry["id"]):
 			now.append(entry)

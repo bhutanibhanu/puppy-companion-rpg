@@ -129,57 +129,183 @@
 		},
 		{
 			"id": "house.toy_basket",
-			"_note": "Optional (04 §4). Sets day1.played_with_puppy. Tug: {bond +3, energy -8}. Ball: {bond +2, energy -6, stress -2} (A-009).",
+			"_note": "The ASK of the toy action (home-actions T8). Optional (04 §4). Choosing a toy only records the request `home.request` = toy_tug or toy_ball and shows one acknowledgement line; HomeActions then shows the play (data/opening/home_actions.json, sequences toy_tug and toy_ball). Sets nothing else: day1.played_with_puppy, the stat numbers (tug {bond +3, energy -8}, ball {bond +2, energy -6, stress -2}, A-009) and the facts home.toy.choice and home.toy.result are applied by the result dialogue's first node, only once the sequence has been shown. The basket holds the bone toy and the ball only: the old rope and squeaky duck have no sprite, so they are not named.",
 			"variants": [
-				{"if": {"flag": "day1.played_with_puppy"}, "start": "played"}
+				{
+					"if": {
+						"flag": "day1.played_with_puppy"
+					},
+					"start": "played"
+				}
 			],
 			"start": "look",
 			"nodes": {
-				"played": {"text": "{puppy} is sprawled out, content after all that play. The toys can wait."},
-				"look": {"text": "The toy basket holds a rope, a squeaky duck and a slightly chewed ball.", "next": "ask"},
+				"played": {
+					"text": "{puppy} is sprawled out, content after all that play. The toys can wait."
+				},
+				"look": {
+					"text": "The toy basket holds a bone toy and a slightly chewed ball.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Play with {puppy}?",
 					"choices": [
-						{"text": "Play tug", "next": "tug"},
-						{"text": "Roll a ball", "next": "ball"},
-						{"text": "Leave it for now", "next": null}
+						{
+							"text": "Play tug with the bone",
+							"next": "tug"
+						},
+						{
+							"text": "Roll the ball",
+							"next": "ball"
+						},
+						{
+							"text": "Leave it for now",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"tug": {
-					"text": "You wiggle the rope toy. {puppy} grabs the other end with a tiny, very serious growl.",
+					"text": "You take out the bone toy.",
 					"effects": [
-						{"set_flag": "day1.played_with_puppy"},
-						{"stats": {"bond": 3, "energy": -8}}
-					],
-					"next": [
-						{"if": {"temperament": "curious"}, "to": "tug_curious"},
-						{"if": {"temperament": "cautious"}, "to": "tug_cautious"},
-						{"if": {"temperament": "playful"}, "to": "tug_playful"},
-						{"to": "tug_default"}
+						{
+							"set_flag": "home.request",
+							"value": "toy_tug"
+						}
 					]
 				},
-				"tug_curious": {"text": "Halfway through, {puppy} stops to inspect the knot in the rope, then tugs again."},
-				"tug_cautious": {"text": "{puppy} tugs gently at first, glancing up at you, then pulls a little harder."},
-				"tug_playful": {"text": "{puppy} shakes the rope wildly, tail a blur, and won't let go for anything."},
-				"tug_default": {"text": "After a good tug, {puppy} lets go and flops down, panting happily."},
 				"ball": {
-					"text": "You roll the ball across the floor.",
+					"text": "You take out the ball.",
 					"effects": [
-						{"set_flag": "day1.played_with_puppy"},
-						{"stats": {"bond": 2, "energy": -6, "stress": -2}}
+						{
+							"set_flag": "home.request",
+							"value": "toy_ball"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.toy_tug_played",
+			"_note": "The RESULT of the tug action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = tug and home.toy.result = played), which the commit block reads back. The text says only what the sprites showed: the bone sprite and the puppy nudging back and forth and a hop at the end; no rope, no growl. The temperament line adds the shown difference only.",
+			"start": "played",
+			"nodes": {
+				"played": {
+					"text": "You and {puppy} pull on the bone toy for a while.",
+					"effects": [
+						{
+							"set_flag": "day1.played_with_puppy"
+						},
+						{
+							"stats": {
+								"bond": 3,
+								"energy": -8
+							}
+						},
+						{
+							"set_flag": "home.toy.choice",
+							"value": "tug"
+						},
+						{
+							"set_flag": "home.toy.result",
+							"value": "played"
+						}
 					],
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "ball_curious"},
-						{"if": {"temperament": "cautious"}, "to": "ball_cautious"},
-						{"if": {"temperament": "playful"}, "to": "ball_playful"},
-						{"to": "ball_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"ball_curious": {"text": "{puppy} chases it, then stops to sniff the spot where it came to rest."},
-				"ball_cautious": {"text": "{puppy} watches it roll, then trots after it and brings it partway back."},
-				"ball_playful": {"text": "{puppy} pounces on the ball, loses it, pounces again, and comes racing back."},
-				"ball_default": {"text": "{puppy} trots after the ball and noses it back to you."}
+				"curious": {
+					"text": "It stopped to look at the bone first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it came close."
+				},
+				"playful": {
+					"text": "It hopped once before the first pull."
+				}
+			}
+		},
+		{
+			"id": "house.toy_ball_played",
+			"_note": "The RESULT of the ball action, played by HomeActions after the sequence was shown. Its first node holds every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = ball and home.toy.result = played). The text says only what the sprites showed: the ball rolls, the puppy walks after it, the ball rolls back toward the player and the puppy follows it; no racing, pouncing or sniffing. The temperament line adds the shown difference only.",
+			"start": "played",
+			"nodes": {
+				"played": {
+					"text": "{puppy} goes after the ball and brings it back toward you.",
+					"effects": [
+						{
+							"set_flag": "day1.played_with_puppy"
+						},
+						{
+							"stats": {
+								"bond": 2,
+								"energy": -6,
+								"stress": -2
+							}
+						},
+						{
+							"set_flag": "home.toy.choice",
+							"value": "ball"
+						},
+						{
+							"set_flag": "home.toy.result",
+							"value": "played"
+						}
+					],
+					"next": [
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
+					]
+				},
+				"curious": {
+					"text": "It stopped once where the ball came to rest."
+				},
+				"cautious": {
+					"text": "It waited a beat before it went after the ball."
+				},
+				"playful": {
+					"text": "It hopped when it reached the ball."
+				}
 			}
 		},
 		{

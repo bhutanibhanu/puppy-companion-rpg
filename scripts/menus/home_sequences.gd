@@ -16,13 +16,14 @@
 ##   bob {count>=1, px 1..3} jiggle {count>=1}      bubble {text}                          preview {on: bool}
 ##   walk {who: dog|player, to: <target>}           face {who: dog|player, toward: <facing target>}
 ##   prop {name: bowl|hook, state: full|empty|taken|hanging}
-##   sprite {name: ball|bone, action: spawn|move|free, to: <target>}   (`to` only with `move`; `spawn` takes `at`: player_front|player_side)
+##   sprite {name: ball|bone, action: spawn|move|free|tug, to: <target>}   (`to` only with `move`; `spawn` takes `at`: player_front|player_side;
+##           `tug` takes `count` >= 1: the sprite nudges one pixel side to side while the puppy jiggles, count x 0.3 s, and costs that much)
 ## Walk targets: player_side, bowl_side, bed_side, hook_side, far_side, toward_player:N, away_from_player:N, back_off:N, ball, bone_spot, step_back, origin.
 ## `step_back` (the player's one real step away from what it faces, so the prop and the puppy are not hidden behind the player's sprite; it stays put
 ## when that cell is not free) remembers where the actor stood, and `origin` walks it back there (stays put when that cell is taken). Neither blocks a run.
 ## `back_off:N` (1..8, N cells at most): the actor walks in a straight line away from the other actor (the player makes room), as far as free cells allow; it stays put
 ## when there is none, so it never blocks a run.
-## Facing targets: player, dog, bowl, bed, hook, ball, away_from_player, away_from_dog, up, down, left, right, turn_around (a full turn through the four facings).
+## Facing targets: player, dog, bowl, bed, hook, ball, bone, away_from_player, away_from_dog, up, down, left, right, turn_around (a full turn through the four facings).
 ## Sprite move targets: ball_end, ball_back, bone_spot.
 ## Cost: the declared wait seconds plus 0.3 s per bob and per jiggle count must stay at most `cap_s - MIN_WALK_BUDGET_S`, so a run always has time to walk.
 extends RefCounted
@@ -39,7 +40,7 @@ const POSES: Array[String] = ["stand", "sit", "lie_down"]
 const WHO: Array[String] = ["dog", "player"]
 const TEMPERAMENTS: Array[String] = ["default", "curious", "cautious", "playful"]
 const WALK_TARGETS: Array[String] = ["player_side", "bowl_side", "bed_side", "hook_side", "far_side", "ball", "bone_spot", "step_back", "origin"]
-const FACE_TARGETS: Array[String] = ["player", "dog", "bowl", "bed", "hook", "ball", "away_from_player", "away_from_dog", "up", "down", "left", "right", "turn_around"]
+const FACE_TARGETS: Array[String] = ["player", "dog", "bowl", "bed", "hook", "ball", "bone", "away_from_player", "away_from_dog", "up", "down", "left", "right", "turn_around"]
 const SPRITE_MOVE_TARGETS: Array[String] = ["ball_end", "ball_back", "bone_spot"]
 const PROP_STATES: Dictionary = {"bowl": ["full", "empty"], "hook": ["taken", "hanging"]}
 
@@ -145,7 +146,7 @@ static func declared_cost(steps: Array) -> float:
 		var op: String = str((step as Dictionary).get("op", ""))
 		if op == "wait":
 			total += float((step as Dictionary).get("s", 0.0))
-		elif op == "bob" or op == "jiggle":
+		elif op == "bob" or op == "jiggle" or (op == "sprite" and str((step as Dictionary).get("action", "")) == "tug"):
 			total += PER_COUNT_S * float((step as Dictionary).get("count", 0))
 	return total
 
@@ -292,8 +293,10 @@ func _validate_sprite(where: String, s: Dictionary) -> void:
 	if not str(s.get("name", "")) in ["ball", "bone"]:
 		_errors.append("%s: sprite name must be ball or bone" % where)
 	var action: String = str(s.get("action", ""))
-	if not action in ["spawn", "move", "free"]:
-		_errors.append("%s: sprite action must be spawn, move or free" % where)
+	if not action in ["spawn", "move", "free", "tug"]:
+		_errors.append("%s: sprite action must be spawn, move, free or tug" % where)
+	elif action == "tug" and not _is_count(s.get("count")):
+		_errors.append("%s: sprite tug needs `count` >= 1" % where)
 	elif action == "move" and not str(s.get("to", "")) in SPRITE_MOVE_TARGETS:
 		_errors.append("%s: unknown sprite target \"%s\"" % [where, str(s.get("to", ""))])
 	elif action == "spawn" and not str(s.get("at", "")) in ["player_front", "player_side"]:

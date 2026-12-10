@@ -13,7 +13,7 @@ committed once verified._
 - [x] T5 (see git log) — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
 - [x] T6 (see git log) — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
 - [x] T7 (see git log) — First meeting: three choices, temperament choreography, ask/result split
-- [ ] T8 — Toy play: ball roll and chase, tug with the bone
+- [x] T8 (see git log) — Toy play: ball roll and chase, tug with the bone
 - [ ] T9 — Rest: walk to the bed, turn, lie down
 - [ ] T10 — Preparation guidance (unordered checklist)
 - [ ] T11 — Outdoor social readability: audit first, then narrow narration/timing changes
@@ -207,6 +207,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - `day1.played_with_puppy`, the stat numbers (tug `bond +3, energy -8`; ball `bond +2, energy -6, stress -2`), `home.toy.choice` and `home.toy.result = played` written once at the commit; Esc in the toy menu leaves
     with nothing; `played` starts no run. Lines name the bone, no rope, duck, growl or "pounces"; "runs after" only if the driver's pace differs from walking.
 - **Tests/evidence:** the files, contact sheets of both toys, a check that nothing survives a scene change.
+- **Outcome:** the sequences `toy_tug` and `toy_ball` (ask `house.toy_basket`, results `house.toy_tug_played` and `house.toy_ball_played`; the basket now names only the bone toy and the ball). New seams:
+  sprite action `tug` (the bone nudges one pixel side to side while the puppy bobs one pixel; `HomeProps.nudge_sprite`, tick-driven), face target `bone`, the bone and ball spawn on the player's visible
+  side first (never north of the tall player sprite, never under the puppy), the puppy's tug cell is the far side of the bone when free. The player sprite has no nudge API, so only the bone and the puppy
+  move: the text says "You and {puppy} pull on the bone toy" (design 5.4). Readability: tug attempt 1 hid the bone behind the player (fixed as above), attempt 2 and the ball (attempt 1) judged:
+  `evidence/t8-tug-contact.png`, `t8-ball-contact.png`. Gate (7 groups): g1 94, g2 64, g3 63, g4 54, g5 50, g6 52, g7 49 s, 3178 methods exact.
 
 ### T9 — Rest: walk to the bed, turn, lie down
 - **Depends on:** T2, T4, T5. **Files:** `data/dialogue/house.json` (`house.bed`), `data/opening/home_actions.json`, `tests/opening/test_home_rest.gd`, `test-mapping.md`.

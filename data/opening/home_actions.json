@@ -1254,6 +1254,494 @@
 					]
 				}
 			}
+		},
+		"toy_tug": {
+			"ask": "house.toy_basket",
+			"result": "house.toy_tug_played",
+			"done_flag": "day1.played_with_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "tug",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "spawn",
+							"at": "player_front"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bone_spot"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bone"
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "tug",
+							"count": 3
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "tug",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "spawn",
+							"at": "player_front"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bone_spot"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bone"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "tug",
+							"count": 3
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "tug",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "spawn",
+							"at": "player_front"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bone_spot"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bone"
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "tug",
+							"count": 2
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "tug",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "spawn",
+							"at": "player_front"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bone_spot"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bone"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "tug",
+							"count": 4
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "bone",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				}
+			}
+		},
+		"toy_ball": {
+			"ask": "house.toy_basket",
+			"result": "house.toy_ball_played",
+			"done_flag": "day1.played_with_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "ball",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "spawn",
+							"at": "player_side"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_end"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "ball",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "spawn",
+							"at": "player_side"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_end"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.6
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "ball",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "spawn",
+							"at": "player_side"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_end"
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "played",
+					"facts": {
+						"home.toy.choice": "ball",
+						"home.toy.result": "played"
+					},
+					"steps": [
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "spawn",
+							"at": "player_side"
+						},
+						{
+							"op": "wait",
+							"s": 0.2
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_end"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "move",
+							"to": "ball_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "ball"
+						},
+						{
+							"op": "sprite",
+							"name": "ball",
+							"action": "free"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "mark",
+							"id": "played"
+						}
+					]
+				}
+			}
 		}
 	}
 }
