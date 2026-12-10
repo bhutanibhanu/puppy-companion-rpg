@@ -1,0 +1,64 @@
+{
+	"dialogues": [
+		{
+			"id": "t.ask",
+			"start": "menu",
+			"nodes": {
+				"menu": {
+					"text": "A test ask.",
+					"choices": [
+						{"text": "Do it", "next": "req_fake"},
+						{"text": "Do the bad one", "next": "req_bad"},
+						{"text": "Not now", "next": null}
+					],
+					"cancel_next": null
+				},
+				"req_fake": {"text": "You start the fake action.", "effects": [{"set_flag": "home.request", "value": "t.fake"}]},
+				"req_bad": {"text": "You start the bad action.", "effects": [{"set_flag": "home.request", "value": "t.bad"}]}
+			}
+		},
+		{
+			"id": "t.ask_leash",
+			"start": "menu",
+			"nodes": {
+				"menu": {
+					"text": "A leash ask.",
+					"choices": [{"text": "Take it", "next": "req"}, {"text": "Not now", "next": null}],
+					"cancel_next": null
+				},
+				"req": {"text": "You reach for the leash.", "effects": [{"set_flag": "home.request", "value": "leash"}]}
+			}
+		},
+		{
+			"id": "t.result",
+			"start": "r",
+			"nodes": {
+				"r": {
+					"text": "It is done.",
+					"effects": [
+						{"set_flag": "day1.t_done"},
+						{"stats": {"energy": 10, "bond": 2}},
+						{"set_flag": "home.t.result", "value": "ok"}
+					],
+					"next": "more"
+				},
+				"more": {"text": "A second result line."}
+			}
+		},
+		{
+			"id": "t.result_bad",
+			"start": "r",
+			"nodes": {
+				"r": {
+					"text": "It is half done.",
+					"effects": [{"set_flag": "day1.t_bad_done"}, {"stats": {"energy": 5}}]
+				}
+			}
+		},
+		{
+			"id": "t.result_leash",
+			"start": "r",
+			"nodes": {"r": {"text": "The leash is on."}}
+		}
+	]
+}

@@ -247,6 +247,11 @@ func get_sprite(kind: String) -> Sprite2D:
 	return _sprites[kind] if has_sprite(kind) else null
 
 
+## Frees one sprite (a no-op when it is not out).
+func free_sprite(kind: String) -> void:
+	_free_sprite(kind)
+
+
 ## Frees the ball and the bone.
 func free_sprites() -> void:
 	for kind: String in _sprites.keys():

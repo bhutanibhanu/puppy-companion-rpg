@@ -7,6 +7,8 @@ const Leash := preload("res://scripts/puppy/leash.gd")
 const DogController := preload("res://scripts/puppy/dog_controller.gd")
 
 const NO_LOCKS: PackedStringArray = []
+## home-actions T4: the one file of this lane allowed to call Leash.detach (see test_leash_commit_detaches_only_a_leash_it_attached_itself).
+const COMMIT_FILE: String = "leash_commit.gd"
 const LEASH_FRONT: Vector2i = Vector2i(7, 8)
 
 
@@ -76,7 +78,25 @@ func test_no_file_in_this_lane_writes_the_attached_flag_or_clears_collected() ->
 			assert_false("Leash.FLAG" in code, "%s: does not touch the attached flag" % file)
 			assert_false("has_leash\", false" in code or "has_leash', false" in code or "COLLECTED_FLAG, false)" in code and "set_flag" in code,
 					"%s: never clears day1.has_leash" % file)
-			assert_false("Leash.detach" in code, "%s: detach is day-flow's" % file)
+			if file != COMMIT_FILE:
+				assert_false("Leash.detach" in code, "%s: detach is day-flow's" % file)
+
+
+## home-actions T4 (adapted pin, see docs/features/home-actions/test-mapping.md): the ONE use of `Leash.detach` in this lane is LeashCommit's
+## compensation of a leash it attached itself a moment earlier (all or nothing). It is exactly one call, guarded by `if attached_here`.
+func test_leash_commit_detaches_only_a_leash_it_attached_itself() -> void:
+	var calls: Array[String] = []
+	var previous: String = ""
+	for line: String in FileAccess.get_file_as_string("res://scripts/menus/" + COMMIT_FILE).split("\n"):
+		var code: String = line.strip_edges()
+		if code.begins_with("#"):
+			continue
+		if "Leash.detach" in code:
+			calls.append(previous)
+		if not code.is_empty():
+			previous = code
+	assert_eq(calls.size(), 1, "exactly one detach call in LeashCommit")
+	assert_eq(calls[0], "if attached_here:", "and it is guarded by the flag that this call attached the leash")
 
 
 func test_the_goal_line_follows_the_attachment_in_either_order_of_the_other_two() -> void:
