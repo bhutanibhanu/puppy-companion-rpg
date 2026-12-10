@@ -12,6 +12,7 @@ extends "res://tests/test_case.gd"
 
 const DayFlow := preload("res://scripts/day/day_flow.gd")
 const DayData := preload("res://scripts/day/day_data.gd")
+const EndCard := preload("res://scripts/day/end_card.gd")
 const Outing := preload("res://scripts/day/outing.gd")
 const UIScript := preload("res://scripts/core/ui.gd")
 const EventsScript := preload("res://scripts/core/events.gd")
@@ -311,8 +312,11 @@ func _drive(r: Rig, delta: float = 0.1, steps: int = 1) -> void:
 
 ## The narration the player reads: the authored line with {puppy} filled in (the rig's puppy is "Biscuit").
 func _line_for_missing_puppy(home: String) -> String:
-	# With no puppy there is no name to read: the slot falls back to "your puppy".
-	return DayData.load_default().get_homecoming_line(home).replace("{puppy}", "your puppy")
+	# With no puppy there is no name to read: the slot falls back to "your puppy" ("Your puppy" at the start of a
+	# sentence, and every authored homecoming line starts with the slot).
+	var line: String = DayData.load_default().get_homecoming_line(home)
+	assert_true(line.begins_with("{puppy}"), "the helper assumes the slot opens the line")
+	return line.replace("{puppy}", "Your puppy")
 
 
 func _line_for(home: String) -> String:
@@ -895,4 +899,133 @@ func test_from_the_real_prompt_yes_runs_the_sequence_over_the_real_ui_locks() ->
 	_drive(r)
 	assert_eq(r.cards.size(), 1, "the card was handed over")
 	assert_eq(Array(GameState.get_input_lock_reasons()), before, "every lock is popped")
+	r.free_all()
+
+
+# --- reflection-m2 T8: the pages hand-off ------------------------------------------------------------------------
+## A stand-in card that has `set_pages`: records the call and what was held when it came.
+class PagedStub:
+	extends Node
+	var calls: Array = []
+	var accept: bool = true
+	var log: Array = []
+	var state: Object = null
+
+	func set_pages(pages: Array, _options: Dictionary = {}) -> bool:
+		log.append("set_pages")
+		calls.append({"pages": pages, "locked": state != null and state.get("held") != null and state.held.has(DayFlow.LOCK_FINISH)})
+		return accept
+
+
+func _paged_rig(stub: PagedStub) -> Rig:
+	var r := _rig()
+	stub.log = r.log
+	stub.state = r.state
+	_tree().root.add_child(stub)
+	r.flow.show_card = func(title: String, lines: Array[String]) -> Node:
+		r.log.append("show_card")
+		r.cards.append({"title": title, "lines": lines})
+		return stub
+	r.flow.end_card_pages_requested.connect(func(title: String, pages: Array[Dictionary]) -> void:
+		r.log.append("signal:end_card_pages_requested")
+		r.cards.append({"pages_title": title, "pages": pages}))
+	return r
+
+
+func _free_paged(r: Rig, stub: PagedStub) -> void:
+	r.free_all()
+	if is_instance_valid(stub):
+		stub.free()
+
+
+func test_the_pages_go_to_a_card_that_takes_them_in_the_same_frame_and_the_summary_is_unchanged() -> void:
+	var stub := PagedStub.new()
+	var r := _paged_rig(stub)
+	_confirm(r)
+	r.ui.advance()
+	_drive(r)
+	var tail: Array = r.log.slice(r.log.find("show_card"))
+	assert_eq(tail, ["show_card", "set_pages", "signal:end_card_requested", "signal:end_card_pages_requested", "lock:-day_finish", "signal:walk_finished"], "show_card, then the pages in the same frame, then both signals, then the unlock")
+	assert_eq(stub.calls.size(), 1, "set_pages once")
+	assert_true(stub.calls[0]["locked"], "day_finish is still held while the pages are handed over (no gap)")
+	var pages: Array = stub.calls[0]["pages"]
+	assert_true(pages.size() >= 1 and pages.size() <= 4, "one to four pages")
+	assert_eq(pages[-1]["id"], "looking", "Looking back is last")
+	for page: Dictionary in pages:
+		assert_true(page.has("id") and page.has("title") and page.has("lines"), "the page shape")
+		assert_false((page["lines"] as Array).is_empty())
+	assert_eq(r.requested.size(), 1, "end_card_requested fired once")
+	assert_eq(r.requested[0]["lines"].size(), 4, "the legacy summary is still exactly four lines")
+	var signal_pages: Dictionary = r.cards[-1]
+	assert_eq(signal_pages["pages"], pages, "the signal carries the same pages")
+	assert_eq(signal_pages["pages_title"], r.requested[0]["title"], "and the same title")
+	assert_eq(r.finished, 1)
+	_free_paged(r, stub)
+
+
+func test_a_card_that_refuses_the_pages_leaves_the_summary_and_the_flow_finishes() -> void:
+	var stub := PagedStub.new()
+	stub.accept = false
+	var r := _paged_rig(stub)
+	_confirm(r)
+	r.ui.advance()
+	_drive(r)
+	assert_eq(stub.calls.size(), 1, "it was offered the pages")
+	assert_eq(r.requested.size(), 1)
+	assert_eq(r.finished, 1, "the sequence still finishes")
+	assert_eq(r.state.pops, [DayFlow.LOCK_FINISH], "the lock popped once")
+	_free_paged(r, stub)
+
+
+func test_a_card_without_set_pages_is_left_on_the_summary() -> void:
+	var r := _rig()
+	var plain := Node.new()
+	_tree().root.add_child(plain)
+	r.flow.show_card = func(_title: String, _lines: Array[String]) -> Node: return plain
+	var seen: Array = []
+	r.flow.end_card_pages_requested.connect(func(_t: String, pages: Array[Dictionary]) -> void: seen.append(pages.size()))
+	_confirm(r)
+	r.ui.advance()
+	_drive(r)
+	assert_eq(r.finished, 1)
+	assert_eq(seen.size(), 1, "the pages signal still fires once")
+	r.flow.reset()
+	r.free_all()
+	if is_instance_valid(plain):
+		plain.free()
+
+
+func test_a_reset_inside_the_summary_signal_stops_the_pages_signal_and_pops_nothing_twice() -> void:
+	var stub := PagedStub.new()
+	var r := _paged_rig(stub)
+	r.flow.end_card_requested.connect(func(_t: String, _l: Array[String]) -> void: r.flow.reset())
+	_confirm(r)
+	r.ui.advance()
+	_drive(r)
+	assert_false(r.log.has("signal:end_card_pages_requested"), "no pages signal after a reset")
+	assert_eq(r.finished, 0, "and no walk_finished")
+	assert_true(r.state.pops.count(DayFlow.LOCK_FINISH) <= 1, "the lock is never popped twice")
+	_free_paged(r, stub)
+
+
+func test_the_real_end_card_is_paged_by_the_flow() -> void:
+	var r := _rig()
+	var holder: Array = []
+	r.flow.show_card = func(title: String, lines: Array[String]) -> Node:
+		var card: EndCard = EndCard.new()
+		_tree().root.add_child(card)
+		card.show(title, lines, {"state": r.state})
+		holder.append(card)
+		return card
+	_confirm(r)
+	r.ui.advance()
+	_drive(r)
+	assert_eq(holder.size(), 1)
+	var card: EndCard = holder[0]
+	assert_true(card.is_paged(), "DayFlow paged the real card")
+	assert_eq(card.get_beat(), 1, "still beat 1")
+	assert_true(card.get_page_count() >= 1)
+	assert_true(r.state.held.has(EndCard.LOCK_END), "the card holds its own lock")
+	card.close()
+	holder.clear()
 	r.free_all()

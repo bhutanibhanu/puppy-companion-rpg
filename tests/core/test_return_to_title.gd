@@ -305,6 +305,17 @@ func _real_card(d: DayEnv) -> EndCard:
 	return card
 
 
+## reflection-m2: DayFlow now gives the real card its pages, so Continue walks through them (two presses per page: the first
+## completes a reveal) before the Thanks beat, whose entries are guarded for a moment. `tick` stands in for the elapsed time.
+func _to_thanks(d: DayEnv, card: EndCard) -> void:
+	var presses: int = 0
+	while card.get_beat() == 1 and presses < 20:
+		presses += 1
+		card.tick(0.5)
+		await d.env.press(KEY_ENTER)
+	card.tick(0.5)
+
+
 func test_day_flow_reset_frees_the_card_pops_its_lock_and_changes_the_serial() -> void:
 	var d := await _start()
 	var card: EndCard = await _real_card(d)
@@ -372,7 +383,7 @@ func test_a_reset_from_inside_the_cards_own_callback_is_safe() -> void:
 				card = child
 	assert_true(card != null, "the card is up")
 	if card != null:
-		await d.env.press(KEY_ENTER)  # Continue
+		await _to_thanks(d, card)  # Continue through the pages
 		await d.env.press(KEY_ENTER)  # Back to the menu: the callable resets DayFlow, which closes this very card
 		assert_false(card.is_open() if is_instance_valid(card) else false, "the card closed")
 		await d.env.frames(3)
@@ -393,7 +404,7 @@ func test_back_to_the_menu_on_the_real_card_goes_through_request_return_to_title
 		await _finish(d, "card")
 		return
 	assert_eq(card.get_beat(), 1, "beat 1")
-	await d.env.press(KEY_ENTER)  # Continue
+	await _to_thanks(d, card)  # Continue through the pages
 	assert_eq(card.get_beat(), 2, "beat 2")
 	assert_eq(card.get_list().get_current_id(), "back", "the cursor is on Back to the menu")
 	# A return that "already runs" makes the request refuse: the card stays up with its toast (test-setup shortcut).

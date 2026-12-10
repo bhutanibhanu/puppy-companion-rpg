@@ -63,3 +63,31 @@ day-flow's own integration tests cover the re-entry with `day1.walk_finished` un
 ## Reads, never writes
 
 day-flow reads `GameState.encounters`, the flag `encounter.emma_cooper.tags`, NPC memory through `NpcMemory`, `walk.discovered.*`, `walk.arrived_park`, and its own stats snapshot. It never reads encounter internals. Its writes are `day1.walk_started`, `day1.outing_snapshot`, `day1.walk_finished`, `day1.play_seconds`, `leash.attached` through `Leash.detach()`, and the world phase through `WorldPhase`.
+
+## reflection-m2 (polish lane 5): published for home-actions (L4) and the coordinator
+
+Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229, A-140..A-144, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
+
+### Requested of home-actions: the completed-action facts the ending reads (proposal, OQ-D144; L4's own names win)
+
+The ending describes home preparation only from recorded facts and must not claim an action that was cancelled, blocked or only narrated. Today's flags (`day1.met_puppy`, `day1.fed_puppy`, `day1.has_leash`, `day1.played_with_puppy`, `day1.puppy_rested`) say the player took that action, not which option, and `day1.has_leash` means "collected" only (never "attached"). Please publish, written **only when the sequence completed** (a cancelled or blocked sequence writes nothing; a repeat writes nothing new; a flag with a value uses the existing `set_flag` + `value`):
+
+| Fact (proposed name) | Values | Lets the card say |
+|---|---|---|
+| `home.first_meeting.choice` | `kneel`, `call`, `space` | which way the player said hello |
+| `home.first_meeting.result` | L4's short ids (for example `came_over`) | what the puppy visibly did |
+| `home.fed.result` | `ate` | that it ate from the bowl |
+| `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | which toy, and that play happened |
+| `home.rest.result` | `rested` | that it rested |
+| `home.leash.result` | `clipped` | that the leash was clipped on (replaces "took the leash") |
+
+reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes whatever names L4 publishes. The lane closes only after this integration is verified with cancelled, blocked and repeated actions (design §6).
+
+### Contract changes (built, additive, all inside the day lane; none in `scripts/core/`; PARTIAL PR, T10 deferred)
+
+- `EndCard`: `set_pages(pages, options)` (validates: at most four pages of at most four lines; false when closed, on beat 2, repeated or invalid), signals `page_changed(index, count)` and `thanks_ready`, `tick(delta)`, `get_page`, `get_page_count`, `is_paged`, `is_revealing`, `get_dots_label`, `is_thanks_ready`. An unpaged card (`show_card` only) behaves as before. `get_beat()` stays 1 on every page; no new lock, tween or `beat_changed`.
+- `DayFlow`: new signal `end_card_pages_requested(title, pages)`, emitted once after `end_card_requested`. `show_card(title, lines)` and `end_card_requested` are unchanged: a title and exactly four bounded non-empty lines (the legacy summary). The flow calls `set_pages` on the returned card in the same frame, while `day_finish` is held.
+- `ReflectionRules.build_pages(sources, data, explain)`; `ReflectionRules.build` kept as the bounded four-line summary.
+- `DayData`: the twelve line ids (`LINES`, `PAGES`, `NEXT_LINES`), `get_page_title`, `get_next_max`, `get_home_items` (now `{id, phrase, first}`), `get_phrase`; the `data/day/day.json` schema (`pages`, `home_items`, `phrases`, the `reflection` rule lists). New `scripts/day/home_facts.gd` (reads the five flags, writes none).
+- Integrator paths: none changed (`GROUPS_LIST` already lists `tests/day/` as a whole directory). Test files outside `tests/day/`: `tests/core/test_return_to_title.gd` (walks the pages before Back) and `tests/fixtures/day/*.json` (the new schema).
+- Open for L4: the completed-action facts above (OQ-D144); until then home lines say only what the five flags prove.
