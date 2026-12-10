@@ -112,3 +112,9 @@ lock"): every chained step restarts the frame clock at its half of the cycle. Te
 `test_the_walk_cycle_is_phase_locked_to_each_step_start_when_real_steps_run_long` and
 `test_a_step_started_inside_step_finished_also_locks_the_phase` (both fail on the T4 code). The final "after" captures
 are taken with the lock.
+
+Also found in the same log: **Cooper repeated one diagonal pair** — confirmed, fixed. Trailing Emma he takes a 0.15 s step
+every ~0.32 s (19 rendered frames), so each step was a new walk and restarted at frame 0: frames 0–3, the stand, frames 0–3
+again, the other pair never shown (true before T4 as well). A walk that resumes within 0.4 s of a stop now counts on to the
+other half of the cycle (`STEP_MEMORY_S`, D-201); the stand still shows during his pauses, because he really stands still
+then. Test: `test_a_walk_that_resumes_after_a_short_pause_uses_the_other_foot`.

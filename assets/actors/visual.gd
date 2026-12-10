@@ -11,11 +11,12 @@
 ##                                         a walk starts at frame 0, every chained step at frame (k % 2) * frames / 2 with a
 ##                                         fresh frame clock, so a foot contact lands on each step start even when the mover
 ##                                         leaves a frame between steps (a real chained step lasts about 10 frames of 1/60 s
-##                                         for a 0.15 s `step_time`, and an unlocked cycle drifted a frame every two steps);
+##                                         for a 0.15 s `step_time`, and an unlocked cycle drifted a frame every two steps).
+##                                         A walk that resumes within STEP_MEMORY_S of a stop counts on too (the other foot);
 ##  - `GridMover.step_finished`         -> the idle pose, unless the next step has already started (a listener
 ##                                         connected before this node, such as a controller that rebinds after a scene
 ##                                         change, may start it inside the same signal; `is_moving()` is then true and
-##                                         the walk goes on) or starts within CHAIN_GRACE_S (the cycle continues);
+##                                         the walk goes on) or starts within STEP_MEMORY_S (the next step of the cycle);
 ##  - `Body.position`                   -> the hop: this node's position follows `Body.position - rest`, rounded to
 ##                                         whole pixels (`dog_controller.gd` moves `Body`, so the sprite hops with no edit there).
 ## It never writes `Body`, `FacingIndicator`, the grid or any gameplay state, and it never touches the actor root.
@@ -52,9 +53,11 @@ const STEPS_PER_CYCLE: int = 2
 const FALLBACK_WALK_FRAMES: int = 4
 ## The shortest frame time accepted, so no hold can make the frame loop spin.
 const MIN_FRAME_S: float = 0.001
-## A step that started again within this many seconds of the last finish continues the walk cycle
-## instead of restarting it (held keys and trail steps chain tile after tile).
-const CHAIN_GRACE_S: float = 0.05
+## A walk that starts again within this many seconds of the last finish counts on from the last step (a held key or a
+## trail step chains tile after tile; art-quality T7 widened this from 0.05 s): it shows the other half of the cycle, so an actor that steps with pauses (Cooper trailing Emma steps every ~0.32 s
+## at a 0.15 s step_time) alternates its legs instead of repeating the first half on every step. The stand still
+## shows during the pause.
+const STEP_MEMORY_S: float = 0.4
 ## A walk with no `step_finished` this long after `step_time` ran out (a mover released or re-placed
 ## mid-step emits none) goes back to idle.
 const STEP_SLACK_S: float = 0.25
@@ -83,7 +86,7 @@ var _walking: bool = false
 var _walk_frame_s: float = 0.075
 var _step_left: float = 0.0  # time left before the step is assumed finished (see STEP_SLACK_S)
 var _since_finish: float = INF
-var _step_index: int = 0  # steps since the walk began (a chained step after a stop within CHAIN_GRACE_S counts on)
+var _step_index: int = 0  # steps since the walk began (a step after a stop within STEP_MEMORY_S counts on)
 var _forced_pose: String = ""  # a pose set by set_pose() that holds until the next step or clear_pose()
 var _warned_holds: Dictionary = {}  # pose -> true once a malformed hold was reported
 
@@ -349,7 +352,7 @@ func _start_walk() -> void:
 		walk_frames = FALLBACK_WALK_FRAMES
 	_walk_frame_s = maxf(float(STEPS_PER_CYCLE) * step_time / float(walk_frames), MIN_FRAME_S)
 	_step_left = step_time
-	var chained: bool = _since_finish <= CHAIN_GRACE_S
+	var resumed: bool = _since_finish <= STEP_MEMORY_S  # a held key, a trail step, or a short pause between steps
 	_since_finish = INF
 	if _walking:
 		# a step that starts while one runs (a swap, or a controller that started it inside step_finished) is the
@@ -359,7 +362,7 @@ func _start_walk() -> void:
 		return
 	_walking = true
 	_show_pose(POSE_WALK)
-	if chained:
+	if resumed:
 		_step_index += 1
 		_lock_phase()
 	else:

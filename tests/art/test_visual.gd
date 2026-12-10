@@ -532,3 +532,23 @@ func test_a_step_started_inside_step_finished_also_locks_the_phase() -> void:
 	mover.step_started.emit(Vector2i.ZERO, R)
 	assert_eq(visual.get_col(), 0, "the third step starts the cycle again")
 	actor.free()
+
+
+func test_a_walk_that_resumes_after_a_short_pause_uses_the_other_foot() -> void:
+	# Cooper trailing Emma (T7 log): 0.15 s steps every ~0.32 s, so each step is a new walk. It must alternate the two
+	# halves of the cycle (other diagonal pair), not repeat frames 0-2 on every step. A long pause starts over.
+	var actor: Node2D = _actor_n(6, 8)
+	var visual: Visual = _visual(actor)
+	var at_start: Array[int] = []
+	for step in 4:
+		_begin_step(actor)
+		at_start.append(visual.get_col())
+		visual.advance(0.15)
+		_end_step(actor)
+		assert_eq(visual.get_pose(), "idle", "the stand shows during the pause")
+		visual.advance(0.17)
+	assert_eq(at_start, [0, 3, 0, 3] as Array[int], "the legs alternate across paused steps")
+	visual.advance(0.5)
+	_begin_step(actor)
+	assert_eq(visual.get_col(), 0, "after a longer pause the walk starts on the first foot")
+	actor.free()

@@ -77,8 +77,8 @@ seconds, read from the mover at each `step_started`. So:
 - an 8-frame walk (the art-quality human standard) is `step_time / 4` (0.0375 s).
 
 Each foot lands once per step at any frame count. Mover speed and `step_time` are never
-changed by art. A chained step (a held key, a trail step within 0.05 s) continues the
-cycle. A step that a controller starts inside `step_finished` also keeps the walk: the
+changed by art. A chained step (a held key, a trail step, or any step that starts within 0.4 s
+of the last one finishing) continues the cycle on the other foot; after a longer pause it starts again. A step that a controller starts inside `step_finished` also keeps the walk: the
 Visual stops only when the mover is no longer moving.
 
 **Phase lock (art-quality T7, D-201):** a chained step restarts the frame clock at its half
@@ -88,6 +88,8 @@ lasts 10 frames of 1/60 s (the next step starts one frame after the last finishe
 unlocked cycle drifted about one frame every two steps (step-start frames 0, 4, 0, 5, 1, 6, 2
 for the 8-frame walk). With the lock each contact frame lands on a step start; the last frame
 of a step may show one rendered frame longer.
+Before T7 the chain window was 0.05 s, so Cooper (0.15 s steps every ~0.32 s while he trails Emma)
+restarted the cycle on every step and repeated the same diagonal pair; he now alternates.
 
 Non-walk poses use `frame_times[pose]`. That is either one number of seconds per frame,
 or one positive number per frame (for example an idle that holds its rest frame and
