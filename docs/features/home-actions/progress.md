@@ -11,7 +11,7 @@ committed once verified._
 - [x] T3 (see git log) — Prop states: bowl full, hook empty, ball and bone sprites (existing PNGs), outcome-based restore
 - [x] T4 (see git log) — `HomeActions` lifecycle: pre-armed lock, request, commit block, cleanup, QUICK/MENU install, test-mapping start
 - [x] T5 (see git log) — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
-- [ ] T6 — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
+- [x] T6 (see git log) — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
 - [ ] T7 — First meeting: three choices, temperament choreography, ask/result split
 - [ ] T8 — Toy play: ball roll and chase, tug with the bone
 - [ ] T9 — Rest: walk to the bed, turn, lie down
@@ -167,6 +167,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - After a committed leash, re-entering the house shows the hook empty (derived from `day1.has_leash`); after a failed run it shows the hook hanging.
   - **Readability checkpoint** as T5 (hook empty, puppy beside the player, preview line visible during the clip beat, absent before and after, line outdoors as before).
 - **Tests/evidence:** the files above, captures, mapping rows.
+- **Checkpoint outcome (attempt 2 of 2 used):** attempt 1 showed the hook emptying and the preview line, but the line was faint after a short beat and the clip moment had no
+  reaction; the default and curious variants now add one `excited` reaction right after the preview. `evidence/t6-leash-contact.png`: red ring on the hook, then the empty hook, `?`
+  then `!`, the line from the collar to the player's hand, gone with the result text. Side changes: the house derives the hook from `day1.has_leash` on every entry (`HomeActions`
+  on `scene_changed`); `tick_scale` (a test knob like `fixture_instant`, default 1.0) lets the real-driver tests run the production sequences 4 times faster with real steps.
+  Group times at this gate: g1 94, g2 64, g3 62, g4 92, g5 98 (g4 at the edge of the ~95 s ask line: the next slices keep their real-driver runs few).
 
 ### T7 — First meeting: three choices, temperament choreography, ask/result split
 - **Depends on:** T4, T5. **Files:** `data/dialogue/puppy.json`, `data/opening/home_actions.json`, `scripts/menus/opening_flow.gd` (the waiting puppy sits; meeting end on the result dialogue),

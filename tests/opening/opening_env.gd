@@ -30,6 +30,8 @@ var player: PlayerController = null
 ## `fixture_instant` is set after boot, so each action finishes in a few frames with no walking. A test about the sequence itself, or about
 ## production behaviour, sets it false BEFORE boot() and so runs the real driver (the executor's own `get_last_driver_kind()` says which ran).
 var home_instant: bool = true
+## With `home_instant` false: the sequence clock runs this many times faster (HomeActions.tick_scale); steps and motions stay real. 1.0 = production pace.
+var home_tick_scale: float = 1.0
 var saved_state: Dictionary = {}
 ## How many times the game was asked to quit (the real quit is replaced in every test).
 var quit_calls: int = 0
@@ -72,6 +74,7 @@ func boot(configure: Callable = Callable()) -> bool:
 		puppy.get_mover().step_time = STEP
 	if main.get_home_actions() != null:
 		main.get_home_actions().fixture_instant = home_instant  # explicit and named: see `home_instant`
+		main.get_home_actions().tick_scale = home_tick_scale
 	return await wait_until(func() -> bool: return main.is_booted())
 
 
@@ -235,6 +238,15 @@ func finish_home_action(shown: PackedStringArray = PackedStringArray()) -> void:
 			await press(KEY_1 if ui.is_choice_open() else KEY_E)
 		else:
 			await frames(1)
+	await frames(4)
+	# The goal line (opening.goal) follows the result that completes the preparation, a frame or two later: read it through too.
+	var guard: int = 0
+	while (ui.is_dialogue_open() or ui.is_choice_open()) and guard < 12:
+		var tail: Dictionary = ui.get_current_line()
+		if not tail.is_empty() and (shown.is_empty() or shown[shown.size() - 1] != str(tail.get("text"))):
+			shown.append(str(tail.get("text")))
+		await press(KEY_1 if ui.is_choice_open() else KEY_E)
+		guard += 1
 	await frames(2)
 
 

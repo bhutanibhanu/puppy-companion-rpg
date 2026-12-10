@@ -284,6 +284,210 @@
 					]
 				}
 			}
+		},
+		"leash": {
+			"ask": "house.leash",
+			"result": "house.leash_clipped",
+			"done_flag": "day1.has_leash",
+			"variants": {
+				"default": {
+					"result_fact": "clipped",
+					"facts": {
+						"home.leash.result": "clipped"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "hook",
+							"state": "taken"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "preview",
+							"on": true
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 1.2
+						},
+						{
+							"op": "mark",
+							"id": "clipped"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "clipped",
+					"facts": {
+						"home.leash.result": "clipped"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "hook",
+							"state": "taken"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "hook"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.7
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "preview",
+							"on": true
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 1.2
+						},
+						{
+							"op": "mark",
+							"id": "clipped"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "clipped",
+					"facts": {
+						"home.leash.result": "clipped"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "hook",
+							"state": "taken"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "toward_player:2"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "preview",
+							"on": true
+						},
+						{
+							"op": "wait",
+							"s": 1.2
+						},
+						{
+							"op": "mark",
+							"id": "clipped"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "clipped",
+					"facts": {
+						"home.leash.result": "clipped"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "hook",
+							"state": "taken"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "player_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "player"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "preview",
+							"on": true
+						},
+						{
+							"op": "wait",
+							"s": 1.2
+						},
+						{
+							"op": "mark",
+							"id": "clipped"
+						}
+					]
+				}
+			}
 		}
 	}
 }

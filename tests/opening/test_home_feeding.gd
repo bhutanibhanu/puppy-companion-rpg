@@ -16,11 +16,14 @@ const DogController := preload("res://scripts/puppy/dog_controller.gd")
 const NO_LOCKS: PackedStringArray = []
 const BOWL_FRONT: Vector2i = Vector2i(10, 2)
 const WATCH_MS: int = 15000
+## The sequence clock runs 4 times faster than production (steps and motions stay real); the captures judge the production pace.
+const SCALE: float = 4.0
 const FED: String = "day1.fed_puppy"
 
 
 func _quick(env: Env) -> bool:
 	env.home_instant = false
+	env.home_tick_scale = SCALE
 	return await env.boot(func(m: Main) -> void: m.start_mode = Main.StartMode.QUICK)
 
 
@@ -156,6 +159,7 @@ func test_quick_mode_the_puppy_walks_to_the_filled_bowl_and_eats_once() -> void:
 func test_menu_mode_feeding_before_the_meeting_borrows_the_openings_hold_and_gives_it_back() -> void:
 	var env := Env.new()
 	env.home_instant = false
+	env.home_tick_scale = SCALE
 	var log: Dictionary = await env.start_game(0)
 	assert_true(log["ok"], "the game started")
 	var actions: HomeActions = env.main.get_home_actions()

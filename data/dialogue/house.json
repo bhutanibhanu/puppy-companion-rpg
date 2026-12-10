@@ -106,7 +106,7 @@
 		},
 		{
 			"id": "house.leash",
-			"_note": "Sets day1.has_leash (A-008 gate flag). No stats. Wording updated by opening-flow T11 (spec 09, PD-4 Option A, OQ-G14 resolved): collecting the leash clips it onto the puppy at once; the attach itself is Leash.attach(), called by the opening flow after this dialogue ends. The flag and the temperament reactions are unchanged.",
+			"_note": "The ASK of the leash action (home-actions T6): 'You reach for the leash.' only records the request `home.request` = leash. HomeActions then shows the hook empty, the puppy coming beside the player and a temporary preview of the leash line; the guarded commit (OpeningFlow.commit_leash_clip: collected flag, Leash.attach(), home.leash.result) runs once that was shown, and house.leash_clipped is the text-only result. Spec 09 (PD-4 Option A): collecting the leash clips it onto the puppy at once; that wording is the result's. Repeat visits take already_have.",
 			"variants": [
 				{"if": {"flag": "day1.has_leash"}, "start": "already_have"}
 			],
@@ -114,19 +114,17 @@
 			"nodes": {
 				"already_have": {"text": "The leash is already clipped on. Ready whenever {puppy} is."},
 				"take": {
-					"text": "You take the leash down from its hook and clip it onto {puppy}'s collar.",
-					"effects": [{"set_flag": "day1.has_leash"}],
-					"next": [
-						{"if": {"temperament": "curious"}, "to": "react_curious"},
-						{"if": {"temperament": "cautious"}, "to": "react_cautious"},
-						{"if": {"temperament": "playful"}, "to": "react_playful"},
-						{"to": "react_default"}
-					]
-				},
-				"react_curious": {"text": "{puppy} sniffs the leash from one end to the other, very interested."},
-				"react_cautious": {"text": "{puppy} watches the leash sway, then edges a little closer to you."},
-				"react_playful": {"text": "{puppy} spots the leash and spins in a happy circle. Walk? Walk!"},
-				"react_default": {"text": "{puppy}'s ears perk up at the jingle of the leash."}
+					"text": "You reach for the leash.",
+					"effects": [{"set_flag": "home.request", "value": "leash"}]
+				}
+			}
+		},
+		{
+			"id": "house.leash_clipped",
+			"_note": "The RESULT of the leash action, played by HomeActions after the sequence and the guarded commit. Text only: every write (day1.has_leash, the attach, home.leash.result) already happened in the commit block. Says only what was shown: the leash line was drawn and the puppy stands beside the player; the temperament differences are movement in the sequence.",
+			"start": "clipped",
+			"nodes": {
+				"clipped": {"text": "You clip the leash onto {puppy}'s collar. {puppy} stays close beside you."}
 			}
 		},
 		{

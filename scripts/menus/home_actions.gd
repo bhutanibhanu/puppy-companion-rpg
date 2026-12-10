@@ -62,6 +62,9 @@ var db: Object = null
 var sequences_path: String = HomeSequences.DATA_PATH
 ## Test switch: every step answers DONE at once (no walking). Default false: production uses the real driver.
 var fixture_instant: bool = false
+## An explicit TEST switch too (default 1.0, production never sets it): multiplies the sequence clock only (waits, the cap). The real driver still moves
+## the actors on real steps and plays its real motions, so a test can run the production sequences without sitting through their waits.
+var tick_scale: float = 1.0
 ## A Callable(ctx: Dictionary) -> driver object, replacing the real driver (tests). Invalid = HomeDriver.
 var driver_factory: Callable = Callable()
 ## The leash commit block, Callable() -> bool. Invalid = LeashCommit.commit_clip. Main binds OpeningFlow.commit_leash_clip in MENU.
@@ -277,7 +280,7 @@ func _make_driver() -> Object:
 
 func _process(delta: float) -> void:
 	if _phase == ACTING:
-		_tick(maxf(delta, FIXTURE_DT) if fixture_instant else delta)
+		_tick(maxf(delta, FIXTURE_DT) if fixture_instant else delta * tick_scale)
 
 
 func _tick(delta: float) -> void:
@@ -390,6 +393,8 @@ func _commit_effects() -> bool:
 func _commit_leash() -> bool:
 	var ok: bool = bool(leash_committer.call()) if leash_committer.is_valid() else LeashCommit.commit_clip()
 	if ok:
+		if is_instance_valid(dog):
+			dog.call("set_leash_preview", int(_ctx.get("token", 0)), false)  # the preview ends before the result text (design 3.1)
 		_play_result()
 	return ok
 
@@ -450,12 +455,24 @@ func _release_lock() -> void:
 		GameState.pop_input_lock(LOCK_ACTION)
 
 
-func _on_scene_changed(_scene_id_value: String) -> void:
+func _on_scene_changed(scene_id: String) -> void:
 	match _phase:
 		ACTING, COMMITTING:
 			_cleanup("cancelled")
 		COMMITTED:
 			_cleanup("committed")
+	if scene_id == HOUSE_SCENE and _phase == IDLE:
+		_show_saved_props()
+
+
+## Entering the house: the hook is empty exactly while the leash is collected, the bowl is empty (the saved game's picture, HomeProps.apply_from_flags).
+func _show_saved_props() -> void:
+	var world: Node = _world()
+	if not is_instance_valid(world):
+		return
+	var props := HomeProps.new()
+	if props.bind(world):
+		props.apply_from_flags(GameState)
 
 
 # --- Liveness ------------------------------------------------------------------------------------

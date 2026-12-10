@@ -10,7 +10,7 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 
 const HOUSE_PATH: String = "res://data/dialogue/house.json"
 const HOUSE_IDS: Array[String] = [
-	"house.food_bowl", "house.food_bowl_ate", "house.leash", "house.toy_basket", "house.bed", "house.front_door.hint",
+	"house.food_bowl", "house.food_bowl_ate", "house.leash", "house.leash_clipped", "house.toy_basket", "house.bed", "house.front_door.hint",
 ]
 const TEMPERAMENTS: Array[String] = ["curious", "cautious", "playful"]
 const FED: String = "day1.fed_puppy"
@@ -214,14 +214,20 @@ func test_bowl_reaction_differs_by_temperament() -> void:
 
 # --- Leash ---
 
-func test_leash_sets_the_flag_once() -> void:
+func test_leash_ask_records_the_request_and_the_result_is_text_only() -> void:
 	var gs: Node = _state("playful")
 	var r := DialogueRunner.new(_db(), gs)
 	var before_stats: Dictionary = _stats(gs)
 	var walk: Dictionary = _walk(r, "house.leash")
-	assert_eq(walk["trail"], PackedStringArray(["take", "react_playful"]))
-	assert_eq(gs.get_flag(LEASH), true)
+	assert_eq(walk["trail"], PackedStringArray(["take"]))
+	assert_eq(gs.get_flag("home.request"), "leash", "the ask records the request")
+	assert_eq(gs.get_flag(LEASH), null, "collecting is the commit block's (HomeActions), after the shown sequence")
 	assert_eq(_stats(gs), before_stats, "taking the leash changes no stat")
+	var result: Dictionary = _walk(DialogueRunner.new(_db(), gs), "house.leash_clipped")
+	assert_eq(result["trail"], PackedStringArray(["clipped"]))
+	assert_eq(gs.get_flag(LEASH), null, "the result writes nothing")
+	assert_eq(_stats(gs), before_stats)
+	gs.set_flag(LEASH, true)  # what the commit block did
 	var before: Dictionary = _snapshot(gs)
 	walk = _walk(r, "house.leash")
 	assert_eq(walk["trail"], PackedStringArray(["already_have"]))
@@ -230,16 +236,19 @@ func test_leash_sets_the_flag_once() -> void:
 
 
 ## Spec 09 (PD-4 Option A) settled OQ-G14: collecting the leash clips it onto the puppy at once, so the wording
-## says so (opening-flow T11, owner-approved at checkpoint 1). It still never says pocket or harness.
+## says so (opening-flow T11, owner-approved at checkpoint 1). Since home-actions that wording is the RESULT's (the sequence shows the line
+## first). It still never says pocket or harness.
 func test_leash_wording_says_it_clips_on_spec_09() -> void:
-	var nodes: Dictionary = _db().get_dialogue("house.leash")["nodes"]
-	var take: String = str(nodes["take"].get("text", "")).to_lower()
-	assert_true("clip" in take and "collar" in take, "house.leash/take says it is clipped onto the collar: %s" % take)
-	assert_true("clipped on" in str(nodes["already_have"].get("text", "")).to_lower(), "house.leash/already_have says it is already clipped on")
-	for node_id: String in nodes:
-		var text: String = str(nodes[node_id].get("text", "")).to_lower()
-		for word: String in ["pocket", "harness"]:
-			assert_false(word in text, "house.leash/%s doesn't say %s" % [node_id, word])
+	var db: DialogueDB = _db()
+	var clipped: String = str(db.get_dialogue("house.leash_clipped")["nodes"]["clipped"].get("text", "")).to_lower()
+	assert_true("clip" in clipped and "collar" in clipped, "house.leash_clipped says it is clipped onto the collar: %s" % clipped)
+	assert_true("clipped on" in str(db.get_dialogue("house.leash")["nodes"]["already_have"].get("text", "")).to_lower(), "house.leash/already_have says it is already clipped on")
+	for id: String in ["house.leash", "house.leash_clipped"]:
+		var nodes: Dictionary = db.get_dialogue(id)["nodes"]
+		for node_id: String in nodes:
+			var text: String = str(nodes[node_id].get("text", "")).to_lower()
+			for word: String in ["pocket", "harness"]:
+				assert_false(word in text, "%s/%s doesn't say %s" % [id, node_id, word])
 
 
 # --- Toy basket ---
