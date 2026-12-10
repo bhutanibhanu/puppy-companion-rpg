@@ -74,6 +74,10 @@ const PROPS_CELLS: Array = [
 	["table_br", "res://assets/props/prop_table_dining.png", "cell:1,1"],
 	["coffee_top", "res://assets/props/prop_table_coffee.png", "vslice:0"],
 	["coffee_bottom", "res://assets/props/prop_table_coffee.png", "vslice:1"],
+	# home-actions T3: the two runtime states of the care props, drawn from existing draft PNGs. Appended last so every
+	# earlier cell keeps its index. They serve the SAME logical ids as the cells they replace (same `solid`).
+	["food_bowl_full", "res://assets/props/prop_draft_bowl_full.png", "bottom"],
+	["leash_hook_empty", "res://assets/props/prop_draft_hook_empty.png", "bottom"],
 ]
 ## Pieces that are fully transparent on purpose. They carry their id's `solid` flag but draw no pixel.
 const INVISIBLE_PIECES: Array[String] = ["object_hidden"]
@@ -376,6 +380,8 @@ static func _add_variants(p: Dictionary) -> void:
 	_add(p, "coffee_top", "table", PROPS_KEY, Vector2i(14, 0))
 	_add(p, "coffee_bottom", "table", PROPS_KEY, Vector2i(15, 0))
 	_add(p, "couch_bottom", "couch", PROPS_KEY, Vector2i(9, 0))  # the bottom cell of the sofa
+	_add(p, "food_bowl_full", "food_bowl", PROPS_KEY, Vector2i(16, 0))  # home-actions: the bowl with breakfast in it
+	_add(p, "leash_hook_empty", "leash_hook", PROPS_KEY, Vector2i(17, 0))  # home-actions: the hook with the leash taken
 	_add(p, "houseplant_b", "houseplant", "indoor", Vector2i(17, 0))
 	# Street: sidewalk curb pieces, house face and window, fence and bench parts, pond edges.
 	_add(p, "sidewalk_curb_s", "sidewalk", "city", Vector2i(4, 22))  # curb on the south side (road to the south)
