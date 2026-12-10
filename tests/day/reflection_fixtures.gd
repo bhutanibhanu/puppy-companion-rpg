@@ -165,12 +165,14 @@ static func scenario(name: String, temperament: String = "curious") -> Dictionar
 
 
 ## Writes a resolved result exactly as the controller and the NPC memory wiring do: the encounter record and the tags
-## flag (EncounterRules.complete, with no stat change, so the first-exit comparison stays under the test's control), then
+## flag (EncounterRules.complete, with no stat change unless `with_effects`, so the first-exit comparison stays under the
+## test's control; with it the session's REAL consequences for the outcome are applied, as the controller does), then
 ## Emma's record (NpcEncounterMemory.sync). False when the result was not resolved or was already recorded.
-func record_encounter(result: Dictionary) -> bool:
+func record_encounter(result: Dictionary, with_effects: bool = false) -> bool:
 	if result.get("resolved", false) != true:
 		return false
-	var ok: bool = EncounterRules.complete(state, Outing.ENCOUNTER_ID, str(result["outcome"]), TAGS_FLAG, Array(result["tags"]), {})
+	var deltas: Dictionary = (result["session"] as EncounterSession).get_consequences() if with_effects else {}
+	var ok: bool = EncounterRules.complete(state, Outing.ENCOUNTER_ID, str(result["outcome"]), TAGS_FLAG, Array(result["tags"]), deltas)
 	if ok:
 		NpcEncounterMemory.sync(memory, state, EMMA, Outing.ENCOUNTER_ID)
 	return ok

@@ -50,6 +50,17 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - The R6 cases (Esc, decline, avoided touch, comfortable petting) keep their inputs and expectations in `test_reflection_mrs_wilson.gd`; both dead Mrs. Wilson rules were removed in T2 and the linter's `dead_rules` keeps them out.
 - Migration rows "moved to T5" (Mrs. Wilson mentioned only when she exists) are satisfied by `test_she_is_silent_when_the_puppy_never_met_her` and the unvisited-Wilson phrase rows in T6.
 
+## Home page and closing page evidence (T6)
+
+`tests/day/test_reflection_home_and_changes.gd` (21 tests, all rendered by the real engine from real records):
+- `home_did`: each of the five flags alone and combined (natural join, fixed order), silent with no flag, "took the leash" never "attached", only an exact Bool `true` counts; `home_next` offers only what was not done and only after something was; `home_end` follows the verified homecoming (bed / beside / sit / neutral, an unknown home is neutral).
+- `changed`: isolated deltas, confidence and social comfort apart, combined deltas (R9d2 condition 1), exact threshold (3.0 counts, 2.9 does not), energy never named, no snapshot or a malformed one gives "That was your first walk together.", and since-the-first-exit wording appears on `changed` only.
+- **Wording gap found and fixed while writing these tests:** the T2 rules dropped a loss when a gain (or another loss) matched first: confidence up with social comfort down read only "bolder"; social comfort up with confidence down read only "easier around other dogs"; both down read only "less sure around other dogs"; the real OVERWHELMED consequences (stress +8, confidence -3, social comfort -3) dropped the confidence loss. Four rules were added (`stress up + both down`, `both down`, `social up + confidence down`, `social down + confidence up`) and `test_a_loss_is_never_dropped_in_favour_of_a_gain` pins that every pairing with a drop says the drop.
+- The deltas of the REAL encounter consequences (the fixtures can apply the session's `get_consequences()`): POSITIVE_GREETING reads "easier around other dogs and a little bolder"; SUCCESSFUL_INTERVENTION "closer to you and calmer"; OVERWHELMED "more on edge, less sure around other dogs and less sure with new things"; recovered OVERWHELMED "more on edge" (stress +3 is the only move at the threshold); CALM_OBSERVATION and DECLINED "much the same".
+- `still_out`: nothing visited, only Emma, only Mrs. Wilson, both (silent); no blame or reason words.
+- Budget: for every one of the 19 histories with and without home facts, at most four content pages, at most two "try next" lines and Looking back last; a quiet outing (home facts, nothing else) is Home plus Looking back; nothing recorded is one neutral page; the linter passes over facts × deltas × homes.
+- Migration rows "moved to T6" (the `changed` line and the next lines, the home lines per verified home) are satisfied by this file.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.

@@ -163,11 +163,15 @@
 			{"when": {}, "text": "", "optional": true}
 		],
 		"changed": [
+			{"when": {"delta": {"stress": "up", "social_comfort": "down", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge, less sure around other dogs and less sure with new things."},
 			{"when": {"delta": {"stress": "up", "social_comfort": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge and less sure around other dogs."},
 			{"when": {"delta": {"stress": "up", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little more on edge and less sure with new things."},
 			{"when": {"delta": {"stress": "up", "social_comfort": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs, and a little more on edge."},
 			{"when": {"delta": {"stress": "up", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things, and a little more on edge."},
 			{"when": {"delta": {"stress": "up"}}, "text": "Compared with when you set out, {puppy} is a little more on edge."},
+			{"when": {"delta": {"social_comfort": "down", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little less sure around other dogs and with new things."},
+			{"when": {"delta": {"social_comfort": "up", "confidence": "down"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs, but a little less sure with new things."},
+			{"when": {"delta": {"social_comfort": "down", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things, but a little less sure around other dogs."},
 			{"when": {"delta": {"social_comfort": "up", "confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs and a little bolder with new things."},
 			{"when": {"delta": {"social_comfort": "up"}}, "text": "Compared with when you set out, {puppy} is a little easier around other dogs."},
 			{"when": {"delta": {"confidence": "up"}}, "text": "Compared with when you set out, {puppy} is a little bolder with new things."},
