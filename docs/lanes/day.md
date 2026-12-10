@@ -83,6 +83,11 @@ The ending describes home preparation only from recorded facts and must not clai
 
 reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes whatever names L4 publishes. The lane closes only after this integration is verified with cancelled, blocked and repeated actions (design §6).
 
-### Contract changes (planned, additive, all inside the day lane; none in `scripts/core/`)
+### Contract changes (built, additive, all inside the day lane; none in `scripts/core/`; PARTIAL PR, T10 deferred)
 
-Listed when built (design §5): `EndCard.set_pages(pages, options)` and signal `page_changed(index, count)`; `ReflectionRules.build_pages(...)` with `ReflectionRules.build` kept as a bounded four-line compatibility summary; `DayFlow` signal `end_card_pages_requested(title, pages)` (`show_card` and `end_card_requested` unchanged: a title and four lines); `DayData.LINES` becomes the twelve line ids and `LEGACY_LINES` names the four summary slots; the shape of `data/day/day.json`.
+- `EndCard`: `set_pages(pages, options)` (validates: at most four pages of at most four lines; false when closed, on beat 2, repeated or invalid), signals `page_changed(index, count)` and `thanks_ready`, `tick(delta)`, `get_page`, `get_page_count`, `is_paged`, `is_revealing`, `get_dots_label`, `is_thanks_ready`. An unpaged card (`show_card` only) behaves as before. `get_beat()` stays 1 on every page; no new lock, tween or `beat_changed`.
+- `DayFlow`: new signal `end_card_pages_requested(title, pages)`, emitted once after `end_card_requested`. `show_card(title, lines)` and `end_card_requested` are unchanged: a title and exactly four bounded non-empty lines (the legacy summary). The flow calls `set_pages` on the returned card in the same frame, while `day_finish` is held.
+- `ReflectionRules.build_pages(sources, data, explain)`; `ReflectionRules.build` kept as the bounded four-line summary.
+- `DayData`: the twelve line ids (`LINES`, `PAGES`, `NEXT_LINES`), `get_page_title`, `get_next_max`, `get_home_items` (now `{id, phrase, first}`), `get_phrase`; the `data/day/day.json` schema (`pages`, `home_items`, `phrases`, the `reflection` rule lists). New `scripts/day/home_facts.gd` (reads the five flags, writes none).
+- Integrator paths: none changed (`GROUPS_LIST` already lists `tests/day/` as a whole directory). Test files outside `tests/day/`: `tests/core/test_return_to_title.gd` (walks the pages before Back) and `tests/fixtures/day/*.json` (the new schema).
+- Open for L4: the completed-action facts above (OQ-D144); until then home lines say only what the five flags prove.
