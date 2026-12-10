@@ -83,7 +83,7 @@ func test_every_npc_sheet_has_the_contract_size_and_pixels() -> void:
 	for path: String in _all_paths():
 		var tex: Texture2D = load(path)
 		assert_true(tex != null, path)
-		var expected := Vector2i(64, 128) if path.ends_with("_walk.png") else Vector2i(32, 128)
+		var expected := Vector2i(128, 128) if path.ends_with("_walk.png") else Vector2i(64, 128)
 		assert_eq(tex.get_size(), Vector2(expected), path)
 		var img: Image = tex.get_image()
 		assert_true(img.detect_alpha() != Image.ALPHA_NONE, "alpha " + path)
@@ -104,10 +104,10 @@ func test_emma_and_mrs_wilson_show_their_own_sheets() -> void:
 		var prefix: String = (NpcVisual.sheets_data()["npcs"] as Dictionary)[id]
 		assert_eq(_visual(npc).get_layer_ids(), ["npc"] as Array[String], "one baked layer for " + id)
 		assert_eq(_idle_path(npc), NpcVisual.sheet_path(prefix, "idle"), id + " idle sheet")
-		assert_eq(_visual(npc).get_frame_count(), 2, id + " idle has 2 frames")
+		assert_eq(_visual(npc).get_frame_count(), 4, id + " idle has 4 frames")
 		_visual(npc).set_pose("walk")
 		assert_eq(_idle_path(npc), NpcVisual.sheet_path(prefix, "walk"), id + " walk sheet")
-		assert_eq(_visual(npc).get_frame_count(), 4, id + " walk has 4 frames")
+		assert_eq(_visual(npc).get_frame_count(), 8, id + " walk has 8 frames")
 		assert_eq(_visual(npc).get_layer(NpcVisual.LAYER_ID).modulate, Color.WHITE, id + " is baked, never tinted")
 		seen[prefix] = true
 		npc.free()
@@ -168,17 +168,17 @@ func test_configuring_after_the_scene_is_ready_swaps_to_that_npcs_sheets() -> vo
 	npc.free()
 
 
-func test_emmas_walk_cadence_is_half_the_step_time_of_her_own_mover() -> void:
+func test_emmas_walk_cadence_is_a_quarter_of_the_step_time_of_her_own_mover() -> void:
 	var npc: NpcActor = _npc("emma", 0.30)
 	var visual: NpcVisual = _visual(npc)
 	var mover: GridMover = npc.get_mover()
 	assert_eq(mover.step_time, 0.30, "npc-m2: the def's pace reaches the mover")
 	mover.step_started.emit(Vector2i.ZERO, R)
 	assert_eq(visual.get_pose(), "walk")
-	visual.advance(0.149)
-	assert_eq(visual.get_col(), 0, "0.149 s of a 0.30 s step is still frame 0")
+	visual.advance(0.074)
+	assert_eq(visual.get_col(), 0, "0.074 s of a 0.30 s step is still frame 0 (8 frames over two steps, D-201)")
 	visual.advance(0.002)
-	assert_eq(visual.get_col(), 1, "the frame changes at 0.15 s")
+	assert_eq(visual.get_col(), 1, "the frame changes at 0.075 s")
 	npc.free()
 
 
@@ -186,18 +186,18 @@ func test_a_faster_npc_walks_faster_so_no_constant_cadence_is_used() -> void:
 	var npc: NpcActor = _npc("mrs_wilson", 0.15)
 	var visual: NpcVisual = _visual(npc)
 	npc.get_mover().step_started.emit(Vector2i.ZERO, R)
-	visual.advance(0.074)
-	assert_eq(visual.get_col(), 0, "just before 0.075 s")
-	visual.advance(0.002)
-	assert_eq(visual.get_col(), 1, "0.076 s: half of a 0.15 s step")
+	visual.advance(0.037)
+	assert_eq(visual.get_col(), 0, "just before 0.0375 s")
+	visual.advance(0.001)
+	assert_eq(visual.get_col(), 1, "0.038 s: a quarter of a 0.15 s step")
 	npc.free()
 	var slow: NpcActor = _npc("emma", 0.40)
 	var slow_visual: NpcVisual = _visual(slow)
 	slow.get_mover().step_started.emit(Vector2i.ZERO, R)
-	slow_visual.advance(0.199)
-	assert_eq(slow_visual.get_col(), 0, "0.199 s of a 0.40 s step")
+	slow_visual.advance(0.099)
+	assert_eq(slow_visual.get_col(), 0, "0.099 s of a 0.40 s step")
 	slow_visual.advance(0.002)
-	assert_eq(slow_visual.get_col(), 1, "0.201 s: half of 0.40 s")
+	assert_eq(slow_visual.get_col(), 1, "0.101 s: a quarter of 0.40 s")
 	slow.free()
 
 
@@ -257,4 +257,22 @@ func test_the_visual_never_writes_the_body_the_indicator_or_the_actor() -> void:
 	visual.advance(0.5)
 	var after := [body.position, body.size, body.visible, body.color, ind.position, ind.size, ind.visible, npc.position]
 	assert_eq(after, before, "the Visual only reads")
+	npc.free()
+
+
+func test_each_npc_gets_its_own_idle_holds_and_the_fallback_has_them_too() -> void:
+	for id: String in ["emma", "mrs_wilson", "unlisted_npc"]:
+		var holds: Array = NpcVisual.npc_frame_times(id)["idle"]
+		assert_eq(holds.size(), 4, id + ": one hold per idle frame")
+		assert_true(holds[3] < holds[0] and holds[3] < holds[2], id + ": the blink is the shortest hold")
+	assert_true(NpcVisual.npc_frame_times("emma")["idle"] != NpcVisual.npc_frame_times("mrs_wilson")["idle"], "their rhythms differ")
+	if not _imported():
+		return
+	var npc: NpcActor = _npc("emma")
+	var visual: NpcVisual = _visual(npc)
+	assert_eq(visual.frame_times["idle"], [0.9, 0.6, 0.7, 0.12], "the visual applies Emma's holds")
+	visual.advance(0.89)
+	assert_eq(visual.get_col(), 0, "Emma's stand holds 0.9 s")
+	visual.advance(0.02)
+	assert_eq(visual.get_col(), 1, "then the breath")
 	npc.free()

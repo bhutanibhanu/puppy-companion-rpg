@@ -50,6 +50,22 @@ static func resolve_prefix(npc_id: String) -> String:
 	return str(data.get("fallback", ""))
 
 
+## The frame timings of an NPC id: {"idle": 0.5} plus its `npcs.json` `frame_times` entry (per-frame idle holds,
+## D-205), the fallback's own entry for an unknown id.
+static func npc_frame_times(npc_id: String) -> Dictionary:
+	var times: Dictionary = {POSE_IDLE: 0.5}
+	var data: Dictionary = sheets_data()
+	var all: Variant = data.get("frame_times", {})
+	if not (all is Dictionary):
+		return times
+	var key: String = npc_id if (data.get("npcs", {}) as Dictionary).has(npc_id) else "fallback"
+	var own: Variant = (all as Dictionary).get(key, {})
+	if own is Dictionary:
+		for pose: Variant in own:
+			times[str(pose)] = own[pose]
+	return times
+
+
 ## `res://` path of the sheet of `pose` for a resolved prefix.
 static func sheet_path(prefix: String, pose: String) -> String:
 	return "%s_%s.png" % [prefix, pose]
@@ -83,6 +99,7 @@ func refresh_appearance() -> void:
 		else:
 			sheets[pose] = texture
 	add_layer(LAYER_ID, sheets)
+	frame_times = npc_frame_times(id)
 	if not missing.is_empty() and not _warned.has("missing"):
 		_warned["missing"] = true
 		push_error("NpcVisual: art not imported yet: %s. Run `godot --headless --path . --import` once in this checkout (see docs/lanes/art.md)." % ", ".join(missing))

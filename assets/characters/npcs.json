@@ -1,9 +1,38 @@
 {
-	"_note": "Art-owned (art-pass-1 T14). Maps an NPC id (data/npcs/<id>.json `id`, read through NpcActor.get_npc_id()) to its baked walk and idle sheets: <prefix>_walk.png (64x128, 4 frames) and <prefix>_idle.png (32x128, 2 frames), 16x32 frames, rows down, left, right, up. Not baked from player colours: NPC clothing colours are fixed in the sheet. An id that is not listed shows `fallback`, a grey sheet labelled PLACEHOLDER, and warns once.",
-	"poses": ["walk", "idle"],
+	"_note": "Art-owned (art-pass-1 T14, art-quality D-205). Maps an NPC id (data/npcs/<id>.json `id`, read through NpcActor.get_npc_id()) to its baked walk and idle sheets: <prefix>_walk.png (128x128, 8 frames) and <prefix>_idle.png (64x128, 4 frames: stand, breathe, stand, blink), 16x32 frames, rows down, left, right, up. `frame_times` holds the per-frame idle holds in seconds (key = npc id, or `fallback`). Not baked from player colours: NPC clothing colours are fixed in the sheet. An id that is not listed shows `fallback`, a grey sheet labelled PLACEHOLDER, and warns once.",
+	"poses": [
+		"walk",
+		"idle"
+	],
 	"npcs": {
 		"emma": "res://assets/characters/npc_emma",
 		"mrs_wilson": "res://assets/characters/npc_mrs_wilson"
 	},
-	"fallback": "res://assets/characters/npc_PLACEHOLDER_neutral"
+	"fallback": "res://assets/characters/npc_PLACEHOLDER_neutral",
+	"frame_times": {
+		"emma": {
+			"idle": [
+				0.9,
+				0.6,
+				0.7,
+				0.12
+			]
+		},
+		"mrs_wilson": {
+			"idle": [
+				1.1,
+				0.7,
+				0.9,
+				0.14
+			]
+		},
+		"fallback": {
+			"idle": [
+				0.8,
+				0.6,
+				0.8,
+				0.12
+			]
+		}
+	}
 }

@@ -6,7 +6,7 @@ Changes: The Retriever puppies (golden and cream) are redrawn from the Frakasset
 
 Tiles and people (CC0 1.0, credit not required, given anyway)
 Kenney (Kenney Vleugels, www.kenney.nl): the Roguelike, Roguelike Indoor and Roguelike Modern City tile packs. The tile sheets have a colour grade baked in.
-cyanowl: "32 pixel human sprites", https://opengameart.org/content/32-pixel-human-sprites. Recomposed into 16x32 sheets for the player and the neighbours. The light-skinned male player is rebuilt from the same sprites with an 8-frame walk (the side walk from cyanowl's smooth side-walking strip, dressed to match), a breathing and blinking idle, and a darker outline.
+cyanowl: "32 pixel human sprites", https://opengameart.org/content/32-pixel-human-sprites. Recomposed into 16x32 sheets for the player and the neighbours. Every player look and both neighbours are rebuilt from the same sprites with an 8-frame walk (the side walk from cyanowl's smooth side-walking strip, dressed to match), a breathing and blinking idle, and a darker outline.
 
 Font (CC0 1.0, credit not required, given anyway)
 Monogram by Vinícius Menézio (datagoblin), https://datagoblin.itch.io/monogram. Unmodified.

@@ -14,7 +14,8 @@ const ImportCheck := preload("res://tests/art/import_check.gd")
 const PlayerVisual := preload("res://assets/actors/player_visual.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
 
-const PRESET: String = "male_light"
+## Every human preset is held to the standard (Phase B, D-205); the checks below run once per preset.
+const PRESETS: Array[String] = ["male_light", "male_dark", "female_light", "female_dark"]
 const LAYER_IDS: Array[String] = ["body", "bottom", "shoes", "top", "hair"]
 const FW: int = 16
 const FH: int = 32
@@ -32,13 +33,20 @@ const SURFACES: Dictionary = {
 const PALETTE: Array[String] = ["#3b6ea5", "#4f8a4b", "#c0504d", "#e0b040", "#7a5c9e", "#e8e8e8", "#3a3a48", "#5a4636"]
 
 var _images: Dictionary = {}
+var _preset: String = "male_light"
+
+
+## Points the helpers at `preset` (and drops the image cache).
+func _use(preset: String) -> void:
+	_preset = preset
+	_images = {}
 
 
 func _paths() -> Array:
 	var out: Array = []
 	for layer: String in LAYER_IDS:
 		for pose: String in FRAMES:
-			out.append(PlayerVisual.sheet_path(PRESET, layer, pose))
+			out.append(PlayerVisual.sheet_path(_preset, layer, pose))
 	return out
 
 
@@ -52,7 +60,7 @@ func _imported() -> bool:
 func _image(layer: String, pose: String) -> Image:
 	var key: String = layer + ":" + pose
 	if not _images.has(key):
-		var img: Image = (load(PlayerVisual.sheet_path(PRESET, layer, pose)) as Texture2D).get_image()
+		var img: Image = (load(PlayerVisual.sheet_path(_preset, layer, pose)) as Texture2D).get_image()
 		img.convert(Image.FORMAT_RGBA8)
 		_images[key] = img
 	return _images[key]
@@ -128,6 +136,13 @@ func _edge_colours(img: Image, fh: int = FH) -> Array[Color]:
 
 
 func test_every_layer_has_8_walk_and_4_idle_frames_of_one_size() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_every_layer_has_8_walk_and_4_idle_frames_of_one_size()
+	_use("male_light")
+
+
+func _check_every_layer_has_8_walk_and_4_idle_frames_of_one_size() -> void:
 	if not _imported():
 		return
 	for pose: String in FRAMES:
@@ -136,6 +151,13 @@ func test_every_layer_has_8_walk_and_4_idle_frames_of_one_size() -> void:
 
 
 func test_feet_stand_on_the_bottom_row_in_every_frame() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_feet_stand_on_the_bottom_row_in_every_frame()
+	_use("male_light")
+
+
+func _check_feet_stand_on_the_bottom_row_in_every_frame() -> void:
 	if not _imported():
 		return
 	for pose: String in FRAMES:
@@ -150,6 +172,13 @@ func test_feet_stand_on_the_bottom_row_in_every_frame() -> void:
 
 
 func test_the_right_row_is_the_exact_mirror_of_the_left_row() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_the_right_row_is_the_exact_mirror_of_the_left_row()
+	_use("male_light")
+
+
+func _check_the_right_row_is_the_exact_mirror_of_the_left_row() -> void:
 	if not _imported():
 		return
 	for pose: String in FRAMES:
@@ -162,6 +191,13 @@ func test_the_right_row_is_the_exact_mirror_of_the_left_row() -> void:
 
 
 func test_the_side_rows_face_the_way_they_walk() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_the_side_rows_face_the_way_they_walk()
+	_use("male_light")
+
+
+func _check_the_side_rows_face_the_way_they_walk() -> void:
 	# The source's side figure faces right with its eye in the front half of the head (the bug found in T5: the old
 	# "left" row was the right-facing figure). The eye (the darkest body pixel in the head) is right of the frame's
 	# centre in the right row.
@@ -175,13 +211,23 @@ func test_the_side_rows_face_the_way_they_walk() -> void:
 		for y in 14:
 			for x in FW:
 				var c: Color = fr.get_pixel(x, y)
-				if c.a > 0.0 and _lum(c) < darkest:
+				# Interior pixels only: on the dark skin tones the outline is darker than the eye.
+				var inside: bool = x > 0 and y > 0 and x < FW - 1 and fr.get_pixel(x - 1, y).a > 0.0 \
+					and fr.get_pixel(x + 1, y).a > 0.0 and fr.get_pixel(x, y - 1).a > 0.0 and fr.get_pixel(x, y + 1).a > 0.0
+				if c.a > 0.0 and inside and _lum(c) < darkest:
 					darkest = _lum(c)
 					at = x
-		assert_true(at >= FW / 2, "right row col %d: the eye is in the front (right) half, x=%d" % [col, at])
+		assert_true(at >= FW / 2, "%s right row col %d: the eye is in the front (right) half, x=%d" % [_preset, col, at])
 
 
 func test_every_walk_frame_differs_from_the_next() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_every_walk_frame_differs_from_the_next()
+	_use("male_light")
+
+
+func _check_every_walk_frame_differs_from_the_next() -> void:
 	if not _imported():
 		return
 	var img: Image = _composite("walk", PALETTE[0], PALETTE[6])
@@ -193,6 +239,13 @@ func test_every_walk_frame_differs_from_the_next() -> void:
 
 
 func test_the_idle_breathes_with_head_and_feet_still_and_blinks() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_the_idle_breathes_with_head_and_feet_still_and_blinks()
+	_use("male_light")
+
+
+func _check_the_idle_breathes_with_head_and_feet_still_and_blinks() -> void:
 	if not _imported():
 		return
 	var img: Image = _composite("idle", PALETTE[0], PALETTE[6])
@@ -212,11 +265,18 @@ func test_the_idle_breathes_with_head_and_feet_still_and_blinks() -> void:
 			var n: int = _diff_count(stand, blink)
 			var outside: int = _diff_count(stand.get_region(Rect2i(0, 0, FW, 5)), blink.get_region(Rect2i(0, 0, FW, 5))) \
 				+ _diff_count(stand.get_region(Rect2i(0, 15, FW, FH - 15)), blink.get_region(Rect2i(0, 15, FW, FH - 15)))
-			assert_true(n > 0, "row %d: the blink frame closes the eyes" % row)
+			assert_true(n > 0, "%s row %d: the blink frame closes the eyes" % [_preset, row])
 			assert_eq(outside, 0, "row %d: the blink changes only the face (rows 5-14)" % row)
 
 
 func test_edge_contrast_aid_on_every_surface_and_clothing_colour() -> void:
+	for preset: String in PRESETS:
+		_use(preset)
+		_check_edge_contrast_aid_on_every_surface_and_clothing_colour()
+	_use("male_light")
+
+
+func _check_edge_contrast_aid_on_every_surface_and_clothing_colour() -> void:
 	if not _imported():
 		return
 	var combos: Array = [[PALETTE[0], PALETTE[6]]]
@@ -237,15 +297,15 @@ func test_edge_contrast_aid_on_every_surface_and_clothing_colour() -> void:
 				ratios.sort()
 				var median: float = ratios[ratios.size() / 2]
 				var share: float = float(low) / float(edges.size())
-				assert_true(share <= 0.05, "%s %s on %s: %.1f%% of edge pixels under 1.5:1" % [combo, pose, surface, share * 100.0])
-				assert_true(median >= 3.0, "%s %s on %s: median %.2f:1" % [combo, pose, surface, median])
+				assert_true(share <= 0.05, "%s %s %s on %s: %.1f%% of edge pixels under 1.5:1" % [_preset, combo, pose, surface, share * 100.0])
+				assert_true(median >= 3.0, "%s %s %s on %s: median %.2f:1" % [_preset, combo, pose, surface, median])
 
 
 func test_the_game_visual_uses_the_sample_sheets_and_idle_holds() -> void:
 	if not _imported():
 		return
 	var profile := PlayerProfile.new()
-	profile.preset_id = PRESET
+	profile.preset_id = _preset
 	profile.top_color = PALETTE[0]
 	profile.bottom_color = PALETTE[6]
 	var v: PlayerVisual = PlayerVisual.new()

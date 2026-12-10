@@ -76,15 +76,11 @@ func test_the_mapping_covers_exactly_the_presets_of_the_content_file() -> void:
 func test_every_layer_sheet_has_the_contract_size_and_pixels() -> void:
 	if not _imported():
 		return
-	# Frame counts come from each sheet (art-quality T5, D-202): the male_light sample has an 8-frame walk and a
-	# 4-frame idle, the other presets keep 4 and 2 until Phase B. Every sheet is whole 16x32 frames, 4 rows.
-	var frames: Dictionary = {"male_light": {"walk": 8, "idle": 4}}
+	# Every preset (art-quality Phase B, D-205): an 8-frame walk and a 4-frame idle of whole 16x32 frames, 4 rows.
 	for path: String in _all_paths():
 		var tex: Texture2D = load(path)
 		assert_true(tex != null, path)
-		var preset: String = "male_light" if "/player_male_light_" in path else "other"
-		var n: int = int(frames.get(preset, {}).get("walk" if path.ends_with("_walk.png") else "idle",
-			4 if path.ends_with("_walk.png") else 2))
+		var n: int = 8 if path.ends_with("_walk.png") else 4
 		assert_eq(tex.get_size(), Vector2(16 * n, 128), path)
 		var img: Image = tex.get_image()
 		assert_true(img.detect_alpha() != Image.ALPHA_NONE, "alpha " + path)
@@ -208,10 +204,12 @@ func test_the_layers_composited_with_the_default_colours_equal_the_baked_referen
 		assert_eq(differing, 0, "%s: pixels that differ from the baked reference" % pose)
 
 
-func test_the_sample_preset_gets_its_idle_holds_and_the_others_keep_the_default() -> void:
+func test_every_preset_gets_its_own_idle_holds() -> void:
 	assert_eq(PlayerVisual.preset_frame_times("male_light")["idle"], [0.8, 0.6, 0.8, 0.12], "players.json frame_times")
-	for preset: String in ["male_dark", "female_light", "female_dark"]:
-		assert_eq(PlayerVisual.preset_frame_times(preset), {"idle": 0.5}, preset + ": unchanged")
+	for preset: String in PRESET_IDS:
+		var holds: Array = PlayerVisual.preset_frame_times(preset)["idle"]
+		assert_eq(holds.size(), 4, preset + ": one hold per idle frame")
+		assert_true(holds[3] < holds[0] and holds[3] < holds[2], preset + ": the blink is the shortest hold")
 
 
 func test_an_unknown_or_empty_preset_shows_the_fallback_and_never_crashes() -> void:

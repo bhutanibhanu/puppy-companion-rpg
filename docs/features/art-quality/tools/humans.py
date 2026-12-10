@@ -60,6 +60,26 @@ HOODIE_OF = {'0': (160, 156, 151), '1': (137, 135, 133), '?': (116, 114, 111), '
 JEANS_OF = {'0': (103, 102, 136), '1': (89, 88, 128), '?': (70, 69, 112), '3': (89, 88, 125),
             'o': (60, 59, 98), '2': (89, 88, 128), '4': (89, 88, 128)}
 SKIN_KEY = {v: k for k, v in SKIN.items()}
+TONE_DY = (0, 112, 225)  # the base sheet holds three skin tones, 112 px apart
+
+# --- the cast (Phase B, D-205): every human sheet comes from one generator -------------------------------
+# kind 'player': five layer sheets (the game tints top and bottom). kind 'npc': one baked sheet, its colours fixed.
+HAIR_X = {'male': {'red': 27, 'blond': 69, 'dark': 112}, 'female': {'grey': 27, 'blond': 79, 'red': 134, 'black': 191}}
+CAST = {
+    'male_light': dict(kind='player', tone=0, hair=('male', 'red'), prefix='player_male_light'),
+    'male_dark': dict(kind='player', tone=2, hair=('male', 'dark'), prefix='player_male_dark'),
+    'female_light': dict(kind='player', tone=0, hair=('female', 'blond'), prefix='player_female_light'),
+    'female_dark': dict(kind='player', tone=2, hair=('female', 'black'), prefix='player_female_dark'),
+    'emma': dict(kind='npc', tone=0, hair=('female', 'red'), prefix='npc_emma', top=(0x80, 0xa6, 0x6a), bottom=(0x68, 0x4a, 0x37)),
+    'placeholder': dict(kind='npc', tone=0, hair=('male', 'red'), prefix='npc_PLACEHOLDER_neutral', top=(190, 190, 190),
+                        bottom=(130, 130, 130), grey=True),
+    'mrs_wilson': dict(kind='npc', tone=0, hair=('female', 'grey'), prefix='npc_mrs_wilson', top=(0xa0, 0x8c, 0xc0), bottom=(0x6b, 0x5a, 0x7a)),
+}
+# Eye pixels per skin tone (frame, whites, iris), found by looking at the head of each tone block (T8); tone 1 is unused.
+EYES_TONE = {0: ({(78, 34, 28), (55, 28, 0), (213, 218, 223), (128, 64, 0)}, EYE_DARK),
+             2: ({(0, 0, 0), (216, 217, 218), (124, 187, 89), (97, 144, 72), (99, 160, 65), (78, 34, 28), (213, 218, 223), (128, 64, 0)},
+                (20, 0, 0))}
+CFG = {}  # the character being built (set by build)
 
 # --- frame table ----------------------------------------------------------------------------------
 # Main sheet: 8-frame down and up cycles, 16 px apart, head top row.
@@ -67,7 +87,16 @@ MAIN = {'down': {'x0': 19, 'top': 19, 'h': 33, 'neck': 13, 'shin': 28},
         'up': {'x0': 19, 'top': 88, 'h': 33, 'neck': 12, 'shin': 28}}
 # Hair rects in human_sprites_hair.png (x, y, w, h) for the male red short cut, and where their first
 # content row sits relative to the head's top row (dy) and the frame's left column (dx).
-HAIR = {'male_red': {'down': (27, 171, 14, 11, 1, -1), 'side': (29, 190, 12, 11, 1, -2), 'up': (28, 207, 13, 13, 1, -1)}}
+def hair_rects(kind, color):
+    """(x, y, w, h, dx, dy) per view in human_sprites_hair.png and the head-relative frame (see HT). The male values are
+    the T5 sample's (male red); the other colours sit at another x. Female: the package's cut to the top 15 rows,
+    the crown row dropped for the 32 px fit (down), side and up tuned in this generator."""
+    x = HAIR_X[kind][color]
+    if kind == 'male':
+        d = x - 27
+        return {'down': (27 + d, 171, 14, 11, 1, -1), 'side': (29 + d, 190, 12, 11, 1, -2), 'up': (28 + d, 207, 13, 13, 1, -1)}
+    d = x - 191
+    return {'down': (191 + d, 38, 19, 14, -2, -1), 'side': (194 + d, 72, 14, 15, 0, -3), 'up': (193 + d, 106, 15, 15, 0, -1)}
 # Smooth side strip (facing right), 20 px frames. Per frame: hand boxes (x0, y0, x1, y1 inclusive, strip
 # coordinates) that stay skin inside the hoodie band. Read from the strip by eye (T5 notes in the report).
 SIDE_HANDS = {
@@ -98,7 +127,7 @@ def blank(w, h):
 CW, CH, HT = 16, 40, 4
 
 
-def main_frame(src, view, i, hair_key):
+def main_frame(src, view, i):
     """Down or up frame i from the main sheet with its overlays. Returns (layers, neck_row, shin_row) in canvas rows."""
     m = MAIN[view]
     x0, top = m['x0'] + 16 * i, m['top']
@@ -107,7 +136,7 @@ def main_frame(src, view, i, hair_key):
         for x in range(16):
             sx, sy = x0 + x, top + y
             cy = HT + y
-            b = src['base'][sy][sx]
+            b = src['base'][sy + TONE_DY[CFG['tone']]][sx]
             if b[3]:
                 out['body'][cy][x] = b[:3] + (255,)
             j = src['jeans'][sy][sx]
@@ -119,11 +148,11 @@ def main_frame(src, view, i, hair_key):
             h = src['hoodie'][sy][sx]
             if h[3]:
                 out['top'][cy][x] = h[:3] + (255,)
-    _hair(out, src, HAIR[hair_key][view], 0)
+    _hair(out, src, hair_rects(*CFG['hair'])[view], 0, view)
     return out, HT + m['neck'], HT + m['shin']
 
 
-def side_frame(src, f, hair_key):
+def side_frame(src, f):
     """Side frame f (facing right) from the smooth strip, clothing assigned by band. Same return as main_frame."""
     strip = src['strip']
     xs = 20 * f
@@ -143,7 +172,7 @@ def side_frame(src, f, hair_key):
             cy = HT + (y - t)
             p = strip[y][xs + x][:3]
             key = SKIN_KEY.get(p, '1')
-            out['body'][cy][cx] = p + (255,)
+            out['body'][cy][cx] = CFG['skin'].get(p, p) + (255,)
             r = y - t
             in_hand = any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in hands)
             if r >= b['shoes_from']:
@@ -154,17 +183,23 @@ def side_frame(src, f, hair_key):
             elif r > b['hood_from'] or (r == b['hood_from'] and cx <= 6):
                 if not in_hand:
                     out['top'][cy][cx] = HOODIE_OF[key] + (255,)
-    _hair(out, src, HAIR[hair_key]['side'], 1)
+    _hair(out, src, hair_rects(*CFG['hair'])['side'], 1, 'side')
     return out, HT + b['neck'], HT + b['shin']
 
 
-def _hair(out, src, rect, dx_canvas):
+def _hair(out, src, rect, dx_canvas, view):
     hx, hy, hw, hh, dx, dy = rect
+    drop = set()
+    if hw > FW:  # a hair style wider than the frame loses evenly spaced columns (the package's rule)
+        n = hw - FW
+        drop = {round((k + 0.5) * hw / n) - 1 for k in range(n)}
+        dx = 0
+    cols = [x for x in range(hw) if x not in drop]
     for y in range(hh):
-        for x in range(hw):
+        for xi, x in enumerate(cols):
             p = src['hair'][hy + y][hx + x]
             if p[3]:
-                cx, cy = dx + dx_canvas + x, HT + dy + y
+                cx, cy = dx + dx_canvas + xi, HT + dy + y
                 if 0 <= cx < CW and 0 <= cy < CH:
                     out['hair'][cy][cx] = p[:3] + (255,)
 
@@ -187,7 +222,7 @@ def fit(layers, drop):
 
 def outline(fr):
     """Selective outline: each opaque pixel of the composite with a transparent 4-neighbour (or the frame edge)
-    takes the outline colour of the topmost layer there. No pixel is added."""
+    takes the outline colour of the topmost layer there (CFG['outline']). No pixel is added."""
     def top_layer(x, y):
         for k in reversed(LAYERS):
             if fr[k][y][x] is not None:
@@ -206,7 +241,7 @@ def outline(fr):
             if edge:
                 edits.append((x, y, top_layer(x, y)))
     for x, y, k in edits:
-        fr[k][y][x] = OUTLINE[k] + (255,)
+        fr[k][y][x] = CFG['outline'][k] + (255,)
     return fr
 
 
@@ -231,14 +266,14 @@ def blink(fr):
     """Eyes closed: the eye pixels become lid skin, and the lowest-but-one eye row a 1 px dark line."""
     out = copy(fr)
     body = out['body']
-    eyes = [(x, y) for y in range(FH) for x in range(FW) if body[y][x] and body[y][x][:3] in EYE_COLOURS
+    eyes = [(x, y) for y in range(FH) for x in range(FW) if body[y][x] and body[y][x][:3] in CFG['eyes']
             and not any(out[k][y][x] for k in LAYERS if k != 'body')]
     if not eyes:
         return out
     ys = sorted({y for _, y in eyes})
     line = ys[-2] if len(ys) >= 2 else ys[-1]
     for x, y in eyes:
-        body[y][x] = (EYE_DARK if y == line else SKIN['4']) + (255,)
+        body[y][x] = (CFG['eye_dark'] if y == line else CFG['skin'].get(SKIN['4'], SKIN['4'])) + (255,)
     return out
 
 
@@ -258,16 +293,53 @@ def sheet(frames_by_row, n):
     return out
 
 
-def build(hair_key='male_red'):
+def skin_map(base, tone):
+    """tone-0 skin colour -> this tone's colour, from the corresponding pixels of the base sheet's two tone blocks."""
+    if tone == 0:
+        return {}
+    votes = {}
+    for y in range(0, TONE_DY[1]):
+        for x in range(len(base[0])):
+            a, b = base[y][x], base[y + TONE_DY[tone]][x]
+            if a[3] and b[3]:
+                votes.setdefault(a[:3], {}).setdefault(b[:3], 0)
+                votes[a[:3]][b[:3]] += 1
+    return {a: max(v, key=v.get) for a, v in votes.items() if a in SKIN_KEY}
+
+
+def darken(c, f):
+    return tuple(max(0, min(255, round(v * f))) for v in c)
+
+
+def hair_outline(src, kind, color):
+    """The material's darkest hair colour, darkened (never lighter than the material)."""
+    hx, hy, hw, hh, _, _ = hair_rects(kind, color)['down']
+    cols = [src['hair'][hy + y][hx + x][:3] for y in range(hh) for x in range(hw) if src['hair'][hy + y][hx + x][3]]
+    dark = min(cols, key=lambda c: sum(c))
+    f = {'blond': (0.33, 0.23, 0.14)}.get(color, (0.55, 0.55, 0.55))  # blond turns to warm brown, not olive
+    return tuple(round(v * k) for v, k in zip(dark, f))
+
+
+def build(name='male_light'):
+    cast = CAST[name]
     src = {'base': load('human_sprites_ALL_3_frame00.png'), 'hoodie': load('human_sprites_0_HOODIE_frame00.png'),
            'jeans': load('human_sprites_0_JEANS_frame00.png'), 'shoes': load('human_sprites_0_SHOES_frame00.png'),
            'hair': load('human_sprites_hair.png'), 'strip': load('Human_Sprites_Smooth_SideWalking_strip8_0.png')}
+    skin = skin_map(src['base'], cast['tone'])
+    outline_c = dict(OUTLINE)
+    if cast['tone'] != 0:  # the skin outline: this tone's edge colour, darkened the way tone 0's is
+        o = skin.get(SKIN['o'], SKIN['o'])
+        outline_c['body'] = tuple(round(v * f) for v, f in zip(o, (96 / 200, 56 / 158, 46 / 118)))
+    if cast['hair'] != ('male', 'red'):
+        outline_c['hair'] = hair_outline(src, *cast['hair'])
+    CFG.clear()
+    CFG.update(tone=cast['tone'], hair=cast['hair'], skin=skin, outline=outline_c, eyes=EYES_TONE[cast['tone']][0], eye_dark=EYES_TONE[cast['tone']][1])
     report = {'frames': []}
     walk = {r: [] for r in ROWS}
     raw = {}
     for view in ('down', 'up', 'side'):
         for i in range(8):
-            layers, neck, shin = main_frame(src, view, i, hair_key) if view != 'side' else side_frame(src, i, hair_key)
+            layers, neck, shin = main_frame(src, view, i) if view != 'side' else side_frame(src, i)
             fr = fit(layers, {neck, shin})
             raw[(view, i)] = (copy(fr), neck, shin)
             fr = outline(fr)
@@ -307,25 +379,54 @@ def _hem_row(fr):
     return max(rows)
 
 
+def bake(sheets, top, bottom):
+    """One baked RGBA sheet from the five layers: the tinted layers multiplied by the NPC's fixed colours (the game's
+    modulate), later layers over earlier ones."""
+    k = next(iter(sheets))
+    h, w = len(sheets[k]), len(sheets[k][0])
+    out = [[(0, 0, 0, 0)] * w for _ in range(h)]
+    for layer in LAYERS:
+        t = {'top': top, 'bottom': bottom}.get(layer)
+        for y in range(h):
+            for x in range(w):
+                c = sheets[layer][y][x]
+                if c[3]:
+                    out[y][x] = tuple(round(v * m / 255) for v, m in zip(c[:3], t)) + (255,) if t else c
+    return out
+
+
 def main(argv):
     out = os.path.join(REPO, 'assets', 'characters')
-    preset = 'male_light'
+    names = list(CAST)
     if '--out' in argv:
         out = argv[argv.index('--out') + 1]
     if '--preset' in argv:
-        preset = argv[argv.index('--preset') + 1]
-    if preset != 'male_light':
-        sys.exit('humans.py: only male_light is defined in Phase A (the sample); Phase B adds the other presets')
-    walk, idle, report = build('male_red')
+        names = [argv[argv.index('--preset') + 1]]
     os.makedirs(out, exist_ok=True)
-    for pose, sh in (('walk', walk), ('idle', idle)):
-        for k in LAYERS:
-            pngio.write(os.path.join(out, 'player_%s_%s_%s.png' % (preset, k, pose)), sh[k])
+    reports = {}
+    for name in names:
+        cast = CAST[name]
+        walk, idle, report = build(name)
+        reports[name] = report
+        for pose, sh in (('walk', walk), ('idle', idle)):
+            if cast['kind'] == 'player':
+                for k in LAYERS:
+                    pngio.write(os.path.join(out, '%s_%s_%s.png' % (cast['prefix'], k, pose)), sh[k])
+            else:
+                baked = bake(sh, cast['top'], cast['bottom'])
+                if cast.get('grey'):  # the labelled fallback: the male_light figure in greyscale (alpha kept)
+                    baked = [[(g, g, g, c[3]) for c in row for g in [round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2])]]
+                             for row in baked]
+                pngio.write(os.path.join(out, '%s_%s.png' % (cast['prefix'], pose)), baked)
+        print('humans.py: wrote %s (%s) walk 128x128 and idle 64x128 to %s' % (name, cast['kind'], out))
     rep_dir = os.path.join(HERE, '..', 'sample')
     os.makedirs(rep_dir, exist_ok=True)
-    with open(os.path.join(rep_dir, 'humans_report.json'), 'w') as fh:
-        json.dump(report, fh, indent=1)
-    print('humans.py: wrote %s walk 128x128 and idle 64x128 x 5 layers to %s' % (preset, out))
+    if 'male_light' in reports:
+        with open(os.path.join(rep_dir, 'humans_report.json'), 'w') as fh:
+            json.dump(reports['male_light'], fh, indent=1)
+    if len(names) > 1:
+        with open(os.path.join(rep_dir, 'humans_report_cast.json'), 'w') as fh:
+            json.dump({n: r for n, r in reports.items() if n != 'male_light'}, fh, indent=1)
 
 
 if __name__ == '__main__':
