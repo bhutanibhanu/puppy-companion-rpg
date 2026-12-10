@@ -49,6 +49,7 @@ func test_a_walk_to_the_hook_press_down_then_e_collects_the_leash() -> void:
 	assert_true(env.ui.is_dialogue_open(), "E opened the leash dialogue")
 	assert_eq(env.ui.get_dialogue_id(), "house.leash", "the real dialogue data played (not the placeholder)")
 	assert_true(await env.finish_dialogue(), "the dialogue closed")
+	await env.finish_home_action()  # the ask only starts the run (home-actions); the commit sets the flag
 	assert_eq(GameState.get_flag(HAS_LEASH), true, "day1.has_leash set")
 	assert_eq(GameState.get_input_lock_reasons(), PackedStringArray(), "no lock left")
 	await env.free_all()
@@ -116,5 +117,6 @@ func test_e_a_puppy_standing_on_the_face_cell_swaps_and_the_leash_is_still_colle
 	await env.press(KEY_E)
 	assert_true(env.ui.is_dialogue_open(), "E opened the leash dialogue")
 	assert_true(await env.finish_dialogue(), "closed")
+	await env.finish_home_action()  # the ask only starts the run (home-actions); the commit sets the flag
 	assert_eq(GameState.get_flag(HAS_LEASH), true)
 	await env.free_all()

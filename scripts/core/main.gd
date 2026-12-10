@@ -80,8 +80,8 @@
 ## Holders of the puppy: the directors and DayFlow ask `get_puppy()` each time; OpeningFlow gets the new node from
 ## reset_for_title; the overlay is re-pointed here.
 ##
-## Install order, exactly (`_install_day()` only adds a call after the third install): `WindowFit.fit` ->
-## `_install_dialogue()` -> `_install_npcs()` -> `_install_encounters()` -> (MENU only) `_install_day()` ->
+## Install order, exactly (`_install_home_actions()` and `_install_day()` only add a call after the third install): `WindowFit.fit` ->
+## `_install_dialogue()` -> `_install_npcs()` -> `_install_encounters()` -> `_install_home_actions()` (both modes) -> (MENU only) `_install_day()` ->
 ## `_install_audio()` -> first `go_to`. opening-flow: keep this order when you replace
 ## _ready() (the encounter director must connect Events.scene_changed after the NpcDirector, and
 ## both before the first go_to; contract change, docs/lanes/encounter.md).
@@ -106,6 +106,7 @@ const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
 const OpeningFlow := preload("res://scripts/menus/opening_flow.gd")
+const HomeActions := preload("res://scripts/menus/home_actions.gd")
 const DayFlow := preload("res://scripts/day/day_flow.gd")
 const EndCard := preload("res://scripts/day/end_card.gd")
 const AudioDirector := preload("res://scripts/audio/audio_director.gd")
@@ -159,6 +160,7 @@ var _dialogue_director: DialogueDirector = null
 var _npc_director: NpcDirector = null
 var _encounter_director: EncounterDirector = null
 var _opening: OpeningFlow = null
+var _home_actions: HomeActions = null
 var _day: DayFlow = null
 var _audio_director: AudioDirector = null
 var _booted: bool = false
@@ -196,6 +198,7 @@ func _ready() -> void:
 	_install_dialogue()
 	_install_npcs()
 	_install_encounters()
+	_install_home_actions()
 	if mode == StartMode.MENU:
 		_install_day()
 	_install_audio()
@@ -321,6 +324,26 @@ func _install_encounters() -> void:
 	add_child(_encounter_director)
 
 
+## The HomeActions child added by _install_home_actions() (home-actions; BOTH modes, null before _ready and once freed).
+func get_home_actions() -> HomeActions:
+	return _home_actions if is_instance_valid(_home_actions) else null
+
+
+## Adds the ONE `HomeActions` executor of the home ask-act-result sequences (home-actions), in QUICK and MENU alike because the ask
+## dialogues are shared by every mode. It is bound to this Main's router, `ui`, puppy and dialogue director. In MENU, `_install_opening()`
+## binds the opening to it (the leash commit and the hold generation) and `_reset_for_return()` rebinds the new puppy. Idempotent.
+## Keep it right after `_install_encounters()`.
+func _install_home_actions() -> void:
+	if get_home_actions() != null:
+		return
+	_home_actions = HomeActions.new()
+	_home_actions.router = get_router()
+	_home_actions.ui = ui
+	_home_actions.dog = _puppy
+	_home_actions.director = _dialogue_director
+	add_child(_home_actions)
+
+
 ## The DayFlow child added by _install_day() in MENU mode (null in QUICK mode, before _ready and once freed).
 func get_day_flow() -> DayFlow:
 	return _day if is_instance_valid(_day) else null
@@ -402,6 +425,8 @@ func _install_opening() -> void:
 		get_audio_director().bind_opening(_opening)  # audio-m1: title_shown resets the audio session
 		_opening.audio = get_audio_director()  # audio-m1 T9: what the Settings screen changes
 	add_child(_opening)
+	if get_home_actions() != null:
+		get_home_actions().bind_opening(_opening)  # home-actions: the leash commit and the borrowable hold generation
 
 
 func _on_game_started(ok: bool) -> void:
@@ -470,6 +495,8 @@ func _reset_for_return() -> void:
 		old.free()
 	_puppy = _make_puppy(false, null)
 	_puppy.attach_to_player(r)
+	if get_home_actions() != null:
+		get_home_actions().rebind_puppy(_puppy)  # home-actions: a clean executor on the new puppy, before any new interaction
 	if is_instance_valid(_overlay):
 		_overlay.puppy = _puppy
 	if GameState.get_input_lock_reasons().has(LOCK_RETURNING):

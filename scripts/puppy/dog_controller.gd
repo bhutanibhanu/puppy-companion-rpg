@@ -97,6 +97,19 @@
 ##    re-synced; no grid, follow or placement call, so a dog that leaves the tree is never left HELD with
 ##    nothing able to free it); an EXTERNAL hold is left as it is (the encounter and day flow own it).
 ##    During a router swap the tree exit only cancels (the owner survives until scene_changed, see below).
+##  - Hold lease (home-actions T2, additive; the public hold()/release() behave exactly as before).
+##    `get_hold_generation()` is bumped on every hold transition (taken, released, ended in place) and on a
+##    hold() that arrives while already held (a "touch"). `acquire_hold_lease(borrow_generation = -1)`
+##    returns a token (> 0) or 0: with no argument the puppy must be free and the lease takes an internal
+##    "action" hold it owns; with a generation it BORROWS the opener's external hold, only if the puppy is
+##    held externally at exactly that generation (the borrow never releases it). A second lease is refused
+##    while one is active. A lease ends, with everything it showed (leased pose, hop, bob, leash preview),
+##    on any bump, a scene change, detach and tree exit; `release_hold_lease(token)` does nothing for a
+##    stale token, so a late release can never touch a newer lease's pose, motion, preview or hold.
+##    A lease can show: `set_action_pose(pose, token)` (a POSES id; with token 0 it is the opener's
+##    unleased waiting pose, which survives leases and touches and ends with the next hold transition),
+##    `play_hop(token)` / `play_bob(token, count, px)` (node-bound tweens: a paused tree freezes them) and
+##    `set_leash_preview(token, on)` (the indoor LeashLine whatever `leash.attached` says; never persistent).
 ##  - Scene change: an EXTERNAL hold is untouched (HELD in the new world, owner stays "external").
 ##    An internal owner is cancelled and its hold released with _release_own first, then the puppy is
 ##    re-placed as an unheld follower (arrival reaction included).
@@ -374,6 +387,8 @@ const INDICATOR_OFFSET: float = 5.0
 ## Seconds of the hop's way up and way down (presentational).
 const HOP_UP_S: float = 0.1
 const HOP_DOWN_S: float = 0.1
+## Seconds of one half of a leased bob (down or back up).
+const BOB_HALF_S: float = 0.15
 const NO_CELL: Vector2i = WorldGrid.NO_CELL
 ## describe() name when the dog has none.
 const FALLBACK_NAME: String = "The puppy"
@@ -389,7 +404,9 @@ const MET_PUPPY_FLAG: String = "day1.met_puppy"
 const OWNER_EXTERNAL: String = "external"
 const OWNER_DISCOVERY: String = "discovery"
 const OWNER_HOMECOMING: String = "homecoming"
-const INTERNAL_OWNERS: Array[String] = [OWNER_DISCOVERY, OWNER_HOMECOMING]
+## home-actions (hold lease, see the header): the hold an action lease takes on an unheld puppy.
+const OWNER_ACTION: String = "action"
+const INTERNAL_OWNERS: Array[String] = [OWNER_DISCOVERY, OWNER_HOMECOMING, OWNER_ACTION]
 ## The investigation's phases (see the header).
 enum DiscoveryPhase { NONE, DELAY, STEP_OUT, SNIFF, STEP_BACK }
 ## The flag the once-only reward writes: puppy.discovered.<interaction_id>.
@@ -486,6 +503,16 @@ var _home_bed: Vector2i = NO_CELL  # the bed cell when the walk goes to the bed'
 var _home_rest_bed: Vector2i = NO_CELL  # the bed cell once ARRIVED at the bed resting cell (get_rest_toward)
 var _home_elapsed: float = 0.0  # seconds of the walk so far
 var _home_cap: float = 0.0  # the walk's safety cap in seconds
+var _hold_gen: int = 0  # bumped on every hold transition and on a hold() that arrives while held (see the header, "Hold lease")
+var _lease_next: int = 0  # the last lease token handed out
+var _lease_token: int = 0  # the current lease (0 = none)
+var _lease_borrowed: bool = false  # the current lease owns no hold (it borrows the opener's)
+var _lease_gen: int = 0  # the `_hold_gen` the current lease captured
+var _lease_motion: bool = false  # the running hop or bob was played under the current lease
+var _action_pose: String = ""  # an action pose ("" = none, see set_action_pose)
+var _pose_leased: bool = false  # the action pose was set under a lease (cleared with it)
+var _preview_on: bool = false  # the lease-owned indoor leash preview
+var _motion_tween: Tween = null  # the leased hop or bob
 
 
 func _init() -> void:
@@ -529,6 +556,7 @@ func _exit_tree() -> void:
 	if Events.player_moved.is_connected(_on_player_moved):
 		Events.player_moved.disconnect(_on_player_moved)
 	_unwatch_player_steps()
+	_clear_lease()  # a lease never survives leaving the tree (home-actions)
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
 		_cancel_sequences()  # a swap: scene_changed settles the owner (see the header)
 	else:
@@ -682,6 +710,7 @@ func detach_from_player() -> void:
 	if is_instance_valid(_router):
 		_router.call("remove_persistent_actor", self)
 	_router = null
+	_clear_lease()
 	_end_internal_hold_in_place()  # an internal hold ends here (the dog stays where it is); an external one stays
 	_held_leader = null
 	_unwatch_player_steps()
@@ -820,6 +849,7 @@ func _tick_brain(dt: float) -> void:
 ## Enters HELD and unbinds follow (no swap with the leader). A no-op when already held.
 func hold() -> void:
 	if brain.is_held():
+		_bump_hold()  # a hold() that arrives while already held is a detectable touch: any lease is invalid now (behaviour unchanged)
 		if _hold_owner in INTERNAL_OWNERS:
 			_hold_owner = OWNER_EXTERNAL  # transfer: the sequence ends, the hold stays (see the header)
 			_cancel_sequences()
@@ -860,6 +890,8 @@ func release() -> bool:
 ## The internals of hold() for a free puppy: unbind follow, brain HELD, hop stopped. The owner is
 ## the caller's to set.
 func _take_hold() -> void:
+	_bump_hold()
+	_action_pose = ""
 	_held_leader = follow.get_leader()
 	follow.unbind()
 	_rest_cell = NO_CELL
@@ -874,6 +906,8 @@ func _take_hold() -> void:
 func _release_hold() -> void:
 	var leader: GridMover = _held_leader
 	_held_leader = null
+	_bump_hold()
+	_action_pose = ""
 	brain.release()
 	if is_instance_valid(leader) and follow.bind(leader, get_mover()):
 		if not follow.is_follower_placed():
@@ -933,13 +967,188 @@ func _end_internal_hold_in_place() -> void:
 		return
 	_held_leader = null
 	_plan_pose = ""
+	_bump_hold()
+	_action_pose = ""
 	brain.release()
 	_sync_emote()
 	_sync_pose()
 
 
+# --- Hold lease (home-actions, see the header) ----------------------------------------------------
+
+## The hold generation: bumped on every hold transition (taken, released, ended in place) and on a
+## hold() that arrives while already held. A caller that recorded it after its own hold can tell later
+## that someone else touched the hold.
+func get_hold_generation() -> int:
+	return _hold_gen
+
+
+## A hold transition or touch: the generation moves and any lease ends (its visuals are cleared; the
+## hold itself is the caller's business).
+func _bump_hold() -> void:
+	_hold_gen += 1
+	_clear_lease()
+
+
+## Takes a lease for an action sequence and returns its token (> 0), or 0 with nothing changed.
+## `borrow_generation` < 0: the puppy must be free, the lease takes an `action` hold and owns it.
+## `borrow_generation` >= 0: the puppy must be held EXTERNALLY at exactly that generation (the opening's
+## own hold); the lease borrows it and never releases it. A second lease is refused while one is active.
+func acquire_hold_lease(borrow_generation: int = -1) -> int:
+	if _lease_token != 0:
+		return 0
+	if borrow_generation >= 0:
+		if not brain.is_held() or _hold_owner != OWNER_EXTERNAL or _hold_gen != borrow_generation:
+			return 0
+		_lease_borrowed = true
+	else:
+		if not _hold_for(OWNER_ACTION):
+			return 0
+		_lease_borrowed = false
+	_lease_next += 1
+	_lease_token = _lease_next
+	_lease_gen = _hold_gen
+	return _lease_token
+
+
+## True while `token` is the current lease and nothing touched the hold since it was taken.
+func hold_lease_valid(token: int) -> bool:
+	return token != 0 and token == _lease_token and _hold_gen == _lease_gen and brain.is_held()
+
+
+## Ends the lease: its pose, hop, bob and preview are cleared and, when the lease owns the hold, the
+## hold is released. A stale token does nothing (false), so it can never touch a newer resource.
+func release_hold_lease(token: int) -> bool:
+	if not hold_lease_valid(token):
+		return false
+	var borrowed: bool = _lease_borrowed
+	_clear_lease()
+	if not borrowed and _hold_owner == OWNER_ACTION:
+		_release_own(OWNER_ACTION)
+	_sync_pose()
+	return true
+
+
+## Forgets the lease and everything it showed (leased pose, hop, bob, preview). The hold is untouched.
+func _clear_lease() -> void:
+	_lease_token = 0
+	_lease_borrowed = false
+	_lease_gen = 0
+	if _lease_motion or _motion_tween != null:
+		_stop_lease_motion()
+	if _preview_on:
+		_preview_on = false
+		refresh_leash_line()
+	if _pose_leased:
+		_pose_leased = false
+		_action_pose = ""
+		_sync_pose()
+
+
+## Shows `pose` (a POSES id) while held. With a valid `token` it belongs to the lease and ends with it.
+## Without a token it is an unleased pose (the opening's waiting pose): it survives leases and touches
+## and ends with the next hold transition. False, nothing changed, for a bad pose, a free puppy, a stale
+## token, or an unleased pose while a lease is active.
+func set_action_pose(pose: String, token: int = 0) -> bool:
+	if not pose in POSES or not brain.is_held():
+		return false
+	if token != 0:
+		if not hold_lease_valid(token):
+			return false
+		_pose_leased = true
+	else:
+		if _lease_token != 0:
+			return false
+		_pose_leased = false
+	_action_pose = pose
+	_sync_pose()
+	return true
+
+
+## Clears the action pose. With a valid `token` it clears the lease's pose, without one only an unleased pose.
+func clear_action_pose(token: int = 0) -> bool:
+	if _action_pose.is_empty():
+		return false
+	if token != 0:
+		if not hold_lease_valid(token) or not _pose_leased:
+			return false
+	elif _pose_leased:
+		return false
+	_action_pose = ""
+	_pose_leased = false
+	_sync_pose()
+	return true
+
+
+func get_action_pose() -> String:
+	return _action_pose
+
+
+## One hop of Body and FacingIndicator under the lease (the same height and timing as the playful hop).
+## The tween is bound to this node, so a paused tree freezes it. False for a stale token or outside the tree.
+func play_hop(token: int) -> bool:
+	if not hold_lease_valid(token) or not is_inside_tree():
+		return false
+	_stop_lease_motion()
+	var top: float = -data.get_timing("hop_px")
+	_lease_motion = true
+	_motion_tween = create_tween()
+	_motion_tween.tween_method(_set_hop_offset, 0.0, top, HOP_UP_S)
+	_motion_tween.tween_method(_set_hop_offset, top, 0.0, HOP_DOWN_S)
+	_motion_tween.tween_callback(_end_lease_motion)
+	return true
+
+
+## `count` (1 to 6) small up-and-down bobs of `px` pixels (1 to 4) under the lease (a head-down eating or
+## sniffing bob). Same rules as play_hop().
+func play_bob(token: int, count: int = 2, px: float = 2.0) -> bool:
+	if not hold_lease_valid(token) or not is_inside_tree():
+		return false
+	_stop_lease_motion()
+	var depth: float = -clampf(px, 1.0, 4.0)
+	_lease_motion = true
+	_motion_tween = create_tween()
+	for i: int in clampi(count, 1, 6):
+		_motion_tween.tween_method(_set_hop_offset, 0.0, depth, BOB_HALF_S)
+		_motion_tween.tween_method(_set_hop_offset, depth, 0.0, BOB_HALF_S)
+	_motion_tween.tween_callback(_end_lease_motion)
+	return true
+
+
+## True while a leased hop or bob is running.
+func is_lease_motion_running() -> bool:
+	return _lease_motion and _motion_tween != null
+
+
+func _end_lease_motion() -> void:
+	_motion_tween = null
+	_lease_motion = false
+	_set_hop_offset(0.0)
+
+
+## Kills a running leased hop or bob and puts Body and FacingIndicator back at rest.
+func _stop_lease_motion() -> void:
+	if _motion_tween != null and _motion_tween.is_valid():
+		_motion_tween.kill()
+	var raised: bool = _lease_motion or _motion_tween != null
+	_motion_tween = null
+	_lease_motion = false
+	if raised and is_inside_tree():
+		_set_hop_offset(0.0)
+
+
+## Shows (or hides) the indoor leash line under the lease, whatever `leash.attached` says. It never
+## persists: it ends with the lease. False for a stale token.
+func set_leash_preview(token: int, on: bool) -> bool:
+	if not hold_lease_valid(token):
+		return false
+	_preview_on = on
+	refresh_leash_line()
+	return true
+
+
 ## Starts a reaction of `kind` (curious / excited / uneasy) in any state and shows its emote now.
-## Returns false (with a warning; nothing changes) for an unknown kind.
+## Returns false (with a warning; nothing changed) for an unknown kind.
 func react(kind: String) -> bool:
 	var ok: bool = brain.react(kind)
 	if ok:
@@ -951,8 +1160,9 @@ func react(kind: String) -> bool:
 
 ## A short observation of what the dog visibly does now (behavior.json describe text).
 func describe() -> String:
-	if _plan_pose in POSES and brain.get_state() != PuppyBrain.State.REACT:
-		return data.describe("pose_" + _plan_pose, dog_name if not dog_name.is_empty() else FALLBACK_NAME)
+	var shown_pose: String = _action_pose if _action_pose in POSES else _plan_pose
+	if shown_pose in POSES and brain.get_state() != PuppyBrain.State.REACT:
+		return data.describe("pose_" + shown_pose, dog_name if not dog_name.is_empty() else FALLBACK_NAME)
 	return data.describe(brain.describe_key(), dog_name if not dog_name.is_empty() else FALLBACK_NAME)
 
 
@@ -1264,6 +1474,8 @@ func get_pose() -> String:
 		return POSE_STAND
 	if brain.get_base_state() == PuppyBrain.State.IDLE and brain.get_activity() == "lie_down":
 		return POSE_LIE_DOWN
+	if _action_pose in POSES:
+		return _action_pose
 	if _plan_pose in POSES:
 		return _plan_pose
 	return POSE_STAND
@@ -1349,6 +1561,9 @@ func get_leash_anchor() -> Node2D:
 
 ## True when the outdoor leash line is shown right now (see the header for the full list).
 func is_leash_line_visible() -> bool:
+	if _preview_on and _lease_token != 0 and not npc_mode and leash_line_enabled and get_mover().get_grid() != null:
+		var preview_anchor: Node2D = get_leash_anchor()
+		return preview_anchor != null and preview_anchor.is_inside_tree()  # the action-owned preview: indoors, whether or not the leash is attached
 	if npc_mode or not leash_line_enabled or not Leash.is_attached(leash_state):
 		return false
 	if get_mover().get_grid() == null or not is_instance_valid(_router):
@@ -1389,6 +1604,8 @@ func _end_hold() -> void:
 	_plan_pose = ""
 	_clear_hold_owner()
 	if brain.is_held():
+		_bump_hold()
+		_action_pose = ""
 		brain.release()
 		_sync_emote()
 	_sync_pose()
@@ -1520,6 +1737,7 @@ func _on_dog_step_finished(_cell: Vector2i) -> void:
 func _on_scene_changed(_scene_id: String) -> void:
 	# Only our router's swap (it is still transitioning when it emits).
 	if is_instance_valid(_router) and _router.call("is_transitioning"):
+		_clear_lease()  # a lease never survives a scene change (an external hold's generation is untouched)
 		if brain.is_held() and _hold_owner in INTERNAL_OWNERS:
 			_cancel_sequences()
 			_release_own(_hold_owner)  # this lane's own hold ends here; then it is placed as a follower

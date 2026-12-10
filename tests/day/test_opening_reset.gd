@@ -67,6 +67,12 @@ func _free_orphan(node: Node) -> void:
 		node.free()
 
 
+## What Main._reset_for_return does for the executor (home-actions): the new puppy replaces the freed one before any new interaction.
+func _rebind_home_actions(env: Env, fresh: DogController) -> void:
+	if env.main.get_home_actions() != null:
+		env.main.get_home_actions().rebind_puppy(fresh)
+
+
 ## What Main.return_to_title (T17) does between the fades, in its order. Returns {ok, fresh, held_after, old_valid_after}.
 func _return_to_title(env: Env) -> Dictionary:
 	var out: Dictionary = {}
@@ -79,6 +85,7 @@ func _return_to_title(env: Env) -> Dictionary:
 		var fresh: DogController = _make_dog(env)
 		fresh.attach_to_player(env.router)
 		env.main.set("_puppy", fresh)
+		_rebind_home_actions(env, fresh)
 		GameState.new_game()
 		# new_game cleared every lock, including the router's own `scene_transition`, which reset_session pops after this
 		# callable (a warning, not an error). T17 has to handle that; this helper puts the lock back so its pop is clean.

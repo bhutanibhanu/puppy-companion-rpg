@@ -457,3 +457,14 @@ New files, with their test method counts:
   - Per-file test counts in this file are as of T18 (the directory total is 487).
 - **Still open:** the final bed anchor with art (OQ-D18), the `happy` and `sleepy` glyph check (OQ-D19), discovery polish (OQ-D20), weak emotes indoors (OQ-D21), hesitation (OQ-G21), the suite and the alarm (OQ-D16).
 - **Next calls:** opening-flow calls `Leash.attach()` and day-flow calls `Leash.detach()` and `DogController.play_homecoming()` (see "Handoff, as built"). Nothing calls them in play yet.
+
+## home-actions (polish pass lane 4): hold lease and action seams in `DogController` (additive, `planned` until the merge)
+
+Opening-owned `HomeActions` needs to know whose hold it is using, so `DogController` gained a small additive API (D-230). `hold()` behaves as before.
+
+- `get_hold_generation() -> int`: bumped on every hold transition (free to held, held to released, owner transfer, scene-change release) and on every `hold()` that arrives while the puppy is already held.
+- `acquire_hold_lease(borrow_generation := -1) -> int`: a token > 0 or 0. An unheld puppy is taken with the internal owner `action` (a scene change releases it, a foreign `hold()` transfers it and invalidates the lease). A held puppy is borrowable only when the caller passes the current generation, which the opening records right after its own `hold()`; the token is then borrowed and owns no hold. Any other held state (an encounter, a foreign hold, a touched generation) returns 0.
+- `hold_lease_valid(token)`, `release_hold_lease(token)`: release clears the action pose, hop and bob, and releases the hold only if the lease owns it and is still valid; a stale or borrowed token releases nothing.
+- `set_action_pose(pose)`, `clear_action_pose()`, `play_hop()`, `play_bob(count, px)`: held only, whole pixels restored exactly; all cleared by a generation bump, release, scene change and tree exit. The lease-owned leash preview shows the line indoors without asserting attachment (the persistent rule, attached and outdoors, is unchanged).
+- Tests: `tests/puppy/test_dog_hold_lease.gd`, `tests/puppy/test_dog_action_seams.gd`; `test_dog_with_dialogue.gd` has a small adapted edit.
+- The outdoor `kneel()` toast wording is not touched (OQ-D145).

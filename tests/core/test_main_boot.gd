@@ -34,6 +34,7 @@ const GridMover := preload("res://scripts/core/grid_mover.gd")
 const DialogueDirector := preload("res://scripts/dialogue/dialogue_director.gd")
 const NpcDirector := preload("res://scripts/npc/npc_director.gd")
 const EncounterDirector := preload("res://scripts/encounter/encounter_director.gd")
+const HomeActions := preload("res://scripts/menus/home_actions.gd")
 
 const STEP: float = 0.02
 const FADE: float = 0.01
@@ -616,3 +617,62 @@ func _run_walkthrough(main: Main, router: SceneRouterScript, player: PlayerContr
 	await _frames(1)
 	root.push_input(_key(KEY_F3))
 	assert_false(overlay.visible, "F3 hides it again")
+
+
+## home-actions T4 (approved main.gd edit): Main installs the ONE HomeActions right after the EncounterDirector and before the first go_to, in
+## QUICK mode too (the ask dialogues are shared by every mode). Bound to Main's router, its puppy and its dialogue director; the test switch
+## `fixture_instant` is off; idempotent, one set of listeners, freed with Main.
+func test_main_installs_one_home_actions_in_quick_mode_before_the_first_swap() -> void:
+	var saved_state: Dictionary = GameState.to_dict()
+	var router: SceneRouterScript = SceneRouterScript.new()
+	router.name = "BootTestRouter"
+	router.fade_time = FADE
+	_tree().root.add_child(router)
+	var player: PlayerController = PlayerScene.instantiate()
+	player.get_mover().step_time = STEP
+	router.set_player(player)
+	var ui: UIScript = UIScript.new()
+	ui.name = "BootTestUI"
+	_tree().root.add_child(ui)
+	var seen_at_swap: Array[bool] = []
+	var main: Main = MainScene.instantiate()
+	assert_true(main.get_home_actions() == null, "none before _ready")
+	var on_scene_changed := func(_scene_id: String) -> void:
+		var h: Node = main.get_home_actions()
+		var e: Node = main.get_encounter_director()
+		seen_at_swap.append(h != null and h.is_inside_tree() and e != null and e.get_index() < h.get_index())
+	Events.scene_changed.connect(on_scene_changed)
+	main.router = router
+	main.start_mode = Main.StartMode.QUICK
+	var listeners_before: int = Events.dialogue_started.get_connections().size()
+	_tree().root.add_child(main)
+	main.get_overlay().ui = ui
+	main.get_npc_director().ui = ui
+	assert_true(await _wait_until(func() -> bool: return main.is_booted()), "boot finished in time")
+	_inject_ui(router, ui)
+	var actions: HomeActions = main.get_home_actions()
+	assert_true(actions != null, "installed during _ready")
+	assert_eq(seen_at_swap, [true] as Array[bool], "installed after the encounter director and before the first go_to swapped")
+	assert_eq(actions.get_script(), HomeActions)
+	assert_eq(actions.get_parent(), main, "a child of Main")
+	assert_true(actions.router == router, "bound to Main's injected router")
+	assert_true(actions.dog == main.get_puppy(), "bound to Main's puppy")
+	assert_true(actions.director == main.get_dialogue_director(), "bound to the dialogue director")
+	assert_false(actions.fixture_instant, "production never sets the test switch")
+	assert_true(actions.opening == null, "no opening in QUICK mode")
+	main.call("_install_home_actions")
+	assert_true(main.get_home_actions() == actions, "_install_home_actions is idempotent")
+	assert_eq(main.get_children().filter(func(n: Node) -> bool: return n.get_script() == HomeActions).size(), 1, "one executor")
+	assert_eq(Events.dialogue_started.get_connections().size() - listeners_before >= 1, true, "its listener is connected")
+	var own: int = Events.dialogue_started.get_connections().filter(func(c: Dictionary) -> bool: return (c["callable"] as Callable).get_object() == actions).size()
+	assert_eq(own, 1, "exactly one dialogue_started listener of its own")
+	Events.scene_changed.disconnect(on_scene_changed)
+	main.queue_free()
+	router.queue_free()
+	ui.queue_free()
+	await _frames(1)
+	assert_false(is_instance_valid(actions), "freed with Main")
+	assert_eq(Events.dialogue_started.get_connections().filter(func(c: Dictionary) -> bool: return not is_instance_valid((c["callable"] as Callable).get_object())).size(), 0, "no stale listener")
+	GameState.new_game()
+	GameState.from_dict(saved_state)
+	assert_false(GameState.is_input_locked())

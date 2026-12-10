@@ -27,14 +27,14 @@ const REPLY_DECLINED: String = "Quite right. Little ones should get to decide."
 const REPEAT_ENJOYED: String = "Hello again, you two! Thank you for letting me say hello earlier. Such soft ears!"
 const REPEAT_AVOIDED: String = "Hello again! I'll just wave from here. Some little ones like to take their time."
 const REPEAT_DECLINED: String = "Hello again, you two! Enjoy your walk."
-## [temperament, comfortable] -> the first panel of the puppy's narration.
+## [temperament, comfortable] -> the first panel of the puppy's narration. home-actions T11: the lines say what the emote shows (the puppy does not move there).
 const NARRATION: Dictionary = {
-	"curious/true": "Your puppy sniffs her hand all over, then leans in for a scratch behind the ears.",
-	"cautious/true": "Your puppy watches her for a moment, then slowly leans in and lets her pet it.",
-	"playful/true": "Your puppy wiggles up to her, tail wagging, and nudges her hand for more.",
-	"curious/false": "Your puppy sniffs the air, then steps back and stays close to you instead.",
-	"cautious/false": "Your puppy shrinks back against your leg. It would rather not be touched right now.",
-	"playful/false": "Your puppy skips behind you, too unsure today to say hello up close.",
+	"curious/true": "Your puppy looks curious and stays put for a gentle pet.",
+	"cautious/true": "Your puppy looks happy and stays put while she pets it.",
+	"playful/true": "Your puppy looks excited and stays put while she pets it.",
+	"curious/false": "Your puppy looks uneasy and stays by your side instead.",
+	"cautious/false": "Your puppy looks uneasy. It would rather not be touched right now.",
+	"playful/false": "Your puppy looks uneasy, too unsure today to say hello up close.",
 }
 
 var _nodes: Array = []

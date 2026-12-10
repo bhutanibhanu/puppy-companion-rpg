@@ -12,6 +12,8 @@ extends RefCounted
 const Interactable := preload("res://scripts/core/interactable.gd")
 
 const DIALOGUE_ID: String = "puppy.first_meeting"
+## The RESULT dialogues of the meeting (home-actions): the one whose end completes it.
+const RESULT_IDS: Array[String] = ["puppy.first_meeting_kneel", "puppy.first_meeting_call", "puppy.first_meeting_space"]
 const NODE_NAME: String = "FirstMeeting"
 const MET_FLAG: String = "day1.met_puppy"
 ## Played only if the dialogue data were missing (UI.play_dialogue requires non-empty fallback lines).

@@ -76,7 +76,7 @@ func test_feeding_applies_once() -> void:
 	var after_first: Dictionary = GameState.puppy.to_dict()
 	var second: PackedStringArray = await env.talk(1)
 	assert_true(second.size() >= 1)
-	assert_has(second[0], "licked clean", "the second visit takes the already-fed line")
+	assert_has(second[0], "already had breakfast", "the second visit takes the already-fed line (the wording no longer claims a licked bowl, which no sprite shows)")
 	assert_eq(GameState.puppy.to_dict(), after_first, "no stat changed on the second visit")
 	await env.free_all()
 

@@ -37,7 +37,7 @@ Headless runs are wrapped in `perl -e 'alarm 120; exec @ARGV'` because headless 
 hung in this environment, and macOS has no `timeout` (exit 142 = timed out).
 
 ```sh
-# The whole suite is about 5 minutes in one process, over the 120 s alarm, so run it in 5 bounded groups of about 60 to 70 s each
+# The whole suite is about 5 minutes in one process, over the 120 s alarm, so run it in 7 bounded groups of at most about 80 s each
 # (exit 0 = all passed in each; 142 = timeout). The groups are GROUPS_LIST in docs/workflow/export-check.sh, repeated in CLAUDE.md Commands:
 # whole directories ending in '/' or full .gd paths after `--`, never a bare prefix (run_tests.gd matches by substring).
 # Check that every test file is in exactly one group (seconds, no Godot): docs/workflow/export-check.sh --check-groups-only

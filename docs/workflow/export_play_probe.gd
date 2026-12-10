@@ -13,13 +13,14 @@ extends SceneTree
 ## keystrokes to a GUI window (that needs a person or a UI-automation permission); see docs/workflow/exports.md.
 ##
 ## Route (the house map): spawn (5,5) facing down; S x3 to (5,8); D x2 to (7,8); S turns toward the leash hook at (7,9) (blocked,
-## so it only turns); E opens "house.leash"; Enter advances twice and the dialogue closes.
+## so it only turns); E opens the ask "house.leash" (one line), Enter closes it, the leash sequence runs, the result "house.leash_clipped" opens (bounded wait), Enter closes it, and day1.has_leash and leash.attached are true.
 ## Output: `STEP ...` lines and a final `PLAY OK` or `PLAY FAIL: ...`. Exit 0 only on `PLAY OK`. Never writes anywhere.
 
 const MAIN_SCENE: String = "res://scenes/main/main.tscn"
 const HOLD_SECONDS: float = 0.12  # one step: the mover steps in 0.15 s, so a shorter hold is exactly one step
 const SETTLE_SECONDS: float = 0.35
 const BOOT_TIMEOUT_SECONDS: float = 15.0
+const RESULT_TIMEOUT_SECONDS: float = 15.0
 
 var _main: Node
 var _ui: Node
@@ -66,24 +67,53 @@ func _run() -> void:
 	_expect(_facing() == Vector2i.DOWN, "the player now faces down (is %s)" % _facing())
 	print("STEP key=S (turn) cell=", _cell(), " facing=", _facing())
 
+	# The leash is an ask, act, result flow (home-actions): E opens the ask (one acknowledgement line), Enter closes it, the sequence runs
+	# on its own (the puppy comes, the hook empties, the line is previewed, the commit), then the result dialogue opens, and Enter closes it.
+	_expect(_flag("day1.has_leash") != true, "the leash is not collected before the action")
 	await _tap(KEY_E)
 	await create_timer(SETTLE_SECONDS).timeout
 	var opened: bool = _ui.is_dialogue_open()
 	print("STEP key=E dialogue_open=", opened, " line=", _ui.get_current_line())
-	_expect(opened, "E opens a dialogue")
-	_expect(str(_ui.get_current_line()) != "", "the dialogue shows a line of text")
-	var first_line: String = str(_ui.get_current_line())
+	_expect(opened, "E opens the leash ask")
+	_expect(_ui.get_dialogue_id() == "house.leash", "the ask is house.leash (is %s)" % _ui.get_dialogue_id())
+	_expect(str(_ui.get_current_line().get("text", "")) != "", "the ask shows a line of text")
+	var ask_line: String = str(_ui.get_current_line().get("text", ""))
+
+	await _tap(KEY_ENTER)
+	await create_timer(SETTLE_SECONDS).timeout
+	print("STEP key=Enter (ask) dialogue_open=", _ui.is_dialogue_open())
+	_expect(ask_line != "", "the ask's line was read")
+	_expect(_flag("day1.has_leash") != true, "the ask alone collects nothing (the commit waits for the sequence)")
+
+	# Bounded wait for the sequence to finish and the result dialogue to open (the sequence is 3 to 7 s with a cap of 8 s).
+	var result_wait: float = 0.0
+	while not (_ui.is_dialogue_open() and _ui.get_dialogue_id() == "house.leash_clipped") and result_wait < RESULT_TIMEOUT_SECONDS:
+		await create_timer(0.1).timeout
+		result_wait += 0.1
+	var result_open: bool = _ui.is_dialogue_open() and _ui.get_dialogue_id() == "house.leash_clipped"
+	print("STEP result dialogue_open=", result_open, " id=", _ui.get_dialogue_id(), " line=", _ui.get_current_line())
+	_expect(result_open, "the leash result dialogue opened within %d s (id is %s)" % [int(RESULT_TIMEOUT_SECONDS), _ui.get_dialogue_id()])
+	_expect("clip the leash" in str(_ui.get_current_line().get("text", "")), "the result line says the leash was clipped")
+	_expect(_flag("day1.has_leash") == true, "day1.has_leash is true once the result shows")
+	_expect(_flag("leash.attached") == true, "the leash is attached (leash.attached) once the result shows")
 
 	var guard: int = 0
 	while _ui.is_dialogue_open() and guard < 6:
 		await _tap(KEY_ENTER)
 		await create_timer(SETTLE_SECONDS).timeout
 		guard += 1
-		print("STEP key=Enter dialogue_open=", _ui.is_dialogue_open(), " line=", _ui.get_current_line())
-	_expect(not _ui.is_dialogue_open(), "Enter advances and closes the dialogue (within %d presses)" % guard)
-	_expect(guard >= 2, "the leash dialogue has more than one line (pressed Enter %d times)" % guard)
-	_expect(first_line != "", "first line was read")
+		print("STEP key=Enter (result) dialogue_open=", _ui.is_dialogue_open())
+	_expect(not _ui.is_dialogue_open(), "Enter closes the result dialogue (within %d presses)" % guard)
+	await create_timer(SETTLE_SECONDS).timeout
+	print("STEP end has_leash=", _flag("day1.has_leash"), " attached=", _flag("leash.attached"), " result=", _flag("home.leash.result"))
+	_expect(_flag("day1.has_leash") == true and _flag("leash.attached") == true, "day1.has_leash and leash.attached are still true after the dialogue closed")
+	_expect(_flag("home.leash.result") == "clipped", "home.leash.result is clipped")
 	_finish("")
+
+
+func _flag(id: String) -> Variant:
+	var state: Node = root.get_node_or_null("GameState")
+	return state.get_flag(id, null) if state != null else null
 
 
 func _scene() -> String:

@@ -33,8 +33,9 @@ const HomeProgress := preload("res://scripts/menus/home_progress.gd")
 const HomeGates := preload("res://scripts/menus/home_gates.gd")
 const PauseMenu := preload("res://scripts/menus/pause_menu.gd")
 const CreditsScene := preload("res://assets/credits/credits_panel.tscn")
-const Leash := preload("res://scripts/puppy/leash.gd")
 const PlayerProfile := preload("res://scripts/core/player_profile.gd")
+const LeashCommit := preload("res://scripts/menus/leash_commit.gd")
+const HomeGuide := preload("res://scripts/menus/home_guide.gd")
 
 const LOCK_OPENING: String = "opening"
 ## The reasons the Credits and Settings panels take themselves (assets/credits/credits_panel.gd, volume_panel.gd).
@@ -42,8 +43,8 @@ const LOCK_CREDITS: String = "credits"
 const LOCK_SETTINGS: String = "settings"
 ## Held between the end of a home dialogue and the goal line, so nothing (the pause menu, a step) slips in.
 const LOCK_GOAL: String = "opening_goal"
-## The dialogue that collects the leash (data/dialogue/house.json). Its end clips the leash onto the puppy.
-const LEASH_DIALOGUE: String = "house.leash"
+## The pose the held puppy waits in until the first meeting (an unleased action pose).
+const WAITING_POSE: String = "sit"
 const HOUSE_SCENE: String = "house"
 const HOUSE_SPAWN: String = "start"
 
@@ -85,6 +86,7 @@ var _profile: PlayerProfile = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _gates: HomeGates = null
 var _pause: PauseMenu = null
+var _guide: HomeGuide = null
 var _credits: Node = null
 var _credits_source: String = ""
 var _settings: Node = null
@@ -93,6 +95,11 @@ var _beginning: bool = false
 var _goal_running: bool = false
 ## True while the opening holds the puppy (T12/T13): only a hold THIS flow took (on an unheld dog).
 var _own_hold: bool = false
+## The puppy's hold generation right after this flow's own hold (home-actions): -1 = none. A home action may borrow the hold only at exactly
+## this generation, and this flow releases its hold only while the generation still matches (a foreign touch means it is no longer ours alone).
+var _hold_gen: int = -1
+## The pose the waiting puppy shows while this flow holds it ("" = none). Restored after an action that borrowed the hold.
+var _waiting_pose: String = ""
 ## Bumped by reset_for_title: a coroutine of an older game that resumes with a stale value does nothing.
 var _session: int = 0
 
@@ -124,6 +131,15 @@ func _ready() -> void:
 		open_credits("pause"))
 	_pause.settings_requested.connect(func() -> void: open_settings("pause"))
 	add_child(_pause)
+	_guide = HomeGuide.new()
+	_guide.router = _router()
+	_guide.ui = _ui()
+	add_child(_guide)
+
+
+## The preparation checklist (home-actions T10), or null before `_ready`.
+func get_guide() -> HomeGuide:
+	return _guide if is_instance_valid(_guide) else null
 
 
 ## Opens the art lane's Credits panel over the screen that asked (`source` is "title" or "pause"), once:
@@ -277,7 +293,11 @@ func reset_for_title(new_dog: Node) -> void:
 	_release_opening_lock()
 	_beginning = false
 	_own_hold = false
+	_hold_gen = -1
+	_waiting_pose = ""
 	_goal_running = false
+	if _guide != null:
+		_guide.set_active(false)
 	_creation = null
 	_profile = null
 	_clear_screen()
@@ -370,6 +390,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	var session: int = _session
 	if _pause != null:
 		_pause.enabled = false
+	if _guide != null:
+		_guide.set_active(false)
 	hide_title()
 	_clear_screen()
 	GameState.new_game(profile, puppy)  # clears every lock, so the opening's own is taken AFTER it
@@ -397,6 +419,8 @@ func begin_game(profile: PlayerProfile, puppy: PuppyState) -> void:
 	_beginning = false
 	if _pause != null:
 		_pause.enabled = true
+	if _guide != null:
+		_guide.set_active(true)
 	game_started.emit(true)
 
 
@@ -408,6 +432,30 @@ func _release_opening_lock() -> void:
 ## True while the opening still holds the puppy (the first meeting has not released it yet).
 func is_holding_puppy() -> bool:
 	return _own_hold and dog != null and bool(dog.call("is_held"))
+
+
+## The hold generation a home action may borrow this flow's hold at, or -1 when there is nothing to borrow: this flow holds the puppy, it is
+## still held, and nobody touched the hold since (the generation is the recorded one).
+func get_borrow_generation() -> int:
+	if not _own_hold or _hold_gen < 0 or not is_instance_valid(dog) or not bool(dog.call("is_held")):
+		return -1
+	return _hold_gen if int(dog.call("get_hold_generation")) == _hold_gen else -1
+
+
+## After a home action that borrowed the hold at `generation`: the waiting pose comes back, only if this flow still owns that same hold,
+## the meeting is still pending and a waiting pose is set. A foreign takeover is neither restored over nor released.
+func restore_waiting_pose(generation: int) -> void:
+	if generation < 0 or generation != get_borrow_generation() or FirstMeeting.is_done() or _waiting_pose.is_empty():
+		return
+	dog.call("set_action_pose", _waiting_pose)
+
+
+## The guarded, non-yielding commit of "the leash is clipped on the puppy" (home-actions): the one implementation, shared with QUICK mode
+## through LeashCommit. `Leash.attach()` stays the only writer of the attached flag. See LeashCommit for the all-or-nothing rules.
+func commit_leash_clip() -> bool:
+	if not is_inside_tree():
+		return false
+	return LeashCommit.commit_clip()
 
 
 ## FirstSpawn (never the player's cell or the one above), then hold. Only a hold taken on an unheld dog
@@ -424,6 +472,9 @@ func _place_and_hold_puppy() -> void:
 	if not bool(dog.call("is_held")):
 		dog.call("hold")
 		_own_hold = true
+		_hold_gen = int(dog.call("get_hold_generation"))
+		if bool(dog.call("set_action_pose", WAITING_POSE)):  # "sits across the room" is now true: the waiting puppy sits (a run stands it up and the opening sits it again)
+			_waiting_pose = WAITING_POSE
 	FirstMeeting.attach_to(dog, ui)
 	var cell: Vector2i = FirstSpawn.choose_cell(grid, player_mover.get("cell"), DogController.door_cells(world), dog)
 	if cell == FirstSpawn.NO_CELL:
@@ -438,23 +489,11 @@ func _place_and_hold_puppy() -> void:
 ## `puppy.first_meeting` ended: if the meeting really happened (its flag), the opening gives the puppy
 ## back. A meeting that was interrupted before a choice leaves everything as it was, so it can be retried.
 func _on_dialogue_ended(dialogue_id: String) -> void:
-	if dialogue_id == FirstMeeting.DIALOGUE_ID and FirstMeeting.is_done():
-		_end_meeting()
-	if dialogue_id == LEASH_DIALOGUE:
-		_attach_leash()
+	if (dialogue_id == FirstMeeting.DIALOGUE_ID or dialogue_id in FirstMeeting.RESULT_IDS) and FirstMeeting.is_done():
+		_end_meeting()  # the hold is given back at the RESULT's end (home-actions); an ask end never completes a meeting (the flag is the result's)
+	# The leash is no longer attached here: the home action commits it (commit_leash_clip) before its result text, spec 09 stays as it was.
 	if HomeProgress.is_home_dialogue(dialogue_id):
 		_check_goal()  # after the attachment: the goal line follows a successful attach
-
-
-## Spec 09 (PD-4 Option A): collecting the leash clips it onto the puppy. Called when the `house.leash`
-## dialogue ends, only if the leash really was collected (the flag `day1.has_leash` is Bool true). The
-## attach itself belongs to the puppy lane's helper `Leash` (D-068): this flow calls `Leash.attach()` and never
-## writes the attached flag or clears `day1.has_leash`. A repeat visit is a no-op (the helper refuses an
-## attached leash, writing nothing). This is the opening's last feature task (D-087).
-func _attach_leash() -> void:
-	var collected: Variant = GameState.get_flag(Leash.COLLECTED_FLAG, false)
-	if typeof(collected) == TYPE_BOOL and collected:  # only a Bool true is a collected leash (a String never errors here)
-		Leash.attach()
 
 
 ## Plays `opening.goal` once, when the puppy has been met and fed and the leash is collected AND
@@ -506,8 +545,11 @@ func _end_meeting(release_hold: bool = true) -> void:
 	if node == null:
 		_own_hold = false
 		return
-	var release: bool = release_hold and _own_hold and bool(node.call("is_held"))
+	var release: bool = release_hold and _own_hold and bool(node.call("is_held")) \
+			and (_hold_gen < 0 or int(node.call("get_hold_generation")) == _hold_gen)
 	_own_hold = false
+	_hold_gen = -1
+	_waiting_pose = ""
 	FirstMeeting.remove_from(node)
 	if release:
 		node.call("release")

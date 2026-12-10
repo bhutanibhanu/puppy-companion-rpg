@@ -4,44 +4,94 @@
 	"dialogues": [
 		{
 			"id": "house.food_bowl",
-			"_note": "Sets day1.fed_puppy (A-008 gate flag). Fill: {energy +10, bond +2} (A-009).",
+			"_note": "The ASK of the breakfast action (home-actions T5): 'Fill the bowl' only records the request `home.request` = feed and shows one acknowledgement line. HomeActions then shows the bowl filling and the puppy walking over and eating (data/opening/home_actions.json, sequence `feed`). The reward (day1.fed_puppy A-008; energy +10, bond +2 A-009) and the fact home.fed.result are applied by house.food_bowl_ate's first node, only once the sequence has been shown.",
 			"variants": [
-				{"if": {"flag": "day1.fed_puppy"}, "start": "already_fed"}
+				{
+					"if": {
+						"flag": "day1.fed_puppy"
+					},
+					"start": "already_fed"
+				}
 			],
 			"start": "intro",
 			"nodes": {
-				"already_fed": {"text": "The bowl is licked clean. {puppy} has already had breakfast."},
-				"intro": {"text": "{puppy}'s bowl is empty. The kibble bag sits right beside it.", "next": "ask"},
+				"already_fed": {
+					"text": "The bowl is empty. {puppy} has already had breakfast."
+				},
+				"intro": {
+					"text": "{puppy}'s bowl is empty. The kibble bag sits right beside it.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Breakfast time?",
 					"choices": [
-						{"text": "Fill the bowl", "next": "fill"},
-						{"text": "Not yet", "next": null}
+						{
+							"text": "Fill the bowl",
+							"next": "fill"
+						},
+						{
+							"text": "Not yet",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"fill": {
-					"text": "You pour in a scoop of kibble. It rattles into the bowl.",
+					"text": "You reach for the kibble.",
 					"effects": [
-						{"set_flag": "day1.fed_puppy"},
-						{"stats": {"energy": 10, "bond": 2}}
-					],
+						{
+							"set_flag": "home.request",
+							"value": "feed"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.food_bowl_ate",
+			"_note": "The RESULT of the breakfast action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (the same flag and the same stat numbers as before, plus the published fact home.fed.result = ate) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the puppy walked to the bowl and ate until it was empty; the second line adds the shown difference of the temperament (curious: a stop with a question mark; cautious: a wait; playful: one hop).",
+			"start": "ate",
+			"nodes": {
+				"ate": {
+					"text": "{puppy} walks to the bowl and eats until it is empty.",
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "eat_curious"},
-						{"if": {"temperament": "cautious"}, "to": "eat_cautious"},
-						{"if": {"temperament": "playful"}, "to": "eat_playful"},
-						{"to": "eat_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"eat_curious": {"text": "{puppy} sniffs every piece and nudges the bowl in a slow circle before digging in."},
-				"eat_cautious": {"text": "{puppy} waits until you step back, then creeps up and eats, one careful bite at a time."},
-				"eat_playful": {"text": "{puppy} bounces around the bowl, scattering kibble across the floor, then gobbles it all up."},
-				"eat_default": {"text": "{puppy} trots over and eats happily, tail wagging."}
+				"curious": {
+					"text": "It stopped to look at the bowl first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it came over."
+				},
+				"playful": {
+					"text": "It hopped once when it got there."
+				}
 			}
 		},
 		{
 			"id": "house.leash",
-			"_note": "Sets day1.has_leash (A-008 gate flag). No stats. Wording updated by opening-flow T11 (spec 09, PD-4 Option A, OQ-G14 resolved): collecting the leash clips it onto the puppy at once; the attach itself is Leash.attach(), called by the opening flow after this dialogue ends. The flag and the temperament reactions are unchanged.",
+			"_note": "The ASK of the leash action (home-actions T6): 'You reach for the leash.' only records the request `home.request` = leash. HomeActions then shows the hook empty, the puppy coming beside the player and a temporary preview of the leash line; the guarded commit (OpeningFlow.commit_leash_clip: collected flag, Leash.attach(), home.leash.result) runs once that was shown, and house.leash_clipped is the text-only result. Spec 09 (PD-4 Option A): collecting the leash clips it onto the puppy at once; that wording is the result's. Repeat visits take already_have.",
 			"variants": [
 				{"if": {"flag": "day1.has_leash"}, "start": "already_have"}
 			],
@@ -49,111 +99,246 @@
 			"nodes": {
 				"already_have": {"text": "The leash is already clipped on. Ready whenever {puppy} is."},
 				"take": {
-					"text": "You take the leash down from its hook and clip it onto {puppy}'s collar.",
-					"effects": [{"set_flag": "day1.has_leash"}],
-					"next": [
-						{"if": {"temperament": "curious"}, "to": "react_curious"},
-						{"if": {"temperament": "cautious"}, "to": "react_cautious"},
-						{"if": {"temperament": "playful"}, "to": "react_playful"},
-						{"to": "react_default"}
-					]
-				},
-				"react_curious": {"text": "{puppy} sniffs the leash from one end to the other, very interested."},
-				"react_cautious": {"text": "{puppy} watches the leash sway, then edges a little closer to you."},
-				"react_playful": {"text": "{puppy} spots the leash and spins in a happy circle. Walk? Walk!"},
-				"react_default": {"text": "{puppy}'s ears perk up at the jingle of the leash."}
+					"text": "You reach for the leash.",
+					"effects": [{"set_flag": "home.request", "value": "leash"}]
+				}
+			}
+		},
+		{
+			"id": "house.leash_clipped",
+			"_note": "The RESULT of the leash action, played by HomeActions after the sequence and the guarded commit. Text only: every write (day1.has_leash, the attach, home.leash.result) already happened in the commit block. Says only what was shown: the leash line was drawn and the puppy stands beside the player; the temperament differences are movement in the sequence.",
+			"start": "clipped",
+			"nodes": {
+				"clipped": {"text": "You clip the leash onto {puppy}'s collar. {puppy} stays close beside you."}
 			}
 		},
 		{
 			"id": "house.toy_basket",
-			"_note": "Optional (04 §4). Sets day1.played_with_puppy. Tug: {bond +3, energy -8}. Ball: {bond +2, energy -6, stress -2} (A-009).",
+			"_note": "The ASK of the toy action (home-actions T8). Optional (04 §4). Choosing a toy only records the request `home.request` = toy_tug or toy_ball and shows one acknowledgement line; HomeActions then shows the play (data/opening/home_actions.json, sequences toy_tug and toy_ball). Sets nothing else: day1.played_with_puppy, the stat numbers (tug {bond +3, energy -8}, ball {bond +2, energy -6, stress -2}, A-009) and the facts home.toy.choice and home.toy.result are applied by the result dialogue's first node, only once the sequence has been shown. The basket holds the bone toy and the ball only: the old rope and squeaky duck have no sprite, so they are not named.",
 			"variants": [
-				{"if": {"flag": "day1.played_with_puppy"}, "start": "played"}
+				{
+					"if": {
+						"flag": "day1.played_with_puppy"
+					},
+					"start": "played"
+				}
 			],
 			"start": "look",
 			"nodes": {
-				"played": {"text": "{puppy} is sprawled out, content after all that play. The toys can wait."},
-				"look": {"text": "The toy basket holds a rope, a squeaky duck and a slightly chewed ball.", "next": "ask"},
+				"played": {
+					"text": "{puppy} is sprawled out, content after all that play. The toys can wait."
+				},
+				"look": {
+					"text": "The toy basket holds a bone toy and a slightly chewed ball.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Play with {puppy}?",
 					"choices": [
-						{"text": "Play tug", "next": "tug"},
-						{"text": "Roll a ball", "next": "ball"},
-						{"text": "Leave it for now", "next": null}
+						{
+							"text": "Play tug with the bone",
+							"next": "tug"
+						},
+						{
+							"text": "Roll the ball",
+							"next": "ball"
+						},
+						{
+							"text": "Leave it for now",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"tug": {
-					"text": "You wiggle the rope toy. {puppy} grabs the other end with a tiny, very serious growl.",
+					"text": "You take out the bone toy.",
 					"effects": [
-						{"set_flag": "day1.played_with_puppy"},
-						{"stats": {"bond": 3, "energy": -8}}
-					],
-					"next": [
-						{"if": {"temperament": "curious"}, "to": "tug_curious"},
-						{"if": {"temperament": "cautious"}, "to": "tug_cautious"},
-						{"if": {"temperament": "playful"}, "to": "tug_playful"},
-						{"to": "tug_default"}
+						{
+							"set_flag": "home.request",
+							"value": "toy_tug"
+						}
 					]
 				},
-				"tug_curious": {"text": "Halfway through, {puppy} stops to inspect the knot in the rope, then tugs again."},
-				"tug_cautious": {"text": "{puppy} tugs gently at first, glancing up at you, then pulls a little harder."},
-				"tug_playful": {"text": "{puppy} shakes the rope wildly, tail a blur, and won't let go for anything."},
-				"tug_default": {"text": "After a good tug, {puppy} lets go and flops down, panting happily."},
 				"ball": {
-					"text": "You roll the ball across the floor.",
+					"text": "You take out the ball.",
 					"effects": [
-						{"set_flag": "day1.played_with_puppy"},
-						{"stats": {"bond": 2, "energy": -6, "stress": -2}}
-					],
+						{
+							"set_flag": "home.request",
+							"value": "toy_ball"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.toy_tug_played",
+			"_note": "The RESULT of the tug action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = tug and home.toy.result = played) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the bone sprite and the puppy nudging back and forth and a hop at the end; no rope, no growl. The temperament line adds the shown difference only.",
+			"start": "played",
+			"nodes": {
+				"played": {
+					"text": "You and {puppy} pull on the bone toy for a while.",
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "ball_curious"},
-						{"if": {"temperament": "cautious"}, "to": "ball_cautious"},
-						{"if": {"temperament": "playful"}, "to": "ball_playful"},
-						{"to": "ball_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"ball_curious": {"text": "{puppy} chases it, then stops to sniff the spot where it came to rest."},
-				"ball_cautious": {"text": "{puppy} watches it roll, then trots after it and brings it partway back."},
-				"ball_playful": {"text": "{puppy} pounces on the ball, loses it, pounces again, and comes racing back."},
-				"ball_default": {"text": "{puppy} trots after the ball and noses it back to you."}
+				"curious": {
+					"text": "It stopped to look at the bone first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it came close."
+				},
+				"playful": {
+					"text": "It hopped once before the first pull."
+				}
+			}
+		},
+		{
+			"id": "house.toy_ball_played",
+			"_note": "The RESULT of the ball action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.played_with_puppy, the A-009 numbers, the facts home.toy.choice = ball and home.toy.result = played). The text says only what the sprites showed: the ball rolls, the puppy walks after it, the ball rolls back toward the player and the puppy follows it; no racing, pouncing or sniffing. The temperament line adds the shown difference only.",
+			"start": "played",
+			"nodes": {
+				"played": {
+					"text": "{puppy} goes after the ball and brings it back toward you.",
+					"next": [
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
+					]
+				},
+				"curious": {
+					"text": "It stopped once where the ball came to rest."
+				},
+				"cautious": {
+					"text": "It waited a beat before it went after the ball."
+				},
+				"playful": {
+					"text": "It hopped when it reached the ball."
+				}
 			}
 		},
 		{
 			"id": "house.bed",
-			"_note": "Optional (04 §4). Sets day1.puppy_rested. Nap: {energy +15, stress -5} (A-009).",
+			"_note": "The ASK of the rest action (home-actions T9). Optional (04 §4). 'Let {puppy} nap' only records the request `home.request` = rest and shows one acknowledgement line; HomeActions then shows the puppy walking to the bed, turning, lying down and getting up again (data/opening/home_actions.json, sequence `rest`). day1.puppy_rested, the stat numbers (nap {energy +15, stress -5}, A-009) and the fact home.rest.result = rested are applied by house.bed_rested's first node, only once the sequence has been shown.",
 			"variants": [
-				{"if": {"flag": "day1.puppy_rested"}, "start": "rested"}
+				{
+					"if": {
+						"flag": "day1.puppy_rested"
+					},
+					"start": "rested"
+				}
 			],
 			"start": "look",
 			"nodes": {
-				"rested": {"text": "{puppy} has had a good nap. The blanket is still warm."},
-				"look": {"text": "{puppy}'s bed is soft and round, with a blanket bunched up in the middle.", "next": "ask"},
+				"rested": {
+					"text": "{puppy} has had a good nap. The blanket is still warm."
+				},
+				"look": {
+					"text": "{puppy}'s bed is soft and round, with a blanket bunched up in the middle.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Time for a little rest?",
 					"choices": [
-						{"text": "Let {puppy} nap", "next": "nap"},
-						{"text": "Not now", "next": null}
+						{
+							"text": "Let {puppy} nap",
+							"next": "nap"
+						},
+						{
+							"text": "Not now",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"nap": {
-					"text": "{puppy} circles three times and curls up in the blanket.",
+					"text": "You point {puppy} to its bed.",
 					"effects": [
-						{"set_flag": "day1.puppy_rested"},
-						{"stats": {"energy": 15, "stress": -5}}
-					],
+						{
+							"set_flag": "home.request",
+							"value": "rest"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.bed_rested",
+			"_note": "The RESULT of the rest action, played by HomeActions after the sequence was shown. Text only: HomeActions' commit block applies every effect (day1.puppy_rested, the A-009 numbers, the fact home.rest.result = rested) from data/opening/home_actions.json, session-guarded and read back, before this text shows. The text says only what the sprites showed: the puppy walked to the bed, turned on the spot, lay down with a sleepy mark and got up again (no circling three times, snoring or kicking the blanket). The temperament line adds the shown difference only.",
+			"start": "rested",
+			"nodes": {
+				"rested": {
+					"text": "{puppy} turns around, lies down and falls asleep.",
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "nap_curious"},
-						{"if": {"temperament": "cautious"}, "to": "nap_cautious"},
-						{"if": {"temperament": "playful"}, "to": "nap_playful"},
-						{"to": "nap_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"nap_curious": {"text": "One eye stays open for a while, watching the room, before it finally drifts shut."},
-				"nap_cautious": {"text": "{puppy} waits until you sit nearby, then settles with a long, sleepy sigh."},
-				"nap_playful": {"text": "{puppy} kicks the blanket around a bit first, then is out like a light."},
-				"nap_default": {"text": "Before long, soft little snores drift up from the blanket."}
+				"curious": {
+					"text": "It looked around the room first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it lay down."
+				},
+				"playful": {
+					"text": "It hopped once before it lay down."
+				}
 			}
 		},
 		{

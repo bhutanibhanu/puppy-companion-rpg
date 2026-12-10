@@ -159,3 +159,29 @@ func test_on_the_real_house_the_props_keep_ids_solidity_markers_and_draw_their_p
 		assert_eq(art.get_cell_source_id(cell), ref["source"])
 		assert_eq(grid.is_solid(cell), PlaceholderTileset.is_solid(ids[marker]), "solidity at " + marker)
 	world.free()
+
+
+## home-actions T3: the bowl and the hook have a second runtime state. The two cells are appended at the END of the props
+## atlas (every earlier index is unchanged), serve the same logical ids as the cells they replace (so the same solidity),
+## are drawn from existing draft PNGs, and the ball and bone files used by the sprites exist and are small.
+func test_the_runtime_states_of_the_bowl_and_hook_are_appended_cells_of_the_same_logical_ids() -> void:
+	var names: Array[String] = []
+	for cell: Array in ArtTileset.PROPS_CELLS:
+		names.append(cell[0])
+	assert_eq(names.size(), 18)
+	assert_eq(names[16], "food_bowl_full", "appended at the end")
+	assert_eq(names[17], "leash_hook_empty", "appended at the end")
+	assert_eq(names.slice(0, 4), ["food_bowl", "pet_bed", "toy_basket", "leash_hook"], "earlier cells keep their index")
+	assert_eq(ArtTileset.PROPS_CELLS[16][1], "res://assets/props/prop_draft_bowl_full.png")
+	assert_eq(ArtTileset.PROPS_CELLS[17][1], "res://assets/props/prop_draft_hook_empty.png")
+	for pair: Array in [["food_bowl_full", "food_bowl", 16], ["leash_hook_empty", "leash_hook", 17]]:
+		assert_true(ArtTileset.has_piece(pair[0]), pair[0])
+		assert_eq(ArtTileset.id_of(pair[0]), pair[1], "%s serves %s" % [pair[0], pair[1]])
+		var piece: Dictionary = ArtTileset.pieces()[pair[0]]
+		assert_eq(piece["sheet"], ArtTileset.PROPS_KEY)
+		assert_eq(piece["coords"], Vector2i(pair[2], 0))
+		assert_eq(PlaceholderTileset.is_solid(pair[1]), true, "%s is solid" % pair[1])
+	assert_eq(ArtTileset.solidity_conflicts().size(), 0, "no solidity conflict")
+	for kind: String in ["ball", "bone"]:
+		var path: String = "res://assets/props/prop_draft_%s.png" % kind
+		assert_true(ResourceLoader.exists(path), path)

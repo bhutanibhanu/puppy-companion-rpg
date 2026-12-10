@@ -1,0 +1,43 @@
+{
+	"cap_s": 8.0,
+	"sequences": {
+		"t.fake": {
+			"ask": "t.ask",
+			"result": "t.result",
+			"done_flag": "day1.t_done",
+			"variants": {
+				"default": {
+					"result_fact": "ok",
+					"facts": {"home.t.result": "ok"},
+					"stats": {"energy": 10, "bond": 2},
+					"steps": [{"op": "wait", "s": 0.2}, {"op": "mark", "id": "waited"}]
+				}
+			}
+		},
+		"t.bad": {
+			"ask": "t.ask",
+			"result": "t.result_bad",
+			"done_flag": "day1.t_bad_done",
+			"variants": {
+				"default": {
+					"result_fact": "ok",
+					"facts": {"home.t.bad.result": "ok"},
+					"stats": {"energy": 5},
+					"steps": [{"op": "wait", "s": 0.2}]
+				}
+			}
+		},
+		"leash": {
+			"ask": "t.ask_leash",
+			"result": "t.result_leash",
+			"done_flag": "day1.has_leash",
+			"variants": {
+				"default": {
+					"result_fact": "clipped",
+					"facts": {"home.leash.result": "clipped"},
+					"steps": [{"op": "wait", "s": 0.2}]
+				}
+			}
+		}
+	}
+}

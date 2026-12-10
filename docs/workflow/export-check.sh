@@ -61,8 +61,10 @@ GROUPS_LIST=(
   "tests/puppy/ tests/npc/ tests/art/ tests/audio/ tests/dialogue/ tests/world/ tests/integration/ tests/core/"
   "tests/encounter/test_branches.gd tests/encounter/test_controller_actions.gd tests/encounter/test_controller_greeting.gd"
   "tests/encounter/test_cleanup.gd tests/encounter/test_completion.gd tests/encounter/test_controller_core.gd tests/encounter/test_controller_staging.gd tests/encounter/test_director.gd tests/encounter/test_encounter_camera.gd tests/encounter/test_encounter_db.gd tests/encounter/test_encounter_talk.gd tests/encounter/test_encounter_test_scene.gd tests/encounter/test_fixture_helpers.gd tests/encounter/test_npc_control.gd tests/encounter/test_npc_talk_override.gd tests/encounter/test_observation.gd tests/encounter/test_post_encounter_notice.gd tests/encounter/test_rollback.gd tests/encounter/test_rules_outcomes.gd tests/encounter/test_rules_zones_tiers.gd tests/encounter/test_session.gd tests/encounter/test_stage.gd tests/encounter/test_staging_other_npc.gd tests/encounter/test_talk_after_encounter.gd"
-  "tests/opening/"
-  "tests/day/"
+  "tests/opening/test_begin_game.gd tests/opening/test_character_screen.gd tests/opening/test_creation_state.gd tests/opening/test_credits_entries.gd tests/opening/test_cue_integration.gd tests/opening/test_first_meeting.gd tests/opening/test_first_spawn.gd tests/opening/test_leash_attach.gd tests/opening/test_leash_reachability.gd tests/opening/test_menu_list.gd tests/opening/test_new_game.gd tests/opening/test_opening_dialogue.gd tests/opening/test_opening_flow.gd tests/opening/test_pause_menu.gd tests/opening/test_preview.gd tests/opening/test_puppy_screen.gd tests/opening/test_start_modes.gd tests/opening/test_title_screen.gd"
+  "tests/opening/test_home_actions_lifecycle.gd tests/opening/test_home_actions_wiring.gd tests/opening/test_home_feeding.gd tests/opening/test_home_first_meeting.gd tests/opening/test_home_gates.gd tests/opening/test_home_guidance.gd tests/opening/test_home_leash.gd tests/opening/test_home_outdoor_readability.gd tests/opening/test_home_progress.gd tests/opening/test_home_prep_flow.gd tests/opening/test_home_props.gd tests/opening/test_home_rest.gd tests/opening/test_home_sequence.gd tests/opening/test_home_sequences_data.gd tests/opening/test_home_toy.gd"
+  "tests/day/test_complete_outing.gd tests/day/test_day_content.gd tests/day/test_day_data.gd tests/day/test_day_flow_core.gd tests/day/test_day_flow_finish.gd tests/day/test_day_flow_prompt.gd tests/day/test_gate_session_reset.gd tests/day/test_main_install.gd tests/day/test_outing_homecoming.gd tests/day/test_outing_reentry.gd"
+  "tests/day/test_claim_lint.gd tests/day/test_complete_outing_pages.gd tests/day/test_end_card.gd tests/day/test_end_card_layout.gd tests/day/test_end_card_pages.gd tests/day/test_home_facts.gd tests/day/test_opening_reset.gd tests/day/test_outing.gd tests/day/test_playtime_clock.gd tests/day/test_reflection_emma.gd tests/day/test_reflection_home_and_changes.gd tests/day/test_reflection_matrix.gd tests/day/test_reflection_mrs_wilson.gd tests/day/test_reflection_rules.gd tests/day/test_reflection_sources.gd tests/day/test_reflection_truth.gd tests/day/test_reflection_walk.gd tests/day/test_reflection_wilson_path.gd tests/day/test_return_cycle.gd"
 )
 
 mkdir -p "$SCRATCH" || usage
@@ -308,7 +310,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
   ERRS=$(grep -c "ERROR" "$LOGS/play-run.log")
   if ! grep -q "^PLAY OK" "$LOGS/play-run.log" || [ "$ERRS" -ne 0 ]; then grep -E "^(STEP|CHECK|PLAY)|ERROR" "$LOGS/play-run.log" | head -20; fail "play check (exported build, $ERRS ERROR lines)"; fi
   if ! diff <(grep -E '^(STEP|PLAY)' "$LOGS/play-source.log") <(grep -E '^(STEP|PLAY)' "$LOGS/play-run.log") > "$LOGS/play-diff.txt"; then head "$LOGS/play-diff.txt"; fail "play check (exported route differs from source)"; fi
-  step_ok "play check, exported macOS build (release)" "$PLAY_SECS" "S x3, D x2, E opens 'house.leash', Enter x2 closes it: PLAY OK, same STEP lines as the source tree"
+  step_ok "play check, exported macOS build (release)" "$PLAY_SECS" "S x3, D x2, E opens the ask 'house.leash', Enter closes it, the sequence runs, 'house.leash_clipped' opens, Enter closes it, day1.has_leash and leash.attached true: PLAY OK, same STEP lines as the source tree"
 else
   record "SKIPPED play check (not macOS)"
 fi

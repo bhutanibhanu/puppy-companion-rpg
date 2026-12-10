@@ -41,14 +41,14 @@
 					{"to": "reply_declined"}
 				]},
 
-				"enjoy_curious": {"text": "Your puppy sniffs her hand all over, then leans in for a scratch behind the ears.", "next": "reply_by_outcome"},
-				"enjoy_cautious": {"text": "Your puppy watches her for a moment, then slowly leans in and lets her pet it.", "next": "reply_by_outcome"},
-				"enjoy_playful": {"text": "Your puppy wiggles up to her, tail wagging, and nudges her hand for more.", "next": "reply_by_outcome"},
-				"enjoy_default": {"text": "Your puppy sniffs her hand, then leans in and lets her pet it.", "next": "reply_by_outcome"},
-				"avoid_curious": {"text": "Your puppy sniffs the air, then steps back and stays close to you instead.", "next": "reply_avoided"},
-				"avoid_cautious": {"text": "Your puppy shrinks back against your leg. It would rather not be touched right now.", "next": "reply_avoided"},
-				"avoid_playful": {"text": "Your puppy skips behind you, too unsure today to say hello up close.", "next": "reply_avoided"},
-				"avoid_default": {"text": "Your puppy steps back and stays close to you. It would rather not be touched right now.", "next": "reply_avoided"},
+				"enjoy_curious": {"text": "Your puppy looks curious and stays put for a gentle pet.", "next": "reply_by_outcome"},
+				"enjoy_cautious": {"text": "Your puppy looks happy and stays put while she pets it.", "next": "reply_by_outcome"},
+				"enjoy_playful": {"text": "Your puppy looks excited and stays put while she pets it.", "next": "reply_by_outcome"},
+				"enjoy_default": {"text": "Your puppy looks happy and stays put while she pets it.", "next": "reply_by_outcome"},
+				"avoid_curious": {"text": "Your puppy looks uneasy and stays by your side instead.", "next": "reply_avoided"},
+				"avoid_cautious": {"text": "Your puppy looks uneasy. It would rather not be touched right now.", "next": "reply_avoided"},
+				"avoid_playful": {"text": "Your puppy looks uneasy, too unsure today to say hello up close.", "next": "reply_avoided"},
+				"avoid_default": {"text": "Your puppy looks uneasy and stays by your side. It would rather not be touched right now.", "next": "reply_avoided"},
 
 				"reply_by_outcome": {"next": [
 					{"to": "reply_sniff", "if": {"npc": "mrs_wilson", "variant": "outcome", "outcome": "petted_after_sniff"}},
