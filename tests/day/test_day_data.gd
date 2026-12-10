@@ -96,8 +96,8 @@ func test_shipped_file_loads_with_no_errors() -> void:
 func test_shipped_file_exposes_every_part() -> void:
 	var data: DayData = DayData.load_default()
 	assert_eq(data.get_prompt(), {"question": "Done with the walk for today?", "yes": "Yes", "not_yet": "Not yet"})
-	assert_eq(data.get_homecoming_line("bed"), "{puppy} wanders over to its bed and settles in to rest.")
-	assert_eq(data.get_homecoming_line("beside"), "{puppy} curls up near you.")
+	assert_eq(data.get_homecoming_line("bed"), "{puppy} wanders over to its bed and lies down beside it.")
+	assert_eq(data.get_homecoming_line("beside"), "{puppy} lies down beside you.")
 	assert_eq(data.get_homecoming_line("sit"), "{puppy} sits down beside you, home again.")
 	assert_eq(data.get_homecoming_line("none"), "{puppy} is home with you.")
 	assert_eq(data.get_card(), {
@@ -518,6 +518,10 @@ func test_bad_home_items_fall_back_as_a_whole() -> void:
 		[[{"id": "met", "phrase": ""}], "is empty"],
 		[[{"id": "met", "phrase": "{found}"}], "uses unknown slot {found}"],
 		[["met"], "entry is not an object"],
+		[[{"id": "met", "phrase": "x", "first": ""}], "is empty"],
+		[[{"id": "met", "phrase": "x", "first": 5}], "home_items[0].first"],
+		[[{"id": "met", "phrase": "x", "first": "{found}"}], "uses unknown slot {found}"],
+		[[{"id": "met", "phrase": "x", "later": "y"}], "home_items[0]"],
 	]
 	for case: Array in cases:
 		var raw: Dictionary = _shipped()
@@ -532,7 +536,12 @@ func test_bad_home_items_fall_back_as_a_whole() -> void:
 	]
 	var loaded: DayData = DayData.from_data(reordered)
 	assert_eq(loaded.get_errors().size(), 0, str(loaded.get_errors()))
-	assert_eq(loaded.get_home_items()[0], {"id": "leash", "phrase": "a"}, "the file's order is kept")
+	assert_eq(loaded.get_home_items()[0], {"id": "leash", "phrase": "a", "first": "a"}, "the file's order is kept; a missing first is the phrase")
+	var with_first: Dictionary = _shipped()
+	with_first["home_items"][1]["first"] = "filled {puppy}'s dish"
+	var kept: DayData = DayData.from_data(with_first)
+	assert_eq(kept.get_errors().size(), 0, str(kept.get_errors()))
+	assert_eq(kept.get_home_items()[1]["first"], "filled {puppy}'s dish", "an explicit first is kept")
 
 
 func test_bad_phrases_fall_back_as_a_whole() -> void:

@@ -319,6 +319,10 @@ func test_home_pieces_are_checked() -> void:
 		assert_true(not ClaimLint._matches(ClaimLint.HOME_STRONGER_PATTERN, str(item["phrase"])), "home item %s" % item["id"])
 	assert_true(ClaimLint._matches(ClaimLint.HOME_STRONGER_PATTERN, "{puppy} ate its food"), "the detector sees 'ate'")
 	assert_true(ClaimLint._matches(ClaimLint.HOME_STRONGER_PATTERN, "attached the leash"), "the detector sees 'attached'")
+	for text: String in ["Back home, {puppy} lay down in its bed.", "{puppy} curled up near you.", "{puppy} curls up beside you.", "You played with {puppy}.", "{puppy} climbed into its bed."]:
+		assert_true(ClaimLint._matches(ClaimLint.HOME_STRONGER_PATTERN, text), "R11a: the detector sees: " + text)
+	for text: String in ["Back home, {puppy} lay down beside its bed.", "You chose to play with {puppy}.", "You filled {puppy}'s bowl."]:
+		assert_false(ClaimLint._matches(ClaimLint.HOME_STRONGER_PATTERN, text), "R11a: the detector accepts: " + text)
 	assert_true(stronger.has("reflection"))
 
 

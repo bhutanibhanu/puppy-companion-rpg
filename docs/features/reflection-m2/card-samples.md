@@ -14,7 +14,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to Biscuit, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -31,7 +31,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit is a little easier around other dogs and a little bolder with new things.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -65,7 +65,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit feels a little closer to you and is calmer.
-> Back home, Biscuit curled up near you.
+> Back home, Biscuit lay down beside you.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -94,7 +94,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > Compared with when you set out, Biscuit is a little more on edge, less sure around other dogs and less sure with new things.
 > Another time, you could say hello to Mrs. Wilson.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -111,7 +111,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to Biscuit, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -128,7 +128,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit is a little more on edge.
-> Back home, Biscuit curled up near you.
+> Back home, Biscuit lay down beside you.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -191,7 +191,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 3 of 3: Looking back*
 
 > Compared with when you set out, Biscuit is much the same, which is a fine start.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -215,12 +215,12 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > Compared with when you set out, Biscuit is much the same, which is a fine start.
 > Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
 - You said hello to Biscuit, filled its bowl and took the leash.
-- Back home, Biscuit rested at its bed.
+- Back home, Biscuit lay down beside its bed.
 - Compared with when you set out, Biscuit is much the same, which is a fine start.
 - Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
 
@@ -244,7 +244,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > Compared with when you set out, Biscuit is a little easier around other dogs and a little bolder with new things.
 > Another time, you could say hello to Mrs. Wilson.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -268,7 +268,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > Compared with when you set out, Biscuit is much the same, which is a fine start.
 > Another time, you could say hello to Mrs. Wilson.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -285,7 +285,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to Biscuit, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -302,7 +302,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit is a little more on edge.
-> Back home, Biscuit curled up near you.
+> Back home, Biscuit lay down beside you.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -352,7 +352,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You filled its bowl.
+> You filled Biscuit's bowl.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -369,7 +369,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit is a little more on edge.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -386,7 +386,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to Biscuit, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -403,7 +403,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Biscuit is much the same, which is a fine start.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -420,7 +420,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to Cooper, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to Cooper, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and her dog*
 
@@ -438,7 +438,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Cooper is a little more on edge, less sure around other dogs and less sure with new things.
-> Back home, Cooper rested at its bed.
+> Back home, Cooper lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -493,7 +493,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > That was your first walk together.
 > Another time, you could say hello to Mrs. Wilson.
-> Back home, Biscuit rested at its bed.
+> Back home, Biscuit lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -528,7 +528,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, Bond is a little easier around other dogs and a little bolder with new things.
-> Back home, Bond rested at its bed.
+> Back home, Bond lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -545,7 +545,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You filled its bowl.
+> You filled R2D2's bowl.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -562,7 +562,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, R2D2 is a little more on edge.
-> Back home, R2D2 rested at its bed.
+> Back home, R2D2 lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -587,7 +587,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 > Compared with when you set out, Calm feels a little closer to you and is calmer.
 > Another time, you could say hello to Mrs. Wilson.
-> Back home, Calm rested at its bed.
+> Back home, Calm lay down beside its bed.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -604,7 +604,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You said hello to WWWWWWWWWWWW, filled its bowl, played with it, let it nap and took the leash.
+> You said hello to WWWWWWWWWWWW, filled its bowl, chose to play with it, let it nap and took the leash.
 
 *Page 2 of 4: Emma and Cooper*
 
@@ -621,7 +621,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 *Page 4 of 4: Looking back*
 
 > Compared with when you set out, WWWWWWWWWWWW is a little easier around other dogs and a little bolder with new things.
-> Back home, WWWWWWWWWWWW curled up near you.
+> Back home, WWWWWWWWWWWW lay down beside you.
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
@@ -638,7 +638,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 4: Before the walk*
 
-> You took the leash.
+> You took ビスケット's leash.
 
 *Page 2 of 4: Emma and Cooper*
 

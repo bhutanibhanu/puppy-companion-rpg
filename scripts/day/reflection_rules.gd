@@ -269,13 +269,14 @@ static func _puppy_is_cooper(sources: Dictionary) -> bool:
 	return _puppy_name(sources).strip_edges().to_lower() == COOPER.to_lower()
 
 
-## The home phrases whose fact is recorded, in the data's order, each with its own slots filled.
+## The home phrases whose fact is recorded, in the data's order, each with its own slots filled. The FIRST one uses the
+## item's `first` text, which names the puppy, so no "its" or "it" comes before the name (reflection-m2 R11a).
 static func _prep(sources: Dictionary, data: DayData) -> String:
 	var facts: Dictionary = _dict(sources.get("home_facts"))
 	var parts: Array[String] = []
 	for item: Dictionary in data.get_home_items():
 		if _is_true(facts.get(item["id"])):
-			parts.append(expand(str(item["phrase"]), sources, data))
+			parts.append(expand(str(item["first"] if parts.is_empty() else item["phrase"]), sources, data))
 	return _join_naturally(parts)
 
 

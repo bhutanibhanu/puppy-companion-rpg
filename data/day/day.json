@@ -6,8 +6,8 @@
 		"not_yet": "Not yet"
 	},
 	"homecoming": {
-		"bed": "{puppy} wanders over to its bed and settles in to rest.",
-		"beside": "{puppy} curls up near you.",
+		"bed": "{puppy} wanders over to its bed and lies down beside it.",
+		"beside": "{puppy} lies down beside you.",
 		"sit": "{puppy} sits down beside you, home again.",
 		"none": "{puppy} is home with you."
 	},
@@ -30,10 +30,10 @@
 	},
 	"home_items": [
 		{"id": "met", "phrase": "said hello to {puppy}"},
-		{"id": "fed", "phrase": "filled its bowl"},
-		{"id": "played", "phrase": "played with it"},
-		{"id": "rested", "phrase": "let it nap"},
-		{"id": "leash", "phrase": "took the leash"}
+		{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl"},
+		{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}"},
+		{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap"},
+		{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash"}
 	],
 	"phrases": {
 		"asked": "asked Emma about {cooper}",
@@ -188,8 +188,8 @@
 			{"when": {}, "text": "", "optional": true}
 		],
 		"home_end": [
-			{"when": {"home": "bed"}, "text": "Back home, {puppy} rested at its bed."},
-			{"when": {"home": "beside"}, "text": "Back home, {puppy} curled up near you."},
+			{"when": {"home": "bed"}, "text": "Back home, {puppy} lay down beside its bed."},
+			{"when": {"home": "beside"}, "text": "Back home, {puppy} lay down beside you."},
 			{"when": {"home": "sit"}, "text": "Back home, {puppy} sat down beside you."},
 			{"when": {}, "text": "{puppy} came home with you."}
 		]

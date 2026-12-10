@@ -31,16 +31,51 @@ func _world(facts: Array = []) -> Variant:
 # --- home_did ----------------------------------------------------------------------------------------
 
 
+## R11a: the first home phrase names the puppy for EVERY non-empty subset of the five facts (no "it" or "its" before the name),
+## with the name hazards and with no name at all ("your puppy"); the page stays silent for the empty subset.
+func test_the_first_home_phrase_names_the_puppy_for_every_subset() -> void:
+	var ids: Array = ["met", "fed", "played", "rested", "leash"]
+	var pronoun := RegEx.create_from_string("\\b(it|its)\\b")
+	for name: String in ["Biscuit", "Cooper", "Bond", "R2D2", "Calm", "WWWWWWWWWWWW", ""]:
+		for mask: int in range(1, 32):
+			var facts: Array = []
+			for i: int in 5:
+				if mask & (1 << i):
+					facts.append(ids[i])
+			var w: Variant = _world(facts)
+			w.state.puppy.name = name
+			var text: String = _line(w, "home_did")
+			var shown: String = name if name != "" else "your puppy"
+			var at: int = text.find(shown)
+			assert_true(at >= 0, "%s %s: the first phrase names the puppy: %s" % [name, facts, text])
+			var first_pronoun: RegExMatch = pronoun.search(text)
+			assert_true(first_pronoun == null or at < first_pronoun.get_start(), "%s %s: no pronoun before the name: %s" % [name, facts, text])
+			assert_true(text.begins_with("You "), "%s %s: starts with You: %s" % [name, facts, text])
+			w.free_all()
+	var empty: Variant = _world([])
+	assert_eq(_line(empty, "home_did"), NONE, "no fact, no home line")
+	empty.free_all()
+
+
+func test_the_home_items_have_a_first_phrase_that_names_the_puppy() -> void:
+	var data: DayData = DayData.load_default()
+	for item: Dictionary in data.get_home_items():
+		assert_true(str(item["first"]).contains("{puppy}"), "%s: its first phrase has the {puppy} slot: %s" % [item["id"], item["first"]])
+	var fallback: DayData = DayData.new()
+	for item: Dictionary in fallback.get_home_items():
+		assert_true(str(item["first"]).contains("{puppy}"), "fallback %s: the first phrase has the {puppy} slot" % item["id"])
+
+
 func test_home_did_says_only_what_the_flags_prove() -> void:
 	var cases: Array = [
 		[["met"], "You said hello to Biscuit."],
-		[["fed"], "You filled its bowl."],
-		[["played"], "You played with it."],
-		[["rested"], "You let it nap."],
-		[["leash"], "You took the leash."],
+		[["fed"], "You filled Biscuit's bowl."],
+		[["played"], "You chose to play with Biscuit."],
+		[["rested"], "You let Biscuit nap."],
+		[["leash"], "You took Biscuit's leash."],
 		[["met", "leash"], "You said hello to Biscuit and took the leash."],
-		[["fed", "played", "rested"], "You filled its bowl, played with it and let it nap."],
-		[["met", "fed", "played", "rested", "leash"], "You said hello to Biscuit, filled its bowl, played with it, let it nap and took the leash."],
+		[["fed", "played", "rested"], "You filled Biscuit's bowl, chose to play with it and let it nap."],
+		[["met", "fed", "played", "rested", "leash"], "You said hello to Biscuit, filled its bowl, chose to play with it, let it nap and took the leash."],
 	]
 	for c: Array in cases:
 		var w: Variant = _world(c[0])
@@ -91,8 +126,8 @@ func test_home_next_offers_only_what_was_not_done_and_only_after_something_was()
 
 func test_home_end_follows_the_verified_homecoming() -> void:
 	var w := Fixtures.new()
-	assert_eq(_line(w, "home_end", "bed"), "Back home, Biscuit rested at its bed.")
-	assert_eq(_line(w, "home_end", "beside"), "Back home, Biscuit curled up near you.")
+	assert_eq(_line(w, "home_end", "bed"), "Back home, Biscuit lay down beside its bed.")
+	assert_eq(_line(w, "home_end", "beside"), "Back home, Biscuit lay down beside you.")
 	assert_eq(_line(w, "home_end", "sit"), "Back home, Biscuit sat down beside you.")
 	assert_eq(_line(w, "home_end", "none"), "Biscuit came home with you.")
 	assert_eq(_line(w, "home_end", "nonsense"), "Biscuit came home with you.", "an unknown home is the neutral line")
@@ -305,7 +340,7 @@ func test_nothing_recorded_at_all_is_one_neutral_page() -> void:
 	assert_eq(pages.size(), 1, "only Looking back")
 	assert_eq(pages[0]["id"], "looking")
 	assert_eq(w.lines()["changed"], NEUTRAL)
-	assert_eq(w.lines()["home_end"], "Back home, Biscuit rested at its bed.", "the verified homecoming still shows")
+	assert_eq(w.lines()["home_end"], "Back home, Biscuit lay down beside its bed.", "the verified homecoming still shows")
 	w.free_all()
 
 

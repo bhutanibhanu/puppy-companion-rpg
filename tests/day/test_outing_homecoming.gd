@@ -68,8 +68,8 @@ func test_high_stress_lies_down_beside_the_player() -> void:
 	assert_eq(out["pose"], "lie_down", label + ": the puppy lies down")
 	assert_eq(out["rest"], Vector2i.ZERO, label + ": not resting at the bed")
 	assert_true(_near(out["puppy_cell"], out["player_cell"]), label + ": beside the player: %s and %s" % [out["puppy_cell"], out["player_cell"]])
-	assert_eq(_plain(out["narration"]), "Biscuit curls up near you.", label + ": the verified home is `beside`")
-	assert_eq(out["lines"][1], "Back home, Biscuit curled up near you.", label + ": the card says the same")
+	assert_eq(_plain(out["narration"]), "Biscuit lies down beside you.", label + ": the verified home is `beside`")
+	assert_eq(out["lines"][1], "Back home, Biscuit lay down beside you.", label + ": the card says the same")
 	await _finish(d, label)
 
 
@@ -80,8 +80,8 @@ func test_low_energy_lies_down_at_the_bed() -> void:
 	assert_true(out["ok"], label + ": the walk ended")
 	assert_eq(out["pose"], "lie_down", label + ": the puppy lies down")
 	assert_true(out["rest"] != Vector2i.ZERO, label + ": resting beside the bed (the puppy lane's evidence): %s" % [out["rest"]])
-	assert_eq(_plain(out["narration"]), "Biscuit wanders over to its bed and settles in to rest.", label + ": the verified home is `bed`")
-	assert_eq(out["lines"][1], "Back home, Biscuit rested at its bed.", label + ": the card says the same")
+	assert_eq(_plain(out["narration"]), "Biscuit wanders over to its bed and lies down beside it.", label + ": the verified home is `bed`")
+	assert_eq(out["lines"][1], "Back home, Biscuit lay down beside its bed.", label + ": the card says the same")
 	await _finish(d, label)
 
 
@@ -104,7 +104,7 @@ func test_stress_comes_first_when_the_puppy_is_also_tired() -> void:
 	assert_true(out["ok"], label + ": the walk ended")
 	assert_eq(out["pose"], "lie_down", label + ": lies down")
 	assert_eq(out["rest"], Vector2i.ZERO, label + ": beside the player, not at the bed: stress outranks energy in PuppyNeeds.homecoming")
-	assert_eq(_plain(out["narration"]), "Biscuit curls up near you.", label + ": `beside`")
+	assert_eq(_plain(out["narration"]), "Biscuit lies down beside you.", label + ": `beside`")
 	await _finish(d, label)
 
 

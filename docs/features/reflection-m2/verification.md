@@ -86,6 +86,15 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - **FIXTURE captures** (not a normal outing: a history played through the real encounter engine, shown on the real EndCard over the real Main house, real Enter key events, probe `/tmp/refl_cap_probe.gd`, non-headless movie mode, `frame_check.gd` OK for each): `/tmp/refl_caps/fixture_F1_a1` (comfortable greeting, 4 pages), `fixture_F2_a1` (hesitation, giving space, 4 pages), `fixture_F3_a1` (overwhelmed not recovered, 3 pages), `fixture_F7_a1` (quiet outing, 2 pages). Read: the page text wraps inside the panel, the dots mark the page, Thanks shows Back to the menu and Quit.
 - **Still to do before QA:** one NORMAL production outing capture (real keys, real UI and card, routines running), labelled separately; it follows the wording review.
 
+## Wording review R11a applied (coordinator review + the reviewer's binding reply, conditions 1-5)
+
+- **1. Antecedent.** `home_items` gain an optional `first` text (used for the first recorded item): "filled {puppy}'s bowl", "chose to play with {puppy}", "let {puppy} nap", "took {puppy}'s leash" (leash-only included); "said hello to {puppy}" already names it. `ReflectionRules._prep` uses it for the first part only; `DayData.get_home_items()` always returns `first` (the phrase when the file has none); a bad `first` falls back the whole section (D-027). Tests: `test_the_first_home_phrase_names_the_puppy_for_every_subset` (all 31 non-empty subsets x seven names: Biscuit, Cooper, Bond, R2D2, Calm, twelve wide characters, and no name -> "your puppy"; no "it"/"its" before the name), `test_the_home_items_have_a_first_phrase_that_names_the_puppy` (shipped data and the built-in fallback), and the `first` cases in `test_day_data.gd`.
+- **2. Homecoming accuracy (the reviewer's correction wins over the coordinator's "in its bed").** Card: bed = "Back home, {puppy} lay down beside its bed.", beside = "Back home, {puppy} lay down beside you.", sit unchanged. The separate homecoming narration in `day.json` and the `DayData` fallback: bed "{puppy} wanders over to its bed and lies down beside it.", beside "{puppy} lies down beside you." (no "curls up", nothing suggesting the puppy climbed into the bed). No positioning or pose change. The linter's home families and `HOME_STRONGER_PATTERN` now reject "in its bed", "into its bed", "curled", "curls", "climbed" and "played with" in home lines (mutation-checked in `test_home_pieces_are_checked`).
+- **3. Choice-level toy phrase.** "chose to play with it" / "chose to play with {puppy}" (the toy flag is written on entry to the chosen node, `HomeFacts` says it proves the choice). Fed, nap and leash stay qualified preparation/permission/collection claims ("filled", "let ... nap", "took the leash"); not upgraded to ate, rested or clipped. T10 remains the gate for completed home-response facts.
+- **4. Design.** §3.1 row, §3.3 CALM_OBSERVATION rows (no "stayed calm", no "nothing was pushed"; "There was no greeting this time."), the Mrs. Wilson rows (named, "knows Mrs. Wilson a little now", the declined and chat lines), §3.5 (`home_did`, the separate confidence/social `changed` wording, `home_end` and the narration) now match the shipped data; the hand-written §8 samples are replaced by a pointer to the generated `card-samples.md` / `matrix.md`, which had made them drift. The real-history tests (observation then greeting, ended without greeting, overwhelm with and without a recovery step, per-NPC familiarity, no-snapshot fallback) are unchanged and pass.
+- **Optional items not done:** "your Cooper" on first mention (F14; the title "Emma and her dog" and the slots already avoid the clash) and the F7 unpaged-summary order ("Back home" before "Compared with ..."), both marked optional in the review.
+- Evidence: goldens `matrix.md` and `card-samples.md` regenerated with `REFLECTION_REGEN=1` and compared by test; name-verified groups through the lease: 1 = 1924, 2 = 62, 3 = 357, 4 = 159, 5 = 527, all 0 failed (3029 methods per `export-check.sh --check-groups-only`); boot smoke exit 0, zero ERROR lines.
+
 ## Test migration table
 
 Status: kept = same test, same assertions; adapted = same input scenario and guard intent, new ids or strings; moved = the guard is now checked in the named place; superseded = replaced by a named new test.
@@ -148,3 +157,12 @@ Same four input scenarios through the real `NpcMemory` and `NpcPetting` (Esc, de
 | tests/core/test_return_to_title.gd (2 tests) | the new helper `_to_thanks` walks the pages (tick, Enter) to Thanks, then waits out the guard; same assertions after that |
 | tests/day/test_return_cycle.gd (3 cycles) | real Enter presses walk the pages until beat 2 (asserts more than one page was walked), then the guard; same Back and game-2 assertions |
 | tests/day/test_day_flow_finish.gd | 5 added for the hand-off; the earlier 42 unchanged |
+
+### R11a string changes (adapted)
+
+| Test | Change |
+|---|---|
+| test_day_data.gd | the two homecoming strings; four new `first` bad-data cases; a missing `first` is the phrase |
+| test_outing_homecoming.gd | narration and card strings for `beside` and `bed` |
+| test_reflection_home_and_changes.gd | `home_did` cases (first phrase names the puppy, "chose to play with"), `home_end` strings; the all-subset test is new |
+| test_claim_lint.gd, claim_lint.gd | `home_bed` / `home_beside` families, `HOME_STRONGER_PATTERN`, `first` text linted |

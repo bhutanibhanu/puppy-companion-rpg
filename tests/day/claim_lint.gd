@@ -26,7 +26,7 @@ const LEVELS: Array[String] = ["unfamiliar", "met", "comfortable"]
 const RESPECT_PATTERN: String = "\\b(should have|should've|mistake|failed|failure|wrong|bad choice|didn['’]t manage|too slow|too timid|missed)\\b"
 const PLURAL_DOGS_PATTERN: String = "\\b(both dogs|the dogs|emma['’]s dogs|her dogs)\\b"
 const HOME_LINES: Array[String] = ["home_did", "home_next", "home_end"]
-const HOME_STRONGER_PATTERN: String = "\\b(ate|eaten|eating|enjoyed|clipped|attached|fastened|slept|asleep|wagged|settled|played happily)\\b"
+const HOME_STRONGER_PATTERN: String = "\\b(ate|eaten|eating|enjoyed|clipped|attached|fastened|slept|asleep|wagged|settled|played happily|in its bed|into its bed|curled|curls|climbed|played with)\\b"
 const DELTA_PHRASE_FAMILIES: Array[String] = [
 	"easier_dogs", "bolder", "closer", "on_edge", "less_sure_dogs", "less_sure_new", "calmer", "much_same", "compared",
 ]
@@ -63,8 +63,8 @@ const FAMILIES: Array[Dictionary] = [
 	{"id": "slow_hello", "re": "\\bslow hello\\b", "need": ["tag", "approached_gradually"], "sample": "You began a slow hello with {emma_and_cooper}."},
 	{"id": "close_distance", "re": "\\bclose the distance one step at a time\\b", "need": ["all", [["tag", "approached_gradually"], ["outcome", ["POSITIVE_GREETING", "SUCCESSFUL_INTERVENTION"]]]], "sample": "You let {puppy} close the distance one step at a time."},
 	{"id": "stayed_calm", "re": "\\b(stayed|stays|stay|remained|remains|felt|feels|seemed|seems|looked|looks) (calm|relaxed|fine|settled|at ease)\\b|\\bcalmly\\b", "need": ["never"], "sample": "It stayed calm."},
-	{"id": "home_bed", "re": "\\brested at its bed\\b", "need": ["home", "bed"], "sample": "Back home, {puppy} rested at its bed."},
-	{"id": "home_beside", "re": "\\bcurled up near you\\b", "need": ["home", "beside"], "sample": "Back home, {puppy} curled up near you."},
+	{"id": "home_bed", "re": "\\blay down beside its bed\\b", "need": ["home", "bed"], "sample": "Back home, {puppy} lay down beside its bed."},
+	{"id": "home_beside", "re": "\\blay down beside you\\b", "need": ["home", "beside"], "sample": "Back home, {puppy} lay down beside you."},
 	{"id": "home_sit", "re": "\\bsat down beside you\\b", "need": ["home", "sit"], "sample": "Back home, {puppy} sat down beside you."},
 	{"id": "easier_dogs", "re": "\\beasier around other dogs\\b", "need": ["delta", "social_comfort", "up"], "sample": "Compared with when you set out, {puppy} is a little easier around other dogs."},
 	{"id": "bolder", "re": "\\bbolder with new things\\b", "need": ["delta", "confidence", "up"], "sample": "{puppy} is a little bolder with new things."},
@@ -126,10 +126,11 @@ static func lint_raw(reflection: Dictionary) -> Array[String]:
 static func lint_pieces(data: DayData) -> Array[String]:
 	var out: Array[String] = []
 	for item: Dictionary in data.get_home_items():
-		var text: String = str(item["phrase"])
-		out.append_array(_content("home_item:" + str(item["id"]), text, text))
-		if _matches(HOME_STRONGER_PATTERN, text):
-			out.append("home item %s: \"%s\" claims more than the flag proves" % [item["id"], text])
+		for key: String in ["phrase", "first"]:
+			var text: String = str(item[key])
+			out.append_array(_content("home_item:%s:%s" % [item["id"], key], text, text))
+			if _matches(HOME_STRONGER_PATTERN, text):
+				out.append("home item %s (%s): \"%s\" claims more than the flag proves" % [item["id"], key, text])
 	for key: String in DayData.PHRASE_KEYS:
 		out.append_array(_content("phrase:" + key, data.get_phrase(key), data.get_phrase(key)))
 	for page_id: String in DayData.PAGE_IDS:

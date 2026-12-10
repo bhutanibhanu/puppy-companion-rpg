@@ -18,8 +18,10 @@
 ##   "pages":       {titles: {home, emma, along, looking}, next_max}     (reflection-m2 T2) page titles (slots {puppy},
 ##                                                                 {cooper}, {emma_and_cooper}) and the cap of
 ##                                                                 shown "try next" lines (1 to 3, default 2)
-##   "home_items":  [{id, phrase}, ...]  id one of HomeFacts.IDS, unique; phrase non-empty, slot {puppy}. The order is
-##                                       the order of the {prep} join.
+##   "home_items":  [{id, phrase, first?}, ...]  id one of HomeFacts.IDS, unique; phrase non-empty, slot {puppy}. The
+##                                       order is the order of the {prep} join. `first` (optional, same slots) is the
+##                                       text used when this is the FIRST recorded item, so the sentence names the puppy
+##                                       before any "it" (a phrase without {puppy} needs one; the shipped data has them all).
 ##   "phrases":     {asked, observed, unvisited_emma, unvisited_wilson}  fragments of the {checked} and {unvisited}
 ##                                       slots, non-empty, slots {puppy}, {cooper} and {emma_and_cooper}
 ##   "reflection":  {<one list per id in LINES>: [Rule...]}  (the ONE schema, design §3.2: twelve ids, see LINES/PAGES)
@@ -144,8 +146,8 @@ const FALLBACK_PROMPT: Dictionary = {
 	"not_yet": "Not yet",
 }
 const FALLBACK_HOMECOMING: Dictionary = {
-	"bed": "{puppy} wanders over to its bed and settles in to rest.",
-	"beside": "{puppy} curls up near you.",
+	"bed": "{puppy} wanders over to its bed and lies down beside it.",
+	"beside": "{puppy} lies down beside you.",
 	"sit": "{puppy} sits down beside you, home again.",
 	"none": "{puppy} is home with you.",
 }
@@ -177,11 +179,11 @@ const FALLBACK_PAGE_TITLES: Dictionary = {
 	"looking": "Looking back",
 }
 const FALLBACK_HOME_ITEMS: Array = [
-	{"id": "met", "phrase": "said hello to {puppy}"},
-	{"id": "fed", "phrase": "filled its bowl"},
-	{"id": "played", "phrase": "played with it"},
-	{"id": "rested", "phrase": "let it nap"},
-	{"id": "leash", "phrase": "took the leash"},
+	{"id": "met", "phrase": "said hello to {puppy}", "first": "said hello to {puppy}"},
+	{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl"},
+	{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}"},
+	{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap"},
+	{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash"},
 ]
 const FALLBACK_PHRASES: Dictionary = {
 	"asked": "asked Emma about {cooper}",
@@ -285,11 +287,14 @@ func get_next_max() -> int:
 	return _next_max
 
 
-## [{id, phrase}] in the file's order (the {prep} order).
+## [{id, phrase, first}] in the file's order (the {prep} order); `first` is always present (the phrase when the file has none).
 func get_home_items() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _home_items:
-		out.append(entry.duplicate())
+		var copy: Dictionary = entry.duplicate()
+		if not copy.has("first"):
+			copy["first"] = copy["phrase"]
+		out.append(copy)
 	return out
 
 
@@ -477,7 +482,7 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 		if not entry is Dictionary:
 			_error(source, where, "entry is not an object; section home_items falls back")
 			return fallback
-		_check_unknown_keys(entry, ["id", "phrase"], source, where + ".")
+		_check_unknown_keys(entry, ["id", "phrase", "first"], source, where + ".")
 		var id: Variant = entry.get("id", null)
 		if not id is String or not id in HomeFacts.IDS:
 			_error(source, where, "id must be one of %s; section home_items falls back" % [HomeFacts.IDS])
@@ -489,8 +494,15 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 		if not problem.is_empty():
 			_error(source, where + ".phrase", "%s; section home_items falls back" % problem)
 			return fallback
+		var item: Dictionary = {"id": id, "phrase": entry["phrase"]}
+		if entry.has("first"):
+			var first_problem: String = _text_problem(entry["first"], ["puppy"])
+			if not first_problem.is_empty():
+				_error(source, where + ".first", "%s; section home_items falls back" % first_problem)
+				return fallback
+			item["first"] = entry["first"]
 		seen.append(id)
-		out.append({"id": id, "phrase": entry["phrase"]})
+		out.append(item)
 	if seen.size() != HomeFacts.IDS.size():
 		_error(source, "home_items", "must list every id of %s once; section home_items falls back" % [HomeFacts.IDS])
 		return fallback
