@@ -1,5 +1,36 @@
 # home-actions QA (newest round on top)
 
+## Round 4 (2026-12-10, owner-authorized, scoped ONLY to the two Codex round-3 blockers): NOT SHIPPABLE, Codex NO_SHIP again
+
+**Fix F5 (commit f3a5f83), `scripts/menus/home_actions.gd` only plus tests and docs:**
+1. A run ended from inside `_commit_effects` while its captured puppy and flags are still the current game's (a scene change reaching the executor's `scene_changed` listener, a `reset()` that kept the game
+   objects) rolls back what it applied (the done flag, the facts and the stat deltas, run-scoped on the captured objects) and can be retried; a replaced game is never written to.
+2. The result dialogue a run opened is remembered by id (`_result_shown`) and closed by id (`_dismiss_result_by_id`, only while the UI still shows that id) in `_cleanup` for every non-committed outcome, on the dead
+   commit path and in `_play_result` when the session or phase changed during the play call (a reset from the text's own `dialogue_started`).
+3. Regressions in `tests/opening/test_home_actions_lifecycle.gd`: `test_a_cancel_from_inside_an_effect_leaves_no_partial_commit_and_the_action_can_be_retried` (a `Events.scene_changed` emitted from the old puppy's
+   `stat_changed` during the stat effect; flag, fact and stats restored, retry commits) and `test_a_reset_from_the_result_texts_own_start_closes_the_old_text` (new game plus `HomeActions.reset()` from the result's
+   `dialogue_started`); both fail on the round 3 code (checked by restoring the old file). `test_a_dead_run_never_closes_a_dialogue_of_the_new_game` is a guard test only (the verifier notes it passes on the
+   old code too).
+
+**Evidence on f3a5f83:** all 7 groups name-verified (g1 94, g2 64, g3 62, g4 54, g5 74, g6 51, g7 49 s, 3207 methods in 218 files, each group under 120 s); boot smoke rc 0 and 0 ERROR; `docs/workflow/export-check.sh`
+run by me on the pushed head in a fresh scratch dir under the heavy lease: **PASS** (3207 passed = 3207 discovered, exports, pack probes, exported-app boots, play check with the same STEP lines as the source
+tree, 503 s).
+
+**Targeted QA on the fix diff `c62950a..f3a5f83`:**
+- **Sonnet verifier: SHIP**, no blockers, three follow-ups (not taken): the guard test passes on the old code too; `_rollback` reverts the whole stat delta since the snapshot, not only what the effects added
+  (the proof-failure path already did, not a regression); an interruption after the proof passes from a same-game listener of the result text keeps the committed effects, so the action cannot be retried
+  (the commit is complete, a product call).
+- **Codex: NO_SHIP**, three blockers, all re-entrancy hazards beyond the two scenarios the round was scoped to:
+  1. `home_actions.gd:420` (`_rollback`): it restores every captured flag and stat, including changes the run did not make: a `stat_changed` listener that raises `confidence` and then cancels the run has that
+     independent gain removed. Suggested fix: record the flags and actual stat deltas each effect applied and undo only those.
+  2. `home_actions.gd:458` (`_dismiss_result_by_id`): matching the dialogue id does not establish ownership: while cleanup advances the old result, a `dialogue_ended` listener could open a new game's dialogue
+     with the same id and the loop would close it. Suggested fix: guard dismissal with a dialogue instance or generation token.
+  3. `home_actions.gd:448` (`_play_result`): a result-start listener that calls `new_game()` and `reset()` and then opens a new dialogue with a different id lets the old director queue the result's second
+     line into it; the id check skips dismissal and stale result text stays in the new game. Suggested fix: stop or isolate the old result presentation when the run ends.
+
+**Outcome:** one reviewer says NO_SHIP, so under the owner's instruction for this round there is no round 5: the work stops here (`END_STATE: BLOCKED`). The three Codex findings and the verifier's follow-ups are the
+open list for whoever decides the next step. Fix rounds used: 4 (rounds 3 and 4 owner-authorized).
+
 ## Round 3 (2026-12-10, owner-authorized beyond the two rounds of the QA rule; scope = R10e points 1 to 5 only): NOT SHIPPABLE, Codex NO_SHIP
 
 **Correction of the earlier rationale (R10e point 3).** Round 1 dismissed Codex's second blocker as "out of scope" and said CLAUDE.md forbids `new_game()` while a dialogue is open. The prohibition is a note in
