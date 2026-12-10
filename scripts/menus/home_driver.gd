@@ -42,6 +42,8 @@ var ui: Node = null
 var token: int = 0
 
 var _walk: Dictionary = {}
+## Where an actor stood before its `step_back` (who -> cell): the `origin` target and the puppy's own goals (`bowl_side`) respect it.
+var _origin: Dictionary = {}
 var _turn: Dictionary = {}
 var _glide: Dictionary = {}
 var _roll_start: Vector2i = Vector2i(-1, -1)
@@ -243,6 +245,8 @@ func _plan() -> bool:
 	var who: String = str(_walk["who"])
 	var mover: Object = _mover(who)
 	var path: Array[Vector2i] = DogPath.shortest_path(_grid(), mover.get("cell"), _walk["goals"], _actor(who), _avoid(who))
+	if not path.is_empty() and path[0] == mover.get("cell"):
+		path.pop_front()  # DogPath returns the start cell first; the walk's steps begin after it
 	if path.is_empty():
 		return false
 	_walk["path"] = path
@@ -260,7 +264,11 @@ func _goals(who: String, to: String) -> Array[Vector2i]:
 				out = _free_neighbors(p.get("cell"), actor, p.get("facing"))
 		"bowl_side":
 			if props != null and props.is_bound():
-				out = _free_neighbors(props.get_bowl_cell(), actor)
+				out = _without_origins(_free_neighbors(props.get_bowl_cell(), actor))
+		"step_back":
+			out = _step_back_goals(who, actor)
+		"origin":
+			out = _origin_goals(who, actor)
 		"hook_side":
 			if props != null and props.is_bound():
 				out = _free_neighbors(props.get_hook_cell(), actor)
@@ -284,6 +292,42 @@ func _goals(who: String, to: String) -> Array[Vector2i]:
 			elif to.begins_with("away_from_player:"):
 				out = _away_from_player(who, int(to.get_slice(":", 1)))
 	return out
+
+
+## The player's one step away from what it faces (its cell is remembered as the origin), or its own cell when that step is not free.
+func _step_back_goals(who: String, actor: Object) -> Array[Vector2i]:
+	var mover: Object = _mover(who)
+	var here: Vector2i = mover.get("cell")
+	var back: Vector2i = here - (mover.get("facing") as Vector2i)
+	var grid: WorldGrid = _grid()
+	if back != here and grid.in_bounds(back) and not grid.is_blocked(back, actor) and not back in DogController.door_cells(world):
+		if not _origin.has(who):
+			_origin[who] = here
+		return [back] as Array[Vector2i]
+	return [here] as Array[Vector2i]
+
+
+## The remembered origin when it is free (or already the actor's cell), else the actor's own cell: the walk home never blocks a run.
+func _origin_goals(who: String, actor: Object) -> Array[Vector2i]:
+	var mover: Object = _mover(who)
+	var here: Vector2i = mover.get("cell")
+	if _origin.has(who) and not _cell_blocked(_origin[who], actor):
+		return [_origin[who]] as Array[Vector2i]
+	return [here] as Array[Vector2i]
+
+
+func _cell_blocked(cell: Vector2i, actor: Object) -> bool:
+	var grid: WorldGrid = _grid()
+	return grid == null or grid.is_blocked(cell, actor)
+
+
+## `goals` without the cells an actor stepped back from (kept when nothing else is left).
+func _without_origins(goals: Array[Vector2i]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for c: Vector2i in goals:
+		if not c in _origin.values():
+			out.append(c)
+	return out if not out.is_empty() else goals
 
 
 ## The free orthogonal neighbours of `cell` for `actor`, the one in `first` direction first, then up, down, left, right.

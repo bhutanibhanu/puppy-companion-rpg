@@ -60,6 +60,7 @@ func _own_listeners(actions: HomeActions) -> int:
 
 func test_quick_mode_has_one_executor_and_runs_a_request_with_the_real_driver() -> void:
 	var env := Env.new()
+	env.home_instant = false  # production path: the real driver
 	assert_true(await env.boot(func(m: Main) -> void: m.start_mode = Main.StartMode.QUICK), "QUICK booted")
 	var actions: HomeActions = _load_fixtures(env)
 	assert_true(actions != null and env.main.get_opening() == null, "an executor without an opening")
@@ -81,6 +82,7 @@ func test_quick_mode_has_one_executor_and_runs_a_request_with_the_real_driver() 
 
 func test_menu_mode_binds_the_opening_and_a_run_borrows_its_hold() -> void:
 	var env := Env.new()
+	env.home_instant = false  # production path: the real driver
 	var log: Dictionary = await env.start_game(0)
 	assert_true(log["ok"], "the game started")
 	var actions: HomeActions = _load_fixtures(env)
@@ -102,6 +104,7 @@ func test_menu_mode_binds_the_opening_and_a_run_borrows_its_hold() -> void:
 
 func test_a_return_to_the_title_rebinds_the_new_puppy_and_a_second_new_game_runs_a_request() -> void:
 	var env := Env.new()
+	env.home_instant = false  # production path: the real driver
 	var log: Dictionary = await env.start_game(0)
 	assert_true(log["ok"], "the game started")
 	var actions: HomeActions = _load_fixtures(env)

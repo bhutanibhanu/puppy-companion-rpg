@@ -1,5 +1,289 @@
 {
-	"_note": "Home action sequences (home-actions, design 4.1). Existing art only: dog sheets walk/idle/happy/sleep/sit/uneasy, human walk/idle, the draft props, steps, timing, facing and whole-pixel nudges. Schema and ops: scripts/menus/home_sequences.gd. Each sequence is started by its ask dialogue's request, plays on real collision-respecting steps, and its result dialogue is presented only after the guarded commit (design 3.1). Filled task by task (T5 feed, T6 leash, T7 meet, T8 toy, T9 rest).",
+	"_note": "Home action sequences (home-actions, design 4.1). Existing art only: dog sheets walk/idle/happy/sleep/sit/uneasy, human walk/idle, the draft props, steps, timing, facing and whole-pixel nudges. Schema and ops: scripts/menus/home_sequences.gd. Each sequence is started by its ask dialogue's request (`home.request` = the sequence id), plays on real collision-respecting steps, and its result dialogue is presented only after the guarded commit (design 3.1). `result_fact` and `facts` are what the commit block reads back and what the data test pairs with the result dialogue's first node. Variants differ in route and timing only, because that is what the existing sprites can show. Filled task by task (T5 feed, T6 leash, T7 meet, T8 toy, T9 rest).",
 	"cap_s": 8.0,
-	"sequences": {}
+	"sequences": {
+		"feed": {
+			"ask": "house.food_bowl",
+			"result": "house.food_bowl_ate",
+			"done_flag": "day1.fed_puppy",
+			"variants": {
+				"default": {
+					"result_fact": "ate",
+					"facts": {
+						"home.fed.result": "ate"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "full"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "step_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bowl_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bowl"
+						},
+						{
+							"op": "bob",
+							"count": 3,
+							"px": 2
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "empty"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "mark",
+							"id": "ate"
+						}
+					]
+				},
+				"curious": {
+					"result_fact": "ate",
+					"facts": {
+						"home.fed.result": "ate"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "full"
+						},
+						{
+							"op": "wait",
+							"s": 0.3
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "step_back"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bowl"
+						},
+						{
+							"op": "react",
+							"kind": "curious"
+						},
+						{
+							"op": "wait",
+							"s": 0.8
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bowl_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bowl"
+						},
+						{
+							"op": "bob",
+							"count": 3,
+							"px": 2
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "empty"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "mark",
+							"id": "ate"
+						}
+					]
+				},
+				"cautious": {
+					"result_fact": "ate",
+					"facts": {
+						"home.fed.result": "ate"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "full"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "step_back"
+						},
+						{
+							"op": "react",
+							"kind": "uneasy"
+						},
+						{
+							"op": "wait",
+							"s": 1.0
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bowl_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bowl"
+						},
+						{
+							"op": "bob",
+							"count": 3,
+							"px": 1
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 0.5
+						},
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "empty"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "mark",
+							"id": "ate"
+						}
+					]
+				},
+				"playful": {
+					"result_fact": "ate",
+					"facts": {
+						"home.fed.result": "ate"
+					},
+					"steps": [
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "full"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "step_back"
+						},
+						{
+							"op": "walk",
+							"who": "dog",
+							"to": "bowl_side"
+						},
+						{
+							"op": "face",
+							"who": "dog",
+							"toward": "bowl"
+						},
+						{
+							"op": "hop"
+						},
+						{
+							"op": "bob",
+							"count": 3,
+							"px": 2
+						},
+						{
+							"op": "react",
+							"kind": "excited"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "prop",
+							"name": "bowl",
+							"state": "empty"
+						},
+						{
+							"op": "wait",
+							"s": 0.4
+						},
+						{
+							"op": "walk",
+							"who": "player",
+							"to": "origin"
+						},
+						{
+							"op": "mark",
+							"id": "ate"
+						}
+					]
+				}
+			}
+		}
+	}
 }

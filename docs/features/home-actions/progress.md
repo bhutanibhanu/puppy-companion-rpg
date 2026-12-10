@@ -10,7 +10,7 @@ committed once verified._
 - [x] T2 (see git log) — Puppy seams: hold lease and generation, action pose, hop, bob, leash-line preview
 - [x] T3 (see git log) — Prop states: bowl full, hook empty, ball and bone sprites (existing PNGs), outcome-based restore
 - [x] T4 (see git log) — `HomeActions` lifecycle: pre-armed lock, request, commit block, cleanup, QUICK/MENU install, test-mapping start
-- [ ] T5 — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
+- [x] T5 (see git log) — Slice 1, breakfast: walk to the bowl, eat, bowl full then empty (+ readability checkpoint)
 - [ ] T6 — Slice 2, leash: hook empty, puppy comes, preview, guarded commit through `OpeningFlow` (+ readability checkpoint)
 - [ ] T7 — First meeting: three choices, temperament choreography, ask/result split
 - [ ] T8 — Toy play: ball roll and chase, tug with the bone
@@ -148,6 +148,11 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   - **Readability checkpoint:** a normal-pace capture (real driver, production dialogue and keys), `frame_check` OK, contact sheet in `evidence/`, frames opened and judged: puppy
     leaves its cell, reaches the bowl, the bowl changes full then empty. If a beat is not readable at game scale, adjust timings or targets and recapture (two attempts, then report).
 - **Tests/evidence:** the two test files, the capture, the mapping rows.
+- **Checkpoint outcome (attempt 2 of 2 used):** attempt 1 showed the player's sprite hiding the bowl and the puppy at the bowl (the player stands in the cell in front of
+  it), so the bowl change was invisible. Fix inside the lane: two new player walk targets, `step_back` (one real step away from what it faces, skipped when the cell is not
+  free) and `origin` (walks back, skipped when taken); the puppy never takes the cell the player stepped back from. Recapture: `evidence/t5-feed-contact.png` (bowl full,
+  puppy `?` then `!`, bowl empty, player home). The same walk-plan fix was needed in `HomeDriver` (DogPath returns the start cell first; the walk skipped it and blocked).
+  Later slices reuse `step_back`/`origin` for prop-facing actions (leash hook, toy basket, bed) when the player's sprite would hide the show.
 
 ### T6 — Slice 2, leash: guarded commit through `OpeningFlow` (+ readability checkpoint)
 - **Goal:** "remove the leash from its hook and visibly attach it" with one coherent ordering (design §3.1).

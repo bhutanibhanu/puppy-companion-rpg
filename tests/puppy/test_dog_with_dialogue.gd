@@ -143,7 +143,8 @@ func test_bowl_dialogue_plays_through_the_director_while_the_dog_notices_and_kee
 	assert_true(picked, "the bowl dialogue offered a choice")
 	assert_true(await _wait_until(func() -> bool: return not director.is_running() and not bowl.is_busy()),
 			"the dialogue finished")
-	assert_eq(gs.get_flag(FED, false), true, "the fill effect set day1.fed_puppy on the injected state")
+	assert_eq(gs.get_flag("home.request", ""), "feed", "the ask recorded the request on the injected state (the reward is the result dialogue's, home-actions T5)")
+	assert_eq(gs.get_flag(FED, false), false, "no HomeActions here, so nothing fed the puppy")
 	assert_eq(GameState.get_input_lock_reasons(), NO_LOCKS, "every lock released")
 
 	# The dog was never held and still follows: one player step, the dog takes the cell it left.

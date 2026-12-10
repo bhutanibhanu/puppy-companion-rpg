@@ -4,39 +4,104 @@
 	"dialogues": [
 		{
 			"id": "house.food_bowl",
-			"_note": "Sets day1.fed_puppy (A-008 gate flag). Fill: {energy +10, bond +2} (A-009).",
+			"_note": "The ASK of the breakfast action (home-actions T5): 'Fill the bowl' only records the request `home.request` = feed and shows one acknowledgement line. HomeActions then shows the bowl filling and the puppy walking over and eating (data/opening/home_actions.json, sequence `feed`). The reward (day1.fed_puppy A-008; energy +10, bond +2 A-009) and the fact home.fed.result are applied by house.food_bowl_ate's first node, only once the sequence has been shown.",
 			"variants": [
-				{"if": {"flag": "day1.fed_puppy"}, "start": "already_fed"}
+				{
+					"if": {
+						"flag": "day1.fed_puppy"
+					},
+					"start": "already_fed"
+				}
 			],
 			"start": "intro",
 			"nodes": {
-				"already_fed": {"text": "The bowl is licked clean. {puppy} has already had breakfast."},
-				"intro": {"text": "{puppy}'s bowl is empty. The kibble bag sits right beside it.", "next": "ask"},
+				"already_fed": {
+					"text": "The bowl is empty. {puppy} has already had breakfast."
+				},
+				"intro": {
+					"text": "{puppy}'s bowl is empty. The kibble bag sits right beside it.",
+					"next": "ask"
+				},
 				"ask": {
 					"text": "Breakfast time?",
 					"choices": [
-						{"text": "Fill the bowl", "next": "fill"},
-						{"text": "Not yet", "next": null}
+						{
+							"text": "Fill the bowl",
+							"next": "fill"
+						},
+						{
+							"text": "Not yet",
+							"next": null
+						}
 					],
 					"cancel_next": null
 				},
 				"fill": {
-					"text": "You pour in a scoop of kibble. It rattles into the bowl.",
+					"text": "You reach for the kibble.",
 					"effects": [
-						{"set_flag": "day1.fed_puppy"},
-						{"stats": {"energy": 10, "bond": 2}}
+						{
+							"set_flag": "home.request",
+							"value": "feed"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "house.food_bowl_ate",
+			"_note": "The RESULT of the breakfast action, played by HomeActions after the sequence was shown. Its first node holds every effect (the same flag and the same stat numbers as before, plus the published fact home.fed.result = ate), which the commit block reads back. The text says only what the sprites showed: the puppy walked to the bowl and ate until it was empty; the second line adds the shown difference of the temperament (curious: a stop with a question mark; cautious: a wait; playful: one hop).",
+			"start": "ate",
+			"nodes": {
+				"ate": {
+					"text": "{puppy} walks to the bowl and eats until it is empty.",
+					"effects": [
+						{
+							"set_flag": "day1.fed_puppy"
+						},
+						{
+							"stats": {
+								"energy": 10,
+								"bond": 2
+							}
+						},
+						{
+							"set_flag": "home.fed.result",
+							"value": "ate"
+						}
 					],
 					"next": [
-						{"if": {"temperament": "curious"}, "to": "eat_curious"},
-						{"if": {"temperament": "cautious"}, "to": "eat_cautious"},
-						{"if": {"temperament": "playful"}, "to": "eat_playful"},
-						{"to": "eat_default"}
+						{
+							"if": {
+								"temperament": "curious"
+							},
+							"to": "curious"
+						},
+						{
+							"if": {
+								"temperament": "cautious"
+							},
+							"to": "cautious"
+						},
+						{
+							"if": {
+								"temperament": "playful"
+							},
+							"to": "playful"
+						},
+						{
+							"to": null
+						}
 					]
 				},
-				"eat_curious": {"text": "{puppy} sniffs every piece and nudges the bowl in a slow circle before digging in."},
-				"eat_cautious": {"text": "{puppy} waits until you step back, then creeps up and eats, one careful bite at a time."},
-				"eat_playful": {"text": "{puppy} bounces around the bowl, scattering kibble across the floor, then gobbles it all up."},
-				"eat_default": {"text": "{puppy} trots over and eats happily, tail wagging."}
+				"curious": {
+					"text": "It stopped to look at the bowl first."
+				},
+				"cautious": {
+					"text": "It waited a moment before it came over."
+				},
+				"playful": {
+					"text": "It hopped once when it got there."
+				}
 			}
 		},
 		{

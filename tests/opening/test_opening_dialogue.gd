@@ -89,12 +89,16 @@ func test_the_leash_says_it_clips_on_and_keeps_its_flag_and_reactions() -> void:
 func test_no_other_house_dialogue_changed() -> void:
 	var fixture: Dictionary = _json(OTHER_ENTRIES)
 	var now: Array = []
+	## house.food_bowl is the ask of the breakfast action since home-actions T5 and house.food_bowl_ate its result (new); both are pinned by
+	## tests/dialogue/test_content_house.gd and tests/opening/test_home_feeding.gd. Every other entry must still equal main.
+	var changed_by_home_actions: Array[String] = ["house.leash", "house.food_bowl", "house.food_bowl_ate"]
 	for entry: Dictionary in _json("res://data/dialogue/house.json")["dialogues"]:
-		if entry["id"] != "house.leash":
+		if not changed_by_home_actions.has(entry["id"]):
 			now.append(entry)
-	assert_eq(now.size(), fixture["entries"].size())
+	var expected: Array = fixture["entries"].filter(func(e: Dictionary) -> bool: return not changed_by_home_actions.has(e["id"]))
+	assert_eq(now.size(), expected.size())
 	for i: int in now.size():
-		assert_eq(JSON.stringify(now[i], "\t", true), JSON.stringify(fixture["entries"][i], "\t", true),
+		assert_eq(JSON.stringify(now[i], "\t", true), JSON.stringify(expected[i], "\t", true),
 				"%s is unchanged from main" % now[i]["id"])
 
 

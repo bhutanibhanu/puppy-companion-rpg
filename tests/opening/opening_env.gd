@@ -26,6 +26,10 @@ var router: SceneRouterScript = null
 var ui: UIScript = null
 var main: Main = null
 var player: PlayerController = null
+## home-actions: tests that only need a home action to HAPPEN (not to be watched) leave this true: the executor's EXPLICIT test switch
+## `fixture_instant` is set after boot, so each action finishes in a few frames with no walking. A test about the sequence itself, or about
+## production behaviour, sets it false BEFORE boot() and so runs the real driver (the executor's own `get_last_driver_kind()` says which ran).
+var home_instant: bool = true
 var saved_state: Dictionary = {}
 ## How many times the game was asked to quit (the real quit is replaced in every test).
 var quit_calls: int = 0
@@ -66,6 +70,8 @@ func boot(configure: Callable = Callable()) -> bool:
 	var puppy: DogController = main.get_puppy()
 	if puppy != null:
 		puppy.get_mover().step_time = STEP
+	if main.get_home_actions() != null:
+		main.get_home_actions().fixture_instant = home_instant  # explicit and named: see `home_instant`
 	return await wait_until(func() -> bool: return main.is_booted())
 
 
@@ -210,7 +216,26 @@ func talk(choice: int = 1) -> PackedStringArray:
 			await press(KEY_E)
 		guard += 1
 	await frames(2)
+	await finish_home_action(shown)
 	return shown
+
+
+## home-actions: when the dialogue that just ended asked a home action to run, waits (bounded) for the run to end, reading its result text with E and
+## appending the lines to `shown`. Nothing to do when no run is going.
+func finish_home_action(shown: PackedStringArray = PackedStringArray()) -> void:
+	var actions: Node = main.get_home_actions() if main != null else null
+	if actions == null:
+		return
+	var deadline: int = Time.get_ticks_msec() + 12000
+	while actions.is_running() and Time.get_ticks_msec() < deadline:
+		if ui.is_dialogue_open() or ui.is_choice_open():
+			var line: Dictionary = ui.get_current_line()
+			if not line.is_empty() and (shown.is_empty() or shown[shown.size() - 1] != str(line.get("text"))):
+				shown.append(str(line.get("text")))
+			await press(KEY_1 if ui.is_choice_open() else KEY_E)
+		else:
+			await frames(1)
+	await frames(2)
 
 
 ## Walks the player to `target` over real held keys along a shortest path that avoids the door cells

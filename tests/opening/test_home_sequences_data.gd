@@ -112,7 +112,7 @@ func test_the_declared_cost_counts_waits_bobs_and_jiggles() -> void:
 
 
 func test_walk_target_tokens() -> void:
-	for ok: String in ["player_side", "bowl_side", "toward_player:2", "away_from_player:1", "far_side", "ball"]:
+	for ok: String in ["player_side", "bowl_side", "toward_player:2", "away_from_player:1", "far_side", "ball", "step_back", "origin"]:
 		assert_true(HomeSequences.is_walk_target(ok), ok)
 	for bad: String in ["", "toward_player:", "toward_player:x", "toward_player:9", "away_from_player:0", "player"]:
 		assert_false(HomeSequences.is_walk_target(bad), bad)

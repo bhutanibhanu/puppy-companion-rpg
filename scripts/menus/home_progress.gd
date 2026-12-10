@@ -47,9 +47,10 @@ static func goal_ready(state: Object = null) -> bool:
 	return not _is_true(_state(state).call("get_flag", GOAL_GIVEN_FLAG, false))
 
 
-## The dialogue ids whose end can complete the opening's requirements.
+## The dialogue ids whose end can complete the opening's requirements (home-actions: the breakfast RESULT id is the one whose end
+## completes the food requirement; the ask's own end is listed too and is harmless: nothing is done yet then).
 static func is_home_dialogue(dialogue_id: String) -> bool:
-	return dialogue_id in ["house.food_bowl", "house.leash", "puppy.first_meeting"]
+	return dialogue_id in ["house.food_bowl", "house.food_bowl_ate", "house.leash", "puppy.first_meeting"]
 
 
 static func _state(state: Object) -> Object:

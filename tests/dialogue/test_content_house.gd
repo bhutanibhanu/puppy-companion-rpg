@@ -10,7 +10,7 @@ const PuppyState := preload("res://scripts/core/puppy_state.gd")
 
 const HOUSE_PATH: String = "res://data/dialogue/house.json"
 const HOUSE_IDS: Array[String] = [
-	"house.food_bowl", "house.leash", "house.toy_basket", "house.bed", "house.front_door.hint",
+	"house.food_bowl", "house.food_bowl_ate", "house.leash", "house.toy_basket", "house.bed", "house.front_door.hint",
 ]
 const TEMPERAMENTS: Array[String] = ["curious", "cautious", "playful"]
 const FED: String = "day1.fed_puppy"
@@ -119,12 +119,19 @@ func test_every_panel_fits_the_box() -> void:
 
 
 # --- Food bowl ---
+# home-actions T5: the bowl dialogue is only the ASK (it records home.request = feed). The reward lives in
+# the RESULT dialogue house.food_bowl_ate, which HomeActions plays once the sequence was shown.
 
-func test_bowl_fill_sets_the_flag_and_stats() -> void:
+const REQUEST: String = "home.request"
+const BOWL_ASK: String = "house.food_bowl"
+const BOWL_RESULT: String = "house.food_bowl_ate"
+
+
+func test_bowl_fill_only_asks_and_the_result_sets_the_flag_and_stats() -> void:
 	var gs: Node = _state("curious")
 	var r := DialogueRunner.new(_db(), gs)
 	var before: Dictionary = _stats(gs)
-	assert_true(r.start("house.food_bowl"))
+	assert_true(r.start(BOWL_ASK))
 	assert_eq(r.current()["node"], "intro")
 	assert_eq(r.current()["text"], PackedStringArray(["Biscuit's bowl is empty. The kibble bag sits right beside it."]),
 			"{puppy} is substituted")
@@ -134,18 +141,27 @@ func test_bowl_fill_sets_the_flag_and_stats() -> void:
 			["Fill the bowl", "Not yet"])
 	assert_true(r.current()["cancel_allowed"])
 	assert_true(r.choose(0))
-	assert_eq(gs.get_flag(FED), true)
-	assert_eq(_gain(before, _stats(gs)), {"energy": 10.0, "bond": 2.0})
+	assert_eq(gs.get_flag(REQUEST), "feed", "the ask records the request")
+	assert_eq(gs.get_flag(FED), null, "the ask alone gives no reward")
+	assert_eq(_gain(before, _stats(gs)), {}, "the ask alone changes no stat")
 	_advance_lines(r)
 	assert_true(r.is_finished())
+	# The result, played after the shown sequence, holds the reward (same flag, same numbers as before).
+	var r2 := DialogueRunner.new(_db(), gs)
+	assert_true(r2.start(BOWL_RESULT))
+	assert_eq(gs.get_flag(FED), true)
+	assert_eq(gs.get_flag("home.fed.result"), "ate")
+	assert_eq(_gain(before, _stats(gs)), {"energy": 10.0, "bond": 2.0})
 	gs.free()
 
 
-func test_bowl_fill_on_fresh_stats_clamps_energy() -> void:
+func test_bowl_result_on_fresh_stats_clamps_energy() -> void:
 	var gs: Node = GameStateScript.new()
 	var r := DialogueRunner.new(_db(), gs)
 	var before: Dictionary = _stats(gs)
-	_walk(r, "house.food_bowl", 0)
+	_walk(r, BOWL_ASK, 0)
+	assert_eq(gs.get_flag(FED), null, "asking alone does not feed")
+	_walk(r, BOWL_RESULT)
 	var after: Dictionary = _stats(gs)
 	assert_eq(gs.get_flag(FED), true)
 	assert_eq(after["bond"], before["bond"] + 2.0, "bond +2")
@@ -157,7 +173,7 @@ func test_bowl_not_yet_changes_nothing() -> void:
 	var gs: Node = _state("playful")
 	var r := DialogueRunner.new(_db(), gs)
 	var before: Dictionary = _snapshot(gs)
-	_walk(r, "house.food_bowl", 1)
+	_walk(r, BOWL_ASK, 1)
 	assert_eq(r.get_trail(), PackedStringArray(["intro", "ask"]))
 	assert_eq(_snapshot(gs), before, "not yet: no flag, no stat")
 	gs.free()
@@ -166,9 +182,10 @@ func test_bowl_not_yet_changes_nothing() -> void:
 func test_bowl_second_run_takes_the_fed_variant() -> void:
 	var gs: Node = _state("cautious")
 	var r := DialogueRunner.new(_db(), gs)
-	_walk(r, "house.food_bowl", 0)
+	_walk(r, BOWL_ASK, 0)
+	_walk(r, BOWL_RESULT)
 	var before: Dictionary = _snapshot(gs)
-	var walk: Dictionary = _walk(r, "house.food_bowl", 0)
+	var walk: Dictionary = _walk(r, BOWL_ASK, 0)
 	assert_eq(walk["trail"], PackedStringArray(["already_fed"]))
 	assert_has(walk["text"], "already had breakfast")
 	assert_eq(_snapshot(gs), before, "no stat or flag change the second time")
@@ -181,14 +198,14 @@ func test_bowl_reaction_differs_by_temperament() -> void:
 	for temperament: String in TEMPERAMENTS + [""]:
 		var gs: Node = _state(temperament)
 		var r := DialogueRunner.new(db, gs)
-		var walk: Dictionary = _walk(r, "house.food_bowl", 0)
+		var walk: Dictionary = _walk(r, BOWL_RESULT)
 		var trail: PackedStringArray = walk["trail"]
 		trails[temperament] = trail[trail.size() - 1]
 		gs.free()
 	assert_eq(trails, {
-		"curious": "eat_curious", "cautious": "eat_cautious", "playful": "eat_playful", "": "eat_default",
+		"curious": "curious", "cautious": "cautious", "playful": "playful", "": "ate",
 	})
-	var nodes: Dictionary = db.get_dialogue("house.food_bowl")["nodes"]
+	var nodes: Dictionary = db.get_dialogue(BOWL_RESULT)["nodes"]
 	var reactions: Dictionary = {}
 	for temperament: String in TEMPERAMENTS:
 		reactions[nodes[trails[temperament]]["text"]] = true
@@ -342,6 +359,10 @@ func test_door_hint_variants() -> void:
 func test_no_repeated_rewards() -> void:
 	var db: DialogueDB = _db()
 	for id: String in HOUSE_IDS:
+		if id == BOWL_RESULT:
+			# A result dialogue is only played by HomeActions' commit block, never by the player: once-only comes from the ask's
+			# `already_fed` variant (no run starts) and is pinned in tests/opening/test_home_feeding.gd.
+			continue
 		for temperament: String in TEMPERAMENTS:
 			var gs: Node = _state(temperament)
 			var r := DialogueRunner.new(db, gs)
