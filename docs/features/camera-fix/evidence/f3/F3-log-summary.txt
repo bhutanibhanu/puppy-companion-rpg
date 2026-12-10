@@ -1,0 +1,51 @@
+# F3 log summary (camera-fix, 2026-12-09, code 4afa6d5 = F1). Columns from camera_probe.gd logs in the lane scratch folder.
+# clamped = target past the clamp threshold on that axis (lim - target <= half view); counts of (snapped origin, raw origin).
+## F3A120 south_updown fullscreen: window/view/scale
+1342 3024x1898 480.000000x301.000000 6.000000x offset 72.000000,46.000000
+## F3A120 clamped y (snapped, raw):
+1033 -147 -147.015625
+ 136 -147 -147.015656
+ 131 -147 -147.015594
+## F3A120 free y rows: raw origin fraction (no bias: exact half pixels when the player stands still):
+   8 -0.500000
+   6 -0.388885
+   4 -0.944458
+   4 -0.833344
+   4 -0.722229
+## F3R1 south_updown fullscreen: window/view/scale
+1316 3024x1898 480.000000x301.000000 6.000000x offset 72.000000,46.000000
+## F3R1 clamped y (snapped, raw):
+ 963 -147 -147.015625
+ 147 -147 -147.015594
+ 131 -147 -147.015656
+## F3R1 free y rows: raw origin fraction (no bias: exact half pixels when the player stands still):
+   6 -0.500000
+   4 -0.388885
+   3 -0.277771
+   2 -0.869080
+   2 -0.788544
+## F3MO east_edge 2886x1620: view, snapped x, raw x
+ 767 481.000000x270.000000 -287 -287.015625
+## F3MH3 vs MH3 (constant-bias code): snapped origins by scene (count scene x y), rows > 20
+# MH3
+ 513 house 32 -51
+ 128 house 32 64
+  94 house 32 7
+  65 house 32 -25
+ 282 neighborhood 0 0
+  34 neighborhood 0 -17
+# F3MH3
+ 513 house 32 -51
+ 128 house 32 64
+  94 house 32 7
+  65 house 32 -25
+ 282 neighborhood 0 0
+  34 neighborhood 0 -17
+## drawn player position on free axes (snapped origin + zoom*floor(player+0.5), player_px.py), MH0 = unfixed code
+A120.csv {'x': {240.0: 1401}, 'y': {151.0: 113}}
+F3A120.csv {'x': {240.0: 1401}, 'y': {151.0: 113}}
+MO.csv {'x': {}, 'y': {135.0: 837}}
+F3MO.csv {'x': {}, 'y': {135.0: 837}}
+MH0.csv {'x': {}, 'y': {150.0: 36, 151.0: 256, 152.0: 34}}
+MH3.csv {'x': {}, 'y': {150.0: 48, 151.0: 346, 152.0: 44}}
+F3MH3.csv {'x': {}, 'y': {150.0: 48, 151.0: 346, 152.0: 44}}
