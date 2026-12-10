@@ -210,7 +210,9 @@ func test_esc_does_nothing_on_either_beat() -> void:
 
 # --- wrapping and fit ---
 
-## The longest authored text per line with a 12-character name and every discovery named.
+## The legacy four-line summary at its worst: per slot the longest authored text of any of its source lines with a
+## 12-character name and every discovery named, cut to the summary's bound (DayData.SUMMARY_MAX_CHARS), so the
+## unpaged card is never an overflowing transient (R9d2 condition 3).
 func _worst_case_lines() -> Array[String]:
 	var data: DayData = DayData.load_default()
 	var found: Array[String] = []
@@ -221,13 +223,16 @@ func _worst_case_lines() -> Array[String]:
 			longest_hint = str(d["hint"])
 	var found_text: String = ", ".join(found.slice(0, found.size() - 1)) + " and " + found[found.size() - 1]
 	var out: Array[String] = []
-	for line: String in DayData.LINES:
+	for slot: String in DayData.LEGACY_LINES:
 		var best: String = ""
-		for rule: Dictionary in data.get_rules(line):
-			var text: String = str(rule["text"]).replace("{puppy}", NAME_12).replace("{found}", found_text).replace("{missing_hint}", longest_hint)
-			if text.length() > best.length():
-				best = text
-		out.append(best)
+		for line: String in DayData.SUMMARY_SOURCES[slot]:
+			for rule: Dictionary in data.get_rules(line):
+				var text: String = str(rule["text"]).replace("{puppy}", NAME_12).replace("{found}", found_text).replace("{missing_hint}", longest_hint)
+				text = text.replace("{prep}", "said hello to %s, filled its bowl, played with it, let it nap and took the leash" % NAME_12)
+				text = text.replace("{emma_and_cooper}", "Emma and her dog").replace("{cooper}", "Emma's dog").replace("{checked}", "asked Emma about Cooper and watched for a while").replace("{unvisited}", "Emma and Cooper and Mrs. Wilson")
+				if text.length() > best.length():
+					best = text
+		out.append(best.left(DayData.SUMMARY_MAX_CHARS))
 	return out
 
 

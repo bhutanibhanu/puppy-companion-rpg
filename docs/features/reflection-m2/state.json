@@ -1,0 +1,8 @@
+{
+  "slug": "reflection-m2",
+  "phase": "shipped",
+  "branch": "feat/reflection-m2",
+  "worktree": "/Users/ray/dev/puppy-companion-rpg-reflection-m2",
+  "updated": "2026-12-10T05:55:00Z",
+  "gate": "PARTIAL PR #23 open; T10 (L4 completed home facts) deferred, lane stays open; coordinator merges"
+}

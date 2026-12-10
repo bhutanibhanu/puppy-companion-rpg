@@ -89,7 +89,7 @@ func test_shape_and_key_set_exactly() -> void:
 	var out: Dictionary = _collect(state, _real_memory(state), _db(["emma", "mrs_wilson"]))
 	var top: Array = out.keys()
 	top.sort()
-	assert_eq(top, ["encounter", "npcs", "puppy", "walk"])
+	assert_eq(top, ["encounter", "home_facts", "npcs", "puppy", "walk"])
 	var puppy_keys: Array = out["puppy"].keys()
 	puppy_keys.sort()
 	assert_eq(puppy_keys, ["deltas", "has_snapshot", "home", "name"])
