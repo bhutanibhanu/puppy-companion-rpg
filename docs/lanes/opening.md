@@ -231,7 +231,7 @@ runs the tick-driven `HomeSequence` through `HomeDriver` and `HomeProps`, then r
 published facts, from `data/opening/home_actions.json`: `HomeSequences.effects_for`) are applied by `HomeActions` itself, one at a time through `DialogueRules`, with the run's game (session id, the
 captured `GameState.puppy` and `flags` objects) checked **before each effect**: a `new_game()` fired from inside an effect (the old puppy's `stat_changed`) receives none of the remaining effects, no
 rollback write and no result text. Only after every effect landed and was read back is the **text-only** result dialogue shown. The pre-armed `home_action` lock records the game it was pushed
-in (the flags object) and its cleanup pops it only while that game is still current, so a same-named lock of a new game is never popped. Phases: IDLE, ACTING, COMMITTING, COMMITTED, CLEANUP.
+in (the flags object) and its cleanup pops it only while that game is still current, so a same-named lock of a new game is never popped. A run ended from inside an effect while its game is still current rolls back what it applied (no partial commit, the action can be retried), and the result text a run opened is closed by id when the run is reset or cancelled (round 4), never a dialogue of another game. Phases: IDLE, ACTING, COMMITTING, COMMITTED, CLEANUP.
 
 **Lifecycle (each row has a test, mainly `tests/opening/test_home_actions_lifecycle.gd`):**
 

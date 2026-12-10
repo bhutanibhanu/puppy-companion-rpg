@@ -83,6 +83,8 @@ var _lock_owned: bool = false
 ## The game (its flags object, replaced by every `new_game()`) the pre-armed lock was pushed in: lock presence is not ownership, so a lock named `home_action` of another
 ## game is never popped by this acquisition (round 3).
 var _lock_flags: Dictionary = {}
+## The id of the result dialogue THIS run opened and has not seen end (round 4): stale result UI is closed by id, never a dialogue of another game.
+var _result_shown: String = ""
 var _ctx: Dictionary = {}
 var _seq: HomeSequence = null
 var _driver: Object = null
@@ -336,7 +338,7 @@ func _commit() -> void:
 		_end_blocked(true)
 		return
 	if not _session_alive():
-		_dismiss_result()  # the old game's result text must not stay open over the new game
+		_dismiss_result_by_id(_result_shown)  # the old game's result text (if this run opened it) must not stay open over the new game
 		_cleanup("dead")  # new_game() ran during the effects: nothing of this run belongs to the new game
 		return
 	_ctx["done_flag"] = str(rec["done_flag"])
@@ -369,12 +371,15 @@ func _commit_preconditions() -> bool:
 ## Data-effect sequences (round 3): the completion effects (done flag, stat deltas, published facts: `HomeSequences.effects_for`) are applied HERE, one at a time,
 ## through `DialogueRules`, and the run's game is checked BEFORE each one. A `new_game()` fired from inside an effect (the old puppy's `stat_changed`, say) therefore
 ## receives none of the remaining effects, no rollback write and no result text; only after every effect landed and was read back is the (text-only) result dialogue
-## played. Returns false (everything this run changed rolled back) when the proof fails, true otherwise (a dead game is ended by the caller, writing nothing more).
+## played. Round 4: when the run is ended from inside an effect while its game is still the current one (a scene change, a `reset()` that kept the game objects), what
+## the run already applied is rolled back on the captured objects, so the game is as before the commit and the action can be retried. Returns false (everything this run
+## changed rolled back) when the proof fails or the run was interrupted, true otherwise (a dead game is ended by the caller, writing nothing more).
 func _commit_effects() -> bool:
 	var rec: Dictionary = _ctx["rec"]
 	var variant: Dictionary = _ctx["variant"]
 	var puppy_state: PuppyState = _ctx["puppy_state"]
 	var flags: Dictionary = _ctx["flags"]
+	var session: int = int(_ctx["session"])
 	var effects: Array = _seqs.effects_for(str(_ctx["seq_id"]), variant)
 	var keys: Array[String] = [str(rec["done_flag"])]
 	for fact: Variant in (variant.get("facts", {}) as Dictionary):
@@ -388,18 +393,32 @@ func _commit_effects() -> bool:
 	var rules := DialogueRules.new()
 	var run: int = _run_id
 	for effect: Variant in effects:
-		if not _session_alive() or run != _run_id or _phase != COMMITTING:
-			return true  # the game changed under an effect: none of the rest belongs to the new game, and nothing is rolled back into it
+		if run != _run_id or session != _session or _phase != COMMITTING or not _same_game(puppy_state, flags):
+			break
 		rules.apply(effect, GameState)
-	if not _session_alive() or run != _run_id or _phase != COMMITTING:
-		return true
+	if not _same_game(puppy_state, flags):
+		return true  # the game was replaced under an effect: none of the rest belongs to the new game, nothing is rolled back into it
+	if run != _run_id or session != _session or _phase != COMMITTING:
+		_rollback(puppy_state, flags, keys, before_flags, before_stats)  # the run was ended from inside an effect, in its own game: no partial commit stays
+		return false
 	var proved: bool = _is_true(flags.get(str(rec["done_flag"]), null))
 	for fact: Variant in (variant.get("facts", {}) as Dictionary):
 		proved = proved and flags.get(str(fact), null) == (variant["facts"] as Dictionary)[fact]
 	if proved:
 		_play_result()
 		return true
-	for key: String in keys:  # run-scoped rollback, on the captured objects only
+	_rollback(puppy_state, flags, keys, before_flags, before_stats)
+	return false
+
+
+## The captured game objects are still the current game's.
+func _same_game(puppy_state: PuppyState, flags: Dictionary) -> bool:
+	return GameState.puppy == puppy_state and is_same(GameState.flags, flags)
+
+
+## Run-scoped rollback, on the captured objects only: the flags this run set and the actual stat deltas it applied.
+func _rollback(puppy_state: PuppyState, flags: Dictionary, keys: Array[String], before_flags: Dictionary, before_stats: Dictionary) -> void:
+	for key: String in keys:
 		if before_flags[key] == null:
 			flags.erase(key)
 		else:
@@ -408,7 +427,6 @@ func _commit_effects() -> bool:
 		var delta: float = puppy_state.get_stat(stat) - float(before_stats[stat])
 		if not is_zero_approx(delta):
 			puppy_state.set_stat(stat, puppy_state.get_stat(stat) - delta)
-	return false
 
 
 ## The leash sequence: the guarded commit first, then the text-only result.
@@ -423,17 +441,25 @@ func _commit_leash() -> bool:
 
 func _play_result() -> void:
 	var result: String = str(_ctx["result"])
+	var session: int = _session
+	_result_shown = result
 	var lines := PackedStringArray(["..."])
 	_ui().call("play_dialogue", result, "", lines, result, _player())  # un-awaited on purpose: the coroutine suspends at its first line
+	if session != _session or _phase != COMMITTING:
+		_dismiss_result_by_id(result)  # a listener of the text's own start ended this run (a reset): the old text must not open over the new game
 
 
-## Closes the un-awaited result text of a failed commit.
-func _dismiss_result() -> void:
+## Closes the result text `id` if it is the dialogue the UI shows now (the text this run opened, never another game's dialogue).
+func _dismiss_result_by_id(id: String) -> void:
+	if id.is_empty():
+		return
 	var u: Node = _ui()
 	var guard: int = 0
-	while is_instance_valid(u) and bool(u.call("is_dialogue_open")) and guard < 16:
+	while is_instance_valid(u) and bool(u.call("is_dialogue_open")) and str(u.call("get_dialogue_id")) == id and guard < 16:
 		u.call("advance")
 		guard += 1
+	if _result_shown == id:
+		_result_shown = ""
 
 
 func _end_blocked(announce: bool) -> void:
@@ -450,6 +476,8 @@ func _cleanup(outcome: String) -> void:
 	_phase = CLEANUP
 	set_process(false)
 	var committed: bool = outcome == "committed"
+	if not committed:
+		_dismiss_result_by_id(_result_shown)  # a result text this run opened must not outlive it (a reset, a cancel)
 	var seq_id: String = str(_ctx.get("seq_id", ""))
 	if _seq != null and _seq.get_state() == HomeSequence.RUNNING:
 		_seq.cancel()
@@ -464,6 +492,7 @@ func _cleanup(outcome: String) -> void:
 	_driver = null
 	_props = null
 	_ctx = {}
+	_result_shown = ""
 	_release_lock()
 	_phase = IDLE
 	_last_outcome = outcome

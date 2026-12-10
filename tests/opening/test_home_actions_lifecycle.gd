@@ -479,6 +479,97 @@ func test_a_reset_during_an_actual_result_effect_gives_the_new_game_nothing_of_t
 	await _drop(env)
 
 
+## Round 4, blocker 1: the run is ENDED (a scene change reaching HomeActions' own listener) from inside the stat effect while its game is still the current one:
+## nothing of the commit stays (no done flag, no fact, no stat), and the action can be played again.
+func test_a_cancel_from_inside_an_effect_leaves_no_partial_commit_and_the_action_can_be_retried() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var ui: UIScript = env["ui"]
+	var puppy: Object = GameState.puppy
+	puppy.energy = 40.0
+	puppy.bond = 20.0
+	var energy_before: float = puppy.energy
+	var bond_before: float = puppy.bond
+	var fired: Dictionary = {"n": 0}
+	var handler := func(_stat: String, _old: float, _new: float) -> void:
+		if fired["n"] == 0:
+			fired["n"] = 1
+			Events.scene_changed.emit("neighborhood")  # the executor's own scene_changed listener cancels the run synchronously
+	puppy.stat_changed.connect(handler)
+	await _ask(env, 1)
+	assert_true(await _until(func() -> bool: return fired["n"] == 1), "the cancel fired from inside the stat effect")
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	puppy.stat_changed.disconnect(handler)
+	assert_eq(actions.get_last_outcome(), "cancelled")
+	assert_eq(_flag("day1.t_done"), null, "the done flag the run set is rolled back")
+	assert_eq(_flag("home.t.result"), null, "and the fact")
+	assert_eq(puppy.energy, energy_before, "the stat deltas are reverted")
+	assert_eq(puppy.bond, bond_before)
+	assert_false(ui.is_dialogue_open(), "no result text")
+	assert_false(GameState.get_input_lock_reasons().has(LOCK))
+	assert_false((env["dog"] as DogController).is_held())
+	await _ask(env, 1)  # the done flag is gone, so the action can be retried
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.COMMITTED))
+	assert_eq(_flag("day1.t_done"), true, "the retry commits")
+	assert_true(puppy.energy > energy_before)
+	await _read_result(env)
+	await _drop(env)
+
+
+## Round 4, blocker 2: a listener of the result text's own start replaces the game and resets the executor: the old text must not stay open over the new game.
+func test_a_reset_from_the_result_texts_own_start_closes_the_old_text() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var ui: UIScript = env["ui"]
+	var state: Dictionary = {}
+	var listener := func(id: String) -> void:
+		if id == "t.result" and not state.get("fired", false):
+			state["fired"] = true
+			GameState.new_game(null, PuppyState.from_balance())
+			GameState.set_flag("new.keep", "session-two")
+			actions.reset()
+	Events.dialogue_started.connect(listener)
+	await _ask(env, 1)
+	assert_true(await _until(func() -> bool: return state.get("fired", false)), "the reset fired from the result text's start")
+	assert_true(await _until(func() -> bool: return actions.get_phase() == HomeActions.IDLE))
+	Events.dialogue_started.disconnect(listener)
+	await _frames(3)
+	assert_eq(actions.get_last_outcome(), "dead")
+	assert_false(ui.is_dialogue_open(), "the old result text is not open over the new game")
+	assert_true(ui.get_dialogue_id() != "t.result")
+	assert_eq(_flag("day1.t_done"), null, "no old fact reached the new game")
+	assert_eq(_flag("new.keep"), "session-two")
+	assert_false(GameState.get_input_lock_reasons().has(LOCK))
+	await _drop(env)
+
+
+## Round 4, blocker 2: closing the stale run's UI is by id, so a dialogue the NEW game opened stays open.
+func test_a_dead_run_never_closes_a_dialogue_of_the_new_game() -> void:
+	var env: Dictionary = await _env()
+	var actions: HomeActions = _actions(env)
+	var ui: UIScript = env["ui"]
+	var state: Dictionary = {}
+	var old: Object = GameState.puppy
+	var handler := func(_stat: String, _old: float, _new: float) -> void:
+		if state.get("fired", false):
+			return
+		state["fired"] = true
+		GameState.new_game(null, PuppyState.from_balance())
+		ui.play_dialogue("t.ask", "", PackedStringArray(["fallback"]), "t.ask", env["player"])  # the new game's own menu
+	old.stat_changed.connect(handler)
+	await _ask(env, 1)
+	assert_true(await _until(func() -> bool: return state.get("fired", false)))
+	assert_true(await _until(func() -> bool: return ui.is_choice_open()), "the new game's menu opened")
+	await _frames(3)
+	assert_eq(actions.get_phase(), HomeActions.IDLE, "the old run is over")
+	assert_true(ui.is_choice_open() and ui.get_dialogue_id() == "t.ask", "the new game's dialogue is still open")
+	assert_eq(_flag("day1.t_done"), null, "no old fact reached the new game")
+	ui.handle_action(StringName("choice_3"))  # Not now
+	assert_true(await _until(func() -> bool: return not ui.is_dialogue_open()))
+	assert_false(GameState.get_input_lock_reasons().has(LOCK), "the new game's ask popped its own lock")
+	await _drop(env)
+
+
 func test_a_dead_run_never_pops_a_home_action_lock_of_the_new_game() -> void:
 	var env: Dictionary = await _env()
 	var actions: HomeActions = _actions(env)

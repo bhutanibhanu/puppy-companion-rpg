@@ -358,3 +358,6 @@ New art of any kind; an art-lane pose or prop request; the outdoor `kneel()` toa
   keeps what was committed. No dialogue-engine, `scripts/core/` or other unlisted seam is touched.
 - **Lock ownership.** `_on_dialogue_started` pushes `home_action` only when it is not already held and records the flags object of that game; `_release_lock` and the liveness checks pop or trust the lock only
   while that game is current. Regressions in `tests/opening/test_home_actions_lifecycle.gd` use the reused `home_action` reason.
+- **Round 4 (owner-authorized, scoped to two Codex findings).** A run ended from inside an effect with its game still current (a scene change, a `reset()` that kept the game objects) rolls back the effects it
+  already applied (run-scoped, captured objects) and can be retried; a replaced game is never written to. The result text a run opened is remembered by id and closed by id (on reset, cancel, the dead commit
+  path and when a listener of the text's own start resets the run), never a dialogue of another game.
