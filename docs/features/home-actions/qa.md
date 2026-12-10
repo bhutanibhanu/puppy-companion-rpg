@@ -1,5 +1,42 @@
 # home-actions QA (newest round on top)
 
+## Round 3 (2026-12-10, owner-authorized beyond the two rounds of the QA rule; scope = R10e points 1 to 5 only): NOT SHIPPABLE, Codex NO_SHIP
+
+**Correction of the earlier rationale (R10e point 3).** Round 1 dismissed Codex's second blocker as "out of scope" and said CLAUDE.md forbids `new_game()` while a dialogue is open. The prohibition is a note in
+`docs/lanes/opening.md:179` ("Do not call `GameState.new_game()` while a dialogue or the pause menu is open"), not in CLAUDE.md, and it does not satisfy R9e2 condition 2 ("a `new_game()` callback during
+effect application receives no remaining old-game effects and no rollback writes"). That condition was **not waived**; round 1 wrongly treated it as met. No production stat listener resets the game today, but that
+is context, not the stronger guarantee that was accepted.
+
+**Fix F4 (commit 08cfef9):**
+1. Completion effects bound to the run's game: the done flag, stat deltas and published facts are authored in `data/opening/home_actions.json` (`stats` per variant, `HomeSequences.effects_for`), applied by
+   `HomeActions._commit_effects` one at a time through `DialogueRules`, checking the run's session, `GameState.puppy` and `flags` objects and the run id before each effect; the result dialogues in `house.json` and
+   `puppy.json` are text only and shown only after every effect landed and was read back. No dialogue-engine or `scripts/core/` edit.
+2. Lock ownership captured at pre-arm: `_lock_flags` records the game the `home_action` lock was pushed in; releases pop it only while that game is current; the lock is pushed only when not already held.
+3. Regressions (`tests/opening/test_home_actions_lifecycle.gd`): a reset fired from the OLD puppy's `stat_changed` during the actual stat effect with `new_game(null, PuppyState.from_balance())`, new-session flags and a
+   `home_action` lock of the reused reason (no old flag, fact, reward, rollback or result UI reaches the new game, its own lock is kept); a dead run never pops a same-named lock of the new game; an interrupted
+   same-session result keeps its committed result; the failing-proof test now provokes the failure with a clobbering `stat_changed` handler. Content tests keep their old stat and fact assertions through
+   `tests/opening/home_commit.gd` (the same `effects_for`) and a new test pins that every result dialogue is text only; loader tests cover `stats` validation and effect order.
+4. Evidence wording (R10e point 5): `home_tick_scale` 4 tests are **accelerated integration tests**; the scaled clock also drives `HomeProps.tick` (glide, nudges) and the facing timing, only the grid steps stay real;
+   the README claim that the viewport is 480x270 at any window size is removed (the height follows the window under the project's `expand` behaviour; camera-fix measured 480x301 fullscreen); the still tug sheets do not by
+   themselves show two-party pulling and a short normal-pace motion check stays part of visual acceptance. The native display and full normal-outing gaps stay open.
+
+**Evidence on 08cfef9:** all 7 groups name-verified (g1 92, g2 65, g3 61, g4 54, g5 73, g6 51, g7 49 s, 3204 methods in 218 files, each group under 120 s); boot smoke rc 0 and 0 ERROR; `docs/workflow/export-check.sh` run by me on the
+pushed head in a fresh scratch dir under the heavy lease: **PASS** (3204 passed = 3204 discovered, exports, pack probes, exported-app boots, play check with the same STEP lines as the source tree, 506 s). The first attempt crashed
+inside Godot's own import (signal 11 in a worker thread, no project error, `FAIL import (exit 134)`); the identical command on the same head in a new scratch dir passed.
+
+**Targeted QA on the fix diff `32c8183..08cfef9`:**
+- **Sonnet verifier: SHIP**, no blockers, four follow-ups (not taken): lock ownership keyed on the flags object would leak if a future save/load (`from_dict`) replaced flags while the lock is held (no caller today);
+  `_dismiss_result()` runs on a dead commit although no result text was played (would only matter if the new game opened a dialogue synchronously inside the effect callback); an early return when a same-session
+  cleanup interrupts the effect list leaves the done flag without rollback (no listener does this today); the ask with a pre-held foreign `home_action` lock starts no run and has no test.
+- **Codex: NO_SHIP**, two blockers, both about a callback fired from inside the effects or the result text:
+  1. `home_actions.gd:390`: a `stat_changed` listener that triggers a scene change during the stat effect runs `_cleanup("cancelled")`; effect application then returns at the next guard without rollback, so the old game keeps
+     the done flag and some stat changes while the published facts are missing (and the done flag prevents a retry). Suggested fix: compensate effects already applied when a same-game run is cancelled during commit.
+  2. `home_actions.gd:333`: a result dialogue's `dialogue_started` listener that starts a new game and calls `HomeActions.reset()` changes the phase while `_play_result()` opens the text, so `_commit()` returns before its
+     stale-session dismissal and the old result text stays open over the new game. Suggested fix: close result UI owned by the stale run on reset and on that re-entrant return path without closing a new game's dialogue.
+
+**Outcome:** one reviewer says NO_SHIP, so under the owner's instruction for this round there is no round 4: the work stops here (`END_STATE: BLOCKED`). The four verifier follow-ups and the two Codex findings are
+the open list for whoever decides the next step. Fix rounds used: 3 (the third owner-authorized).
+
 ## Round 2 (2026-12-10): coordinator's fresh-clone gate on PR head 4534134 failed at the exported play check
 
 **Failure:** `docs/workflow/export-check.sh` step 8 (`export_play_probe.gd`, built into a scratch exported macOS app) pressed E on the leash hook and expected `house.leash` to need two Enters; with the ask, act, result flow the ask closes after one Enter ("CHECK FAIL the leash dialogue has more than one line (pressed Enter 1 times)"). A broken build-path check caused by this lane's change (a blocker class under CLAUDE.md), missed because I ran the suite and boot smoke but not the full export check on the last head.
