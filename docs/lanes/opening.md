@@ -183,3 +183,34 @@ The owner accepted it as a **tracked dependency, not a blocker for merging openi
 - **Anyone running the suite:** use `python3 -I docs/features/opening-flow/verify_groups.py [group ...]`. It runs each directory group with a real argument list and accepts it only if the passed count equals the discovered `func test_` count. In zsh an unquoted `$var` does not split into words, which produced the "0 passed, 0 failed" runs seen during this lane.
 
 QA follow-ups (non-blocking, not done): `qa.md`, "Whole-lane re-review".
+
+## home-actions T11: outdoor social readability audit (2026-12-10, written BEFORE any edit)
+
+Question (spec 11 lane 4, design 5.7): does what the outdoor narration says happens match what the sprites show? Only strings or timings already in data may change; rules,
+outcomes, rewards, memory, cooldowns and staging stay byte-identical (a test pins this). Nothing here needs a rule or staging change.
+
+**Exact data paths (the only files a T11 edit may touch):**
+- Emma and Cooper, observation and spoken lines: `data/encounters/emma_cooper/encounter.json` (observation lines, `cooper_states`, `puppy_tiers`, `distance_phrases`),
+  `data/encounters/emma_cooper/dialogue.json` (Emma's spoken lines and menus). Numbers and timings: `data/encounters/emma_cooper/tuning.json` (not edited).
+- Emma outside the encounter: `data/npcs/emma.json`, `data/npcs/dialogue/emma.json` (spoken).
+- Mrs. Wilson: `data/npcs/mrs_wilson.json` (route, notice bubbles), `data/npcs/dialogue/mrs_wilson.json` (the question, the temperament narration lines, her replies),
+  `data/npcs/petting/mrs_wilson.json` (rules and the emote each outcome shows; not edited).
+- Code that decides what is shown (read only): `scripts/encounter/stage.gd`, `encounter_director.gd`, `encounter_observe.gd`, `scripts/npc/npc_memory_wiring.gd` (the petting presenter),
+  `scripts/npc/npc_petting.gd`.
+
+| Beat | Narrated | What the sprites show | Verdict |
+|---|---|---|---|
+| Emma/Cooper observation lines (`encounter.json` `observations`) | "looks excited and stays put", "looks uneasy and takes a step back", "Cooper ... steps toward your puppy", "stands calmly", distance phrases | Exactly the cue each line is written for (emote kind and move); `encounter_observe.gd` compares each line's cue with the shown emote and move before it speaks (line 71) | readable by construction, no edit |
+| Emma's spoken lines (`dialogue.json`: "Let's give them some room first. Come on, Cooper!", "Easy, Cooper.", "Let's take a step back", "Cooper and {puppy} are meeting") | Emma speaks and describes her own dog | Stage moves Cooper and Emma (give room, step back) and the two dogs stand next to each other in the greeting; Emma's lines are speech, not narration of the puppy | no edit |
+| Emma closing lines (`closing.*`) | "Cooper loved meeting {puppy}", "that was a lot for {puppy}" | Speech about feelings, the outcome is the tier shown before it | no edit |
+| Emma later visits (`data/npcs/dialogue/emma.json`) | speech ("He's been wagging since...") | n/a, speech | no edit |
+| Mrs. Wilson walking, notice bubble (`data/npcs/mrs_wilson.json`) | "Oh! Hello there, little one." | A bubble over her; she turns | no edit |
+| **Mrs. Wilson petting, comfortable** (`dialogue/mrs_wilson.json` `enjoy_curious|cautious|playful|default`) | "sniffs her hand all over, then leans in for a scratch behind the ears", "slowly leans in and lets her pet it", "wiggles up to her, tail wagging, and nudges her hand", "sniffs her hand, then leans in" | Only `react(emote)` on the puppy through `npc_memory_wiring.gd`: `?` (curious), `<3` (cautious, default), `!` (playful). The puppy does not move; no sniffing, leaning, wiggling, tail or nudge is drawn | **MISMATCH: reword to the emote** |
+| **Mrs. Wilson petting, held back** (`avoid_curious|cautious|playful|default`) | "sniffs the air, then steps back", "shrinks back against your leg", "skips behind you", "steps back and stays close" | Only the `...` (uneasy) emote; no step, shrink or skip | **MISMATCH: reword to the emote** |
+| Mrs. Wilson replies and the repeat lines (`reply_*`, `repeat_*`) | "Oh, what soft ears!", "I'll just wave from here." | Speech | no edit |
+
+**Edit plan (strings only, nothing else):** the eight temperament narration lines in `data/npcs/dialogue/mrs_wilson.json` say what the emote shows (looks curious, happy, excited or
+uneasy, and that the puppy stays by the player) and keep the outcome the rules already decided (it was petted, or it would rather not be touched). `tests/npc/test_mrs_wilson_dialogue.gd`
+pins the old strings, so its expected text table changes with them (the one existing-test edit); every rule, outcome, tag, reward, memory and cooldown assertion in `tests/npc/` and
+`tests/encounter/` stays untouched. A new test pins that the encounter, NPC and petting data files other than this one string file are byte-identical to `main` and that the
+rest of this file (every node other than the eight lines, every choice, effect and `next`) is unchanged.
