@@ -193,6 +193,12 @@ Legend: `[ ]` todo · `[>]` in progress · `[x]` done (short sha) · `[!]` block
   All three read as approach, hesitation or wandering, then contact.
   Group times at this gate: g1 94, g2 64, g3 63, g4 97, g5 100 (alarm 120). g4 is over the ~95 s ask line (reproduced on a rerun); the new home tests cost about 25 s of it, the rest is earlier opening tests. Side change: `tests/day/test_return_cycle.gd::_assert_puppy_fresh` expects the waiting sit while the opening holds the puppy.
 
+### T7b — Suite group split (integrator contract change, coordinator-approved 2026-12-10)
+- Groups 4 and 5 became four: (4) the 18 pre-existing `tests/opening/` files as an explicit list, (5) the 10 `tests/opening/test_home_*` files, (6) 10 `tests/day/` files, (7) 19 `tests/day/` files
+  (balanced on measured per-file time). Groups 1 to 3 are unchanged. Updated together: `GROUPS_LIST` in `docs/workflow/export-check.sh`, the CLAUDE.md Commands row ("7 groups"), README.md. `suite_groups.py` needed nothing.
+- **A new `tests/opening/test_home_*.gd` goes into group 5, a new day test into group 6 or 7** (the check names the unassigned file).
+- Name-verified gate: g1 94, g2 64, g3 63, g4 55, g5 44, g6 51, g7 49 s (alarm 120); 3171 methods in 213 files, exact per group. Group 1 stays over the ~80 s target because the coordinator kept groups 1 to 3 as they are.
+
 ### T8 — Toy play: ball roll and chase, tug with the bone
 - **Depends on:** T3, T4, T5. **Files:** `data/dialogue/house.json` (`house.toy_basket`), `data/opening/home_actions.json`, `tests/opening/test_home_toy.gd`, `tests/dialogue/test_content_house.gd`, `test-mapping.md`.
 - **Acceptance:**
