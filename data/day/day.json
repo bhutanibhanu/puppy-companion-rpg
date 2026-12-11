@@ -41,11 +41,11 @@
 				{"when": {"meeting_choice": "call", "meeting_result": "hesitated_then_came"}, "phrase": "called {puppy} and watched it come over after hesitating"},
 				{"when": {"meeting_choice": "call", "meeting_result": "came_over_with_hop"}, "phrase": "called {puppy} and watched it come over with a hop"},
 				{"when": {"meeting_choice": "call", "meeting_result": "explored_then_came"}, "phrase": "called {puppy} and watched it come over after exploring a little"},
-				{"when": {"meeting_choice": "space", "meeting_result": "came_over"}, "phrase": "gave {puppy} some room and watched it come over"},
-				{"when": {"meeting_choice": "space", "meeting_result": "came_over_slowly"}, "phrase": "gave {puppy} some room and watched it come over slowly"},
-				{"when": {"meeting_choice": "space", "meeting_result": "hesitated_then_came"}, "phrase": "gave {puppy} some room and watched it come over after hesitating"},
-				{"when": {"meeting_choice": "space", "meeting_result": "came_over_with_hop"}, "phrase": "gave {puppy} some room and watched it come over with a hop"},
-				{"when": {"meeting_choice": "space", "meeting_result": "explored_then_came"}, "phrase": "gave {puppy} some room and watched it come over after exploring a little"}
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over"}, "phrase": "gave {puppy} some room as it came over"},
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over_slowly"}, "phrase": "gave {puppy} some room as it came over slowly"},
+				{"when": {"meeting_choice": "space", "meeting_result": "hesitated_then_came"}, "phrase": "gave {puppy} some room as it came over after hesitating"},
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over_with_hop"}, "phrase": "gave {puppy} some room as it came over with a hop"},
+				{"when": {"meeting_choice": "space", "meeting_result": "explored_then_came"}, "phrase": "gave {puppy} some room as it came over after exploring a little"}
 			]
 		},
 		{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl",

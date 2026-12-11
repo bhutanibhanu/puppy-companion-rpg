@@ -724,7 +724,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Page 1 of 2: Before the walk*
 
-> You gave Biscuit some room and watched it come over after exploring a little, fed it and clipped the leash on it.
+> You gave Biscuit some room as it came over after exploring a little, fed it and clipped the leash on it.
 > The toy basket and a nap are there for another time.
 
 *Page 2 of 2: Looking back*
@@ -735,7 +735,7 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 
 *Unpaged four-line summary (the legacy card, `end_card_requested`):*
 
-- You gave Biscuit some room and watched it come over after exploring a little, fed it and clipped the leash on it.
+- You gave Biscuit some room as it came over after exploring a little, fed it and clipped the leash on it.
 - Back home, Biscuit sat down beside you.
 - Compared with when you set out, Biscuit is much the same, which is a fine start.
 - Another time, you could say hello to Emma and Cooper and Mrs. Wilson.

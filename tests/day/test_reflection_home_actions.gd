@@ -17,18 +17,20 @@ const ClaimLint := preload("res://tests/day/claim_lint.gd")
 
 const NONE: String = "<none>"
 const ACTIONS: String = "res://data/opening/home_actions.json"
-## What each published value MEANS on the card (independent of day.json). Sentence after "You ".
-const MEETING: Dictionary = {
-	"kneel": "stayed still and watched",
-	"call": "called",
-	"space": "gave",
+## What each published value MEANS on the card (independent of day.json). `%s` is the puppy's name (first mention) or "it".
+## space: the player turned aside and gave room (data/dialogue/puppy.json "You turn aside and give {puppy} room.", every meet_space
+## variant faces away_from_dog), so the card never says the player watched; it says what happened as the puppy came over (round 3, D-242).
+const MEETING_LEAD: Dictionary = {
+	"kneel": "stayed still and watched %s come over",
+	"call": "called %s and watched it come over",
+	"space": "gave %s some room as it came over",
 }
-const MOVEMENT: Dictionary = {
-	"came_over": "come over",
-	"came_over_slowly": "come over slowly",
-	"hesitated_then_came": "come over after hesitating",
-	"came_over_with_hop": "come over with a hop",
-	"explored_then_came": "come over after exploring a little",
+const MOVEMENT_SUFFIX: Dictionary = {
+	"came_over": "",
+	"came_over_slowly": " slowly",
+	"hesitated_then_came": " after hesitating",
+	"came_over_with_hop": " with a hop",
+	"explored_then_came": " after exploring a little",
 }
 const FLAG_ID: Dictionary = {
 	"day1.met_puppy": "met", "day1.fed_puppy": "fed", "day1.played_with_puppy": "played", "day1.puppy_rested": "rested", "day1.has_leash": "leash",
@@ -37,6 +39,10 @@ const DETAIL_ID: Dictionary = {
 	"home.first_meeting.choice": "meeting_choice", "home.first_meeting.result": "meeting_result", "home.fed.result": "fed_result",
 	"home.toy.choice": "toy_choice", "home.toy.result": "toy_result", "home.rest.result": "rest_result", "home.leash.result": "leash_result",
 }
+
+
+func _meeting(choice: String, result: String) -> String:
+	return "You " + (MEETING_LEAD[choice] % "Biscuit") + MOVEMENT_SUFFIX[result] + "."
 
 
 func _world(facts: Array, details: Dictionary, name: String = "Biscuit") -> Variant:
@@ -85,9 +91,7 @@ func test_every_published_fact_combination_is_worded_with_its_meaning() -> void:
 		assert_true(text.begins_with("You ") and text.ends_with("."), label + ": a sentence: " + text)
 		assert_true(text.contains("Biscuit"), label + ": names the puppy first: " + text)
 		if d.has("meeting_result"):
-			assert_true(text.contains(MEETING[d["meeting_choice"]]), label + ": the choice is told: " + text)
-			assert_true(text.contains(MOVEMENT[d["meeting_result"]]), label + ": the movement the puppy showed is told: " + text)
-			assert_false(text.contains("said hello"), label + ": the choice-level wording is replaced: " + text)
+			assert_eq(text, _meeting(d["meeting_choice"], d["meeting_result"]), label + ": the choice and the movement the puppy showed are told")
 		if d.has("fed_result"):
 			assert_eq(text, "You fed Biscuit.", label)
 		if d.has("toy_result"):
@@ -102,7 +106,7 @@ func test_every_meeting_choice_and_result_pair_is_worded() -> void:
 	for choice: String in HomeFacts.DETAIL_VOCAB["meeting_choice"]:
 		for result: String in HomeFacts.DETAIL_VOCAB["meeting_result"]:
 			var text: String = _home(["met"], {"meeting_choice": choice, "meeting_result": result})
-			assert_true(text.contains(MEETING[choice]) and text.contains(MOVEMENT[result]), "%s/%s: %s" % [choice, result, text])
+			assert_eq(text, _meeting(choice, result), "%s/%s" % [choice, result])
 
 
 func test_kneel_is_the_legacy_stay_still_choice_never_a_kneel() -> void:
@@ -112,6 +116,35 @@ func test_kneel_is_the_legacy_stay_still_choice_never_a_kneel() -> void:
 	for item: Dictionary in DayData.load_default().get_home_items():
 		for variant: Dictionary in item["variants"]:
 			assert_false(str(variant["phrase"]).to_lower().contains("kneel"), "no variant says kneel")
+
+
+func test_giving_room_never_says_the_player_watched_and_keeps_each_result() -> void:
+	var expected: Dictionary = {
+		"came_over": "You gave Biscuit some room as it came over.",
+		"came_over_slowly": "You gave Biscuit some room as it came over slowly.",
+		"hesitated_then_came": "You gave Biscuit some room as it came over after hesitating.",
+		"came_over_with_hop": "You gave Biscuit some room as it came over with a hop.",
+		"explored_then_came": "You gave Biscuit some room as it came over after exploring a little.",
+	}
+	for result: String in expected:
+		var text: String = _home(["met"], {"meeting_choice": "space", "meeting_result": result})
+		assert_eq(text, expected[result], "space/" + result)
+		assert_false(text.contains("watch"), "the player turned aside: no watching is claimed: " + text)
+	# a combined sentence: the puppy is named first, then "it"
+	for result: String in expected:
+		var full: String = _home(["met", "fed"], {"meeting_choice": "space", "meeting_result": result, "fed_result": "ate"})
+		assert_eq(full, expected[result].trim_suffix(".") + " and fed it.", "space/%s combined" % result)
+	for name: String in ["Biscuit", "Cooper", "R2D2", ""]:
+		var text: String = _home(["met"], {"meeting_choice": "space", "meeting_result": "hesitated_then_came"}, name)
+		var shown: String = name if name != "" else "your puppy"
+		assert_true(text.begins_with("You gave %s some room as it came over" % shown), "names the puppy first: " + text)
+	for item: Dictionary in DayData.load_default().get_home_items():
+		for variant: Dictionary in item["variants"]:
+			var choice: String = str(variant["when"].get("meeting_choice", ""))
+			if choice == "space":
+				assert_false(str(variant["phrase"]).contains("watch") or str(variant.get("first", "")).contains("watch"), "no space variant says watched")
+			elif choice == "kneel" or choice == "call":
+				assert_true(str(variant["phrase"]).contains("watched"), "kneel and call keep the player's watching")
 
 
 func test_the_full_set_reads_as_one_sentence() -> void:
@@ -206,7 +239,7 @@ func test_the_linter_rejects_a_home_claim_without_its_detail() -> void:
 	var sources: Dictionary = {"home_facts": {"met": true, "fed": true, "played": true, "rested": true, "leash": true}, "home_details": details}
 	assert_eq(ClaimLint.lint_rendered("home_did", "You fed Biscuit.", sources, data), [] as Array[String], "proven by home.fed.result")
 	for lie: String in ["You clipped the leash on Biscuit.", "You played tug with Biscuit.", "You watched Biscuit lie down for a nap.",
-			"You called Biscuit and watched it come over slowly.", "You stayed still and watched Biscuit come over.", "Biscuit ate."]:
+			"You called Biscuit and watched it come over slowly.", "You gave Biscuit some room as it came over.", "You stayed still and watched Biscuit come over.", "Biscuit ate."]:
 		assert_true(not ClaimLint.lint_rendered("home_did", lie, sources, data).is_empty(), "unproven: " + lie)
 	# stricter words are never proven by a detail
 	assert_true(not ClaimLint.lint_rendered("home_did", "You fed Biscuit and it enjoyed it.", sources, data).is_empty(), "enjoyed is never proven")

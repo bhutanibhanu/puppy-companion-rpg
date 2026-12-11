@@ -3,6 +3,6 @@
   "phase": "built",
   "branch": "feat/reflection-m2",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-reflection-m2",
-  "updated": "2026-12-10T12:00:00Z",
-  "gate": "T10 built (L4 completed home facts); WORDING_REVIEW stop before QA; new PR from this branch completes the lane"
+  "updated": "2026-12-10T14:00:00Z",
+  "gate": "T10 implementation complete in PR #26 (round-3 wording fix for the space phrases); reflection acceptance stays OPEN until the normal-pace non-headless MENU outing capture (R10c), run by the coordinator after merge"
 }

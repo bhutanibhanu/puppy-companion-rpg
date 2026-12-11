@@ -66,7 +66,7 @@ day-flow reads `GameState.encounters`, the flag `encounter.emma_cooper.tags`, NP
 
 ## reflection-m2 (polish lane 5): published for home-actions (L4) and the coordinator
 
-Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229 and D-240..D-241, A-140..A-144 and A-148, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
+Branch `feat/reflection-m2`. Read from another worktree with `git show feat/reflection-m2:docs/lanes/day.md`. Ids reserved: D-220..D-229 and D-240..D-242, A-140..A-144 and A-148, OQ-D140..OQ-D144, OQ-G68..OQ-G70.
 
 ### home-actions' completed-action facts, consumed by T10 (D-233, D-240; the names below are L4's own)
 
@@ -74,14 +74,14 @@ The ending describes home preparation only from recorded facts and must not clai
 
 | Fact (published name) | Values | The card says |
 |---|---|---|
-| `home.first_meeting.choice` | `kneel`, `call`, `space` | "stayed still and watched" (`kneel`), "called", "gave ... some room and watched" |
+| `home.first_meeting.choice` | `kneel`, `call`, `space` | "stayed still and watched" (`kneel`), "called", "gave ... some room as it came over" (the player turned aside, so no watching is claimed) |
 | `home.first_meeting.result` | `came_over`, `came_over_slowly`, `hesitated_then_came`, `came_over_with_hop`, `explored_then_came` | "come over" plus "", "slowly", "after hesitating", "with a hop", "after exploring a little" |
 | `home.fed.result` | `ate` | "fed it" |
 | `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | "played tug with it" / "played ball with it" |
 | `home.rest.result` | `rested` | "watched it lie down for a nap" |
 | `home.leash.result` | `clipped` | "clipped the leash on it" (replaces "took the leash") |
 
-reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes exactly the names L4 published. The lane closed with this integration verified with cancelled, blocked and repeated actions (design §6).
+reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and writes none of them. It consumes exactly the names L4 published. This integration is verified with cancelled, blocked and repeated actions (design §6); the lane's reflection acceptance stays OPEN until the normal-pace, non-headless MENU outing capture (R10c), run by the coordinator after merge.
 
 ### Contract changes (built, additive, all inside the day lane; none in `scripts/core/`; PARTIAL PR, T10 deferred)
 
@@ -90,4 +90,4 @@ reflection-m2 reads these through one file (`scripts/day/home_facts.gd`) and wri
 - `ReflectionRules.build_pages(sources, data, explain)`; `ReflectionRules.build` kept as the bounded four-line summary.
 - `DayData`: the twelve line ids (`LINES`, `PAGES`, `NEXT_LINES`), `get_page_title`, `get_next_max`, `get_home_items` (now `{id, phrase, first}`), `get_phrase`; the `data/day/day.json` schema (`pages`, `home_items`, `phrases`, the `reflection` rule lists). New `scripts/day/home_facts.gd` (reads the five flags, writes none).
 - Integrator paths: none changed (`GROUPS_LIST` already lists `tests/day/` as a whole directory). Test files outside `tests/day/`: `tests/core/test_return_to_title.gd` (walks the pages before Back) and `tests/fixtures/day/*.json` (the new schema).
-- T10 (second PR, completes the lane): `HomeFacts.collect_details(facts, state)` (read-only) reads L4's published `home.*` facts (`home.first_meeting.choice` `kneel` (the legacy "Stay still" id) | `call` | `space`, `home.first_meeting.result`, `home.fed.result`, `home.toy.choice`, `home.toy.result`, `home.rest.result`, `home.leash.result`) and `ReflectionSources.collect` adds `home_details`; `DayData` `home_items` entries gain `variants` (`when` details, `phrase`, `first`); `ReflectionRules` picks the first fully matching variant, else the choice-level phrase. Additive, inside the day lane; no write, no `scripts/core/` change, no home-actions path touched. Test files joined `GROUPS_LIST` and CLAUDE.md (D-241). A detail counts only with its own action's `day1.*` flag, so an action that was cancelled, blocked, capped or never done makes no claim.
+- T10 (second PR, PR #26; implementation complete, acceptance open until R10c): `HomeFacts.collect_details(facts, state)` (read-only) reads L4's published `home.*` facts (`home.first_meeting.choice` `kneel` (the legacy "Stay still" id) | `call` | `space`, `home.first_meeting.result`, `home.fed.result`, `home.toy.choice`, `home.toy.result`, `home.rest.result`, `home.leash.result`) and `ReflectionSources.collect` adds `home_details`; `DayData` `home_items` entries gain `variants` (`when` details, `phrase`, `first`); `ReflectionRules` picks the first fully matching variant, else the choice-level phrase. Additive, inside the day lane; no write, no `scripts/core/` change, no home-actions path touched. Test files joined `GROUPS_LIST` and CLAUDE.md (D-241). A detail counts only with its own action's `day1.*` flag, so an action that was cancelled, blocked, capped or never done makes no claim.
