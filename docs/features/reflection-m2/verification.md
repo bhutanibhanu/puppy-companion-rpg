@@ -113,6 +113,7 @@ Files: `tests/day/claim_lint.gd` (static layer over the unexpanded templates, dy
 - **Name hazards:** every subset of the five actions x five names (including "Cooper", "R2D2", "Calm" and the empty name) names the puppy before any pronoun, with details present.
 - **Wording changed materially** (home line, F18 to F22 added): `card-samples.md` and `matrix.md` regenerated from the real engine (`REFLECTION_REGEN=1`); `WORDING_REVIEW` stop before QA.
 - **FIXTURE capture** (a history played through the real encounter engine and the fixture home facts, shown on the real EndCard over the real Main house, real Enter events, `/tmp/refl_cap_probe.gd`, non-headless, `frame_check.gd` OK 10 frames each): `/tmp/refl_caps/fixture_F18_t10a` (frame 50: "You stayed still and watched Biscuit come over after hesitating, fed it, played tug with it, watched it lie down for a nap and clipped the leash on it." in three lines inside the card) and `fixture_F22_t10a` (choice-level fallback). Labelled FIXTURE; not a normal outing.
+- **Final head `f5ec9fa`:** `export-check.sh` PASS under the heavy lease (508 s): 7 groups 3223 passed = 3223 discovered, boot smoke, exports, exported-app boot and play check; QA fixes in `qa.md`.
 - **Suite:** `export-check.sh --check-groups-only` OK: 7 groups, 220 files, 3223 methods. Name-verified groups through the lease, all 0 failed: 1 = 1988 (92 s), 2 = 62, 3 = 357, 4 = 137, 5 = 134, 6 = 174 (53 s), 7 = 371 (49 s); total 3223 = discovered. Boot smoke exit 0, zero ERROR lines.
 
 ## Test migration table

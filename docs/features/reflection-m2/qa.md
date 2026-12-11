@@ -19,6 +19,7 @@ Compared all 25 (sequence, variant) pairs in `data/opening/home_actions.json` an
 - Round 2 (`4ad26b3`): the check looks at `first` when given, else the phrase, after the type checks; two loader cases added. Codex, reading only that diff: **SHIP**, no blockers, no non-blocking issues.
 - Groups 6 and 7 after each fix: 174 and 371 passed, 0 failed. The Sonnet verifier's findings were non-blocking and are all addressed or recorded above.
 - Blocker 1 ("watched") is the coordinator-approved wording (6f7d822), left as written and flagged for the owner in the PR.
+- `docs/workflow/export-check.sh` on the pushed head `f5ec9fa` (fresh clone, under the heavy lease, 508 s): **PASS**: import, 7 groups name-verified (1988, 62, 357, 137, 134, 174, 371 = 3223 passed = 3223 discovered), boot smoke, macOS and Web exports, packed-file probes, exported-app boot (0 ERROR lines) and the scripted play check.
 - Verdict: **SHIP** from the verifier; **SHIP** from Codex after the two fix rounds, apart from the approved "watched" wording that Codex first called unsupported.
 
 Newest round on top. Both reviewers were told the lane is deliberately partial and T10 is out of scope.
