@@ -75,7 +75,7 @@ The ending describes home preparation only from recorded facts and must not clai
 | Fact (published name) | Values | The card says |
 |---|---|---|
 | `home.first_meeting.choice` | `kneel`, `call`, `space` | "stayed still and watched" (`kneel`), "called", "gave ... some room as it came over" (the player turned aside, so no watching is claimed) |
-| `home.first_meeting.result` | `came_over`, `came_over_slowly`, `hesitated_then_came`, `came_over_with_hop`, `explored_then_came` | "come over" plus "", "slowly", "after hesitating", "with a hop", "after exploring a little" |
+| `home.first_meeting.result` | `came_over`, `came_over_slowly`, `hesitated_then_came`, `came_over_with_hop`, `explored_then_came` | "come over" (kneel, call) or "came over" (space) plus "", "slowly", "after hesitating", "with a hop", "after exploring a little" |
 | `home.fed.result` | `ate` | "fed it" |
 | `home.toy.choice`, `home.toy.result` | `tug` / `ball`; `played` | "played tug with it" / "played ball with it" |
 | `home.rest.result` | `rested` | "watched it lie down for a nap" |
