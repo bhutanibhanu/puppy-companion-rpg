@@ -557,9 +557,6 @@ func _load_home_variants(raw: Variant, item_id: String, source: String, where: S
 		if not problem.is_empty():
 			_error(source, at + ".phrase", "%s; section home_items falls back" % problem)
 			return null
-		if not entry.has("first") and not str(entry["phrase"]).contains("{puppy}"):
-			_error(source, at, "needs a \"first\" text naming {puppy} (its phrase does not); section home_items falls back")
-			return null
 		var variant: Dictionary = {"when": (when as Dictionary).duplicate(), "phrase": entry["phrase"]}
 		if entry.has("first"):
 			var first_problem: String = _text_problem(entry["first"], ["puppy"])
@@ -567,6 +564,11 @@ func _load_home_variants(raw: Variant, item_id: String, source: String, where: S
 				_error(source, at + ".first", "%s; section home_items falls back" % first_problem)
 				return null
 			variant["first"] = entry["first"]
+		# the text the card shows when the variant is the FIRST recorded item must name the puppy (before any pronoun)
+		var first_text: String = str(entry["first"]) if entry.has("first") else str(entry["phrase"])
+		if not first_text.contains("{puppy}"):
+			_error(source, at, "needs a \"first\" text naming {puppy} (the first recorded item names the puppy); section home_items falls back")
+			return null
 		out.append(variant)
 	return out
 

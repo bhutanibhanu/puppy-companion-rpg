@@ -241,6 +241,8 @@ func test_bad_variants_fall_the_home_items_back_as_a_whole() -> void:
 		[{"when": {"fed_result": "ate"}, "phrase": "x", "first": 3}, ".first"],
 		[{"when": {"rest_result": "rested"}, "phrase": "x {puppy}"}, "belongs to the"],
 		[{"when": {"fed_result": "ate"}, "phrase": "fed it"}, "needs a \"first\" text"],
+		[{"when": {"fed_result": "ate"}, "phrase": "fed it", "first": "fed it"}, "needs a \"first\" text"],
+		[{"when": {"fed_result": "ate"}, "phrase": "fed {puppy}", "first": "fed it"}, "needs a \"first\" text"],
 		["fed it", "entry is not an object"],
 	]
 	for case: Array in cases:
