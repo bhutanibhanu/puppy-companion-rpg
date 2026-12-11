@@ -14,7 +14,12 @@ Compared all 25 (sequence, variant) pairs in `data/opening/home_actions.json` an
 - Non-blocking: the linter had no stronger-word check on variants (**fixed**, with a mutation test); the dynamic exemption for "clipped" is global in the line once a leash detail is proven (kept as a follow-up: the exemption applies to the rendered home line only, `clipped` is the only published leash value and the static layer already pins which variant may say it); verification.md overstated real-path coverage (**corrected**).
 - Suggested tests not added: real-path meeting, toy, rest and leash completions and cap or scene-change interruptions (L4's own suites cover those paths; this lane's data-driven tests read every published fact), a stats and reward comparison on repeat (the card writes none, `HomeFacts` is read-only).
 
-### Fix round 1 (one of two): see the targeted verification below
+### Fix rounds (two of two used) and targeted verification
+- Round 1 (`10d935e`): loader checks the action of each `when` detail and requires a first text; linter stronger-words check on variants. Codex, reading only that diff: **NO_SHIP** with one remaining blocker: the `first` check accepted a `first` that did not name {puppy} (`phrase: "fed it", first: "fed it"`).
+- Round 2 (`4ad26b3`): the check looks at `first` when given, else the phrase, after the type checks; two loader cases added. Codex, reading only that diff: **SHIP**, no blockers, no non-blocking issues.
+- Groups 6 and 7 after each fix: 174 and 371 passed, 0 failed. The Sonnet verifier's findings were non-blocking and are all addressed or recorded above.
+- Blocker 1 ("watched") is the coordinator-approved wording (6f7d822), left as written and flagged for the owner in the PR.
+- Verdict: **SHIP** from the verifier; **SHIP** from Codex after the two fix rounds, apart from the approved "watched" wording that Codex first called unsupported.
 
 Newest round on top. Both reviewers were told the lane is deliberately partial and T10 is out of scope.
 
