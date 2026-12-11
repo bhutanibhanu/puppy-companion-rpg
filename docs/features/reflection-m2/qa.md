@@ -1,4 +1,20 @@
-# QA: reflection-m2 (deliberately PARTIAL lane: T10 deferred, home lines choice level)
+# QA: reflection-m2 (the partial lane PR #23 merged earlier; T10, the L4 completed home facts, is PR #26 and completes the lane)
+
+## T10 (PR #26): whole-T10 review at bc8f6ca, both reviewers told what T10 is (diff `origin/main..HEAD`)
+
+### Sonnet verifier: SHIP (no blockers)
+Compared all 25 (sequence, variant) pairs in `data/opening/home_actions.json` and the 15 meeting variants against the wording: correct. `collect_details` read-only and per-action gated; first phrase names the puppy; protected paths untouched; groups list equals `GROUPS_LIST`.
+- Non-blocking, fixed in the fix round: the loader docstring said the detail's own action must be the item's action but did not check it; a variant without `{puppy}` and without `first` was accepted; the static linter did not run the stronger-words check on variants. Doc wording ("real MENU opening" is a QUICK boot; the consumer test list) corrected.
+- Non-blocking, not changed: `test_complete_outing.gd` asserts only "Biscuit", "fed it" and "clipped the leash on it" (the meeting wording is covered by the data-driven tests and F18 to F22); real-path coverage is feeding only (stated in verification.md).
+
+### Codex (gpt-6-sol): NO_SHIP
+- Blocker 1: "watched" (meeting and rest variants) is not proven by the facts; for `space` the player turns aside. **Not changed: the coordinator reviewed and approved this wording as written at 6f7d822 (WORDING_REVIEW, 2026-12-10).** Flagged to the owner in the PR as a one-line data change if they prefer otherwise (A-148, the strings are data in `data/day/day.json`).
+- Blocker 2: the loader did not check that a variant's `when` details belong to its item's action. **Fixed** (`day_data.gd`, error "belongs to the ... action"); test case added.
+- Blocker 3: a variant without `first` and without `{puppy}` was accepted (the accessor copies `phrase` to `first`). **Fixed** (error "needs a first text"); test case added.
+- Non-blocking: the linter had no stronger-word check on variants (**fixed**, with a mutation test); the dynamic exemption for "clipped" is global in the line once a leash detail is proven (kept as a follow-up: the exemption applies to the rendered home line only, `clipped` is the only published leash value and the static layer already pins which variant may say it); verification.md overstated real-path coverage (**corrected**).
+- Suggested tests not added: real-path meeting, toy, rest and leash completions and cap or scene-change interruptions (L4's own suites cover those paths; this lane's data-driven tests read every published fact), a stats and reward comparison on repeat (the card writes none, `HomeFacts` is read-only).
+
+### Fix round 1 (one of two): see the targeted verification below
 
 Newest round on top. Both reviewers were told the lane is deliberately partial and T10 is out of scope.
 

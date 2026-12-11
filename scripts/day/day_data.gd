@@ -512,7 +512,7 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 				return fallback
 			item["first"] = entry["first"]
 		if entry.has("variants"):
-			var variants: Variant = _load_home_variants(entry["variants"], source, where + ".variants")
+			var variants: Variant = _load_home_variants(entry["variants"], id, source, where + ".variants")
 			if variants == null:
 				return fallback
 			item["variants"] = variants
@@ -525,8 +525,9 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 
 
 ## [{when, phrase, first?}] or null (a bad entry reports and the whole home_items section falls back). `when` names one or more
-## of HomeFacts.DETAIL_IDS with a value of the published vocabulary; the detail's own action must be the item's action.
-func _load_home_variants(raw: Variant, source: String, where: String) -> Variant:
+## of HomeFacts.DETAIL_IDS with a value of the published vocabulary; the detail's own action must be the item's action, and a variant
+## whose phrase does not name the puppy needs its own `first` (the first recorded item names the puppy before any pronoun).
+func _load_home_variants(raw: Variant, item_id: String, source: String, where: String) -> Variant:
 	if not raw is Array:
 		_error(source, where, "must be an array; section home_items falls back")
 		return null
@@ -549,9 +550,15 @@ func _load_home_variants(raw: Variant, source: String, where: String) -> Variant
 			if not when[key] is String or not when[key] in HomeFacts.DETAIL_VOCAB[key]:
 				_error(source, at + ".when." + str(key), "value must be one of %s; section home_items falls back" % [HomeFacts.DETAIL_VOCAB[key]])
 				return null
+			if HomeFacts.DETAIL_ACTION[key] != item_id:
+				_error(source, at + ".when." + str(key), "belongs to the \"%s\" action, not to item \"%s\"; section home_items falls back" % [HomeFacts.DETAIL_ACTION[key], item_id])
+				return null
 		var problem: String = _text_problem(entry.get("phrase", null), ["puppy"])
 		if not problem.is_empty():
 			_error(source, at + ".phrase", "%s; section home_items falls back" % problem)
+			return null
+		if not entry.has("first") and not str(entry["phrase"]).contains("{puppy}"):
+			_error(source, at, "needs a \"first\" text naming {puppy} (its phrase does not); section home_items falls back")
 			return null
 		var variant: Dictionary = {"when": (when as Dictionary).duplicate(), "phrase": entry["phrase"]}
 		if entry.has("first"):

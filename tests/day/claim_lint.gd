@@ -158,6 +158,15 @@ static func lint_pieces(data: DayData) -> Array[String]:
 			for key: String in ["phrase", "first"]:
 				var vtext: String = str(variant[key])
 				out.append_array(_content("home_item:%s:variant:%s" % [item["id"], key], vtext, vtext))
+				# words stronger than anything the details publish (enjoyed, slept, wagged, settled, ...) are never licensed; only
+				# "clipped" and "played with" are, by their own detail in this variant's when
+				var unproven: String = vtext
+				if str(variant["when"].get("leash_result", "")) == "clipped":
+					unproven = unproven.replace("clipped", "")
+				if str(variant["when"].get("toy_result", "")) == "played":
+					unproven = unproven.replace("played with", "")
+				if _matches(HOME_STRONGER_PATTERN, unproven):
+					out.append("home item %s variant %s (%s): \"%s\" claims more than its details prove" % [item["id"], str(variant["when"]), key, vtext])
 				for family: Dictionary in HOME_DETAIL_FAMILIES:
 					if _matches(family["re"], vtext) and not _holds_static(family["need"], variant["when"]):
 						out.append("home item %s variant %s (%s): \"%s\" needs the proof of '%s' (%s) in its when" % [item["id"], str(variant["when"]), key, vtext, family["id"], str(family["need"])])

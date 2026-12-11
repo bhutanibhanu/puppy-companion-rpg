@@ -216,10 +216,13 @@ func test_the_static_linter_checks_every_variant_against_its_own_when() -> void:
 	var data: DayData = DayData.load_default()
 	assert_eq(ClaimLint.lint_pieces(data), [] as Array[String], "the shipped variants are licensed by their own when")
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/day/day.json"))
-	raw["home_items"][1]["variants"][0]["when"] = {"rest_result": "rested"}  # "fed it" licensed by the wrong detail
+	raw["home_items"][2]["variants"][1]["when"] = {"toy_choice": "tug", "toy_result": "played"}  # "played ball with it" licensed by the wrong toy
 	var lying: DayData = DayData.from_data(raw, "lying")
 	var found: Array[String] = ClaimLint.lint_pieces(lying)
 	assert_true(not found.is_empty(), "a variant whose when does not license its words is found: " + str(found))
+	var raw3: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/day/day.json"))
+	raw3["home_items"][1]["variants"][0]["phrase"] = "fed it and it enjoyed it"  # a word no published detail proves
+	assert_true(not ClaimLint.lint_pieces(DayData.from_data(raw3, "lying3")).is_empty(), "a variant may not carry an unproven stronger word")
 	var raw2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/day/day.json"))
 	raw2["home_items"][4]["phrase"] = "clipped the leash on it"  # a claim word in the CHOICE-level phrase
 	assert_true(not ClaimLint.lint_pieces(DayData.from_data(raw2, "lying2")).is_empty(), "a base phrase may never carry a detail claim")
@@ -236,6 +239,8 @@ func test_bad_variants_fall_the_home_items_back_as_a_whole() -> void:
 		[{"when": {"soup": "ate"}, "phrase": "x"}, "unknown detail"],
 		[{"when": {"fed_result": "ate"}, "phrase": "{found}"}, "uses unknown slot"],
 		[{"when": {"fed_result": "ate"}, "phrase": "x", "first": 3}, ".first"],
+		[{"when": {"rest_result": "rested"}, "phrase": "x {puppy}"}, "belongs to the"],
+		[{"when": {"fed_result": "ate"}, "phrase": "fed it"}, "needs a \"first\" text"],
 		["fed it", "entry is not an object"],
 	]
 	for case: Array in cases:
