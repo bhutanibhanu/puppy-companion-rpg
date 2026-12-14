@@ -20,7 +20,9 @@
 ##    "npcs":      {npc_id: {"exists": bool, "met": bool, "relationship": String, "tags": Array[String],
 ##                           "last_outcome": {"id": String, "tone": String},
 ##                           "familiarity": {subject: level String}}},
-##    "home_facts": {met, fed, played, rested, leash: bool}}   (HomeFacts: what the five home flags PROVE, T1)
+##    "home_facts": {met, fed, played, rested, leash: bool},   (HomeFacts: what the five home flags PROVE, T1)
+##    "home_details": {meeting_choice, meeting_result, fed_result, toy_choice, toy_result, rest_result, leash_result: String}}
+##                    (HomeFacts.collect_details, T10: home-actions' completed-action facts, "" = no claim)
 ## Rules: a flag counts as true ONLY when it is exactly Bool true. `deltas` is {} and `has_snapshot` false
 ## unless the snapshot flag is a valid stats Dictionary (Outing.deltas). The encounter tags come from the
 ## flag `encounter.emma_cooper.tags` only when the encounter is completed: non-String entries are dropped,
@@ -45,12 +47,14 @@ static func collect(state: Object, memory: Object, npc_db: Object, puppy: Object
 	var s: Object = state if state != null else GameState
 	var p: Object = puppy if puppy != null else GameState.puppy
 	var d: DayData = data if data != null else DayData.new()
+	var home_facts: Dictionary = HomeFacts.collect(s)
 	return {
 		"puppy": _puppy(s, p, home),
 		"encounter": _encounter(s),
 		"walk": _walk(s, d),
 		"npcs": _npcs(memory, npc_db, d),
-		"home_facts": HomeFacts.collect(s),
+		"home_facts": home_facts,
+		"home_details": HomeFacts.collect_details(home_facts, s),
 	}
 
 

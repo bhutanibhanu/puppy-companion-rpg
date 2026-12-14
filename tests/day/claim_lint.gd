@@ -34,6 +34,25 @@ const DELTA_PHRASE_FAMILIES: Array[String] = [
 ## The families. `re` is matched case-insensitively against the template (static) or the rendered line (dynamic); `need`
 ## is the fact expression that licenses it (see `_holds_static` and `_holds_dynamic`); `sample` is a template that
 ## contains the phrase (the lying-line tests build a rule from it). Name-free by design.
+## T10: the home phrases that need home-actions' completed-action details (`need` = ["home_detail", detail id, published value or "any"]).
+## They apply to the `home_items` (static: the variant's own `when`; dynamic: `sources.home_details`) and to the rendered `home_did` line only, never to
+## the rule lists, so they are not in FAMILIES and need no license in a rule's `when`.
+const HOME_DETAIL_FAMILIES: Array[Dictionary] = [
+	{"id": "home_fed", "re": "\\b(fed|ate|eat|eating)\\b", "need": ["home_detail", "fed_result", "ate"], "sample": "fed it"},
+	{"id": "home_clipped", "re": "\\b(clipped|attached|fastened)\\b", "need": ["home_detail", "leash_result", "clipped"], "sample": "clipped the leash on it"},
+	{"id": "home_tug", "re": "\\bplayed tug\\b", "need": ["home_detail", "toy_choice", "tug"], "sample": "played tug with it"},
+	{"id": "home_ball", "re": "\\bplayed ball\\b", "need": ["home_detail", "toy_choice", "ball"], "sample": "played ball with it"},
+	{"id": "home_played", "re": "\\bplayed\\b", "need": ["home_detail", "toy_result", "played"], "sample": "played with it"},
+	{"id": "home_stayed_still", "re": "\\bstayed still\\b", "need": ["home_detail", "meeting_choice", "kneel"], "sample": "stayed still and watched {puppy} come over"},
+	{"id": "home_called", "re": "\\bcalled\\b", "need": ["home_detail", "meeting_choice", "call"], "sample": "called {puppy} and watched it come over"},
+	{"id": "home_room", "re": "\\bsome room\\b", "need": ["home_detail", "meeting_choice", "space"], "sample": "gave {puppy} some room as it came over"},
+	{"id": "home_came", "re": "\\b(come|came) over\\b", "need": ["home_detail", "meeting_result", "any"], "sample": "stayed still and watched {puppy} come over"},
+	{"id": "home_came_slowly", "re": "\\b(come|came) over slowly\\b", "need": ["home_detail", "meeting_result", "came_over_slowly"], "sample": "called {puppy} and watched it come over slowly"},
+	{"id": "home_hesitating", "re": "\\bafter hesitating\\b", "need": ["home_detail", "meeting_result", "hesitated_then_came"], "sample": "stayed still and watched {puppy} come over after hesitating"},
+	{"id": "home_hop", "re": "\\bwith a hop\\b", "need": ["home_detail", "meeting_result", "came_over_with_hop"], "sample": "stayed still and watched {puppy} come over with a hop"},
+	{"id": "home_exploring", "re": "\\bafter exploring\\b", "need": ["home_detail", "meeting_result", "explored_then_came"], "sample": "stayed still and watched {puppy} come over after exploring a little"},
+	{"id": "home_nap", "re": "\\blie down for a nap\\b", "need": ["home_detail", "rest_result", "rested"], "sample": "watched it lie down for a nap"},
+]
 const FAMILIES: Array[Dictionary] = [
 	{"id": "too_much", "re": "\\bbecame too much\\b", "need": ["outcome", ["OVERWHELMED"]], "sample": "It became too much for {puppy}."},
 	{"id": "not_too_much", "re": "\\bdidn['’]t become too much\\b", "need": ["all", [["outcome", ["SUCCESSFUL_INTERVENTION"]], ["tag", "noticed_discomfort"]]], "sample": "When {puppy} looked uneasy, you stepped in, and it didn't become too much."},
@@ -131,6 +150,26 @@ static func lint_pieces(data: DayData) -> Array[String]:
 			out.append_array(_content("home_item:%s:%s" % [item["id"], key], text, text))
 			if _matches(HOME_STRONGER_PATTERN, text):
 				out.append("home item %s (%s): \"%s\" claims more than the flag proves" % [item["id"], key, text])
+			for family: Dictionary in HOME_DETAIL_FAMILIES:
+				if _matches(family["re"], text) and not _holds_static(family["need"], {}):
+					out.append("home item %s (%s): \"%s\" needs the proof of '%s' (a variant with its detail)" % [item["id"], key, text, family["id"]])
+		# the completed-action variants (T10): every claim word needs its published detail in the variant's own `when`
+		for variant: Dictionary in item.get("variants", []):
+			for key: String in ["phrase", "first"]:
+				var vtext: String = str(variant[key])
+				out.append_array(_content("home_item:%s:variant:%s" % [item["id"], key], vtext, vtext))
+				# words stronger than anything the details publish (enjoyed, slept, wagged, settled, ...) are never licensed; only
+				# "clipped" and "played with" are, by their own detail in this variant's when
+				var unproven: String = vtext
+				if str(variant["when"].get("leash_result", "")) == "clipped":
+					unproven = unproven.replace("clipped", "")
+				if str(variant["when"].get("toy_result", "")) == "played":
+					unproven = unproven.replace("played with", "")
+				if _matches(HOME_STRONGER_PATTERN, unproven):
+					out.append("home item %s variant %s (%s): \"%s\" claims more than its details prove" % [item["id"], str(variant["when"]), key, vtext])
+				for family: Dictionary in HOME_DETAIL_FAMILIES:
+					if _matches(family["re"], vtext) and not _holds_static(family["need"], variant["when"]):
+						out.append("home item %s variant %s (%s): \"%s\" needs the proof of '%s' (%s) in its when" % [item["id"], str(variant["when"]), key, vtext, family["id"], str(family["need"])])
 	for key: String in DayData.PHRASE_KEYS:
 		out.append_array(_content("phrase:" + key, data.get_phrase(key), data.get_phrase(key)))
 	for page_id: String in DayData.PAGE_IDS:
@@ -161,7 +200,25 @@ static func lint_rendered(line: String, text: String, sources: Dictionary, data:
 			out.append("%s claims '%s' but the record does not prove it" % [where, family["id"]])
 		if family["id"] in DELTA_PHRASE_FAMILIES and _matches(family["re"], text) and line != "changed":
 			out.append("%s: since-the-first-exit wording ('%s') outside the changed line" % [where, family["id"]])
-	out.append_array(_content(line, text, where, true))
+	if line == "home_did":
+		for family: Dictionary in HOME_DETAIL_FAMILIES:
+			if _matches(family["re"], text) and not _holds_dynamic(family["need"], sources, data):
+				out.append("%s claims '%s' but the completed-action details do not prove it" % [where, family["id"]])
+	out.append_array(_content(line, _without_proven_home_claims(line, text, sources), where, true))
+	return out
+
+
+## The home words the completed-action details PROVE (their families were checked above) are not "stronger than the flag" for the
+## rendered stronger-words check; everything else in a home line still is.
+static func _without_proven_home_claims(line: String, text: String, sources: Dictionary) -> String:
+	if line != "home_did":
+		return text
+	var details: Dictionary = sources.get("home_details", {}) if sources.get("home_details") is Dictionary else {}
+	var out: String = text
+	if str(details.get("leash_result", "")) == "clipped":
+		out = out.replace("clipped", "")
+	if str(details.get("toy_result", "")) == "played":
+		out = out.replace("played with", "")
 	return out
 
 
@@ -298,6 +355,8 @@ static func _holds_static(need: Array, when: Dictionary) -> bool:
 		"home":
 			var homes: Array[String] = _strings(when.get("home"))
 			return not homes.is_empty() and homes == [need[1]]
+		"home_detail":
+			return when.has(need[1]) and (str(need[2]) == "any" or str(when[need[1]]) == str(need[2]))
 		"delta":
 			var delta: Variant = when.get("delta")
 			return delta is Dictionary and (delta as Dictionary).get(need[1]) == need[2]
@@ -359,6 +418,10 @@ static func _holds_dynamic(need: Array, sources: Dictionary, data: DayData) -> b
 			return wilson.get("met") == true
 		"home":
 			return str(puppy.get("home", "")) == need[1]
+		"home_detail":
+			var details: Variant = sources.get("home_details")
+			var value: String = str((details as Dictionary).get(need[1], "")) if details is Dictionary else ""
+			return value != "" if str(need[2]) == "any" else value == str(need[2])
 		"delta":
 			return _delta_word(str(need[1]), puppy, data) == str(need[2])
 		"delta_all_same":

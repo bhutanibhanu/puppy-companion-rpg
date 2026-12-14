@@ -29,11 +29,47 @@
 		"next_max": 2
 	},
 	"home_items": [
-		{"id": "met", "phrase": "said hello to {puppy}"},
-		{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl"},
-		{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}"},
-		{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap"},
-		{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash"}
+		{"id": "met", "phrase": "said hello to {puppy}",
+			"variants": [
+				{"when": {"meeting_choice": "kneel", "meeting_result": "came_over"}, "phrase": "stayed still and watched {puppy} come over"},
+				{"when": {"meeting_choice": "kneel", "meeting_result": "came_over_slowly"}, "phrase": "stayed still and watched {puppy} come over slowly"},
+				{"when": {"meeting_choice": "kneel", "meeting_result": "hesitated_then_came"}, "phrase": "stayed still and watched {puppy} come over after hesitating"},
+				{"when": {"meeting_choice": "kneel", "meeting_result": "came_over_with_hop"}, "phrase": "stayed still and watched {puppy} come over with a hop"},
+				{"when": {"meeting_choice": "kneel", "meeting_result": "explored_then_came"}, "phrase": "stayed still and watched {puppy} come over after exploring a little"},
+				{"when": {"meeting_choice": "call", "meeting_result": "came_over"}, "phrase": "called {puppy} and watched it come over"},
+				{"when": {"meeting_choice": "call", "meeting_result": "came_over_slowly"}, "phrase": "called {puppy} and watched it come over slowly"},
+				{"when": {"meeting_choice": "call", "meeting_result": "hesitated_then_came"}, "phrase": "called {puppy} and watched it come over after hesitating"},
+				{"when": {"meeting_choice": "call", "meeting_result": "came_over_with_hop"}, "phrase": "called {puppy} and watched it come over with a hop"},
+				{"when": {"meeting_choice": "call", "meeting_result": "explored_then_came"}, "phrase": "called {puppy} and watched it come over after exploring a little"},
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over"}, "phrase": "gave {puppy} some room as it came over"},
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over_slowly"}, "phrase": "gave {puppy} some room as it came over slowly"},
+				{"when": {"meeting_choice": "space", "meeting_result": "hesitated_then_came"}, "phrase": "gave {puppy} some room as it came over after hesitating"},
+				{"when": {"meeting_choice": "space", "meeting_result": "came_over_with_hop"}, "phrase": "gave {puppy} some room as it came over with a hop"},
+				{"when": {"meeting_choice": "space", "meeting_result": "explored_then_came"}, "phrase": "gave {puppy} some room as it came over after exploring a little"}
+			]
+		},
+		{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl",
+			"variants": [
+				{"when": {"fed_result": "ate"}, "phrase": "fed it", "first": "fed {puppy}"}
+			]
+		},
+		{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}",
+			"variants": [
+				{"when": {"toy_choice": "tug", "toy_result": "played"}, "phrase": "played tug with it", "first": "played tug with {puppy}"},
+				{"when": {"toy_choice": "ball", "toy_result": "played"}, "phrase": "played ball with it", "first": "played ball with {puppy}"},
+				{"when": {"toy_result": "played"}, "phrase": "played with it", "first": "played with {puppy}"}
+			]
+		},
+		{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap",
+			"variants": [
+				{"when": {"rest_result": "rested"}, "phrase": "watched it lie down for a nap", "first": "watched {puppy} lie down for a nap"}
+			]
+		},
+		{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash",
+			"variants": [
+				{"when": {"leash_result": "clipped"}, "phrase": "clipped the leash on it", "first": "clipped the leash on {puppy}"}
+			]
+		}
 	],
 	"phrases": {
 		"asked": "asked Emma about {cooper}",

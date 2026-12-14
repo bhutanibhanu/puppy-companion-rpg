@@ -18,10 +18,13 @@
 ##   "pages":       {titles: {home, emma, along, looking}, next_max}     (reflection-m2 T2) page titles (slots {puppy},
 ##                                                                 {cooper}, {emma_and_cooper}) and the cap of
 ##                                                                 shown "try next" lines (1 to 3, default 2)
-##   "home_items":  [{id, phrase, first?}, ...]  id one of HomeFacts.IDS, unique; phrase non-empty, slot {puppy}. The
+##   "home_items":  [{id, phrase, first?, variants?}, ...]  id one of HomeFacts.IDS, unique; phrase non-empty, slot {puppy}. The
 ##                                       order is the order of the {prep} join. `first` (optional, same slots) is the
 ##                                       text used when this is the FIRST recorded item, so the sentence names the puppy
 ##                                       before any "it" (a phrase without {puppy} needs one; the shipped data has them all).
+##                                       `variants` (optional, T10): [{when: {detail id: published value, ...}, phrase, first?}],
+##                                       first match wins; used instead of `phrase`/`first` only when HomeFacts' completed-action
+##                                       details match (home-actions published them, D-233); no match = the choice-level phrase.
 ##   "phrases":     {asked, observed, unvisited_emma, unvisited_wilson}  fragments of the {checked} and {unvisited}
 ##                                       slots, non-empty, slots {puppy}, {cooper} and {emma_and_cooper}
 ##   "reflection":  {<one list per id in LINES>: [Rule...]}  (the ONE schema, design §3.2: twelve ids, see LINES/PAGES)
@@ -179,11 +182,11 @@ const FALLBACK_PAGE_TITLES: Dictionary = {
 	"looking": "Looking back",
 }
 const FALLBACK_HOME_ITEMS: Array = [
-	{"id": "met", "phrase": "said hello to {puppy}", "first": "said hello to {puppy}"},
-	{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl"},
-	{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}"},
-	{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap"},
-	{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash"},
+	{"id": "met", "phrase": "said hello to {puppy}", "first": "said hello to {puppy}", "variants": []},
+	{"id": "fed", "phrase": "filled its bowl", "first": "filled {puppy}'s bowl", "variants": []},
+	{"id": "played", "phrase": "chose to play with it", "first": "chose to play with {puppy}", "variants": []},
+	{"id": "rested", "phrase": "let it nap", "first": "let {puppy} nap", "variants": []},
+	{"id": "leash", "phrase": "took the leash", "first": "took {puppy}'s leash", "variants": []},
 ]
 const FALLBACK_PHRASES: Dictionary = {
 	"asked": "asked Emma about {cooper}",
@@ -287,13 +290,20 @@ func get_next_max() -> int:
 	return _next_max
 
 
-## [{id, phrase, first}] in the file's order (the {prep} order); `first` is always present (the phrase when the file has none).
+## [{id, phrase, first, variants}] in the file's order (the {prep} order); `first` is always present (the phrase when the file
+## has none) and so is `variants` ([{when, phrase, first}], first match wins, empty when the file has none): the wording used
+## instead of `phrase` when home-actions' completed-action details match (reflection-m2 T10, `HomeFacts.DETAIL_VOCAB`).
 func get_home_items() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _home_items:
-		var copy: Dictionary = entry.duplicate()
+		var copy: Dictionary = entry.duplicate(true)
 		if not copy.has("first"):
 			copy["first"] = copy["phrase"]
+		if not copy.has("variants"):
+			copy["variants"] = [] as Array[Dictionary]
+		for variant: Dictionary in copy["variants"]:
+			if not variant.has("first"):
+				variant["first"] = variant["phrase"]
 		out.append(copy)
 	return out
 
@@ -482,7 +492,7 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 		if not entry is Dictionary:
 			_error(source, where, "entry is not an object; section home_items falls back")
 			return fallback
-		_check_unknown_keys(entry, ["id", "phrase", "first"], source, where + ".")
+		_check_unknown_keys(entry, ["id", "phrase", "first", "variants"], source, where + ".")
 		var id: Variant = entry.get("id", null)
 		if not id is String or not id in HomeFacts.IDS:
 			_error(source, where, "id must be one of %s; section home_items falls back" % [HomeFacts.IDS])
@@ -501,11 +511,65 @@ func _load_home_items(root: Dictionary, source: String) -> Array[Dictionary]:
 				_error(source, where + ".first", "%s; section home_items falls back" % first_problem)
 				return fallback
 			item["first"] = entry["first"]
+		if entry.has("variants"):
+			var variants: Variant = _load_home_variants(entry["variants"], id, source, where + ".variants")
+			if variants == null:
+				return fallback
+			item["variants"] = variants
 		seen.append(id)
 		out.append(item)
 	if seen.size() != HomeFacts.IDS.size():
 		_error(source, "home_items", "must list every id of %s once; section home_items falls back" % [HomeFacts.IDS])
 		return fallback
+	return out
+
+
+## [{when, phrase, first?}] or null (a bad entry reports and the whole home_items section falls back). `when` names one or more
+## of HomeFacts.DETAIL_IDS with a value of the published vocabulary; the detail's own action must be the item's action, and a variant
+## whose phrase does not name the puppy needs its own `first` (the first recorded item names the puppy before any pronoun).
+func _load_home_variants(raw: Variant, item_id: String, source: String, where: String) -> Variant:
+	if not raw is Array:
+		_error(source, where, "must be an array; section home_items falls back")
+		return null
+	var out: Array[Dictionary] = []
+	for i: int in range((raw as Array).size()):
+		var at: String = "%s[%d]" % [where, i]
+		var entry: Variant = raw[i]
+		if not entry is Dictionary:
+			_error(source, at, "entry is not an object; section home_items falls back")
+			return null
+		_check_unknown_keys(entry, ["when", "phrase", "first"], source, at + ".")
+		var when: Variant = entry.get("when", null)
+		if not when is Dictionary or (when as Dictionary).is_empty():
+			_error(source, at + ".when", "must be a non-empty object; section home_items falls back")
+			return null
+		for key: Variant in when:
+			if not key is String or not HomeFacts.DETAIL_VOCAB.has(key):
+				_error(source, at + ".when", "unknown detail \"%s\" (one of %s); section home_items falls back" % [key, HomeFacts.DETAIL_IDS])
+				return null
+			if not when[key] is String or not when[key] in HomeFacts.DETAIL_VOCAB[key]:
+				_error(source, at + ".when." + str(key), "value must be one of %s; section home_items falls back" % [HomeFacts.DETAIL_VOCAB[key]])
+				return null
+			if HomeFacts.DETAIL_ACTION[key] != item_id:
+				_error(source, at + ".when." + str(key), "belongs to the \"%s\" action, not to item \"%s\"; section home_items falls back" % [HomeFacts.DETAIL_ACTION[key], item_id])
+				return null
+		var problem: String = _text_problem(entry.get("phrase", null), ["puppy"])
+		if not problem.is_empty():
+			_error(source, at + ".phrase", "%s; section home_items falls back" % problem)
+			return null
+		var variant: Dictionary = {"when": (when as Dictionary).duplicate(), "phrase": entry["phrase"]}
+		if entry.has("first"):
+			var first_problem: String = _text_problem(entry["first"], ["puppy"])
+			if not first_problem.is_empty():
+				_error(source, at + ".first", "%s; section home_items falls back" % first_problem)
+				return null
+			variant["first"] = entry["first"]
+		# the text the card shows when the variant is the FIRST recorded item must name the puppy (before any pronoun)
+		var first_text: String = str(entry["first"]) if entry.has("first") else str(entry["phrase"])
+		if not first_text.contains("{puppy}"):
+			_error(source, at, "needs a \"first\" text naming {puppy} (the first recorded item names the puppy); section home_items falls back")
+			return null
+		out.append(variant)
 	return out
 
 

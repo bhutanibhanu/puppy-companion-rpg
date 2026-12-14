@@ -536,7 +536,7 @@ func test_bad_home_items_fall_back_as_a_whole() -> void:
 	]
 	var loaded: DayData = DayData.from_data(reordered)
 	assert_eq(loaded.get_errors().size(), 0, str(loaded.get_errors()))
-	assert_eq(loaded.get_home_items()[0], {"id": "leash", "phrase": "a", "first": "a"}, "the file's order is kept; a missing first is the phrase")
+	assert_eq(loaded.get_home_items()[0], {"id": "leash", "phrase": "a", "first": "a", "variants": []}, "the file's order is kept; a missing first is the phrase")
 	var with_first: Dictionary = _shipped()
 	with_first["home_items"][1]["first"] = "filled {puppy}'s dish"
 	var kept: DayData = DayData.from_data(with_first)

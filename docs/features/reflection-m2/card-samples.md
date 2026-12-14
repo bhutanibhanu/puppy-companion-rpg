@@ -663,3 +663,121 @@ Home items: S said hello, B bowl, P play, N nap, L leash (collected, not attache
 - ビスケット and Cooper said hello, and it went well. ビスケット feels comfortable with Emma and Cooper now.
 - Compared with when you set out, ビスケット is a little easier around other dogs and a little bolder with new things.
 - Next time, you could ask Emma about Cooper first.
+
+## F18 Home actions all completed (stayed still, tug)
+
+**Recorded:** Emma and Cooper: `POSITIVE_GREETING` (approached_gradually, greeted) after `greet_gradually`; Mrs. Wilson: not met; home: S B P N L; home-actions facts: meeting_choice=kneel, meeting_result=hesitated_then_came, fed_result=ate, toy_choice=tug, toy_result=played, rest_result=rested, leash_result=clipped; found: nothing; park: no; first-exit snapshot: yes; homecoming: bed.
+
+**The card: 3 content pages, then the thanks beat.**
+
+*Page 1 of 3: Before the walk*
+
+> You stayed still and watched Biscuit come over after hesitating, fed it, played tug with it, watched it lie down for a nap and clipped the leash on it.
+
+*Page 2 of 3: Emma and Cooper*
+
+> You let Biscuit close the distance one step at a time.
+> Biscuit and Cooper said hello, and it went well. Biscuit feels comfortable with Emma and Cooper now.
+> Next time, you could try Q to watch from a distance first.
+
+*Page 3 of 3: Looking back*
+
+> Compared with when you set out, Biscuit is a little easier around other dogs and a little bolder with new things.
+> Another time, you could say hello to Mrs. Wilson.
+> Back home, Biscuit lay down beside its bed.
+
+*Unpaged four-line summary (the legacy card, `end_card_requested`):*
+
+- You let Biscuit close the distance one step at a time.
+- Biscuit and Cooper said hello, and it went well. Biscuit feels comfortable with Emma and Cooper now.
+- Compared with when you set out, Biscuit is a little easier around other dogs and a little bolder with new things.
+- Next time, you could try Q to watch from a distance first.
+
+## F19 Home actions all completed (called, ball)
+
+**Recorded:** Emma and Cooper: not visited; Mrs. Wilson: not met; home: S B P N L; home-actions facts: meeting_choice=call, meeting_result=came_over_slowly, fed_result=ate, toy_choice=ball, toy_result=played, rest_result=rested, leash_result=clipped; found: nothing; park: no; first-exit snapshot: yes; homecoming: beside.
+
+**The card: 2 content pages, then the thanks beat.**
+
+*Page 1 of 2: Before the walk*
+
+> You called Biscuit and watched it come over slowly, fed it, played ball with it, watched it lie down for a nap and clipped the leash on it.
+
+*Page 2 of 2: Looking back*
+
+> Compared with when you set out, Biscuit is much the same, which is a fine start.
+> Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+> Back home, Biscuit lay down beside you.
+
+*Unpaged four-line summary (the legacy card, `end_card_requested`):*
+
+- You called Biscuit and watched it come over slowly, fed it, played ball with it, watched it lie down for a nap and clipped the leash on it.
+- Back home, Biscuit lay down beside you.
+- Compared with when you set out, Biscuit is much the same, which is a fine start.
+- Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+
+## F20 Home actions: gave room, then only the meal and the leash
+
+**Recorded:** Emma and Cooper: not visited; Mrs. Wilson: not met; home: S B L; home-actions facts: meeting_choice=space, meeting_result=explored_then_came, fed_result=ate, leash_result=clipped; found: nothing; park: no; first-exit snapshot: yes; homecoming: sit.
+
+**The card: 2 content pages, then the thanks beat.**
+
+*Page 1 of 2: Before the walk*
+
+> You gave Biscuit some room as it came over after exploring a little, fed it and clipped the leash on it.
+> The toy basket and a nap are there for another time.
+
+*Page 2 of 2: Looking back*
+
+> Compared with when you set out, Biscuit is much the same, which is a fine start.
+> Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+> Back home, Biscuit sat down beside you.
+
+*Unpaged four-line summary (the legacy card, `end_card_requested`):*
+
+- You gave Biscuit some room as it came over after exploring a little, fed it and clipped the leash on it.
+- Back home, Biscuit sat down beside you.
+- Compared with when you set out, Biscuit is much the same, which is a fine start.
+- Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+
+## F21 Cancelled or blocked home actions: details with no completed flag say nothing
+
+**Recorded:** Emma and Cooper: not visited; Mrs. Wilson: not met; home: nothing recorded; home-actions facts: meeting_choice=kneel, meeting_result=came_over, fed_result=ate, toy_choice=tug, toy_result=played, rest_result=rested, leash_result=clipped; found: nothing; park: no; first-exit snapshot: yes; homecoming: bed.
+
+**The card: 1 content page, then the thanks beat.**
+
+*Page 1 of 1: Looking back*
+
+> Compared with when you set out, Biscuit is much the same, which is a fine start.
+> Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+> Back home, Biscuit lay down beside its bed.
+
+*Unpaged four-line summary (the legacy card, `end_card_requested`):*
+
+- You took Biscuit out for a walk around the neighborhood.
+- Back home, Biscuit lay down beside its bed.
+- Compared with when you set out, Biscuit is much the same, which is a fine start.
+- Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+
+## F22 Partial facts fall back to the choice-level wording
+
+**Recorded:** Emma and Cooper: not visited; Mrs. Wilson: not met; home: S B P N L; home-actions facts: meeting_choice=call, toy_result=played, fed_result=ate; found: nothing; park: no; first-exit snapshot: yes; homecoming: bed.
+
+**The card: 2 content pages, then the thanks beat.**
+
+*Page 1 of 2: Before the walk*
+
+> You said hello to Biscuit, fed it, played with it, let it nap and took the leash.
+
+*Page 2 of 2: Looking back*
+
+> Compared with when you set out, Biscuit is much the same, which is a fine start.
+> Another time, you could say hello to Emma and Cooper and Mrs. Wilson.
+> Back home, Biscuit lay down beside its bed.
+
+*Unpaged four-line summary (the legacy card, `end_card_requested`):*
+
+- You said hello to Biscuit, fed it, played with it, let it nap and took the leash.
+- Back home, Biscuit lay down beside its bed.
+- Compared with when you set out, Biscuit is much the same, which is a fine start.
+- Another time, you could say hello to Emma and Cooper and Mrs. Wilson.

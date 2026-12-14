@@ -1,8 +1,8 @@
 {
   "slug": "reflection-m2",
-  "phase": "shipped",
+  "phase": "built",
   "branch": "feat/reflection-m2",
   "worktree": "/Users/ray/dev/puppy-companion-rpg-reflection-m2",
-  "updated": "2026-12-10T05:55:00Z",
-  "gate": "PARTIAL PR #23 open; T10 (L4 completed home facts) deferred, lane stays open; coordinator merges"
+  "updated": "2026-12-10T14:00:00Z",
+  "gate": "T10 implementation complete in PR #26 (round-3 wording fix for the space phrases); reflection acceptance stays OPEN until the normal-pace non-headless MENU outing capture (R10c), run by the coordinator after merge"
 }
